@@ -25,7 +25,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
-| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ⏳ Next |
+| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | 🟡 Planned, awaiting approval ([plan](PHASE_1_PLAN.md)) |
 | 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications | Planned |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
