@@ -4,7 +4,8 @@ HR management system backend for an internal company portal: employees, attendan
 leave & requests with approvals, store & custody, memos, circulars, monthly evaluations & reports,
 confidential complaints, contracts, thank-you letters, warnings, and (later) payroll.
 
-- **Stack:** Laravel (latest stable) · PHP 8.5 · PostgreSQL · JSON API consumed by a separate React app (`hr-front`).
+- **Stack:** Laravel (latest stable) · PHP (latest stable) · PostgreSQL (latest stable) · JSON API consumed by a
+  separate React app (`hr-front`).
 - **Repo layout:** root repo `team3messi/HR` contains two submodules: `hr-back` (this repo) and `hr-front`
   (built by a teammate).
 - **Requirements:** Arabic functional spec (6 pages), summarized in `docs/SYSTEM_STUDY.md`.
@@ -13,8 +14,9 @@ confidential complaints, contracts, thank-you letters, warnings, and (later) pay
 
 ## A. Working rules
 
-1. **Cycle:** discuss → written plan → user approves → build in small slices → tests pass → auto commit & push → user reviews.
-2. **Approval level:** user approves each phase's plan; check in after each module. Small fixes need no approval.
+1. **Cycle:** discuss → list all questions → user answers → written plan → user approves → build in small slices →
+   `composer check` passes → auto commit & push → user reviews.
+2. **Approval level:** user approves each phase's plan; check in after each module.
 3. **Decisions:** the user owns business and architecture decisions. Give one recommendation with reasons, not a menu.
 4. **Surprises:** if something contradicts the plan or the spec, stop and ask. Never silently change course.
 5. **Scope:** no unrequested refactors; no new Composer/npm packages without asking.
@@ -25,8 +27,8 @@ confidential complaints, contracts, thank-you letters, warnings, and (later) pay
    - After every change in `hr-back`, automatically: stage → commit (clear English message) → push to `main` inside
      `hr-back`; then return to the root `HR` repo: stage `hr-back` → commit → push to `main`, so the submodule pointer
      stays synced with the team. Do not wait to be asked.
-   - **Safety guard:** push only when tests, Pint and Larastan all pass. Never push failing code. If something fails,
-     fix it or stop and report.
+   - **Safety guard:** push only when `composer check` (Pint + Larastan + Pest) passes. Never push failing code.
+     If something fails, fix it or stop and report.
    - Never commit `.env`, credentials, or any secret.
 8. **Honesty:** report test results exactly as they are. Never present unfinished work as done; no fake TODO stubs.
 9. **Language:** conversation in English and/or Arabic. Code, comments, commit messages and docs are in English.
@@ -37,76 +39,95 @@ confidential complaints, contracts, thank-you letters, warnings, and (later) pay
     - `docs/PROGRESS.md`: workflow and progress tracker for the supervisor (phases, done / in progress / next, decisions, open questions).
     - `docs/ERD.md`: Mermaid ERD, updated whenever a migration is added or changed.
     - `docs/SYSTEM_STUDY.md`: system study: roles, permissions, modules and business rules from the spec.
+13. **Zero assumptions / ask first (no silent decisions):**
+    - Never guess, assume or decide a missing business rule, edge case, data design, API shape, or anything not
+      covered by the spec or by this file.
+    - Before writing code or executing a plan, list **all** questions and ambiguities upfront and wait for explicit answers.
+    - **Boundary:** purely mechanical details that follow an agreed convention (variable/file names, folder placement,
+      standard Laravel idioms) do not need a question. Anything beyond that does.
+14. **Parallel execution with up to 3 worker sub-agents:**
+    - When a phase has independent slices (separate modules, tests, docs), split them into non-conflicting subtasks
+      and run up to **3 workers in parallel**.
+    - The lead (main session) is the orchestrator: assigns each worker its **own separate files**, and is the **only one**
+      who edits shared files (`composer.json`, `composer.lock`, `docs/*`, `README.md`, migrations, routes, `bootstrap/*`,
+      `CLAUDE.md`), runs `composer check`, and commits & pushes.
+    - All workers share the same working folder on `main` (no branches, no worktrees).
+    - The lead answers workers' routine technical questions using this file's conventions, and **escalates complex,
+      business-rule or architectural questions to the user**.
+    - Only split work that is truly independent; dependent work runs sequentially.
+15. **Latest stable versions only:** always install the latest stable versions of Laravel, PHP, PostgreSQL and every
+    Composer package/tool. Check the current version before installing.
 
 ---
 
 ## B. Technical decisions
 
-1. **Architecture:** Laravel as a pure JSON API under `/api/v1`. No Blade/Inertia UI.
+1. **API:** Laravel as a pure JSON API under `/api/v1`. No Blade/Inertia UI.
 2. **Auth:** Laravel Sanctum (SPA cookie auth if same domain as the frontend, otherwise tokens).
-3. **Authorization:** `spatie/laravel-permission` for roles, used only in Infrastructure behind an `AccessPolicy` port.
-   Department scoping and field-level hiding (financial data) are enforced by use cases, not only in controllers.
+3. **Authorization:** `spatie/laravel-permission` for roles and permissions + Laravel Policies. Department scoping and
+   financial-field hiding are enforced by Policies, query scopes and API Resources.
 4. **Approvals:** one generic, configurable workflow engine for all request types (chain editable from the admin panel).
-5. **Architecture style:** Strict Hexagonal Architecture (Ports & Adapters). See section C.
+5. **Architecture:** Laravel-native modular architecture with the Action pattern. See section C.
 6. **Audit log from day one:** approvals, every read of a confidential complaint, delegations, settings changes.
 7. **Deletion:** soft deletes on important records. **Complaints can never be deleted.**
 8. **Background work:** Laravel queues (database driver initially) + scheduler for reminders and escalations.
 9. **Notifications:** in-app + email first, web push next, SMS later.
 10. **Files:** Laravel Storage (local disk now, S3-compatible later), private, served via signed URLs.
-11. **Quality tools:** Pest, Laravel Pint, Larastan.
-12. **Testing:** Pest. See section C, Testing.
+11. **Quality tools:** Pest, Laravel Pint, Larastan (level 8).
+12. **Testing:** Pest **feature tests** test API endpoints, workflows and business logic directly against the
+    PostgreSQL test database (`hr_test`) using Laravel factories. **Unit tests** only where helpful (pure calculations).
+    Time-dependent behavior is tested with `$this->travelTo()`.
 13. **API docs:** auto-generated OpenAPI (Scramble). This is the contract with the teammate building `hr-front`, so keep it accurate.
 14. **Localization:** API messages in Arabic (default) and English.
 15. **Database:** PostgreSQL in a Podman container for local development and tests.
+16. **IDs:** UUID v7 primary keys via Eloquent's `HasUuids` trait.
 
 ---
 
-## C. Strict Hexagonal Architecture (Ports & Adapters)
+## C. Laravel-native modular architecture (Action pattern)
+
+Relies 100% on Laravel's native ecosystem: Eloquent ORM and relationships, `HasUuids`, Form Requests, API Resources,
+Events/Listeners, Jobs, Policies and the Service Container. No hexagonal layers, mappers or in-memory repositories.
 
 ```
 hr-back/
-├── app/            ← Laravel bootstrapping only (providers, exception handler)
-└── src/
-    ├── Shared/     ← shared kernel: Clock, WorkCalendar, AuditLog, IDs, base exceptions
-    └── <Module>/   ← Organization, Employees, Workflow, Leave, Attendance, Inventory,
-         │             Complaints, Evaluations, Circulars, Memos, Contracts, ...
-         ├── Domain/            100% pure PHP
-         │   ├── Entities, Value Objects, Enums, Domain Events, domain services
-         │   └── Ports/         Repository interfaces + service interfaces
-         │                      (Notifier, FileStorage, AttendanceDevice, AccessPolicy, ...)
-         ├── Application/       pure PHP; depends only on Domain
-         │   ├── Commands/ + handlers   (write use cases)
-         │   ├── Queries/  + handlers   (read use cases)
-         │   └── DTOs
-         └── Infrastructure/    adapters; the only layer that knows Laravel
-             ├── Persistence/   Eloquent models, repository implementations, Mappers (Entity <-> Eloquent)
-             ├── Http/          Controllers, Form Requests, API Resources, routes
-             ├── Adapters/      mail/push notifier, file storage, fingerprint device, access policy, ...
-             └── Providers/     Laravel service providers binding Ports → Adapters
+├── app/                 ← Laravel bootstrapping only (base controller, AppServiceProvider)
+├── database/            ← ALL migrations, factories and seeders (central)
+└── src/Modules/         ← namespace Modules\
+    ├── Shared/          ← cross-module code: base classes, WorkCalendar, audit log, settings
+    └── <ModuleName>/    ← e.g. Organization, Employees, Leave, Attendance, Complaints, ...
+        ├── Models/              Eloquent models
+        ├── Actions/             one class per business operation (e.g. ApproveLeaveRequest)
+        ├── Services/            only for logic shared by several actions (e.g. WorkCalendar)
+        ├── Http/
+        │   ├── Controllers/     thin API controllers
+        │   ├── Requests/        Form Requests (validation)
+        │   └── Resources/       API Resources (JSON transformation)
+        ├── Policies/
+        ├── Events/  Listeners/  Jobs/      (when needed)
+        ├── Providers/<Module>ServiceProvider.php   registers routes, policies, events
+        └── routes.php           module API routes (mounted under /api/v1)
 ```
 
-**Hard rules (enforced by Pest architecture tests):**
-1. **Domain** is 100% pure PHP: no `Illuminate\*`, no Eloquent, no facades, no Laravel helpers (`now()`, `config()`, ...).
-2. **Application** is pure PHP and depends only on Domain (and `Shared`). No Laravel.
-3. Dependencies point inward only: Infrastructure → Application → Domain.
-4. Eloquent models live only in `Infrastructure/Persistence` and never leave it; Mappers convert to and from domain entities.
-5. Controllers are thin: Form Request validates → build Command/Query → call its handler → return an API Resource.
-6. Modules interact only through another module's Application commands/queries or through domain events, never by
-   reading another module's tables or models directly.
-7. Time comes from the `Clock` port and working-day math from `WorkCalendar`, never computed ad hoc.
-8. Entity IDs are generated in the domain (UUID v7), so entities have identity before being saved.
-
-**Testing (Pest):**
-- **Unit tests:** pure Domain and Application tests using in-memory adapters, with no database and no Laravel.
-  All business rules live here, especially complaint visibility for every role × level.
-- **Feature tests:** Infrastructure and API tests against real PostgreSQL (repositories, endpoints, auth, permissions).
-- **Architecture tests:** the hard rules above.
+**Conventions:**
+1. **Controllers are thin:** authorize → validate (Form Request) → call one Action → return an API Resource.
+   No business logic and no direct DB queries in controllers.
+2. **Business logic lives in Actions** (one public `handle()` method per operation). `Services/` only for logic reused
+   by several actions.
+3. Every module has its own ServiceProvider (registered in `bootstrap/providers.php`) and its own `routes.php`.
+4. Migrations, factories and seeders live in the central `database/` folders. Models in modules declare their factory
+   explicitly (`#[UseFactory]` / `newFactory()`).
+5. Use `now()` for time; tests freeze it with `$this->travelTo()`. Weekend days and holidays always come from the
+   `WorkCalendar` service, never hardcoded.
+6. **Lightweight automatic rules** (Pest architecture tests): `declare(strict_types=1)` everywhere in `src/`,
+   no debug helpers (`dd`, `dump`, `ray`, ...), controllers don't use the `DB` facade, models extend Eloquent `Model`,
+   Form Requests extend `FormRequest`, Resources extend `JsonResource`.
 
 ---
 
 ## D. Build order
 
-0. Setup: Laravel skeleton, Postgres container, Sanctum, Pest/Pint/Larastan, architecture tests, docs
+0. Setup: Laravel skeleton, Postgres container, Sanctum, Pest/Pint/Larastan, module structure, docs
 1. Foundation: organization & hierarchy, users & roles, employee profile & documents, work calendar, audit log, settings
 2. Workflow engine & requests: leave/hourly leave with balances, delegation, notifications
 3. Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests
