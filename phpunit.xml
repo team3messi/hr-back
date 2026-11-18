@@ -5,15 +5,15 @@
          colors="true"
 >
     <testsuites>
-        <!-- Pure PHP: Domain + Application with in-memory adapters. No Laravel, no database. -->
+        <!-- Unit tests where helpful (pure calculations). -->
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
         </testsuite>
-        <!-- Infrastructure + API against real PostgreSQL (hr_test). -->
+        <!-- API endpoints, workflows and business logic against PostgreSQL (hr_test). -->
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
-        <!-- Enforces the hexagonal layer rules from CLAUDE.md. -->
+        <!-- Lightweight architecture conventions from CLAUDE.md. -->
         <testsuite name="Architecture">
             <directory>tests/Architecture</directory>
         </testsuite>

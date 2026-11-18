@@ -2,12 +2,12 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "team3messi/hr-back",
     "type": "project",
-    "description": "HR management system backend (Laravel JSON API, hexagonal architecture).",
+    "description": "HR management system backend (Laravel JSON API, modular architecture).",
     "keywords": [
         "hr",
         "laravel",
         "api",
-        "hexagonal"
+        "modular"
     ],
     "license": "proprietary",
     "require": {
@@ -32,7 +32,7 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
-            "HR\\": "src/",
+            "Modules\\": "src/Modules/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
         }

@@ -1,11 +1,9 @@
 <?php
 
 use App\Providers\AppServiceProvider;
-use HR\Shared\Infrastructure\Providers\SharedServiceProvider;
 
 return [
     AppServiceProvider::class,
 
-    // Hexagonal modules: each module's provider binds its Ports to Adapters and registers its routes.
-    SharedServiceProvider::class,
+    // Module service providers (src/Modules/<Module>/Providers) are registered below, one per module.
 ];

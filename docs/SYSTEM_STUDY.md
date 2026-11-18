@@ -195,8 +195,8 @@ accused's identity requires.
 8. A complaint **against the CEO** goes directly to the **company owner**, outside the admin/HR path. If a board is
    formed, the owner/board sets an independent channel, and access and action rights are recorded in the system.
 
-> **Implementation note:** this is the highest-risk area of the system. Visibility rules are implemented as pure domain
-> logic and tested for every role × level × accused combination.
+> **Implementation note:** this is the highest-risk area of the system. Visibility rules are enforced by Policies and
+> query scopes, and covered by feature tests for every role × level × accused combination.
 
 ---
 

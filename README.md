@@ -3,8 +3,8 @@
 Backend for the company **HR Management System**: an internal portal for employees, department managers,
 HR/administration and executive management.
 
-It is a **pure JSON API** (Laravel 13, PHP 8.5, PostgreSQL 18), built with **strict Hexagonal Architecture
-(Ports & Adapters)**. The React frontend lives in the sibling repository `hr-front`.
+It is a **pure JSON API** (Laravel 13, PHP 8.5, PostgreSQL 18), built with a **Laravel-native modular
+architecture** using the **Action pattern**. The React frontend lives in the sibling repository `hr-front`.
 
 | Document | Purpose |
 |---|---|
@@ -70,11 +70,11 @@ Test suites (Pest):
 
 | Suite | What it covers | Database |
 |---|---|---|
-| `Unit` | Domain + Application with in-memory adapters (pure PHP, no Laravel) | none |
-| `Feature` | Infrastructure + HTTP API | PostgreSQL `hr_test` |
-| `Architecture` | Enforces the hexagonal layer rules | none |
+| `Feature` | API endpoints, workflows and business logic, using Laravel factories (most tests live here) | PostgreSQL `hr_test` |
+| `Unit` | Pure calculations, only where helpful | none |
+| `Architecture` | Lightweight code conventions | none |
 
-Run one suite: `./vendor/bin/pest --testsuite=Unit`.
+Run one suite: `./vendor/bin/pest --testsuite=Feature`.
 
 ---
 
@@ -82,25 +82,31 @@ Run one suite: `./vendor/bin/pest --testsuite=Unit`.
 
 ```
 hr-back/
-├── app/            Laravel bootstrapping only
-├── src/            All business code, namespace HR\
-│   ├── Shared/     Shared kernel: Clock, identifiers (UUID v7), base exceptions
-│   └── <Module>/
-│       ├── Domain/          Pure PHP: entities, value objects, domain events, Ports (interfaces)
-│       ├── Application/     Pure PHP: command/query handlers + DTOs (depends only on Domain)
-│       └── Infrastructure/  Laravel adapters: Eloquent + repositories + mappers, HTTP, providers
-└── tests/
-    ├── Unit/  Feature/  Architecture/
-    └── Support/InMemory/    In-memory adapters for unit tests
+├── app/                 Laravel bootstrapping only
+├── database/            ALL migrations, factories and seeders (central)
+└── src/Modules/         namespace Modules\
+    ├── Shared/          cross-module code: base classes, WorkCalendar, audit log, settings
+    └── <ModuleName>/    e.g. Organization, Employees, Leave, Attendance, Complaints, ...
+        ├── Models/              Eloquent models (UUID v7 keys via HasUuids)
+        ├── Actions/             one class per business operation, with a handle() method
+        ├── Services/            logic shared by several actions
+        ├── Http/Controllers/    thin API controllers
+        ├── Http/Requests/       Form Requests (validation)
+        ├── Http/Resources/      API Resources (JSON transformation)
+        ├── Policies/  Events/  Listeners/  Jobs/
+        ├── Providers/           module service provider (routes, policies, events)
+        └── routes.php           module routes, mounted under /api/v1
 ```
 
-Rules (enforced automatically by `tests/Architecture`):
+Request flow: **Controller** authorizes → **Form Request** validates → **Action** runs the business logic →
+**API Resource** shapes the JSON.
 
-- **Domain** and **Application** contain zero Laravel code: no `Illuminate\*`, no Eloquent, no facades, no helpers.
-- Dependencies point inward only: Infrastructure → Application → Domain.
-- Controllers never touch Eloquent models; they call a use case and return an API Resource.
-- Modules never read another module's tables or Infrastructure.
-- Time always comes from the `Clock` port; IDs are UUID v7 generated in the domain.
+Rules enforced automatically by `tests/Architecture`:
+
+- `declare(strict_types=1)` in all module code; no debug helpers (`dd`, `dump`, `ray`, ...).
+- Controllers have the `Controller` suffix and never use the `DB` facade.
+- Models extend Eloquent `Model`; Form Requests extend `FormRequest`; Resources extend `JsonResource`.
+- Every Action exposes a `handle()` method.
 
 Full rules: [`CLAUDE.md`](CLAUDE.md), section C.
 

@@ -9,11 +9,12 @@
 ## How we work
 
 1. **Discuss**: requirements are clarified before any code.
-2. **Plan**: a written plan for each phase, approved before implementation.
-3. **Build**: small slices, each with tests.
-4. **Quality gate**: `composer check` (code style + static analysis + all tests). Nothing is pushed unless it passes.
-5. **Ship**: every completed change is committed and pushed to `main`, and the root `HR` repo is updated to point at it.
-6. **Review**: changes are reviewed after each module.
+2. **Questions first**: every open question and ambiguity is listed upfront and answered by the project owner. Nothing is assumed.
+3. **Plan**: a written plan for each phase, approved before implementation.
+4. **Build**: small slices, each with tests. Independent slices may run in parallel (up to 3 AI workers, coordinated by one lead).
+5. **Quality gate**: `composer check` (code style + static analysis + all tests). Nothing is pushed unless it passes.
+6. **Ship**: every completed change is committed and pushed to `main`, and the root `HR` repo is updated to point at it.
+7. **Review**: changes are reviewed after each module.
 
 Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.md`](SYSTEM_STUDY.md).
 
@@ -44,12 +45,15 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | PostgreSQL 18 in a container (`hr` + `hr_test` databases), `compose.yaml` | ✅ |
 | Timezone `Asia/Baghdad`, default locale Arabic | ✅ |
 | Packages: Sanctum (auth), Spatie Permission (roles), Scramble (OpenAPI docs) | ✅ |
-| Hexagonal structure under `src/` + Shared kernel (Clock port, UUID v7 identifiers, base exceptions) | ✅ |
-| Automated architecture tests enforcing the hexagonal rules | ✅ |
+| Laravel-native modular structure under `src/Modules/` (namespace `Modules\`), Action pattern | ✅ |
+| Automated architecture tests for code conventions | ✅ |
 | Quality gate: Pint + Larastan (level 8) + Pest, via `composer check` | ✅ |
 | Documentation: README, PROGRESS, ERD, SYSTEM_STUDY | ✅ |
 
-**Tests:** 25 passing (Unit, Feature on PostgreSQL, Architecture).
+**Tests:** 7 passing (Feature on PostgreSQL, Architecture). Business-module tests start in Phase 1.
+
+> **Note:** Phase 0 was first built with strict Hexagonal Architecture, then restructured on 2026-11-18 to the
+> Laravel-native modular architecture after the decision below.
 
 ---
 
@@ -58,8 +62,12 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Date | Decision |
 |---|---|
 | 2026-11-18 | Stack: Laravel (JSON API) + React (separate repo) + PostgreSQL |
-| 2026-11-18 | Strict Hexagonal Architecture (Ports & Adapters), enforced by automated tests |
-| 2026-11-18 | Entity IDs are UUID v7, generated in the domain |
+| 2026-11-18 | ~~Strict Hexagonal Architecture~~ replaced the same day by a Laravel-native modular architecture with the Action pattern: faster to build and familiar to every Laravel developer on the team |
+| 2026-11-18 | Primary keys are UUID v7 via Eloquent's `HasUuids` |
+| 2026-11-18 | Testing: Pest feature tests against PostgreSQL with factories; unit tests where helpful |
+| 2026-11-18 | Ask-first rule: no business rule, edge case or design detail is decided without the project owner's answer |
+| 2026-11-18 | Work may be split across up to 3 parallel AI workers; one lead owns shared files, the quality gate and pushes |
+| 2026-11-18 | Always use the latest stable versions of Laravel, PHP, PostgreSQL and all packages |
 | 2026-11-18 | Timezone `Asia/Baghdad`; default weekend Friday only; weekend days and official holidays fully configurable |
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |

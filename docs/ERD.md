@@ -10,7 +10,7 @@ None yet. Planned for Phase 1: departments (hierarchy), employees, roles & permi
 work calendar (weekend days, official holidays), settings, audit log.
 
 > **Phase 1 note:** the default `users` table uses an auto-increment `bigint` id. Phase 1 will redesign it to use
-> UUID v7 primary keys, matching the domain identifiers (CLAUDE.md, section C, rule 8).
+> UUID v7 primary keys via Eloquent's `HasUuids` (CLAUDE.md, section B, rule 16).
 
 ## Framework tables
 
