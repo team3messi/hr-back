@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Calendar\Enums\ScheduleSource;
 use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Calendar\Models\Holiday;
@@ -11,6 +12,7 @@ use Modules\Calendar\Models\ScheduleAssignment;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Models\ScheduleOverrideTarget;
 use Modules\Calendar\Models\WorkSchedule;
+use Modules\Calendar\Services\ResolvedSchedule;
 use Modules\Calendar\Services\WorkCalendar;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
@@ -496,5 +498,81 @@ describe('assigned schedule, company schedule and weekly minutes (part-time rati
         $schedule->versions()->create(['effective_from' => '2026-01-01']);
 
         expect(w3Calendar()->weeklyMinutes($schedule->refresh(), w3Date('2026-11-16')))->toBe(0);
+    });
+});
+
+describe('schedulesBetween (batched scheduleFor)', function () {
+    beforeEach(function () {
+        $this->root = Department::factory()->create();
+        $this->leaf = Department::factory()->childOf($this->root)->create();
+        $this->employee = Employee::factory()->inDepartment($this->leaf)->create();
+
+        // Company until 14 Nov, then a department assignment (root) and, from 20 Nov, an employee assignment.
+        $company = WorkSchedule::factory()->withHours('08:00', '16:00')->create();
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $company->id, 'effective_from' => '2026-01-01', 'effective_to' => '2026-11-14']);
+        $rootSchedule = WorkSchedule::factory()
+            ->withHours('07:00', '15:00', effectiveFrom: '2026-01-01')
+            ->withHours('09:00', '17:00', effectiveFrom: '2026-11-18') // version change inside the range
+            ->create();
+        ScheduleAssignment::factory()->forDepartment($this->root)->create(['work_schedule_id' => $rootSchedule->id, 'effective_from' => '2026-11-15']);
+        ScheduleAssignment::factory()->forEmployee($this->employee)->create([
+            'work_schedule_id' => WorkSchedule::factory()->withHours('10:00', '14:00')->create()->id,
+            'effective_from' => '2026-11-20', 'effective_to' => '2026-11-25',
+        ]);
+
+        // Ramadan for everyone, a more specific override for the root department, and a tie on the same start.
+        w3Override(WorkSchedule::factory()->withHours('09:00', '14:00')->create(), '2026-11-05', '2026-11-12');
+        w3Override(WorkSchedule::factory()->withHours('09:30', '13:30')->create(), '2026-11-08', '2026-11-10', ['departments' => [$this->root]]);
+        w3Override(WorkSchedule::factory()->withHours('08:30', '12:30')->create(), '2026-11-22', '2026-11-23');
+        w3Override(WorkSchedule::factory()->withHours('08:45', '12:45')->create(), '2026-11-22', '2026-11-23');
+    });
+
+    it('gives exactly the same result as scheduleFor() for every date of the range', function () {
+        $batch = w3Calendar()->schedulesBetween($this->employee, w3Date('2026-10-30'), w3Date('2026-11-30'));
+
+        expect(array_keys($batch))->toHaveCount(32)
+            ->and(array_key_first($batch))->toBe('2026-10-30')
+            ->and(array_key_last($batch))->toBe('2026-11-30');
+
+        $describe = fn (?ResolvedSchedule $r, string $date): ?array => $r === null ? null : [
+            'source' => $r->source,
+            'schedule' => $r->schedule->id,
+            'override' => $r->override?->id,
+            'assignment' => $r->assignment?->id,
+            'hours' => w3Calendar()->hoursOf($r, w3Date($date))?->startsAt->format('H:i'),
+        ];
+
+        foreach ($batch as $date => $resolved) {
+            expect($describe($resolved, $date))->toBe($describe(w3Calendar()->scheduleFor($this->employee, w3Date($date)), $date), "date {$date}");
+        }
+
+        // Spot checks of the scenario.
+        expect($batch['2026-11-09']->source)->toBe(ScheduleSource::Override)
+            ->and($batch['2026-11-16']->source)->toBe(ScheduleSource::Department)
+            ->and(w3Calendar()->hoursOf($batch['2026-11-17'], w3Date('2026-11-17'))->startsAt->format('H:i'))->toBe('07:00')
+            ->and(w3Calendar()->hoursOf($batch['2026-11-19'], w3Date('2026-11-19'))->startsAt->format('H:i'))->toBe('09:00')
+            ->and($batch['2026-11-21']->source)->toBe(ScheduleSource::Employee)
+            ->and($batch['2026-11-30']->source)->toBe(ScheduleSource::Department);
+    });
+
+    it('runs a constant number of queries, whatever the length of the range', function () {
+        $count = function (string $to): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            w3Calendar()->schedulesBetween($this->employee, w3Date('2026-11-01'), w3Date($to));
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $queries;
+        };
+
+        $week = $count('2026-11-07');
+        $month = $count('2026-11-30');
+
+        expect($month)->toBe($week)->toBeLessThanOrEqual(15);
+    });
+
+    it('returns an empty array for an inverted range', function () {
+        expect(w3Calendar()->schedulesBetween($this->employee, w3Date('2026-11-10'), w3Date('2026-11-01')))->toBe([]);
     });
 });

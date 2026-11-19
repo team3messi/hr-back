@@ -13,8 +13,9 @@ use Modules\Employees\Models\Employee;
 
 /**
  * Per-run memo for one employee and a date range (one recalculation run): the range's weekend/holiday flags are
- * loaded once, the punches and the approved leave of the whole range in one query each, and the schedule of each
- * date is resolved once (it is needed by the punch window of the date before, the date itself and the date after).
+ * loaded once, the punches and the approved leave of the whole range in one query each, and the schedules of the
+ * whole range (± 1 day for the punch windows) in one WorkCalendar::schedulesBetween() call (versions and days
+ * preloaded, so hoursOf() costs no query).
  * Dates outside the preloaded range fall back to WorkCalendar.
  *
  * Build it AFTER taking the employee's attendance lock, so a run never writes data read before a newer run.
@@ -46,6 +47,9 @@ final class CalculationContext
         foreach ($calendar->daysBetween($from->subDay(), $to->addDay()) as $day) {
             $this->flags[$day['date']->toDateString()] = ['weekend' => $day['is_weekend'], 'holiday' => $day['is_holiday']];
         }
+
+        // The punch windows also need the schedules of the day before and the day after the range.
+        $this->resolved = $calendar->schedulesBetween($employee, $from->subDay(), $to->addDay());
 
         // A night shift's window reaches into the next day; the window of $from starts the evening before.
         $this->punchesFrom = $from->subDay();

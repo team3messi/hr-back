@@ -195,6 +195,68 @@ final readonly class WorkCalendar
         return $this->assignedSchedule($employee, $this->day($date)->toDateString(), $this->departmentChain($employee->department_id));
     }
 
+    /**
+     * scheduleFor() for every date from $from to $to (both included), keyed by Y-m-d, with the same precedence and
+     * results, but loading the department chain, the overrides and assignments overlapping the range, and their
+     * schedules' versions + days ONCE (a constant number of queries, whatever the length of the range).
+     *
+     * @return array<string, ResolvedSchedule|null>
+     */
+    public function schedulesBetween(Employee $employee, CarbonInterface $from, CarbonInterface $to): array
+    {
+        $from = $this->day($from);
+        $to = $this->day($to);
+
+        if ($to->lessThan($from)) {
+            return [];
+        }
+
+        $departmentChain = $this->departmentChain($employee->department_id);
+        [$first, $last] = [$from->toDateString(), $to->toDateString()];
+
+        $overrides = ScheduleOverride::query()
+            ->with(['schedule.versions.days', 'targets'])
+            ->whereDate('starts_on', '<=', $last)
+            ->whereDate('ends_on', '>=', $first)
+            ->where(fn (Builder $query) => $query
+                ->where('applies_to_everyone', true)
+                ->orWhereHas('targets', fn (Builder $q) => $q
+                    ->where('employee_id', $employee->id)
+                    ->orWhereIn('department_id', $departmentChain)))
+            ->get();
+
+        $assignments = ScheduleAssignment::query()
+            ->with('schedule.versions.days')
+            ->overlapping($first, $last)
+            ->where(fn (Builder $query) => $query
+                ->where('scope', AssignmentScope::Company)
+                ->orWhere('employee_id', $employee->id)
+                ->orWhereIn('department_id', $departmentChain))
+            ->get();
+
+        $result = [];
+
+        for ($date = $from; $date->lessThanOrEqualTo($to); $date = $date->addDay()) {
+            $day = $date->toDateString();
+
+            $override = $this->pickOverride(
+                $overrides->filter(fn (ScheduleOverride $o): bool => $o->starts_on->toDateString() <= $day && $o->ends_on->toDateString() >= $day)->values(),
+                $employee,
+                $departmentChain,
+            );
+
+            $result[$day] = $override instanceof ScheduleOverride
+                ? new ResolvedSchedule($override->schedule, ScheduleSource::Override, override: $override)
+                : $this->pickAssigned(
+                    $assignments->filter(fn (ScheduleAssignment $a): bool => $a->effective_from->toDateString() <= $day
+                        && ($a->effective_to === null || $a->effective_to->toDateString() >= $day))->values(),
+                    $departmentChain,
+                );
+        }
+
+        return $result;
+    }
+
     /** The company-level assignment's schedule on the date (the full-time reference), or null. */
     public function companyScheduleOn(CarbonInterface $date): ?ResolvedSchedule
     {
@@ -237,6 +299,17 @@ final readonly class WorkCalendar
                 ->orWhereIn('department_id', $departmentChain))
             ->get();
 
+        return $this->pickAssigned($assignments, $departmentChain);
+    }
+
+    /**
+     * The assignment that wins among those covering one date: employee > department chain (nearest first) > company.
+     *
+     * @param  Collection<int, ScheduleAssignment>  $assignments  covering the date, for this employee
+     * @param  list<string>  $departmentChain
+     */
+    private function pickAssigned(Collection $assignments, array $departmentChain): ?ResolvedSchedule
+    {
         $employeeAssignment = $assignments->first(fn (ScheduleAssignment $a): bool => $a->scope === AssignmentScope::Employee);
 
         if ($employeeAssignment instanceof ScheduleAssignment) {
@@ -379,6 +452,17 @@ final readonly class WorkCalendar
                     ->orWhereIn('department_id', $departmentChain)))
             ->get();
 
+        return $this->pickOverride($overrides, $employee, $departmentChain);
+    }
+
+    /**
+     * The most specific override among those active on one date (see the class rules).
+     *
+     * @param  Collection<int, ScheduleOverride>  $overrides
+     * @param  list<string>  $departmentChain
+     */
+    private function pickOverride(Collection $overrides, Employee $employee, array $departmentChain): ?ScheduleOverride
+    {
         $best = null;
         $bestRank = PHP_INT_MAX;
 

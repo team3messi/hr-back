@@ -130,5 +130,5 @@ it('recalculates 1 employee × 30 days with few queries (memoized run, W4 #8)', 
     $rows = app(RecalculateAttendance::class)->forEmployee($this->employee, CarbonImmutable::parse('2026-10-20'), CarbonImmutable::parse('2026-11-18'));
 
     expect($rows)->toHaveCount(30)
-        ->and($queries)->toBeLessThanOrEqual(260); // was 901 before the memoization (6 per date are WorkCalendar::scheduleFor)
+        ->and($queries)->toBeLessThanOrEqual(75); // 901 before the memoization; schedules now resolved for the whole range at once
 });
