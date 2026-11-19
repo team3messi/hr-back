@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Notifications\Listeners;
+
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
+use Modules\Notifications\NotificationMessage;
+use Modules\Notifications\Notifier;
+use Modules\Notifications\StepApprovers;
+use Modules\Workflow\Enums\ApprovalEventType;
+use Modules\Workflow\Enums\RequestType;
+use Modules\Workflow\Enums\StepStatus;
+use Modules\Workflow\Events\InstanceApproved;
+use Modules\Workflow\Events\InstanceCancelled;
+use Modules\Workflow\Events\InstanceRejected;
+use Modules\Workflow\Events\StepActivated;
+use Modules\Workflow\Events\StepEscalated;
+use Modules\Workflow\Events\StepReminded;
+use Modules\Workflow\Models\ApprovalEvent;
+use Modules\Workflow\Models\ApprovalInstance;
+use Modules\Workflow\Models\ApprovalInstanceStep;
+
+/**
+ * Notifications for the approval engine's events (D11, E9, R17, R18):
+ *  - StepActivated / StepReminded → the step's approvers: the assigned manager and their active delegate,
+ *    or every eligible user of the role step (never the requester nor an earlier approver, D3/E1).
+ *  - StepEscalated → the previous approver and the requester (the new approver is told by the StepActivated
+ *    that the engine dispatches with every escalation, so nobody gets two messages).
+ *  - InstanceApproved / InstanceRejected (with the reason) / InstanceCancelled → the requester and, when
+ *    different, the real submitter (D4). A cancellation also tells the approvers of the step that was waiting
+ *    (E6, R16), but never the person who cancelled it.
+ * Messages name the request type and the requester and link to /requests/{morph alias}/{subject_id} in hr-front.
+ */
+final readonly class SendWorkflowNotifications
+{
+    public function __construct(
+        private Notifier $notifier,
+        private StepApprovers $approvers,
+    ) {}
+
+    public function stepActivated(StepActivated $event): void
+    {
+        $step = $this->step($event->stepId);
+
+        if ($step === null || $step->status !== StepStatus::Pending) {
+            return;
+        }
+
+        $this->notifier->send($this->approversOf($step), $this->message($step->instance, 'approval.step_activated', $step));
+    }
+
+    public function stepReminded(StepReminded $event): void
+    {
+        $step = $this->step($event->stepId);
+
+        if ($step === null || $step->status !== StepStatus::Pending) {
+            return;
+        }
+
+        $this->notifier->send($this->approversOf($step), $this->message($step->instance, 'approval.step_reminded', $step));
+    }
+
+    public function stepEscalated(StepEscalated $event): void
+    {
+        $step = $this->step($event->stepId);
+
+        if ($step === null) {
+            return;
+        }
+
+        $escalation = ApprovalEvent::query()
+            ->where('approval_instance_step_id', $step->id)
+            ->where('type', ApprovalEventType::Escalated)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $previous = $escalation?->from_employee_id === null ? null : Employee::query()->with('user')->find($escalation->from_employee_id);
+
+        if ($previous?->user !== null) {
+            $this->notifier->send([$previous->user], $this->message($step->instance, 'approval.escalated_from_you', $step));
+        }
+
+        $this->notifier->send($this->requesterSide($step->instance), $this->message($step->instance, 'approval.escalated', $step));
+    }
+
+    public function instanceApproved(InstanceApproved $event): void
+    {
+        $instance = $this->instance($event->instanceId);
+
+        if ($instance === null) {
+            return;
+        }
+
+        $kind = $instance->request_type === RequestType::AdministrativeNeed ? 'approval.completed' : 'approval.approved';
+        $note = $this->lastDecision($instance, StepStatus::Approved)?->note;
+
+        $this->notifier->send($this->requesterSide($instance), $this->message($instance, $kind, note: $note));
+    }
+
+    public function instanceRejected(InstanceRejected $event): void
+    {
+        $instance = $this->instance($event->instanceId);
+
+        if ($instance === null) {
+            return;
+        }
+
+        $reason = $this->lastDecision($instance, StepStatus::Rejected)?->note;
+
+        $this->notifier->send($this->requesterSide($instance), $this->message($instance, 'approval.rejected', note: $reason));
+    }
+
+    public function instanceCancelled(InstanceCancelled $event): void
+    {
+        $instance = $this->instance($event->instanceId);
+
+        if ($instance === null) {
+            return;
+        }
+
+        // The requester side, plus the approvers of the step that was waiting when it was cancelled (E6, R16).
+        $interruptedApprovers = $instance->steps()
+            ->where('status', StepStatus::Skipped)
+            ->where('skip_reason', 'cancelled')
+            ->whereNotNull('activated_at')
+            ->with(['instance.requester', 'assignedEmployee.user'])
+            ->get()
+            ->flatMap(fn (ApprovalInstanceStep $step): array => $this->approversOf($step))
+            ->all();
+
+        $recipients = array_filter(
+            [...$this->requesterSide($instance), ...$interruptedApprovers],
+            fn (User $user): bool => $user->id !== $instance->cancelled_by_user_id,
+        );
+
+        $cancellation = ApprovalEvent::query()
+            ->where('approval_instance_id', $instance->id)
+            ->where('type', ApprovalEventType::Cancelled)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->first();
+        $kind = ($cancellation?->meta['mode'] ?? null) === 'withdrawn' ? 'approval.withdrawn' : 'approval.cancelled';
+
+        $this->notifier->send($recipients, $this->message($instance, $kind, note: $instance->cancel_reason));
+    }
+
+    /** @return list<User> */
+    private function approversOf(ApprovalInstanceStep $step): array
+    {
+        return $this->approvers->of($step);
+    }
+
+    /**
+     * The requester's account and, for an on-behalf submission, the submitter's.
+     *
+     * @return list<User>
+     */
+    private function requesterSide(ApprovalInstance $instance): array
+    {
+        return array_values(array_filter(
+            [$instance->requester->user, $instance->submitter],
+            fn (?User $user): bool => $user instanceof User,
+        ));
+    }
+
+    private function message(ApprovalInstance $instance, string $kind, ?ApprovalInstanceStep $step = null, ?string $note = null): NotificationMessage
+    {
+        $hasNote = $note !== null && trim($note) !== '';
+        $requester = $instance->requester;
+        $localized = ['requester' => ['ar' => $requester->full_name_ar, 'en' => $requester->full_name_en]];
+
+        if ($step !== null) {
+            $localized['step'] = ['ar' => $step->label_ar, 'en' => $step->label_en];
+        }
+
+        return new NotificationMessage(
+            kind: $kind,
+            titleKey: "notifications.{$kind}.title",
+            bodyKey: "notifications.{$kind}.".($hasNote ? 'body_with_note' : 'body'),
+            params: $hasNote ? ['note' => $note] : [],
+            translatedParams: ['type' => 'notifications.request_types.'.$instance->request_type->value],
+            localizedParams: $localized,
+            subjectType: $instance->subject_type, // morph alias, e.g. administrative_need, leave_request
+            subjectId: $instance->subject_id,
+            urlPath: self::requestPath($instance->subject_type, $instance->subject_id),
+        );
+    }
+
+    /**
+     * hr-front path of a request: /requests/{morph alias}/{id}, e.g. /requests/administrative_need/{id},
+     * /requests/leave_request/{id}.
+     */
+    public static function requestPath(string $subjectType, string $subjectId): string
+    {
+        return "/requests/{$subjectType}/{$subjectId}";
+    }
+
+    private function lastDecision(ApprovalInstance $instance, StepStatus $status): ?ApprovalInstanceStep
+    {
+        return $instance->steps()->where('status', $status)->reorder()->orderByDesc('position')->first();
+    }
+
+    private function step(string $stepId): ?ApprovalInstanceStep
+    {
+        return ApprovalInstanceStep::query()->with(['instance.requester.user', 'instance.submitter', 'assignedEmployee.user'])->find($stepId);
+    }
+
+    private function instance(string $instanceId): ?ApprovalInstance
+    {
+        return ApprovalInstance::query()->with(['requester.user', 'submitter'])->find($instanceId);
+    }
+}

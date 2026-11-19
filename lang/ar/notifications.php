@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'open' => 'فتح في بوابة الموارد البشرية',
+    'request_types' => [
+        'leave' => 'الإجازة',
+        'administrative_need' => 'الاحتياج الإداري',
+    ],
+    'approval' => [
+        'step_activated' => [
+            'title' => 'طلب بانتظار قرارك',
+            'body' => 'طلب :type الخاص بـ :requester بانتظار قرارك (:step).',
+        ],
+        'step_reminded' => [
+            'title' => 'تذكير: طلب بانتظار قرارك',
+            'body' => 'تذكير: طلب :type الخاص بـ :requester ما زال بانتظار قرارك (:step).',
+        ],
+        'escalated_from_you' => [
+            'title' => 'نُقل الطلب إلى المستوى التالي',
+            'body' => 'لم يُبتّ في طلب :type الخاص بـ :requester في الوقت المحدد فنُقل إلى المستوى التالي.',
+        ],
+        'escalated' => [
+            'title' => 'نُقل طلبك إلى المستوى التالي',
+            'body' => 'لم يُبتّ في طلب :type الخاص بـ :requester في الوقت المحدد فنُقل إلى المعتمد التالي (:step).',
+        ],
+        'approved' => [
+            'title' => 'تمت الموافقة على الطلب',
+            'body' => 'تمت الموافقة على طلب :type الخاص بـ :requester.',
+            'body_with_note' => 'تمت الموافقة على طلب :type الخاص بـ :requester. ملاحظة: :note',
+        ],
+        'completed' => [
+            'title' => 'تم إنجاز الطلب',
+            'body' => 'تم إنجاز طلب :type الخاص بـ :requester.',
+            'body_with_note' => 'تم إنجاز طلب :type الخاص بـ :requester. ملاحظة: :note',
+        ],
+        'rejected' => [
+            'title' => 'تم رفض الطلب',
+            'body' => 'تم رفض طلب :type الخاص بـ :requester.',
+            'body_with_note' => 'تم رفض طلب :type الخاص بـ :requester. السبب: :note',
+        ],
+        'withdrawn' => [
+            'title' => 'تم سحب الطلب',
+            'body' => 'تم سحب طلب :type الخاص بـ :requester.',
+            'body_with_note' => 'تم سحب طلب :type الخاص بـ :requester. السبب: :note',
+        ],
+        'cancelled' => [
+            'title' => 'تم إلغاء الطلب',
+            'body' => 'تم إلغاء طلب :type الخاص بـ :requester.',
+            'body_with_note' => 'تم إلغاء طلب :type الخاص بـ :requester. السبب: :note',
+        ],
+    ],
+    'leave_generic' => 'إجازة',
+    'leave_recorded' => [
+        'employee' => [
+            'title' => 'سُجّلت لك إجازة',
+            'body' => 'سجّلت الموارد البشرية لك :type من :from إلى :to.',
+        ],
+        'manager' => [
+            'title' => 'سُجّلت إجازة لأحد موظفيك',
+            'body' => 'سجّلت الموارد البشرية :type لـ :requester من :from إلى :to.',
+        ],
+    ],
+    'leave_cancelled' => [
+        'hr' => [
+            'title' => 'أُلغيت إجازة موافق عليها',
+            'body' => 'أُلغيت :type الموافق عليها الخاصة بـ :requester (من :from إلى :to) قبل بدئها، وأُعيدت الأيام إلى الرصيد.',
+        ],
+    ],
+    'leave_refunded' => [
+        'reasons' => [
+            'holiday' => 'أصبحت عطلة رسمية',
+            'weekend' => 'أصبحت عطلة أسبوعية',
+        ],
+        'all' => [
+            'title' => 'استُرجعت أيام إجازة',
+            'body' => 'استُرجع :amount يوم من :type الخاصة بـ :requester (:dates) لأنها :why.',
+        ],
+    ],
+    'leave_attachment_missing' => [
+        'requester' => [
+            'title' => 'يرجى رفع المستند المطلوب',
+            'body' => 'طلب :type (من :from إلى :to) بانتظار المستند المطلوب (مثل التقرير الطبي). لا يمكن للموارد البشرية إعطاء الموافقة النهائية قبل رفعه.',
+        ],
+        'approver' => [
+            'title' => 'إجازة بانتظار المستند المطلوب',
+            'body' => 'طلب :type الخاص بـ :requester (من :from إلى :to) لم يُرفق به المستند المطلوب بعد. الموافقة النهائية متوقفة حتى إرفاقه.',
+        ],
+    ],
+    'fault_report' => [
+        'submitted' => [
+            'title' => 'بلاغ عطل جديد',
+            'body' => 'أبلغ :reporter عن عطل: :item.',
+        ],
+        'status_changed' => [
+            'title' => 'تحديث بلاغ العطل',
+            'body' => 'أصبحت حالة بلاغ العطل ":item": :status.',
+            'body_with_note' => 'أصبحت حالة بلاغ العطل ":item": :status. ملاحظة: :note',
+        ],
+    ],
+];

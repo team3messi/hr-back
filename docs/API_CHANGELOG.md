@@ -3,6 +3,25 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-19: Phase 2 (new endpoints)
+
+All under `/api/v1`, Bearer token. Full request/response shapes in Swagger (`/docs/swagger`).
+
+| Area | Endpoints |
+|---|---|
+| Approvals | `GET approvals/inbox` · `POST approval-steps/{id}/approve` `{note?}` · `POST approval-steps/{id}/reject` `{reason}` · `GET/PATCH approval-chains[/{id}]` · `PUT approval-chains/{id}/steps` · `GET/POST delegations` · `POST delegations/{id}/revoke` |
+| Leave types and balances | `GET/POST/PATCH leave-types` · `GET/PUT leave-types/{id}/entitlements` · `GET employees/{id}/leave-types/available` · `GET employees/{id}/leave-balances[/history]` · `POST employees/{id}/leave-balances/opening` and `/adjustments` · `GET/POST employees/{id}/leave-entitlements` · `GET leave-balances` (team) |
+| Leave requests | `POST leave-requests/quote` · `GET/POST leave-requests` · `GET leave-requests/{id}` · `POST leave-requests/{id}/withdraw` · `/cancel` · `/shorten` · `/attachments` · `GET leave-calendar` |
+| Requests | `GET/POST administrative-needs` · `GET administrative-needs/{id}` · `POST administrative-needs/{id}/withdraw` · `GET/POST fault-reports` · `GET fault-reports/{id}` · `POST fault-reports/{id}/status` · `GET attachments/{id}/download` |
+| Notifications | `GET notifications` · `GET notifications/unread-count` · `POST notifications/{id}/read` · `POST notifications/read-all` |
+| Profile | `PATCH auth/me/locale` `{locale: ar|en}`; `auth/me` and login `user` now include `locale` |
+
+**Notification deep links** (`url_path` in each notification): `/requests/leave_request/{id}`,
+`/requests/administrative_need/{id}`, `/fault-reports/{id}`. `subject_type` uses the same names.
+
+**File downloads** (attachments, documents, contract files, photos) all return `{"data": {"url", "expires_at"}}` with a
+5-minute signed URL. Restricted (medical) attachments appear to managers as `{id, restricted: true}` only.
+
 ## 2026-11-19: Authentication (breaking)
 
 All calls that rely on the refresh cookie must send credentials (`fetch(..., { credentials: 'include' })`,

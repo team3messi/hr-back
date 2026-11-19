@@ -44,6 +44,7 @@ final readonly class CreateEmployee
                 'employee_id' => $employee->id,
                 'department_id' => $employee->department_id,
                 'job_title_id' => $employee->job_title_id,
+                'employment_type' => $employee->employment_type,
                 'started_on' => $employee->hire_date->toDateString(),
                 'ended_on' => null,
                 'changed_by_user_id' => is_string($actorId) ? $actorId : null,

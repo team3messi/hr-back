@@ -1,6 +1,6 @@
 # Phase 2 Plan: Approval Workflow, Leave and Requests
 
-**Status:** 🔵 Approved 2026-11-19. Stage 1 (shared foundation) done; wave A in progress.
+**Status:** ✅ Built and integrated (2026-11-19). 1365 tests passing.
 **Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 2: R1–R21, D1–D11) plus the design decisions in section 1 below.
 **Technical design:** proposed by worker 3, reviewed by the lead.
 
@@ -22,6 +22,11 @@
 | E10 | Balance details | A month's accrual is usable from the 1st; December absorbs rounding. Future leave = earned by the leave date minus all other approved/pending leave that year. A next-year request counts only next year's accrual. Sick: 14 days on 1 January, pro-rated for new hires (to 0.5). Part-time pro-rated by weekly scheduled hours, recalculated monthly. The carry-over job re-runs and posts corrections when old-year leave is cancelled. Opening balance = balance at go-live; accrual is posted only for later months. Unpaid leave has no precondition. |
 | E11 | Leave request details | Hourly leave in 15-minute steps, anywhere inside the shift. HR may shorten approved leave to any end date ≥ start (past included; removed days are refunded); extending = a new request. Maternity: fixed 98 calendar days, one request, document required at submission. Fault reports: "their manager" = current manager(s) of the recorded department (subtree); the reporter cannot reopen. |
 | E12 | New permissions | `leave_types.manage` (hr), `leave.view_all` (hr, administration), `leave_balances.manage` (hr), `leave.record_any_date` (hr), `approval_chains.manage` (administration), `delegations.manage` (hr), `requests.view_all` (hr, administration), `fault_reports.manage` (administration). |
+| E13 | HR recording leave (D7) | HR-recorded leave is **approved immediately** (no chain), marked "recorded by HR", audited; employee and manager notified; balance and eligibility rules still apply, timing rules don't. |
+| E14 | Full refund after a holiday | A request whose every day became a holiday is **kept** (status unchanged, 0 days deducted), with the refund on its timeline. |
+| E15 | Rule conflict E1 vs E2 | Only when nobody else is left (no other eligible user and no CEO account), the same person may approve a later step; the timeline records "no other approver available". Requests never get stuck; requesters never approve their own request. |
+| E16 | Approver roles in chains | Only **hr, administration, ceo, deputy_ceo**. auditor, system_admin and owner can never approve. |
+| E17 | Deputy CEO | New 8th role **`deputy_ceo`** (معاون المدير التنفيذي): an executive approver with the CEO's default permissions, separate from the read-only `auditor` (المراجع) of the PDF. Not part of the last-resort fallback. |
 
 ---
 

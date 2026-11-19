@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'open' => 'Open in the HR portal',
+    'request_types' => [
+        'leave' => 'leave',
+        'administrative_need' => 'administrative need',
+    ],
+    'approval' => [
+        'step_activated' => [
+            'title' => 'Request awaiting your decision',
+            'body' => 'The :type request of :requester is waiting for your decision (:step).',
+        ],
+        'step_reminded' => [
+            'title' => 'Reminder: request awaiting your decision',
+            'body' => 'Reminder: the :type request of :requester is still waiting for your decision (:step).',
+        ],
+        'escalated_from_you' => [
+            'title' => 'Request moved to the next level',
+            'body' => 'The :type request of :requester was not decided in time and moved to the next level.',
+        ],
+        'escalated' => [
+            'title' => 'Your request moved to the next level',
+            'body' => 'The :type request of :requester was not decided in time and moved to the next approver (:step).',
+        ],
+        'approved' => [
+            'title' => 'Request approved',
+            'body' => 'The :type request of :requester was approved.',
+            'body_with_note' => 'The :type request of :requester was approved. Note: :note',
+        ],
+        'completed' => [
+            'title' => 'Request completed',
+            'body' => 'The :type request of :requester was completed.',
+            'body_with_note' => 'The :type request of :requester was completed. Note: :note',
+        ],
+        'rejected' => [
+            'title' => 'Request rejected',
+            'body' => 'The :type request of :requester was rejected.',
+            'body_with_note' => 'The :type request of :requester was rejected. Reason: :note',
+        ],
+        'withdrawn' => [
+            'title' => 'Request withdrawn',
+            'body' => 'The :type request of :requester was withdrawn.',
+            'body_with_note' => 'The :type request of :requester was withdrawn. Reason: :note',
+        ],
+        'cancelled' => [
+            'title' => 'Request cancelled',
+            'body' => 'The :type request of :requester was cancelled.',
+            'body_with_note' => 'The :type request of :requester was cancelled. Reason: :note',
+        ],
+    ],
+    'leave_generic' => 'leave',
+    'leave_recorded' => [
+        'employee' => [
+            'title' => 'Leave recorded for you',
+            'body' => 'HR recorded your :type from :from to :to.',
+        ],
+        'manager' => [
+            'title' => 'Leave recorded for your team',
+            'body' => 'HR recorded :type for :requester from :from to :to.',
+        ],
+    ],
+    'leave_cancelled' => [
+        'hr' => [
+            'title' => 'Approved leave cancelled',
+            'body' => 'The approved :type of :requester (:from to :to) was cancelled before it started. The days are back in the balance.',
+        ],
+    ],
+    'leave_refunded' => [
+        'reasons' => [
+            'holiday' => 'they became an official holiday',
+            'weekend' => 'they became a weekend day',
+        ],
+        'all' => [
+            'title' => 'Leave days refunded',
+            'body' => ':amount day(s) of the :type of :requester (:dates) were refunded because :why.',
+        ],
+    ],
+    'leave_attachment_missing' => [
+        'requester' => [
+            'title' => 'Please upload the required document',
+            'body' => 'Your :type (:from to :to) is waiting for its document (e.g. the medical report). HR cannot give final approval until it is uploaded.',
+        ],
+        'approver' => [
+            'title' => 'Leave waiting for its document',
+            'body' => 'The :type of :requester (:from to :to) has no required document yet. Final approval is blocked until it is attached.',
+        ],
+    ],
+    'fault_report' => [
+        'submitted' => [
+            'title' => 'New fault report',
+            'body' => ':reporter reported a fault: :item.',
+        ],
+        'status_changed' => [
+            'title' => 'Fault report updated',
+            'body' => 'Your fault report ":item" is now: :status.',
+            'body_with_note' => 'Your fault report ":item" is now: :status. Note: :note',
+        ],
+    ],
+];

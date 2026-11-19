@@ -18,4 +18,7 @@ enum ApprovalEventType: string
     case Cancelled = 'cancelled';
     case Shortened = 'shortened';
     case Completed = 'completed';
+
+    /** E4: leave days given back after a holiday / weekend change; meta {dates, amount}. */
+    case Refunded = 'refunded';
 }

@@ -70,8 +70,9 @@ final class UpdateEmployeeRequest extends FormRequest
             /** Correction for an already-terminated employee only. */
             'termination_reason' => ['sometimes', 'required', 'string', 'max:2000'],
             /**
-             * Start date of the new department / job title (default today). Not in the future, not before the
-             * current period started nor before the hire date. Ignored when neither changes.
+             * Start date of the new department / job title / employment type (default today). Not in the future, not before the
+             * current period started nor before the hire date. Ignored when none of them changes. Several
+             * changes in one request open ONE new period.
              * Before the employee has started (current hire date after today) a change is a correction of the
              * first period: omit this, or send the (resulting) hire date.
              */

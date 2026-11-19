@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Workflow\Actions;
+
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
+use Modules\Workflow\Models\Delegation;
+
+/**
+ * A department manager delegates their approval steps to one employee for a date range (R18, E9). The
+ * delegator must currently manage a department; one delegation per delegator at a time (no overlapping
+ * non-revoked ranges), checked under a lock on the delegator.
+ */
+final readonly class CreateDelegation
+{
+    public function __construct(private AuditLogger $audit) {}
+
+    public function handle(User $actor, Employee $delegator, Employee $delegate, CarbonInterface $startsOn, CarbonInterface $endsOn, ?string $reason): Delegation
+    {
+        return DB::transaction(function () use ($actor, $delegator, $delegate, $startsOn, $endsOn, $reason): Delegation {
+            Employee::query()->whereKey($delegator->id)->lockForUpdate()->first();
+
+            if (! $delegator->managedDepartments()->exists()) {
+                throw ValidationException::withMessages(['delegator_employee_id' => __('workflow.delegator_not_manager')]);
+            }
+
+            $overlaps = Delegation::query()
+                ->where('delegator_employee_id', $delegator->id)
+                ->whereNull('revoked_at')
+                ->whereDate('starts_on', '<=', $endsOn->toDateString())
+                ->whereDate('ends_on', '>=', $startsOn->toDateString())
+                ->exists();
+
+            if ($overlaps) {
+                throw ValidationException::withMessages(['starts_on' => __('workflow.delegation_overlap')]);
+            }
+
+            $delegation = Delegation::query()->create([
+                'delegator_employee_id' => $delegator->id,
+                'delegate_employee_id' => $delegate->id,
+                'starts_on' => $startsOn->toDateString(),
+                'ends_on' => $endsOn->toDateString(),
+                'reason' => $reason,
+                'created_by_user_id' => $actor->id,
+            ]);
+
+            $this->audit->record(AuditAction::DelegationCreated, $delegation, new: [
+                'delegator_employee_id' => $delegator->id,
+                'delegate_employee_id' => $delegate->id,
+                'starts_on' => $startsOn->toDateString(),
+                'ends_on' => $endsOn->toDateString(),
+                'reason' => $reason,
+            ], actorUserId: $actor->id);
+
+            return $delegation->load(['delegator', 'delegate', 'createdBy', 'revokedBy']);
+        });
+    }
+}

@@ -429,3 +429,72 @@ describe('working hours', function () {
             ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-19'))->startsAt->format('H:i'))->toBe('08:00');
     });
 });
+
+describe('assigned schedule, company schedule and weekly minutes (part-time ratios)', function () {
+    beforeEach(function () {
+        $this->department = Department::factory()->create();
+        $this->employee = Employee::factory()->inDepartment($this->department)->create();
+    });
+
+    it('resolves the assigned schedule while ignoring overrides', function () {
+        $company = WorkSchedule::factory()->withHours()->create();
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $company->id]);
+        $partTime = WorkSchedule::factory()->withHours('08:00', '12:00', [0, 1, 2])->create();
+        ScheduleAssignment::factory()->forEmployee($this->employee)->create(['work_schedule_id' => $partTime->id]);
+        w3Override(WorkSchedule::factory()->withHours('09:00', '14:00')->create(), '2026-11-01', '2026-11-30');
+
+        $assigned = w3Calendar()->assignedScheduleFor($this->employee, w3Date('2026-11-16'));
+
+        expect(w3Calendar()->scheduleFor($this->employee, w3Date('2026-11-16'))->source)->toBe(ScheduleSource::Override)
+            ->and($assigned->source)->toBe(ScheduleSource::Employee)
+            ->and($assigned->schedule->id)->toBe($partTime->id)
+            ->and($assigned->override)->toBeNull();
+    });
+
+    it('follows the same precedence as scheduleFor: department chain, then company', function () {
+        $company = WorkSchedule::factory()->create();
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $company->id]);
+
+        expect(w3Calendar()->assignedScheduleFor($this->employee, w3Date('2026-11-16'))->source)->toBe(ScheduleSource::Company);
+
+        ScheduleAssignment::factory()->forDepartment($this->department)->create();
+
+        expect(w3Calendar()->assignedScheduleFor($this->employee, w3Date('2026-11-16'))->source)->toBe(ScheduleSource::Department);
+    });
+
+    it('returns null when nothing is assigned', function () {
+        expect(w3Calendar()->assignedScheduleFor($this->employee, w3Date('2026-11-16')))->toBeNull()
+            ->and(w3Calendar()->companyScheduleOn(w3Date('2026-11-16')))->toBeNull();
+    });
+
+    it('returns the company-level schedule on a date, whatever the employee assignments', function () {
+        $old = WorkSchedule::factory()->create();
+        $new = WorkSchedule::factory()->create();
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $old->id, 'effective_from' => '2026-01-01', 'effective_to' => '2026-11-30']);
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $new->id, 'effective_from' => '2026-12-01', 'effective_to' => null]);
+        ScheduleAssignment::factory()->forEmployee($this->employee)->create();
+
+        expect(w3Calendar()->companyScheduleOn(w3Date('2026-11-30'))->schedule->id)->toBe($old->id)
+            ->and(w3Calendar()->companyScheduleOn(w3Date('2026-12-01'))->schedule->id)->toBe($new->id)
+            ->and(w3Calendar()->companyScheduleOn(w3Date('2026-12-01'))->source)->toBe(ScheduleSource::Company);
+    });
+
+    it('sums the weekly minutes of the version in effect on the date, night shifts included', function () {
+        $schedule = WorkSchedule::factory()
+            ->withHours('08:00', '16:00', [6, 0, 1, 2, 3, 4], effectiveFrom: '2026-01-01')   // 6 × 480
+            ->withHours('08:00', '12:30', [0, 1], effectiveFrom: '2026-12-01')               // 2 × 270
+            ->withHours('22:00', '06:00', [2], crossesMidnight: true, effectiveFrom: '2026-12-01') // + 480
+            ->create();
+
+        expect(w3Calendar()->weeklyMinutes($schedule, w3Date('2025-12-31')))->toBe(0)
+            ->and(w3Calendar()->weeklyMinutes($schedule, w3Date('2026-11-30')))->toBe(2880)
+            ->and(w3Calendar()->weeklyMinutes($schedule, w3Date('2026-12-01')))->toBe(1020);
+    });
+
+    it('gives 0 weekly minutes for a version without hours', function () {
+        $schedule = WorkSchedule::factory()->create();
+        $schedule->versions()->create(['effective_from' => '2026-01-01']);
+
+        expect(w3Calendar()->weeklyMinutes($schedule->refresh(), w3Date('2026-11-16')))->toBe(0);
+    });
+});

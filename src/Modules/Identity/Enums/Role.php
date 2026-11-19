@@ -14,6 +14,8 @@ enum Role: string
     case Hr = 'hr';
     case Administration = 'administration';
     case Ceo = 'ceo';
+    /** معاون المدير التنفيذي (owner decision 2026-11-19): an executive approver, separate from the read-only auditor. */
+    case DeputyCeo = 'deputy_ceo';
     case Auditor = 'auditor';
     case SystemAdmin = 'system_admin';
     case Owner = 'owner';
@@ -61,7 +63,7 @@ enum Role: string
                 Permission::RequestsViewAll,
                 Permission::FaultReportsManage,
             ],
-            self::Ceo => [
+            self::Ceo, self::DeputyCeo => [
                 Permission::EmployeesViewAll,
             ],
             self::SystemAdmin => [

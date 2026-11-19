@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Notifications\Notifications;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+use Modules\Notifications\NotificationMessage;
+
+/**
+ * The email copy of a notification, queued. Written in the recipient's language (HasLocalePreference, E7).
+ * The button opens the related page in hr-front.
+ */
+final class EmailNotification extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public function __construct(public readonly NotificationMessage $message) {}
+
+    /** @return list<string> */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $mail = (new MailMessage)
+            ->subject($this->message->title())
+            ->line($this->message->body());
+
+        if ($this->message->urlPath !== null) {
+            $mail->action(__('notifications.open'), rtrim(config()->string('hr.frontend_url'), '/').$this->message->urlPath);
+        }
+
+        return $mail;
+    }
+}

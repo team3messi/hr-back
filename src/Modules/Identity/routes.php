@@ -24,6 +24,7 @@ Route::prefix('auth')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('logout-all', [AuthController::class, 'logoutAll'])->name('auth.logout-all');
         Route::get('me', [AuthController::class, 'me'])->name('auth.me');
+        Route::patch('me/locale', [AuthController::class, 'updateLocale'])->name('auth.me.locale');
         Route::post('change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
     });
 });

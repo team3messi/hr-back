@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Leave\Actions;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Modules\Leave\Enums\LeaveRequestStatus;
+use Modules\Leave\Models\LeaveRequest;
+use Modules\Leave\Services\LeaveLock;
+use Modules\Workflow\Models\ApprovalInstance;
+use Modules\Workflow\Services\ApprovalEngine;
+
+/**
+ * E6: when an employee is terminated, their pending requests and the approved leave starting after the
+ * termination date are cancelled through the engine (approvers notified by the Workflow listeners); approved
+ * leave spanning the termination date is shortened to it (the days after are refunded).
+ */
+final readonly class HandleEmployeeTermination
+{
+    public function __construct(
+        private LeaveLock $lock,
+        private ApprovalEngine $engine,
+        private ShortenLeaveRequest $shorten,
+    ) {}
+
+    public function handle(string $employeeId, CarbonImmutable $terminatedAt): void
+    {
+        $requests = LeaveRequest::query()
+            ->where('employee_id', $employeeId)
+            ->where(fn ($q) => $q
+                ->where('status', LeaveRequestStatus::Pending)
+                ->orWhere(fn ($approved) => $approved
+                    ->where('status', LeaveRequestStatus::Approved)
+                    ->whereDate('ends_on', '>', $terminatedAt->toDateString())))
+            ->orderBy('starts_on')
+            ->get();
+
+        foreach ($requests as $request) {
+            if ($request->status === LeaveRequestStatus::Approved && ! $request->starts_on->gt($terminatedAt)) {
+                $this->shorten->handle($request, $terminatedAt, null);
+
+                continue;
+            }
+
+            DB::transaction(function () use ($request): void {
+                $this->lock->forEmployee($request->employee_id);
+                $request->refresh();
+                $instance = $request->approvalInstance;
+
+                if ($instance instanceof ApprovalInstance) {
+                    $this->engine->cancel($instance, null, __('leave.cancelled_terminated'));
+                } elseif (in_array($request->status, [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved], true)) {
+                    $request->forceFill(['status' => LeaveRequestStatus::Cancelled])->save();
+                    $request->refundDays();
+                }
+            });
+        }
+    }
+}

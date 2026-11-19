@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Workflow\Services;
+
+use Modules\Identity\Models\User;
+use Modules\Workflow\Enums\ActingAs;
+use Modules\Workflow\Models\ApprovalInstanceStep;
+use Modules\Workflow\Models\Delegation;
+
+/**
+ * Who may decide a step (independent of its status):
+ * - a manager step: the assigned manager, or their active delegate today (on behalf of the manager);
+ * - a role step: any active user with the assigned role.
+ * Never the requester (D3) and never someone who approved an earlier step of the same request (E1), unless
+ * the step went to them as a last resort (no other approver, owner decision).
+ * HR / Administration cannot decide manager steps (they move only through escalation, R17), and an assigned
+ * manager who no longer manages the requester can't either (the step is re-routed).
+ */
+final readonly class StepAuthority
+{
+    public function __construct(private ApproverResolver $resolver) {}
+
+    public function actingAs(User $user, ApprovalInstanceStep $step): ?ActingAs
+    {
+        $instance = $step->instance;
+
+        if (! $user->is_active || $user->employee_id === $instance->requester_employee_id) {
+            return null;
+        }
+
+        if ($this->resolver->exclusionsForStep($step)->excludesUser($user->id, $user->employee_id)) {
+            return null;
+        }
+
+        if ($step->assigned_employee_id !== null) {
+            // An assignee who no longer manages the requester (replaced, moved) can't decide, nor can their delegate.
+            $assignee = $step->assignedEmployee;
+
+            if ($assignee === null || ! $assignee->isManagerOf($instance->requester)) {
+                return null;
+            }
+
+            if ($user->employee_id === $step->assigned_employee_id) {
+                return ActingAs::Assignee;
+            }
+
+            $isDelegate = $user->employee_id !== null && Delegation::query()
+                ->activeOn(now())
+                ->where('delegator_employee_id', $step->assigned_employee_id)
+                ->where('delegate_employee_id', $user->employee_id)
+                ->exists();
+
+            return $isDelegate ? ActingAs::Delegate : null;
+        }
+
+        if ($step->assigned_role !== null && $user->hasRole($step->assigned_role)) {
+            return ActingAs::Role;
+        }
+
+        return null;
+    }
+}

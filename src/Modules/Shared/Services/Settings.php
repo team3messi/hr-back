@@ -6,8 +6,10 @@ namespace Modules\Shared\Services;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Events\SettingChanged;
 use Modules\Shared\Models\Setting;
 
 /**
@@ -61,6 +63,9 @@ final class Settings
             new: [$key => $value],
             meta: ['key' => $key],
         );
+
+        // After commit (or right away outside a transaction), and after the cache was cleared above.
+        DB::afterCommit(fn () => SettingChanged::dispatch($key, $old, $value));
     }
 
     /** @return list<int> Carbon day numbers (0 = Sunday ... 6 = Saturday). */

@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Leave\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Leave\Services\Balance;
+
+/**
+ * One leave type's balance at a date. Days, or minutes for hourly leave (monthly quota: `month` is set
+ * and only entitlement/used/reserved/available matter).
+ *
+ * @property Balance $resource
+ */
+final class BalanceResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $b = $this->resource;
+
+        return [
+            'leave_type' => [
+                'id' => $b->type->id,
+                'code' => $b->type->code,
+                'name' => $b->type->name,
+                'unit' => $b->type->unit,
+                'balance_mode' => $b->type->balance_mode,
+            ],
+            'year' => $b->year,
+            /** Hourly leave only (the quota month). */
+            'month' => $b->month,
+            /** Y-m-d the balance is computed at. */
+            'date' => $b->at->toDateString(),
+            /** Annual entitlement in effect (days), or the month's quota (minutes), after pro-rating. */
+            'entitlement' => $b->entitlement,
+            'opening' => $b->opening,
+            /** Monthly accruals usable at the date (posted plus projected). */
+            'accrued' => $b->accrued,
+            'granted' => $b->granted,
+            'carried_over' => $b->carriedOver,
+            'forfeited' => $b->forfeited,
+            'moved_to_next_year' => $b->movedToNextYear,
+            /** Manual adjustments and correction refunds (signed). */
+            'adjustments' => $b->adjustments,
+            /** Approved and completed leave of the year (month for hourly). */
+            'used' => $b->used,
+            /** Pending requests (they reserve balance). */
+            'reserved' => $b->reserved,
+            'available' => $b->available,
+        ];
+    }
+}

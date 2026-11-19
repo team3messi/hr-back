@@ -35,6 +35,8 @@ final class JobHistoryResource extends JsonResource
                 'id' => $period->jobTitle->id,
                 'name' => $period->jobTitle->name,
             ]),
+            /** permanent | fixed_term | part_time | trainee in effect during the period. */
+            'employment_type' => $period->employment_type,
             'started_on' => $period->started_on->toDateString(),
             'ended_on' => $period->ended_on?->toDateString(),
             'changed_by_user_id' => $period->changed_by_user_id,

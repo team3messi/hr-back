@@ -30,7 +30,7 @@ it('seeds the D8 entitlements per employment type', function () {
         ->where(['leave_types.code' => $code, 'employment_type' => $type])->value('amount');
 
     expect($amount('annual', 'permanent'))->toEqual('21.00')
-        ->and($amount('annual', 'trainee'))->toEqual('0.00')
+        ->and($amount('annual', 'trainee'))->toBeNull()
         ->and($amount('sick', 'trainee'))->toEqual('7.00')
         ->and($amount('hourly', 'permanent'))->toEqual('180.00');
 });
@@ -80,4 +80,16 @@ it('has the append-only trigger on the approval timeline', function () {
     $triggers = DB::table('pg_trigger')->where('tgname', 'approval_events_no_update_delete')->count();
 
     expect($triggers)->toBe(1);
+});
+
+it('makes leave eligibility explicit per employment type (interns: sick, hourly, unpaid only)', function () {
+    $this->seed(LeaveSetupSeeder::class);
+
+    $eligible = fn (string $type) => DB::table('leave_entitlement_defaults')
+        ->join('leave_types', 'leave_types.id', '=', 'leave_entitlement_defaults.leave_type_id')
+        ->where(['employment_type' => $type, 'is_eligible' => true])->orderBy('code')->pluck('code')->all();
+
+    expect($eligible('trainee'))->toBe(['hourly', 'sick', 'unpaid'])
+        ->and($eligible('permanent'))->toBe(['annual', 'hourly', 'maternity', 'sick', 'unpaid'])
+        ->and(DB::table('leave_entitlement_defaults')->count())->toBe(20);
 });

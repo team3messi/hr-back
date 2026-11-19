@@ -47,6 +47,16 @@
 | D10 | Administrative need & fault report | Admin need: title, description, optional attachment; Employee → Manager → Administration; Administration completes it (with a note) or rejects it (with a reason). Fault report: what (free text, a custody item later), location, description, optional photo; **no approval chain**, goes straight to Administration; Open → In progress → Resolved (or Closed: not a fault); the reporter and their manager see the status. |
 | D11 | Statuses and reminders | Awaiting department manager / Awaiting HR (or Administration) / Approved / Rejected / Cancelled / Completed (leave: automatically after its last day). Manager step: reminder after 2 working days, escalation after 3. Final step (HR/Administration): reminder after 2 working days, no escalation. Each step records who acted, when, the note, and "on behalf of". |
 
+### Interns / trainees (2026-11-19)
+
+| # | Topic | Decision |
+|---|---|---|
+| I1 | Model | Interns are the employment type **`trainee`** (contractual status), independent of working hours. |
+| I2 | Leave eligibility | **Explicit per employment type**, editable by HR (an "allowed" switch per leave type × employment type). Trainee defaults: sick 7 days ✅, hourly 3 h/month ✅, unpaid ✅, annual ❌, maternity ❌ (⚠️ verify legally; HR can enable it). A non-eligible request gets a clear error, and the type is hidden from that employee's form. |
+| I3 | Pro-rating | By the employee's **actual schedule**, whatever the employment type (replaces "part-time only" in D8). A full company schedule = no pro-rating. |
+| I4 | Conversion | The employment type is kept in the **dated job history**. Accrual uses the type in effect each month (an intern converted in July: Jan–Jun as trainee, then permanent). |
+| I5 | Termination month | Mirrors the hire rule: leaving on or after the 15th, the month accrues; before the 15th, it doesn't. |
+
 ## Phase 3: Attendance
 
 | # | Topic | Decision |

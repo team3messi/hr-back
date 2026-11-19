@@ -15,6 +15,7 @@ use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Calendar\Models\Holiday;
 use Modules\Calendar\Models\ScheduleAssignment;
 use Modules\Calendar\Models\ScheduleOverride;
+use Modules\Calendar\Models\WorkSchedule;
 use Modules\Calendar\Models\WorkScheduleDay;
 use Modules\Calendar\Models\WorkScheduleVersion;
 use Modules\Employees\Models\Employee;
@@ -182,6 +183,51 @@ final readonly class WorkCalendar
             return new ResolvedSchedule($override->schedule, ScheduleSource::Override, override: $override);
         }
 
+        return $this->assignedSchedule($employee, $day, $departmentChain);
+    }
+
+    /**
+     * The employee's ASSIGNED schedule on the date (employee > department chain > company), ignoring
+     * overrides such as Ramadan. Used where temporary overrides must not count, e.g. part-time ratios (D8).
+     */
+    public function assignedScheduleFor(Employee $employee, CarbonInterface $date): ?ResolvedSchedule
+    {
+        return $this->assignedSchedule($employee, $this->day($date)->toDateString(), $this->departmentChain($employee->department_id));
+    }
+
+    /** The company-level assignment's schedule on the date (the full-time reference), or null. */
+    public function companyScheduleOn(CarbonInterface $date): ?ResolvedSchedule
+    {
+        $assignment = ScheduleAssignment::query()
+            ->with('schedule.versions.days')
+            ->coveringDate($this->day($date)->toDateString())
+            ->where('scope', AssignmentScope::Company)
+            ->first();
+
+        return $assignment instanceof ScheduleAssignment
+            ? new ResolvedSchedule($assignment->schedule, ScheduleSource::Company, assignment: $assignment)
+            : null;
+    }
+
+    /**
+     * Total scheduled minutes per week in the schedule's hours version in effect on the date (night shifts
+     * count their full length across midnight); 0 when no version applies yet. Weekends and holidays are not
+     * subtracted: this is the weekly pattern, not a specific week.
+     */
+    public function weeklyMinutes(WorkSchedule $schedule, CarbonInterface $date): int
+    {
+        $version = $schedule->versionOn($this->day($date));
+
+        if (! $version instanceof WorkScheduleVersion) {
+            return 0;
+        }
+
+        return $version->days->sum(fn (WorkScheduleDay $day): int => $this->dayMinutes($day));
+    }
+
+    /** @param  list<string>  $departmentChain */
+    private function assignedSchedule(Employee $employee, string $day, array $departmentChain): ?ResolvedSchedule
+    {
         $assignments = ScheduleAssignment::query()
             ->with('schedule.versions.days')
             ->coveringDate($day)
@@ -249,6 +295,14 @@ final readonly class WorkCalendar
         $endsAt = ($scheduleDay->crosses_midnight ? $day->addDay() : $day)->setTimeFromTimeString($scheduleDay->ends_at);
 
         return new WorkingHours($startsAt, $endsAt, $scheduleDay->crosses_midnight);
+    }
+
+    private function dayMinutes(WorkScheduleDay $day): int
+    {
+        $minutes = fn (string $time): int => (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+        $length = $minutes($day->ends_at) - $minutes($day->starts_at);
+
+        return $day->crosses_midnight ? $length + 24 * 60 : $length;
     }
 
     /**

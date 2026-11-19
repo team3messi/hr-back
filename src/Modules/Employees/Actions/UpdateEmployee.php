@@ -16,10 +16,10 @@ use Modules\Employees\Services\AssignmentRules;
 /**
  * Edits an employee. Only the sent fields change.
  *
- * - Department / job-title change of an ACTIVE employee: the current job-history period ends the day
+ * - Department / job-title / employment-type change of an ACTIVE employee (several at once = one new period): the current job-history period ends the day
  *   before `effective_date` (default today) and a new one starts on it. If `effective_date` equals the
  *   current period's start, the current period is corrected in place.
- * - Before the employee has started (hire date after today), a department / job-title change corrects the
+ * - Before the employee has started (hire date after today), such a change corrects the
  *   first period in place instead.
  * - Hire-date correction moves the start of the first job-history period with it.
  * - Terminated employees can be corrected (S13), including `terminated_at` / `termination_reason` (the last
@@ -42,6 +42,7 @@ final readonly class UpdateEmployee
 
             $newDepartmentId = $this->changed($data, 'department_id', $employee->department_id);
             $newJobTitleId = $this->changed($data, 'job_title_id', $employee->job_title_id);
+            $newEmploymentType = $this->changed($data, 'employment_type', $employee->employment_type->value);
 
             if ($newDepartmentId !== null) {
                 $this->rules->assertActiveDepartment($newDepartmentId);
@@ -67,7 +68,7 @@ final readonly class UpdateEmployee
                 $this->correctTerminationDate($employee);
             }
 
-            if (($newDepartmentId !== null || $newJobTitleId !== null) && $employee->isActive()) {
+            if (($newDepartmentId !== null || $newJobTitleId !== null || $newEmploymentType !== null) && $employee->isActive()) {
                 if ($notStartedYet) {
                     $this->correctFirstPeriod($employee, $effectiveDate);
                 } else {
@@ -175,7 +176,8 @@ final readonly class UpdateEmployee
     }
 
     /**
-     * Employee not started yet: the department / job title of the first (only) period is corrected in place.
+     * Employee not started yet: the department / job title / employment type of the first (only) period is
+     * corrected in place.
      * `effective_date` may only be omitted or equal to the (resulting) hire date.
      */
     private function correctFirstPeriod(Employee $employee, ?string $effectiveDate): void
@@ -190,6 +192,7 @@ final readonly class UpdateEmployee
         $period = [
             'department_id' => $employee->department_id,
             'job_title_id' => $employee->job_title_id,
+            'employment_type' => $employee->employment_type,
             'changed_by_user_id' => is_string($actorId) ? $actorId : null,
         ];
 
@@ -209,7 +212,7 @@ final readonly class UpdateEmployee
         ]);
     }
 
-    /** Called with the new department / job title already filled on $employee (not yet saved). */
+    /** Called with the new department / job title / employment type already filled on $employee (not yet saved). */
     private function recordJobChange(Employee $employee, ?string $effectiveDate): void
     {
         $effective = Carbon::parse($effectiveDate ?? Carbon::today()->toDateString())->startOfDay();
@@ -231,6 +234,7 @@ final readonly class UpdateEmployee
         $period = [
             'department_id' => $employee->department_id,
             'job_title_id' => $employee->job_title_id,
+            'employment_type' => $employee->employment_type,
             'changed_by_user_id' => is_string($actorId) ? $actorId : null,
         ];
 

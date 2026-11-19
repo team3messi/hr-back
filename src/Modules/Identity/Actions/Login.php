@@ -39,7 +39,7 @@ final class Login
     ) {}
 
     /** @return array{user: User, token: string, expires_in: int, refresh_token: string} */
-    public function handle(string $login, string $password, string $ip, ?string $userAgent = null): array
+    public function handle(string $login, string $password, string $ip, ?string $userAgent = null, ?string $locale = null): array
     {
         $throttleKey = 'login:'.Str::lower($login).'|'.$ip;
 
@@ -66,7 +66,8 @@ final class Login
 
         RateLimiter::clear($throttleKey);
 
-        $user->forceFill(['last_login_at' => now()])->save();
+        // E7: remember the app language (only when the client stated one, see the controller).
+        $user->forceFill(['last_login_at' => now()] + ($locale === null ? [] : ['locale' => $locale]))->save();
 
         $session = $this->tokens->issue($user, null, $ip, $userAgent);
 

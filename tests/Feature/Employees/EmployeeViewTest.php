@@ -28,7 +28,7 @@ describe('GET employees', function () {
             ->assertJsonPath('meta.total', 5) // 4 + the viewer
             ->assertJsonPath('meta.per_page', 15)
             ->assertJsonStructure(['data' => [['id', 'employee_number', 'name', 'full_name_ar', 'department' => ['id', 'code', 'name'], 'job_title' => ['id', 'name'], 'status']], 'links', 'meta']);
-    })->with([Role::Hr, Role::Administration, Role::Ceo]);
+    })->with([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]);
 
     it('filters by department, status, employment type and search', function () {
         $department = Department::factory()->create();
@@ -77,7 +77,7 @@ describe('GET employees', function () {
         Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
 
         $this->getJson('/api/v1/employees')->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo]));
+    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]));
 
     it('requires authentication', function () {
         $this->getJson('/api/v1/employees')->assertUnauthorized();
@@ -100,7 +100,7 @@ describe('GET employees/{id}', function () {
             ->assertOk()
             ->assertJsonPath('data.employee_number', $other->employee_number)
             ->assertJsonPath('data.hire_date', $other->hire_date->toDateString());
-    })->with([Role::Hr, Role::Administration, Role::Ceo]);
+    })->with([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]);
 
     it('lets a department manager see their subtree but not other departments', function () {
         $it = Department::factory()->create();
@@ -121,7 +121,7 @@ describe('GET employees/{id}', function () {
         Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
 
         $this->getJson("/api/v1/employees/{$other->id}")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo]));
+    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]));
 
     it('returns 404 for unknown, malformed or deleted employees and 401 when logged out', function () {
         $deleted = Employee::factory()->create();
@@ -163,7 +163,7 @@ describe('GET employees/{id}/job-history', function () {
         w2MakeManager($manager, $department);
         $employee = Employee::factory()->inDepartment($department)->create();
         EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'started_on' => '2020-01-01', 'ended_on' => '2021-12-31']);
-        $current = EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'department_id' => $department->id, 'started_on' => '2022-01-01']);
+        $current = EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'department_id' => $department->id, 'started_on' => '2022-01-01', 'employment_type' => 'trainee']);
 
         foreach ([w2User(employee: $employee), w2User(employee: $manager), w2User([Role::Ceo])] as $viewer) {
             Sanctum::actingAs($viewer);
@@ -174,6 +174,7 @@ describe('GET employees/{id}/job-history', function () {
                 ->assertJsonPath('data.0.id', $current->id)
                 ->assertJsonPath('data.0.ended_on', null)
                 ->assertJsonPath('data.0.department.id', $department->id)
+                ->assertJsonPath('data.0.employment_type', 'trainee')
                 ->assertJsonPath('data.1.ended_on', '2021-12-31');
         }
     });

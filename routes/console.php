@@ -12,3 +12,13 @@ Artisan::command('inspire', function () {
 // Auth housekeeping: refresh tokens unused for 30 days, and expired 15-minute access tokens.
 Schedule::command('model:prune', ['--model' => [RefreshToken::class]])->daily();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Phase 2: approval reminders/escalations (R17, D11) and rerouting away from absent managers (R19).
+Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('workflow:reroute-absent')->dailyAt('00:05')->withoutOverlapping();
+
+// Phase 2 leave jobs (R5, R7, E10). All idempotent and catch up missed runs.
+Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping();
+Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping();
+Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping();
+Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping();

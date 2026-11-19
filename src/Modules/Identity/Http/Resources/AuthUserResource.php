@@ -24,6 +24,8 @@ final class AuthUserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            /** Language of emails and notifications (`ar` or `en`). Saved at login from Accept-Language; change with PATCH auth/me/locale. */
+            'locale' => $this->preferredLocale(),
             /** True while the temporary password has not been changed: only auth endpoints are usable. */
             'must_change_password' => $this->must_change_password,
             'last_login_at' => $this->last_login_at?->toIso8601String(),

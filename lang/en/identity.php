@@ -22,6 +22,7 @@ return [
         'hr' => 'Human Resources',
         'administration' => 'Administration',
         'ceo' => 'CEO',
+        'deputy_ceo' => 'Deputy CEO',
         'auditor' => 'Auditor',
         'system_admin' => 'System Administrator',
         'owner' => 'Owner',

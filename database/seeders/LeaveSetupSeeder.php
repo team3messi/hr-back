@@ -44,11 +44,15 @@ class LeaveSetupSeeder extends Seeder
             ],
         ];
 
-        // D8: amounts per employment type (days; minutes for hourly leave). Part-time is pro-rated at runtime.
-        $entitlements = [
-            'annual' => ['permanent' => 21, 'fixed_term' => 21, 'part_time' => 21, 'trainee' => 0],
-            'sick' => ['permanent' => 14, 'fixed_term' => 14, 'part_time' => 14, 'trainee' => 7],
-            'hourly' => ['permanent' => 180, 'fixed_term' => 180, 'part_time' => 180, 'trainee' => 180],
+        // Per leave type × employment type: [eligible, amount] (D8 amounts in days, minutes for hourly; null = no balance).
+        // Interns/trainees (2026-11-19): sick 7, hourly 3 h, unpaid allowed; annual and maternity NOT allowed by default.
+        // Reduced schedules are pro-rated at runtime by the employee's schedule, whatever the employment type.
+        $rules = [
+            'annual' => ['permanent' => [true, 21], 'fixed_term' => [true, 21], 'part_time' => [true, 21], 'trainee' => [false, null]],
+            'sick' => ['permanent' => [true, 14], 'fixed_term' => [true, 14], 'part_time' => [true, 14], 'trainee' => [true, 7]],
+            'hourly' => ['permanent' => [true, 180], 'fixed_term' => [true, 180], 'part_time' => [true, 180], 'trainee' => [true, 180]],
+            'unpaid' => ['permanent' => [true, null], 'fixed_term' => [true, null], 'part_time' => [true, null], 'trainee' => [true, null]],
+            'maternity' => ['permanent' => [true, null], 'fixed_term' => [true, null], 'part_time' => [true, null], 'trainee' => [false, null]],
         ];
 
         $now = now();
@@ -64,14 +68,14 @@ class LeaveSetupSeeder extends Seeder
                 ], $attributes));
             }
 
-            foreach ($entitlements[$code] ?? [] as $employmentType => $amount) {
+            foreach ($rules[$code] as $employmentType => [$eligible, $amount]) {
                 $exists = DB::table('leave_entitlement_defaults')
                     ->where(['leave_type_id' => $id, 'employment_type' => $employmentType])->exists();
 
                 if (! $exists) {
                     DB::table('leave_entitlement_defaults')->insert([
                         'id' => (string) Str::uuid7(), 'leave_type_id' => $id, 'employment_type' => $employmentType,
-                        'amount' => $amount, 'created_at' => $now, 'updated_at' => $now,
+                        'is_eligible' => $eligible, 'amount' => $amount, 'created_at' => $now, 'updated_at' => $now,
                     ]);
                 }
             }

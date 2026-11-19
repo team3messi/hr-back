@@ -6,8 +6,10 @@ namespace Modules\Employees\Actions;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Services\AuthTokens;
 use Modules\Organization\Models\Department;
@@ -15,6 +17,7 @@ use Modules\Organization\Models\Department;
 /**
  * Terminates an employee: status terminated, job history closed on the termination date, login
  * account disabled and every session revoked (access tokens and refresh families). All data is kept.
+ * EmployeeTerminated is dispatched after commit (E6).
  *
  * Blocked while the employee manages any department (P4): HR must assign a new manager first.
  */
@@ -72,6 +75,11 @@ final readonly class TerminateEmployee
             // Every session: access tokens AND refresh-token families (not only the access tokens).
             $this->tokens->revokeAll($user);
         }
+
+        // E6: other modules react once the termination is committed (Leave cancels pending / future leave).
+        $employeeId = $employee->id;
+        $day = $date->toDateString();
+        DB::afterCommit(fn () => Event::dispatch(new EmployeeTerminated($employeeId, $day)));
 
         return $employee;
     }

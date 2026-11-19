@@ -26,7 +26,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
 | 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](PHASE_1_PLAN.md)) |
-| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | 🟡 Planned, awaiting approval ([plan](PHASE_2_PLAN.md)) |
+| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ✅ Built and integrated ([plan](PHASE_2_PLAN.md)); final docs pass pending |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
 | 5 | Complaints (3 confidentiality levels) | Planned |
@@ -93,6 +93,23 @@ file-type hardening before release.
 
 **Known limitation (accepted):** moving an employee into a department at the exact moment that department is being
 deactivated is not serialized. Very unlikely at the current scale; can be tightened later.
+
+---
+
+## Phase 2: Approval workflow, leave and requests ✅ (built)
+
+- **Approval engine:** configurable chains (Administration), approver resolution up the department tree, managers on
+  leave or replaced are skipped/re-routed automatically, conflict-of-interest rules (nobody approves their own request
+  or two steps), last-resort approver so requests never get stuck, delegation, reminders after 2 and escalation after
+  3 working days, "pending my action" inbox, tamper-proof timeline.
+- **Leave:** annual (monthly accrual, carry-over), sick (with protected medical reports), unpaid, maternity, hourly
+  (monthly quota); explicit eligibility per employment type (interns), pro-rating by actual schedule, opening balances
+  and adjustments, automatic refunds when holidays are added, cancellation on termination, HR recording, leave
+  calendar and team balances for managers.
+- **Requests:** administrative needs (manager → Administration) and fault reports.
+- **Notifications:** in-app + email in each user's language.
+- **Quality:** 1365 automated tests including two end-to-end flows through the API; three cross-reviews between the AI
+  workers found and fixed a medical-privacy leak, race conditions and a case where a request could get stuck.
 
 ---
 

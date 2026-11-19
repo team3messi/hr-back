@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -28,16 +29,17 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $employee_id
  * @property string $name
  * @property string|null $email
+ * @property string $locale ar | en (E7): language of emails and notifications
  * @property string $password
  * @property bool $must_change_password
  * @property bool $is_active
  * @property Carbon|null $last_login_at
  * @property-read Employee|null $employee
  */
-#[Fillable(['employee_id', 'name', 'email', 'password', 'must_change_password', 'is_active', 'last_login_at'])]
+#[Fillable(['employee_id', 'name', 'email', 'locale', 'password', 'must_change_password', 'is_active', 'last_login_at'])]
 #[Hidden(['password'])]
 #[UseFactory(UserFactory::class)]
-final class User extends Authenticatable
+final class User extends Authenticatable implements HasLocalePreference
 {
     use Auditable;
     use HasApiTokens;
@@ -56,6 +58,16 @@ final class User extends Authenticatable
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /** E7: Laravel mail and notifications are sent in this language. */
+    public function preferredLocale(): string
+    {
+        $locale = $this->locale ?? null;
+
+        return is_string($locale) && in_array($locale, config()->array('hr.supported_locales'), true)
+            ? $locale
+            : config()->string('hr.default_locale');
     }
 
     /** @return HasMany<RefreshToken, $this> */

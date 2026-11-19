@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Leave\Actions;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Leave\Services\Balance;
+use Modules\Organization\Models\Department;
+
+/**
+ * Team balances (D4): active employees with their balances at the date. leave.view_all sees everyone;
+ * a department manager only their subtree (never themselves). department_id narrows to that
+ * department and its sub-departments.
+ */
+final readonly class ListTeamBalances
+{
+    public function __construct(private ListEmployeeBalances $balances) {}
+
+    /** @return LengthAwarePaginator<int, array{employee: Employee, balances: list<Balance>}> */
+    public function handle(User $viewer, ?string $departmentId, CarbonImmutable $at, int $perPage): LengthAwarePaginator
+    {
+        $query = Employee::query()
+            ->with('department')
+            ->where('status', EmployeeStatus::Active)
+            ->orderBy('employee_number');
+
+        if (! $viewer->can(Permission::LeaveViewAll->value)) {
+            $query->whereIn('department_id', $viewer->employee?->managedDepartmentSubtreeIds() ?? [])
+                ->whereKeyNot($viewer->employee_id ?? '');
+        }
+
+        if ($departmentId !== null) {
+            $query->whereIn('department_id', Department::subtreeIdsOf([$departmentId]));
+        }
+
+        $page = $query->paginate($perPage);
+
+        return $page->through(fn (Employee $employee): array => [
+            'employee' => $employee,
+            'balances' => $this->balances->handle($employee, $at),
+        ]);
+    }
+}

@@ -20,11 +20,14 @@ it('lists roles with their permissions and translated labels', function () {
 
     $response = $this->withHeader('Accept-Language', 'en')->getJson('/api/v1/roles')
         ->assertOk()
-        ->assertJsonCount(7, 'data')
+        ->assertJsonCount(8, 'data')
         ->assertJsonPath('meta.per_page', 15);
 
     $admin = collect($response->json('data'))->firstWhere('name', 'system_admin');
-    expect($admin['label'])->toBe('System Administrator')
+    $deputy = collect($response->json('data'))->firstWhere('name', 'deputy_ceo');
+    expect($deputy['label'])->toBe('Deputy CEO')
+        ->and($deputy['permissions'])->toBe(['employees.view_all'])
+        ->and($admin['label'])->toBe('System Administrator')
         ->and($admin['permissions'])->toBe(['audit.view', 'roles.manage', 'settings.manage']);
 });
 
@@ -90,7 +93,7 @@ it('is forbidden for other roles', function (string $role) {
     $this->getJson('/api/v1/roles')->assertForbidden();
     $this->getJson('/api/v1/permissions')->assertForbidden();
     $this->putJson("/api/v1/roles/{$ceo->id}/permissions", ['permissions' => []])->assertForbidden();
-})->with(['employee', 'hr', 'administration', 'ceo', 'auditor', 'owner']);
+})->with(['employee', 'hr', 'administration', 'ceo', 'deputy_ceo', 'auditor', 'owner']);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/roles')->assertUnauthorized();

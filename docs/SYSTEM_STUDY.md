@@ -26,6 +26,7 @@ A unified internal portal that:
 | **Administration & HR** | الإدارة والموارد البشرية | Manage files, contracts, balances, requests, memos, reports, the store and stock movements; final approvals within their authority. |
 | **CEO** | المدير التنفيذي | Issues thank-you letters together with administration; handles **very confidential** complaints only. |
 | **Auditor / Assistant Director** | المراجع / معاون المدير | Views defined audit indicators, e.g. **counts** of confidential and overdue complaints, with no names or details, and excluded from any complaint they are party to. |
+| **Deputy CEO** (added 2026-11-19) | معاون المدير التنفيذي | Executive approver in approval chains; same default view rights as the CEO. Separate from the auditor role below, which stays read-only. |
 | **System Administrator** | مسؤول النظام | Operates the system **without** access to confidential complaint content; every authorized access is written to the audit log. |
 | **Owner** | مالك الشركة | Receives complaints filed **against the CEO** (outside the admin/HR path). If a board is formed, the owner sets an independent channel. |
 

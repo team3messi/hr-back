@@ -191,6 +191,7 @@ return [
         'permissions' => 'الصلاحيات',
         'permissions.*' => 'الصلاحية',
         'is_active' => 'فعّال',
+        'locale' => 'اللغة',
 
         // Lists & filters
         'search' => 'البحث',
@@ -269,6 +270,21 @@ return [
         'days.*.starts_at' => 'وقت البداية',
         'days.*.ends_at' => 'وقت النهاية',
         'days.*.crosses_midnight' => 'يتجاوز منتصف الليل',
+
+        // Approval workflow & delegations
+        'request_type' => 'نوع الطلب',
+        'note' => 'الملاحظة',
+        'reason' => 'السبب',
+        'steps' => 'خطوات الموافقة',
+        'steps.*.approver_kind' => 'نوع المعتمِد',
+        'steps.*.approver_role' => 'دور المعتمِد',
+        'steps.*.label_ar' => 'اسم الخطوة بالعربية',
+        'steps.*.label_en' => 'اسم الخطوة بالإنجليزية',
+        'steps.*.reminder_after_working_days' => 'التذكير بعد (أيام عمل)',
+        'steps.*.escalate_after_working_days' => 'التصعيد بعد (أيام عمل)',
+        'delegator_employee_id' => 'المفوِّض',
+        'delegate_employee_id' => 'المفوَّض إليه',
+        'include_revoked' => 'تضمين التفويضات الملغاة',
     ],
 
 ];

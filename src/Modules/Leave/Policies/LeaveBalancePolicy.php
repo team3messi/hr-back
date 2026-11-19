@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Leave\Policies;
+
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+
+/**
+ * Leave balances, entitlement overrides and quotes of one employee:
+ *  - view: the employee, their department manager (whole subtree), leave.view_all (hr, administration);
+ *  - manage (opening, adjustments, overrides): leave_balances.manage (hr);
+ *  - team list: leave.view_all, or any department manager (limited to their subtree, D4);
+ *  - quote: the employee, their department manager (on-behalf, D4) or leave.record_any_date (hr).
+ */
+final class LeaveBalancePolicy
+{
+    public const string VIEW = 'leave.balances.view';
+
+    public const string MANAGE = 'leave.balances.manage';
+
+    public const string VIEW_TEAM = 'leave.balances.view-team';
+
+    public const string QUOTE = 'leave.quote';
+
+    public function view(User $user, Employee $employee): bool
+    {
+        return $user->employee_id === $employee->id
+            || $user->can(Permission::LeaveViewAll->value)
+            || $this->isManagerOf($user, $employee);
+    }
+
+    public function manage(User $user, Employee $employee): bool
+    {
+        return $user->can(Permission::LeaveBalancesManage->value);
+    }
+
+    public function viewTeam(User $user): bool
+    {
+        return $user->can(Permission::LeaveViewAll->value) || ($user->employee?->managedDepartments()->exists() ?? false);
+    }
+
+    public function quote(User $user, Employee $employee): bool
+    {
+        return $user->employee_id === $employee->id
+            || $user->can(Permission::LeaveRecordAnyDate->value)
+            || $this->isManagerOf($user, $employee);
+    }
+
+    private function isManagerOf(User $user, Employee $employee): bool
+    {
+        return $user->employee?->isManagerOf($employee) ?? false;
+    }
+}

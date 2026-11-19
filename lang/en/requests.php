@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'fault_status' => [
+        'open' => 'Open',
+        'in_progress' => 'In progress',
+        'resolved' => 'Resolved',
+        'closed_not_fault' => 'Closed (not a fault)',
+    ],
+    'need_status' => [
+        'pending' => 'Pending',
+        'completed' => 'Completed',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Withdrawn',
+    ],
+    'employee_terminated' => 'This employee is terminated: no new requests can be submitted for them.',
+    'restricted_copy_visible' => 'A restricted file (e.g. a medical report) cannot be copied into a document type that managers can see.',
+    'not_pending' => 'This request is no longer pending.',
+    'invalid_status_change' => 'A fault report cannot move from ":from" to ":to".',
+    'note_required_not_fault' => 'Explain why this is not a fault.',
+];

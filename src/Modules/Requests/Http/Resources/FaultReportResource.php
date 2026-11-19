@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Requests\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Requests\Models\FaultReport;
+use Modules\Requests\Models\FaultReportStatusChange;
+use Modules\Requests\Models\RequestAttachment;
+
+/** @mixin FaultReport */
+final class FaultReportResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'reporter' => $this->whenLoaded('reporter', fn (): array => [
+                'id' => $this->reporter->id,
+                'name' => $this->reporter->translatedName(),
+            ]),
+            /** The reporter's department at report time. */
+            'department' => $this->whenLoaded('department', fn (): array => [
+                'id' => $this->department->id,
+                'name' => $this->department->name,
+            ]),
+            'item_text' => $this->item_text,
+            'location' => $this->location,
+            'description' => $this->description,
+            /** open | in_progress | resolved | closed_not_fault */
+            'status' => $this->status,
+            /** Status label in the request language. */
+            'status_label' => __($this->status->labelKey()),
+            /** Note of the latest status change. */
+            'status_note' => $this->status_note,
+            'handled_by' => $this->whenLoaded('handledBy', fn (): ?array => $this->handledBy === null ? null : [
+                'id' => $this->handledBy->id,
+                'name' => $this->handledBy->name,
+            ]),
+            /** ISO 8601; set when resolved or closed (not a fault). */
+            'resolved_at' => $this->resolved_at?->toIso8601String(),
+            /** ISO 8601 */
+            'created_at' => $this->created_at?->toIso8601String(),
+            /** The photo (metadata), or null. */
+            'photo' => $this->whenLoaded('attachments', function (): ?AttachmentResource {
+                $photo = $this->attachments->first();
+
+                return $photo instanceof RequestAttachment ? new AttachmentResource($photo) : null;
+            }),
+            /** Status history, oldest first (detail view only). */
+            'history' => $this->whenLoaded('statusChanges', fn (): array => $this->statusChanges->map(fn (FaultReportStatusChange $change): array => [
+                'from_status' => $change->from_status,
+                'to_status' => $change->to_status,
+                'note' => $change->note,
+                'changed_by' => $change->changedBy === null ? null : ['id' => $change->changedBy->id, 'name' => $change->changedBy->name],
+                /** ISO 8601 */
+                'occurred_at' => $change->occurred_at->toIso8601String(),
+            ])->values()->all()),
+        ];
+    }
+}

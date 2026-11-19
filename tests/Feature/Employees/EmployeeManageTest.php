@@ -6,6 +6,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Identity\Enums\Role;
@@ -39,13 +40,14 @@ function w2NewEmployeePayload(array $overrides = []): array
 }
 
 /** An active employee with an account and a current job-history period starting on the hire date. */
-function w2EmployeeWithHistory(string $hireDate = '2024-01-01'): Employee
+function w2EmployeeWithHistory(string $hireDate = '2024-01-01', EmploymentType $type = EmploymentType::Permanent): Employee
 {
-    $employee = Employee::factory()->create(['hire_date' => $hireDate]);
+    $employee = Employee::factory()->create(['hire_date' => $hireDate, 'employment_type' => $type]);
     EmployeeJobHistory::factory()->create([
         'employee_id' => $employee->id,
         'department_id' => $employee->department_id,
         'job_title_id' => $employee->job_title_id,
+        'employment_type' => $type,
         'started_on' => $hireDate,
     ]);
     User::factory()->forEmployee($employee)->create();
@@ -76,6 +78,7 @@ describe('POST employees', function () {
             ->and(Hash::check($response->json('account.temporary_password'), $user->password))->toBeTrue()
             ->and($employee->jobHistory()->get())->toHaveCount(1)
             ->and($employee->jobHistory()->first())
+            ->employment_type->toBe(EmploymentType::Permanent)
             ->started_on->toDateString()->toBe('2026-11-01')
             ->ended_on->toBeNull()
             ->department_id->toBe($payload['department_id'])
@@ -702,5 +705,80 @@ describe('termination reason visibility (review fix 8)', function () {
         // An account that is still usable (e.g. before the account was disabled) sees its own reason.
         Sanctum::actingAs(w2User(employee: $this->left));
         $this->getJson('/api/v1/me/profile')->assertJsonPath('data.termination_reason', 'Misconduct');
+    });
+});
+
+describe('PATCH employees/{id}: employment type history (I4)', function () {
+    it('records a trainee converted to permanent as a new period from effective_date', function () {
+        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-07-01'])
+            ->assertOk()
+            ->assertJsonPath('data.employment_type', 'permanent');
+
+        $periods = $employee->jobHistory()->get();
+        expect($periods)->toHaveCount(2)
+            ->and($periods[0])->employment_type->toBe(EmploymentType::Permanent)->started_on->toDateString()->toBe('2026-07-01')->ended_on->toBeNull()
+            ->and($periods[0])->department_id->toBe($employee->department_id)->job_title_id->toBe($employee->job_title_id)
+            ->and($periods[1])->employment_type->toBe(EmploymentType::Trainee)->ended_on->toDateString()->toBe('2026-06-30');
+    });
+
+    it('opens ONE new period when the type, department and job title change together', function () {
+        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
+        $department = Department::factory()->create();
+        $title = JobTitle::factory()->create();
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", [
+            'employment_type' => 'fixed_term', 'department_id' => $department->id, 'job_title_id' => $title->id,
+        ])->assertOk();
+
+        $periods = $employee->jobHistory()->get();
+        expect($periods)->toHaveCount(2)
+            ->and($periods[0])->employment_type->toBe(EmploymentType::FixedTerm)->department_id->toBe($department->id)
+            ->job_title_id->toBe($title->id)->started_on->toDateString()->toBe('2026-11-19');
+    });
+
+    it('applies the today-or-past rule to the effective date (S14)', function () {
+        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-11-20'])
+            ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2023-12-31'])
+            ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
+
+        expect($employee->fresh()?->employment_type)->toBe(EmploymentType::Trainee)
+            ->and($employee->jobHistory()->sole()->employment_type)->toBe(EmploymentType::Trainee);
+    });
+
+    it('corrects the first period in place before the employee has started (S23)', function () {
+        $employee = w2EmployeeWithHistory('2026-12-01', EmploymentType::Trainee);
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent'])->assertOk();
+
+        expect($employee->jobHistory()->sole())
+            ->employment_type->toBe(EmploymentType::Permanent)
+            ->started_on->toDateString()->toBe('2026-12-01');
+    });
+
+    it('does not open a period when the type is unchanged, nor for a terminated employee', function () {
+        $employee = w2EmployeeWithHistory('2024-01-01');
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent'])->assertOk();
+        expect($employee->jobHistory()->count())->toBe(1);
+
+        $terminated = Employee::factory()->terminated()->create();
+        EmployeeJobHistory::factory()->create([
+            'employee_id' => $terminated->id, 'started_on' => '2024-01-01', 'ended_on' => '2026-01-01',
+            'employment_type' => $terminated->employment_type,
+        ]);
+        $other = $terminated->employment_type === EmploymentType::Trainee ? 'permanent' : 'trainee';
+
+        $this->patchJson("/api/v1/employees/{$terminated->id}", ['employment_type' => $other])->assertOk();
+        expect($terminated->jobHistory()->count())->toBe(1);
     });
 });

@@ -11,9 +11,11 @@ use Modules\Identity\Actions\ChangePassword;
 use Modules\Identity\Actions\Login;
 use Modules\Identity\Actions\Logout;
 use Modules\Identity\Actions\RefreshSession;
+use Modules\Identity\Actions\UpdateLocale;
 use Modules\Identity\Exceptions\InvalidRefreshToken;
 use Modules\Identity\Http\Requests\ChangePasswordRequest;
 use Modules\Identity\Http\Requests\LoginRequest;
+use Modules\Identity\Http\Requests\UpdateLocaleRequest;
 use Modules\Identity\Http\Resources\AuthUserResource;
 use Modules\Identity\Http\Resources\LoginResource;
 use Modules\Identity\Models\User;
@@ -52,6 +54,7 @@ final class AuthController
             $request->string('password')->toString(),
             (string) $request->ip(),
             $request->userAgent(),
+            $this->statedLocale($request),
         );
 
         return (new LoginResource($session))->response()->withCookie($cookie->make($session['refresh_token']));
@@ -147,6 +150,34 @@ final class AuthController
         );
 
         return (new LoginResource($session))->response()->withCookie($cookie->make($session['refresh_token']));
+    }
+
+    /**
+     * Set my language.
+     *
+     * The language of emails and in-app notifications sent to me (`ar` or `en`). Login also saves it from the
+     * `Accept-Language` header when the header names `ar` or `en`.
+     */
+    public function updateLocale(UpdateLocaleRequest $request, UpdateLocale $updateLocale): AuthUserResource
+    {
+        $user = $updateLocale->handle($this->user($request), $request->string('locale')->toString());
+
+        return new AuthUserResource($user->load(['employee.department', 'employee.jobTitle']));
+    }
+
+    /** The locale the client asked for in Accept-Language (ar / en), or null when it named none of them. */
+    private function statedLocale(Request $request): ?string
+    {
+        $header = $request->headers->get('Accept-Language');
+
+        if (! is_string($header) || trim($header) === '') {
+            return null;
+        }
+
+        $supported = config()->array('hr.supported_locales');
+        $named = array_filter($request->getLanguages(), fn (string $language): bool => in_array(strtolower(substr($language, 0, 2)), $supported, true));
+
+        return $named === [] ? null : app()->getLocale();
     }
 
     private function user(Request $request): User
