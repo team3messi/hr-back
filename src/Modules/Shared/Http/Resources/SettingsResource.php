@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class SettingsResource extends JsonResource
 {
-    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed} */
+    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed} */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;
@@ -62,6 +62,18 @@ final class SettingsResource extends JsonResource
              * @var int
              */
             'complaints_overdue_working_days' => $settings['complaints_overdue_working_days'] ?? null,
+            /**
+             * Working days 1–N of the next month to submit evaluations and the department report.
+             *
+             * @var int
+             */
+            'performance_deadline_working_days' => $settings['performance_deadline_working_days'] ?? null,
+            /**
+             * Time (HH:MM) of the combined month-end alert on the last working day.
+             *
+             * @var string
+             */
+            'performance_alert_time' => $settings['performance_alert_time'] ?? null,
         ];
     }
 }

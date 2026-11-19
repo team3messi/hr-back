@@ -532,6 +532,120 @@ erDiagram
     }
 ```
 
+## Evaluations and department reports (Phase 6)
+
+A cycle per month (opened on the 1st of the next month); one form per eligible employee; grades 1–5 per criterion
+(criteria snapshotted per cycle). A department is complete when both its evaluations and its report are submitted.
+
+```mermaid
+erDiagram
+    performance_cycles ||--o{ department_cycles : departments
+    performance_cycles ||--o{ employee_evaluations : forms
+    performance_cycles ||--o{ department_reports : reports
+    departments ||--o{ department_cycles : progress
+    employees ||--o{ employee_evaluations : evaluated
+    employees ||--o{ employee_evaluations : evaluator
+    employee_evaluations ||--|{ employee_evaluation_scores : grades
+    evaluation_criteria ||--o{ employee_evaluation_scores : criterion
+    employees ||--o{ annual_evaluation_summaries : "year-end"
+    users ||--o{ push_subscriptions : "web push"
+
+    performance_cycles {
+        uuid id PK
+        smallint year
+        smallint month
+        date deadline_on "working day 3"
+        date escalation_on
+        jsonb criteria_snapshot
+    }
+    department_cycles {
+        uuid id PK
+        int evaluations_total
+        int evaluations_submitted
+        timestamptz report_submitted_at
+        timestamptz completed_at
+        bool is_late
+    }
+    employee_evaluations {
+        uuid id PK
+        string status "draft|submitted|acknowledged|excluded"
+        jsonb attendance_snapshot
+        text employee_comment
+        bool is_objection
+        text hr_response
+    }
+    employee_evaluation_scores {
+        uuid id PK
+        smallint grade "1-5"
+    }
+    department_reports {
+        uuid id PK
+        jsonb data "compiled sections"
+        text manager_notes
+        string status "draft|submitted"
+    }
+```
+
+## Letters, contract renewals, circulars and memos (Phase 7)
+
+```mermaid
+erDiagram
+    letter_templates ||--o{ thank_you_letters : template
+    employees ||--o{ thank_you_letters : receives
+    employees ||--o{ warnings : "warned"
+    contracts ||--o| contract_renewal_cases : "renewal case"
+    employee_documents ||--o| thank_you_letters : archived
+    employee_documents ||--o| warnings : archived
+    employee_documents ||--o| contract_renewal_cases : "letter archived"
+    circulars ||--|{ circular_recipients : recipients
+    employees ||--o{ circular_recipients : receives
+    employees ||--o{ memos : submits
+    memos ||--o| leave_requests : "leave memo -> approved leave"
+    memos ||--o| issues : "problem memo -> issue"
+    issues ||--o{ issue_status_changes : history
+
+    thank_you_letters {
+        uuid id PK
+        string number "TL-YYYY-NNNN at issue"
+        string status "draft|issued|cancelled"
+        text body "frozen at issue"
+        timestamptz acknowledged_at
+    }
+    warnings {
+        uuid id PK
+        string number "WR-YYYY-NNNN at approval"
+        string source "manager|hr"
+        string status
+        date response_due_on "recorded + 3 working days"
+        string proposed_level "note|warning|final_warning"
+        string decision "approved|rejected"
+    }
+    contract_renewal_cases {
+        uuid id PK
+        date ends_on
+        date decision_due_on "alert + 5 working days"
+        string hr_recommendation "renew|not_renew"
+        string decision "renew|not_renew"
+    }
+    circulars {
+        uuid id PK
+        string number "CR-YYYY-NNNN"
+        string scope "department|department_heads|all_employees|departments"
+        bool requires_acknowledgment
+    }
+    circular_recipients {
+        uuid id PK
+        timestamptz read_at
+        timestamptz acknowledged_at
+    }
+    memos {
+        uuid id PK
+        string number "MM-YYYY-NNNN"
+        string type "leave|problem"
+        string status "pending|converted|rejected|cancelled"
+    }
+```
+
 ## System
 
 ```mermaid

@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             DefaultScheduleSeeder::class,
             LeaveSetupSeeder::class,
+            HrContentSeeder::class,
             InitialAdminSeeder::class,
         ]);
 

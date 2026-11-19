@@ -36,7 +36,8 @@ use Throwable;
  *  - the request and one row per counted day are written (a unique index backs the overlap check);
  *  - own request or a manager on behalf (D4): the approval engine starts (the manager step is skipped for a
  *    manager submitting on behalf);
- *  - HR RECORDING (leave.record_any_date, for another employee): approved immediately without a chain, timing
+ *  - HR RECORDING (leave.record_any_date, for another employee), or $recordApproved = true (a leave MEMO approved by
+ *    Administration, Phase 7 G6): approved immediately without a chain, timing
  *    rules skipped (balance and eligibility still apply), audited as leave_recorded, LeaveRecorded dispatched.
  */
 final readonly class SubmitLeaveRequest
@@ -49,10 +50,14 @@ final readonly class SubmitLeaveRequest
         private AuditLogger $audit,
     ) {}
 
-    /** @param  list<UploadedFile>  $files */
-    public function handle(User $submitter, Employee $employee, LeaveType $type, LeaveSpec $spec, ?string $reason, array $files): LeaveRequest
+    /**
+     * @param  list<UploadedFile>  $files
+     * @param  bool  $recordApproved  force the recording path (only for an already-approved leave memo; the caller authorizes)
+     */
+    public function handle(User $submitter, Employee $employee, LeaveType $type, LeaveSpec $spec, ?string $reason, array $files, bool $recordApproved = false): LeaveRequest
     {
-        $recording = $submitter->employee_id !== $employee->id && $submitter->can(Permission::LeaveRecordAnyDate->value);
+        $recording = $recordApproved
+            || ($submitter->employee_id !== $employee->id && $submitter->can(Permission::LeaveRecordAnyDate->value));
         $stored = [];
 
         try {

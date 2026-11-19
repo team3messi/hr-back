@@ -55,6 +55,15 @@ enum Role: string
                 Permission::AttendanceDevices,
                 Permission::StoreViewAll,
                 Permission::CustodyViewAll,
+                Permission::EvaluationsViewAll,
+                Permission::EvaluationsRespond,
+                Permission::PerformanceMonitor,
+                Permission::DepartmentReportsViewAll,
+                Permission::LetterTemplatesManage,
+                Permission::WarningsManage,
+                Permission::ContractRenewalsManage,
+                Permission::CircularsViewAll,
+                Permission::MemosViewAll,
             ],
             self::Administration => [
                 Permission::EmployeesViewAll,
@@ -77,8 +86,25 @@ enum Role: string
                 Permission::CustodyWriteOff,
                 Permission::InventoryManage,
                 Permission::RolesGrantStorekeeper,
+                Permission::EvaluationsViewAll,
+                Permission::PerformanceManage,
+                Permission::PerformanceMonitor,
+                Permission::DepartmentReportsViewAll,
+                Permission::ThankYouDraft,
+                Permission::WarningsDecide,
+                Permission::ContractRenewalsDecide,
+                Permission::CircularsPublishOrg,
+                Permission::CircularsViewAll,
+                Permission::MemosViewAll,
+                Permission::IssuesManage,
             ],
-            self::Ceo, self::DeputyCeo => [
+            self::Ceo => [
+                Permission::EmployeesViewAll,
+                Permission::AttendanceViewAll,
+                Permission::ThankYouDraft,
+                Permission::ThankYouApprove,
+            ],
+            self::DeputyCeo => [
                 Permission::EmployeesViewAll,
                 Permission::AttendanceViewAll,
             ],
@@ -96,7 +122,10 @@ enum Role: string
                 Permission::CustodyViewAll,
                 Permission::CustodyManage,
             ],
-            self::Employee, self::Auditor, self::Owner => [],
+            self::Auditor => [
+                Permission::PerformanceMonitor,
+            ],
+            self::Employee, self::Owner => [],
         };
     }
 }

@@ -55,7 +55,7 @@ it('is idempotent and never overwrites HR changes', function () {
     $this->seed(LeaveSetupSeeder::class);
 
     expect(DB::table('leave_types')->count())->toBe(5)
-        ->and(DB::table('approval_chains')->count())->toBe(4)
+        ->and(DB::table('approval_chains')->count())->toBe(5)
         ->and(DB::table('leave_types')->where('code', 'annual')->value('carry_over_max'))->toEqual('5.00');
 });
 

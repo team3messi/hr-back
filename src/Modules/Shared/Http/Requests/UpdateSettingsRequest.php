@@ -23,6 +23,8 @@ final class UpdateSettingsRequest extends FormRequest
         'attendance_lateness_warning_minutes' => [Permission::SettingsManage, Permission::AttendanceManage],
         'attendance_correction_window_working_days' => [Permission::SettingsManage, Permission::AttendanceManage],
         'attendance_overtime_threshold_minutes' => [Permission::SettingsManage, Permission::AttendanceManage],
+        'performance_deadline_working_days' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'performance_alert_time' => [Permission::SettingsManage, Permission::PerformanceManage],
     ];
 
     /**
@@ -38,6 +40,7 @@ final class UpdateSettingsRequest extends FormRequest
         'attendance_correction_window_working_days' => [1, 30],
         'attendance_overtime_threshold_minutes' => [0, 240],
         'complaints_overdue_working_days' => [1, 60],
+        'performance_deadline_working_days' => [1, 10],
     ];
 
     public function authorize(): bool
@@ -104,6 +107,10 @@ final class UpdateSettingsRequest extends FormRequest
                         $fail(__('identity.complaints_escalation_user_role'));
                     }
                 }],
+            /** Working days 1–N of the next month to submit evaluations + the department report (M1), 1–10. */
+            'performance_deadline_working_days' => ['sometimes', 'integer', 'between:1,10'],
+            /** Time of the month-end alert on the last working day (HH:MM, 24h). */
+            'performance_alert_time' => ['sometimes', 'string', 'date_format:H:i'],
             /** Working days before an open complaint is overdue, 1–60. The administration role only. */
             'complaints_overdue_working_days' => ['sometimes', 'integer', 'between:1,60'],
         ];
@@ -123,6 +130,10 @@ final class UpdateSettingsRequest extends FormRequest
         if ($this->exists('complaints_escalation_user_id')) {
             $value = $this->input('complaints_escalation_user_id');
             $changes['complaints_escalation_user_id'] = is_string($value) ? $value : null;
+        }
+
+        if ($this->has('performance_alert_time')) {
+            $changes['performance_alert_time'] = $this->string('performance_alert_time')->toString();
         }
 
         foreach (array_keys(self::INTEGER_RANGES) as $key) {

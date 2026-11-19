@@ -25,6 +25,9 @@ return [
         // Phase 5: the Administration & HR director who receives overdue normal/confidential complaints (never the CEO).
         'complaints_escalation_user_id' => null,
         'complaints_overdue_working_days' => 10,
+        // Phase 6 (M9): working days 1–N of the next month to submit evaluations + the report; month-end alert time.
+        'performance_deadline_working_days' => 3,
+        'performance_alert_time' => '10:00',
     ],
 
     /*
@@ -53,6 +56,13 @@ return [
     | Authentication (agreed 2026-11-19, replaces Q11's single long-lived token):
     | short-lived Bearer access token + rotating refresh token in an HttpOnly cookie.
     */
+    // Phase 6 (M10): Web Push (VAPID). Generate keys once per environment; never commit them.
+    'push' => [
+        'vapid_public_key' => env('VAPID_PUBLIC_KEY'),
+        'vapid_private_key' => env('VAPID_PRIVATE_KEY'),
+        'vapid_subject' => env('VAPID_SUBJECT', env('APP_URL')),
+    ],
+
     'auth' => [
         'access_token_minutes' => (int) env('HR_ACCESS_TOKEN_MINUTES', 15),
         // Refresh tokens expire after this many days without use (keeps Q12's 30-day inactivity rule).

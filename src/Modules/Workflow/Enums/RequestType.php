@@ -11,4 +11,5 @@ enum RequestType: string
     case AdministrativeNeed = 'administrative_need';
     case FingerprintCorrection = 'fingerprint_correction';
     case StoreItem = 'store_item';
+    case Memo = 'memo';
 }

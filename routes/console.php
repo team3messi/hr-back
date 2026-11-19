@@ -32,3 +32,14 @@ Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlappin
 
 // Phase 5: overdue complaints (N/CF → the Admin & HR director, never the CEO; VC/OW → a reminder).
 Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping();
+
+// Phase 6: monthly evaluations and department reports (each idempotent; see docs/PHASE_6_PLAN.md).
+Schedule::command('performance:month-end-alert')->everyFifteenMinutes()->withoutOverlapping(); // acts once, last working day, from the alert time
+Schedule::command('performance:open-cycle')->dailyAt('00:30')->withoutOverlapping();           // opens last month's cycle on the 1st; catches up
+Schedule::command('performance:remind')->dailyAt('09:00')->withoutOverlapping();               // working days: incomplete departments + acknowledgments
+Schedule::command('performance:escalate')->dailyAt('09:30')->withoutOverlapping();             // day 4: one escalation + Late flag
+Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOverlapping();     // January, after December's escalation day
+
+// Phase 7: contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.
+Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping();
+Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping();

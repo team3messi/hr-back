@@ -30,8 +30,8 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | ✅ Built ([plan](PHASE_3_PLAN.md)) |
 | 4 | Store (inventory) & custody | ✅ Built and cross-reviewed ([plan](PHASE_4_PLAN.md)) |
 | 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](PHASE_5_PLAN.md)) |
-| 6 | Monthly evaluations, monthly department reports, reminders & escalation | Planned |
-| 7 | Contracts, thank-you letters, warnings, circulars, memos | Planned |
+| 6 | Monthly evaluations, monthly department reports, reminders & escalation | 🔵 In progress ([plan](PHASE_6_PLAN.md)) |
+| 7 | Contracts, thank-you letters, warnings, circulars, memos | 🔵 In progress ([plan](PHASE_7_PLAN.md)) |
 | 8 | Payroll | Deferred: not in v1, decided after Phase 7 |
 
 ---

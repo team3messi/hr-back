@@ -52,7 +52,7 @@ it('replaces the permissions of a role and audit-logs the change', function () {
     expect($ceoUser->fresh()->can('audit.view'))->toBeTrue();
 
     $entry = AuditLog::query()->where('action', AuditAction::RolePermissionsChanged)->sole();
-    expect($entry->old_values)->toBe(['permissions' => ['attendance.view_all', 'employees.view_all']])
+    expect($entry->old_values)->toBe(['permissions' => ['attendance.view_all', 'employees.view_all', 'thank_you.approve', 'thank_you.draft']])
         ->and($entry->new_values)->toBe(['permissions' => ['audit.view', 'employees.view_all']])
         ->and($entry->meta)->toEqual(['role_id' => $ceo->id, 'role' => 'ceo'])
         ->and($entry->actor_user_id)->toBe($this->admin->id);

@@ -24,9 +24,12 @@ it('gives each role exactly its approved default permissions', function (Role $r
 })->with(Role::cases());
 
 it('never gives department-level or financial powers to employee, auditor or owner', function () {
-    foreach ([Role::Employee, Role::Auditor, Role::Owner] as $role) {
+    foreach ([Role::Employee, Role::Owner] as $role) {
         expect(RoleModel::findByName($role->value)->permissions)->toBeEmpty();
     }
+
+    // The auditor only monitors evaluation completion / consistency (Phase 6, PDF "تقرير المراجعة"): counts, no files.
+    expect(RoleModel::findByName(Role::Auditor->value)->permissions->pluck('name')->all())->toBe(['performance.monitor']);
 });
 
 it('only lets hr and administration view financial data', function () {
