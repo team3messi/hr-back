@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Modules\Attendance\Models\FingerprintCorrection;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Requests\Models\AdministrativeNeed;
 use Modules\Requests\Models\FaultReport;
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
             'leave_request' => LeaveRequest::class,
             'administrative_need' => AdministrativeNeed::class,
             'fault_report' => FaultReport::class,
+            'fingerprint_correction' => FingerprintCorrection::class,
         ]);
 
         // Password rules (agreed P8): at least 8 characters, one letter and one number.
