@@ -66,7 +66,7 @@ describe('POST / PATCH leave-types', function () {
         'minutes without steps' => [['unit' => 'minutes', 'balance_mode' => 'monthly_quota', 'fixed_per_request' => null], 'step_minutes'],
         'min not on the step' => [['unit' => 'minutes', 'balance_mode' => 'monthly_quota', 'fixed_per_request' => null, 'step_minutes' => 15, 'min_per_request_minutes' => 20, 'max_per_request_minutes' => 60], 'step_minutes'],
         'quota for days' => [['balance_mode' => 'monthly_quota'], 'balance_mode'],
-        'half day on calendar days' => [['counting' => 'calendar_days', 'allows_half_day' => true], 'allows_half_day'],
+        'half days (removed, owner decision)' => [['allows_half_day' => true], 'allows_half_day'],
         'fixed and max together' => [['max_per_request' => 10], 'fixed_per_request'],
         'carry-over without accrual' => [['carry_over_max' => 5], 'carry_over_max'],
         'duplicate Arabic name' => [['name_ar' => 'إجازة اعتيادية'], 'name_ar'],

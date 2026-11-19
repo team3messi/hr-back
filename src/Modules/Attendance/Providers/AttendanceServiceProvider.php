@@ -44,19 +44,37 @@ final class AttendanceServiceProvider extends ModuleServiceProvider
         return dirname(__DIR__);
     }
 
-    /** @return list<Registrar> */
+    /** @var list<Registrar>|null */
+    private ?array $registrars = null;
+
+    /**
+     * Built once (register() and boot() share the same instances). A *Registrar.php file whose class doesn't implement
+     * Registrar is a mistake (its listeners would silently never run), so it fails loudly.
+     *
+     * @return list<Registrar>
+     */
     private function registrars(): array
     {
-        $registrars = [];
+        if ($this->registrars !== null) {
+            return $this->registrars;
+        }
+
+        $this->registrars = [];
 
         foreach (glob(__DIR__.'/Registrars/*Registrar.php') ?: [] as $file) {
             $class = 'Modules\\Attendance\\Providers\\Registrars\\'.basename($file, '.php');
 
-            if ($class !== Registrar::class && is_subclass_of($class, Registrar::class)) {
-                $registrars[] = new $class;
+            if ($class === Registrar::class) {
+                continue;
             }
+
+            if (! is_subclass_of($class, Registrar::class)) {
+                throw new \LogicException("{$class} must implement ".Registrar::class.'.');
+            }
+
+            $this->registrars[] = new $class;
         }
 
-        return $registrars;
+        return $this->registrars;
     }
 }

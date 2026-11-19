@@ -54,7 +54,7 @@ final class LeaveRequestResource extends JsonResource
             'ends_on' => $leave->ends_on->toDateString(),
             /** The end date before HR shortened it (null if never shortened). */
             'original_ends_on' => $leave->original_ends_on?->toDateString(),
-            /** full | first_half | second_half (day leave) or hours (hourly leave). */
+            /** full (day leave) or hours (hourly leave). */
             'day_part' => $leave->day_part,
             /** HH:MM, hourly leave only. */
             'starts_at' => $leave->starts_at === null ? null : substr($leave->starts_at, 0, 5),

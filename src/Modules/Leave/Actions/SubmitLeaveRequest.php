@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Leave\Enums\DayPart;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Events\LeaveRecorded;
 use Modules\Leave\Models\LeaveRequest;
@@ -104,7 +105,7 @@ final readonly class SubmitLeaveRequest
             'leave_type_id' => $type->id,
             'starts_on' => $quote->startsOn->toDateString(),
             'ends_on' => $quote->endsOn->toDateString(),
-            'day_part' => $quote->spec->part,
+            'day_part' => $type->isHourly() ? DayPart::Hours : DayPart::Full,
             'starts_at' => $quote->count->startsAt?->format('H:i'),
             'ends_at' => $quote->count->endsAt?->format('H:i'),
             'amount' => round($quote->count->total, 2),

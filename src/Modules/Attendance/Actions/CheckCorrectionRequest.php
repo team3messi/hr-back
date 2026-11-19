@@ -6,6 +6,7 @@ namespace Modules\Attendance\Actions;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
+use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Calendar\Services\WorkCalendar;
 use Modules\Calendar\Services\WorkingHours;
 use Modules\Employees\Models\Employee;
@@ -23,7 +24,8 @@ use Modules\Shared\Services\Settings;
  *  - the date is a scheduled working day (WorkCalendar::hoursFor);
  *  - "next day" check-out only for a shift crossing midnight; check-out after check-in; neither in the future;
  *    each within 4 hours of the scheduled hours (typo guard);
- *  - no overlap with APPROVED leave: full day, the half of a half day, or the interval of hourly leave.
+ *  - no overlap with APPROVED leave: a full day, or the interval of hourly leave (no half days: owner decision).
+ * At final approval, assertStillApplicable() re-checks what can change meanwhile (employee active, leave).
  */
 final readonly class CheckCorrectionRequest
 {
@@ -38,9 +40,7 @@ final readonly class CheckCorrectionRequest
     /** @return array{in: CarbonImmutable|null, out: CarbonImmutable|null} */
     public function handle(Employee $employee, CarbonImmutable $date, ?string $in, ?string $out, bool $outNextDay): array
     {
-        if (! $employee->isActive()) {
-            throw ValidationException::withMessages(['employee_id' => __('attendance_corrections.employee_inactive')]);
-        }
+        $this->assertEmployeeActive($employee);
 
         $date = $date->startOfDay();
 
@@ -49,6 +49,10 @@ final readonly class CheckCorrectionRequest
         }
 
         $deadline = $this->deadline($date);
+
+        if ($deadline === null) {
+            throw ValidationException::withMessages(['date' => __('attendance_corrections.window_closed')]);
+        }
 
         if (CarbonImmutable::today()->isAfter($deadline)) {
             throw ValidationException::withMessages(['date' => __('attendance_corrections.window_passed', ['deadline' => $deadline->toDateString()])]);
@@ -85,21 +89,47 @@ final readonly class CheckCorrectionRequest
             }
         }
 
-        $this->assertNoApprovedLeave($employee, $date, $hours, array_values(array_filter([$inAt, $outAt])));
+        $this->assertNoApprovedLeave($employee, $date, array_values(array_filter([$inAt, $outAt])));
 
         return ['in' => $inAt, 'out' => $outAt];
     }
 
-    /** The last day a correction for $date may be submitted (end of the Nth working day after it). */
-    public function deadline(CarbonImmutable $date): CarbonImmutable
+    /**
+     * Re-checked at FINAL APPROVAL (not the deadline): the employee is still active and no leave approved since
+     * the submission covers the requested times. Throws a ValidationException, which rolls the approval back.
+     *
+     * @param  list<CarbonImmutable>  $times
+     */
+    public function assertStillApplicable(Employee $employee, CarbonImmutable $date, array $times): void
+    {
+        $this->assertEmployeeActive($employee);
+        $this->assertNoApprovedLeave($employee, $date->startOfDay(), $times);
+    }
+
+    /**
+     * The last day a correction for $date may be submitted (end of the Nth working day after it); null when the
+     * calendar has no working day to count (treated as a closed window).
+     */
+    public function deadline(CarbonImmutable $date): ?CarbonImmutable
     {
         $days = $this->settings->get('attendance_correction_window_working_days');
 
-        return $this->calendar->addWorkingDays($date, is_int($days) ? $days : 3);
+        try {
+            return $this->calendar->addWorkingDays($date, is_int($days) ? $days : 3);
+        } catch (NoWorkingDayFound) {
+            return null;
+        }
+    }
+
+    private function assertEmployeeActive(Employee $employee): void
+    {
+        if (! $employee->isActive()) {
+            throw ValidationException::withMessages(['employee_id' => __('attendance_corrections.employee_inactive')]);
+        }
     }
 
     /** @param  list<CarbonImmutable>  $times */
-    private function assertNoApprovedLeave(Employee $employee, CarbonImmutable $date, WorkingHours $hours, array $times): void
+    private function assertNoApprovedLeave(Employee $employee, CarbonImmutable $date, array $times): void
     {
         $leaveDays = LeaveRequestDay::query()
             ->where('employee_id', $employee->id)
@@ -109,24 +139,31 @@ final readonly class CheckCorrectionRequest
             ->with('request')
             ->get();
 
-        $middle = $hours->startsAt->addMinutes(intdiv($hours->durationInMinutes(), 2));
-
         foreach ($leaveDays as $leaveDay) {
-            [$from, $to] = match ($leaveDay->part) {
-                DayPart::Full => [$hours->startsAt->subDay(), $hours->endsAt->addDay()],
-                DayPart::FirstHalf => [$hours->startsAt, $middle],
-                DayPart::SecondHalf => [$middle, $hours->endsAt],
-                DayPart::Hours => [
+            $covered = match ($leaveDay->part) {
+                DayPart::Full => true,
+                DayPart::Hours => $this->coversAny(
                     $date->setTimeFromTimeString($leaveDay->request->starts_at ?? '00:00'),
                     $date->setTimeFromTimeString($leaveDay->request->ends_at ?? '00:00'),
-                ],
+                    $times,
+                ),
             };
 
-            foreach ($times as $time) {
-                if ($leaveDay->part === DayPart::Full || ($time->greaterThanOrEqualTo($from) && $time->lessThanOrEqualTo($to))) {
-                    throw ValidationException::withMessages(['date' => __('attendance_corrections.leave_overlap')]);
-                }
+            if ($covered) {
+                throw ValidationException::withMessages(['date' => __('attendance_corrections.leave_overlap')]);
             }
         }
+    }
+
+    /** @param  list<CarbonImmutable>  $times */
+    private function coversAny(CarbonImmutable $from, CarbonImmutable $to, array $times): bool
+    {
+        foreach ($times as $time) {
+            if ($time->greaterThanOrEqualTo($from) && $time->lessThanOrEqualTo($to)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

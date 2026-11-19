@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Leave\Actions\QuoteLeave;
+use Modules\Leave\Enums\DayPart;
 use Modules\Leave\Http\Requests\QuoteLeaveRequest;
 use Modules\Leave\Models\LeaveType;
 use Modules\Leave\Services\CountedDay;
@@ -23,7 +24,7 @@ final class QuoteController
      * Nothing is written. For the logged-in employee, or (employee_id) an employee of their department
      * subtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).
      * Every rule is checked and returns 422 like a submission would: type active and available for the
-     * employee (employment type, gender), dates, half day, hourly times inside the shift on 15-minute steps,
+     * employee (employment type, gender), dates, hourly times inside the shift on 15-minute steps,
      * min/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.
      *
      * The balance is always returned (200) per calendar year (per month for hourly leave), as earned at the
@@ -45,7 +46,7 @@ final class QuoteController
             'leave_type' => ['id' => $type->id, 'code' => $type->code, 'name' => $type->name, 'unit' => $type->unit],
             'starts_on' => $quote->startsOn->toDateString(),
             'ends_on' => $quote->endsOn->toDateString(),
-            'day_part' => $quote->spec->part,
+            'day_part' => $type->isHourly() ? DayPart::Hours : DayPart::Full,
             'starts_at' => $quote->count->startsAt?->format('H:i'),
             'ends_at' => $quote->count->endsAt?->format('H:i'),
             'unit' => $type->unit,

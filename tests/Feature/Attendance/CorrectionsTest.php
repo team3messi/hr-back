@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Event;
 use Modules\Attendance\Events\PunchesRecorded;
 use Modules\Attendance\Models\AttendancePunch;
 use Modules\Attendance\Models\FingerprintCorrection;
+use Modules\Calendar\Models\Holiday;
 use Modules\Calendar\Models\ScheduleAssignment;
 use Modules\Calendar\Models\WorkSchedule;
 use Modules\Identity\Enums\Role;
@@ -96,17 +97,19 @@ describe('POST attendance/corrections', function () {
         w3Correct($this->w->employee, ['requested_in' => '08:05'])->assertCreated();
     });
 
-    it('refuses a time covered by approved leave (full day, half day, hours); pending leave does not block', function () {
+    it('refuses a time covered by approved leave (full day, hours)', function () {
         w3ApprovedLeave($this->w->employee, '2026-11-23');
         w3Correct($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
-
-        w3ApprovedLeave($this->w->colleague, '2026-11-23', DayPart::FirstHalf);
-        w3Correct($this->w->colleague, ['requested_in' => '08:00', 'requested_out' => null])->assertUnprocessable()->assertJsonValidationErrors('date');
-        w3Correct($this->w->colleague, ['requested_in' => null, 'requested_out' => '16:00'])->assertCreated(); // second half is free
 
         w3ApprovedLeave($this->w->manager, '2026-11-22', DayPart::Hours, '14:00', '16:00');
         w3Correct($this->w->manager, ['date' => '2026-11-22', 'requested_in' => null, 'requested_out' => '15:00'])->assertUnprocessable()->assertJsonValidationErrors('date');
         w3Correct($this->w->manager, ['date' => '2026-11-22', 'requested_in' => '08:00', 'requested_out' => null])->assertCreated();
+    });
+
+    it('treats a window it cannot compute (no working day for years) as closed', function () {
+        Holiday::factory()->create(['starts_on' => '2026-11-24', 'ends_on' => '2037-01-01']);
+
+        w3Correct($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
     });
 
     it('refuses (422) a terminated employee, even on behalf', function () {
@@ -157,6 +160,64 @@ describe('approval', function () {
 
         w3ActingAs($this->w->employee);
         $this->getJson("/api/v1/attendance/corrections/{$correction->id}")->assertOk()->assertJsonCount(2, 'data.punches')->assertJsonPath('data.punches.0.source', 'correction');
+    });
+
+    it('limits a night-shift correction to its own shift: the previous night\'s check-out stays valid', function () {
+        ScheduleAssignment::factory()->forEmployee($this->w->employee->employee)->create([
+            'work_schedule_id' => WorkSchedule::factory()->withHours('22:00', '06:00', [6, 0, 1, 2, 3, 4], crossesMidnight: true)->create()->id,
+        ]);
+        $lastNightOut = w3Punch($this->w->employee, '2026-11-23 05:55:00'); // Sunday's night shift
+        $wrongIn = w3Punch($this->w->employee, '2026-11-23 20:30:00');      // Monday's shift, before the corrected check-in
+        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee, [
+            'date' => '2026-11-23', 'requested_in' => '22:00', 'requested_out' => null,
+        ])->assertCreated()->json('data.id'));
+
+        w3Approve($this->w->manager, $correction);
+        w3Approve($this->w->hr, $correction);
+
+        expect($lastNightOut->refresh()->voided_at)->toBeNull()
+            ->and($wrongIn->refresh()->voided_at)->not->toBeNull()
+            ->and(AttendancePunch::query()->where('fingerprint_correction_id', $correction->id)->sole()->punched_at->format('Y-m-d H:i'))->toBe('2026-11-23 22:00');
+    });
+
+    it('re-checks approved leave at the final approval (rolled back, still pending)', function () {
+        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        w3Approve($this->w->manager, $correction);
+        w3ApprovedLeave($this->w->employee, '2026-11-23'); // approved after the submission
+
+        w3ActingAs($this->w->hr);
+        $step = $correction->approvalInstance()->firstOrFail()->steps()->where('status', 'pending')->firstOrFail();
+        $this->postJson("/api/v1/approval-steps/{$step->id}/approve")->assertUnprocessable()->assertJsonValidationErrors('date');
+
+        expect($correction->refresh()->status->value)->toBe('pending')
+            ->and(AttendancePunch::query()->count())->toBe(0);
+    });
+
+    it('skips a punch HR voided before the approval and keeps HR\'s reason', function () {
+        $punch = w3Punch($this->w->employee, '2026-11-23 06:30:00');
+        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        w3Approve($this->w->manager, $correction);
+        w3ActingAs($this->w->hr);
+        $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", ['reason' => 'خطأ'])->assertOk();
+
+        w3Approve($this->w->hr, $correction);
+
+        expect($correction->refresh()->status->value)->toBe('approved')
+            ->and($punch->refresh()->void_reason)->toBe('خطأ');
+    });
+
+    it('cancels pending corrections when the employee is terminated (E6), keeping approved ones', function () {
+        $approved = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee, ['date' => '2026-11-22'])->json('data.id'));
+        w3Approve($this->w->manager, $approved);
+        w3Approve($this->w->hr, $approved);
+        $pending = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+
+        w3ActingAs($this->w->hr);
+        $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-11-24', 'termination_reason' => 'استقالة'])->assertOk();
+
+        expect($pending->refresh()->status->value)->toBe('cancelled')
+            ->and($pending->approvalInstance()->firstOrFail()->cancel_reason)->toBe(__('attendance_corrections.cancelled_terminated'))
+            ->and($approved->refresh()->status->value)->toBe('approved');
     });
 
     it('adds nothing when rejected', function () {

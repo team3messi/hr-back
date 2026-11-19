@@ -194,6 +194,47 @@ describe('POST attendance/unmatched-punches/link', function () {
             ->assertJsonPath('data.linked_punches', 1);
     });
 
+    it('links IDs typed with Arabic-Indic or Persian digits and invisible spaces', function (string $typed) {
+        $employee = Employee::factory()->create(['fingerprint_id' => null]);
+        $punch = AttendancePunch::factory()->unmatched('77')->create();
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => $typed, 'employee_id' => $employee->id])
+            ->assertOk()
+            ->assertJsonPath('data.fingerprint_id', '77')
+            ->assertJsonPath('data.linked_punches', 1);
+
+        expect($punch->refresh()->employee_id)->toBe($employee->id)
+            ->and($employee->refresh()->fingerprint_id)->toBe('77');
+    })->with([
+        'arabic-indic with zeros' => ['٠٠٧٧'],
+        'persian' => ['۷۷'],
+        'nbsp + zero-width space' => ["\u{00A0}77\u{200B}"],
+        'bom + arabic letter mark' => ["\u{FEFF}\u{061C}0077"],
+    ]);
+
+    it('compares stored values with the same rules (SQL safety net for rows saved around the model)', function () {
+        $employee = Employee::factory()->create(['fingerprint_id' => null]);
+        $holder = Employee::factory()->create(['fingerprint_id' => null]);
+        $punch = AttendancePunch::factory()->unmatched('88')->create();
+        DB::table('attendance_punches')->where('id', $punch->id)->update(['fingerprint_id' => "\u{FEFF}٠٨٨\u{00A0}"]);
+        DB::table('employees')->where('id', $holder->id)->update(['fingerprint_id' => "۰۰۹۹\u{200F}"]);
+        AttendancePunch::factory()->unmatched('99')->create();
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '88', 'employee_id' => $employee->id])
+            ->assertOk()
+            ->assertJsonPath('data.linked_punches', 1);
+        expect($punch->refresh()->employee_id)->toBe($employee->id);
+
+        $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '99', 'employee_id' => $employee->id])
+            ->assertUnprocessable(); // employee now has 88
+        $other = Employee::factory()->create(['fingerprint_id' => null]);
+        $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '99', 'employee_id' => $other->id])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.fingerprint_id.0', __('attendance_import.fingerprint_taken'));
+    });
+
     it('does not mix non-numeric IDs that only differ by zeros', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('A7')->create();

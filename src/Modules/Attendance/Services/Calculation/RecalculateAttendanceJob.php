@@ -6,7 +6,7 @@ namespace Modules\Attendance\Services\Calculation;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -14,10 +14,11 @@ use Illuminate\Queue\SerializesModels;
 use Modules\Attendance\Actions\RecalculateAttendance;
 
 /**
- * Wide recalculations (holidays, weekend, schedules, assignments, overrides, settings) run on the queue. Identical
- * jobs waiting in the queue are merged (ShouldBeUnique), e.g. a schedule version saved with its 6 day rows.
+ * Wide recalculations (holidays, weekend, schedules, assignments, overrides, settings, big punch batches) run on
+ * the queue. Identical jobs WAITING in the queue are merged (ShouldBeUniqueUntilProcessing: the lock is released
+ * when a job starts, so a change made while it runs queues a new one instead of being dropped).
  */
-final class RecalculateAttendanceJob implements ShouldBeUnique, ShouldQueue
+final class RecalculateAttendanceJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

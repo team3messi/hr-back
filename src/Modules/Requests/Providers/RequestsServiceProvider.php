@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Requests\Providers;
 
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Modules\Employees\Events\EmployeeTerminated;
+use Modules\Requests\Listeners\CancelNeedsOnTermination;
 use Modules\Requests\Models\AdministrativeNeed;
 use Modules\Requests\Models\FaultReport;
 use Modules\Requests\Models\RequestAttachment;
@@ -22,6 +25,8 @@ final class RequestsServiceProvider extends ModuleServiceProvider
         Gate::policy(AdministrativeNeed::class, AdministrativeNeedPolicy::class);
         Gate::policy(FaultReport::class, FaultReportPolicy::class);
         Gate::policy(RequestAttachment::class, RequestAttachmentPolicy::class);
+
+        Event::listen(EmployeeTerminated::class, [CancelNeedsOnTermination::class, 'handle']);
     }
 
     protected function modulePath(): string

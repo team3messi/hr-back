@@ -157,16 +157,14 @@ describe('leave calendar (D4, E8)', function () {
     });
 });
 
-it('reports approved full and half-day leave as absence for rerouting, not hourly or pending leave (R19)', function () {
+it('reports approved day leave as absence for rerouting, not hourly or pending leave (R19)', function () {
     $checker = app(AbsenceChecker::class);
     $employee = $this->team['employee'];
     lvRequest($employee, lvType('annual'), ['2026-11-22']);
-    lvRequest($employee, lvType('annual'), ['2026-11-23'], part: DayPart::FirstHalf);
     lvRequest($employee, lvType('annual'), ['2026-11-24'], LeaveRequestStatus::Pending);
     lvRequest($employee, lvType('hourly'), ['2026-11-25'], part: DayPart::Hours, amountPerDay: 60, startsAt: '09:00', endsAt: '10:00');
 
     expect($checker->isAbsentOn($employee, CarbonImmutable::parse('2026-11-22')))->toBeTrue()
-        ->and($checker->isAbsentOn($employee, CarbonImmutable::parse('2026-11-23')))->toBeTrue()
         ->and($checker->isAbsentOn($employee, CarbonImmutable::parse('2026-11-24')))->toBeFalse()
         ->and($checker->isAbsentOn($employee, CarbonImmutable::parse('2026-11-25')))->toBeFalse();
 });

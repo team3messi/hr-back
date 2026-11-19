@@ -93,15 +93,14 @@ final class PunchRecorder
                         'id' => (string) Str::uuid7(),
                         'employee_id' => $employeeByFingerprint[$punch['fingerprint_id']] ?? null,
                         'fingerprint_id' => $punch['fingerprint_id'],
-                        'punched_at' => $punch['punched_at'],
+                        // Explicit offset: the stored instant never depends on the caller's or the session's time zone.
+                        'punched_at' => $punch['punched_at']->format('Y-m-d H:i:sP'),
                         'source' => $source->value,
                         'device_id' => $deviceId,
                         'import_batch_id' => $importBatchId,
-                        // Device firmware can send broken bytes: never let the raw copy fail the batch (invalid UTF-8 is
-                        // substituted, control characters removed: PostgreSQL rejects NUL in jsonb).
-                        'raw' => isset($punch['raw'])
-                            ? (string) preg_replace('/\\\\u0000|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', json_encode($punch['raw'], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE))
-                            : null,
+                        // Device firmware can send broken bytes: sanitize the VALUES (invalid UTF-8 scrubbed, NUL removed:
+                        // PostgreSQL rejects \u0000 in jsonb) before encoding, so the raw copy can never fail a batch.
+                        'raw' => isset($punch['raw']) ? json_encode(self::sanitize($punch['raw']), JSON_THROW_ON_ERROR) : null,
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
@@ -139,6 +138,21 @@ final class PunchRecorder
         foreach ($datesByEmployee as $employeeId => $dates) {
             PunchesRecorded::dispatch($employeeId, array_values(array_unique($dates)));
         }
+    }
+
+    /**
+     * @param  array<mixed>  $raw
+     * @return array<mixed>
+     */
+    private static function sanitize(array $raw): array
+    {
+        array_walk_recursive($raw, function (mixed &$value): void {
+            if (is_string($value)) {
+                $value = str_replace("\0", '', mb_scrub($value, 'UTF-8'));
+            }
+        });
+
+        return $raw;
     }
 
     /**

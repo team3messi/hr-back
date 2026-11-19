@@ -16,7 +16,7 @@
 | R7 | Carry-over limit | **Max 10 days**, no use-by deadline. |
 | R8 | Hourly leave (الزمنية) | **Monthly hour quota**; unused hours don't carry over. |
 | R9 | Hourly-leave limits | **3 hours per month**; one request is 30 minutes minimum, 3 hours maximum. |
-| R10 | Half days | Annual leave can be taken as half days. |
+| R10 | Half days | ~~Annual leave can be taken as half days.~~ **Reversed 2026-11-20 (T14): no half-day leave.** |
 | R11 | Sick leave | Separate balance of **14 days/year**, no carry-over; a medical report is required for more than 1 day. |
 | R12 | Maternity leave | Female employees; **98 calendar days** (14 weeks) per birth, paid (verify with HR/legal); supporting document required. |
 | R12b | Unpaid leave | No balance; approved case by case; max 30 working days per request. |

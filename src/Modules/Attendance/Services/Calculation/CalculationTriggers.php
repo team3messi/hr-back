@@ -32,7 +32,8 @@ use Modules\Workflow\Models\ApprovalInstance;
  * Synchronous (small): punches (each punch date and the day before, for night shifts; more than 7 dates in one
  * event → queued for that employee from the day before the first date to the last) and leave changes (the leave's
  * dates). Queued (wide, RecalculateAttendanceJob): holidays, weekend / grace / overtime settings, schedule
- * versions and days (only for who uses that schedule), assignments and overrides, over the RECALCULATION WINDOW = first day of the previous month to
+ * versions and days (only for who uses that schedule), assignments and overrides, employees (employment dates,
+ * department, restore) and department moves, over the RECALCULATION WINDOW = first day of the previous month to
  * today (today only with punches, future never).
  */
 final readonly class CalculationTriggers
@@ -213,6 +214,49 @@ final readonly class CalculationTriggers
         }
     }
 
+    /**
+     * Employment dates or department changed: queue the employee from the earliest affected date (min of the old
+     * and new hire / termination date; the window start for a department move, whose schedules may differ).
+     */
+    public function employeeSaved(Employee $employee): void
+    {
+        if (! $employee->wasChanged(['hire_date', 'terminated_at', 'department_id'])) {
+            return;
+        }
+
+        $dates = [];
+
+        foreach (['hire_date', 'terminated_at'] as $field) {
+            if ($employee->wasChanged($field)) {
+                $dates[] = $employee->getAttribute($field);
+                $dates[] = $employee->getOriginal($field);
+            }
+        }
+
+        $dates = array_filter($dates, fn (mixed $d): bool => $d instanceof CarbonInterface);
+        $from = $employee->wasChanged('department_id') || $dates === [] ? null : min(array_map(fn (CarbonInterface $d): string => $d->format('Y-m-d'), $dates));
+
+        $this->queue([$employee->id], $from === null ? null : CarbonImmutable::parse($from), unbounded: $from !== null);
+    }
+
+    /** Soft-deleted employees are not recalculated (their rows stay as history); a restore recalculates the window. */
+    public function employeeRestored(Employee $employee): void
+    {
+        $this->queue([$employee->id]);
+    }
+
+    /** A department moved in the tree: its whole subtree may inherit other schedules / overrides (S8). */
+    public function departmentSaved(Department $department): void
+    {
+        if ($department->wasChanged('parent_id')) {
+            $employeeIds = $this->employeesOf($department->id);
+
+            if ($employeeIds !== []) {
+                $this->queue($employeeIds);
+            }
+        }
+    }
+
     private function leaveInstance(string $instanceId): void
     {
         $instance = ApprovalInstance::query()->find($instanceId);
@@ -241,15 +285,17 @@ final readonly class CalculationTriggers
     }
 
     /**
-     * Queues a recalculation of the window, narrowed to [$from, $to] when given.
+     * Queues a recalculation of the window, narrowed to [$from, $to] when given ($unbounded: $from may be before
+     * the window, e.g. a corrected hire date).
      *
      * @param  list<string>|null  $employeeIds
      */
-    private function queue(?array $employeeIds, ?CarbonInterface $from = null, ?CarbonInterface $to = null): void
+    private function queue(?array $employeeIds, ?CarbonInterface $from = null, ?CarbonInterface $to = null, bool $unbounded = false): void
     {
         $today = CarbonImmutable::today();
         $windowFrom = $today->subMonthNoOverflow()->startOfMonth();
-        $start = $from === null ? $windowFrom : CarbonImmutable::parse($from->format('Y-m-d'))->max($windowFrom);
+        $start = $from === null ? $windowFrom : CarbonImmutable::parse($from->format('Y-m-d'));
+        $start = $unbounded ? $start : $start->max($windowFrom);
         $end = $to === null ? $today : CarbonImmutable::parse($to->format('Y-m-d'))->min($today);
 
         if ($end->lt($start)) {

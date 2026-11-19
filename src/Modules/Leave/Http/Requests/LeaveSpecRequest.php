@@ -50,10 +50,10 @@ abstract class LeaveSpecRequest extends FormRequest
             'employee_id' => ['sometimes', 'bail', 'uuid', Rule::exists('employees', 'id')->whereNull('deleted_at')],
             'leave_type_id' => ['required', 'bail', 'uuid', Rule::exists('leave_types', 'id')],
             'starts_on' => ['required', 'date_format:Y-m-d'],
-            /** Omit for a single date, hourly leave, half days and fixed-length calendar-day types (computed). */
+            /** Omit for a single date, hourly leave and fixed-length calendar-day types (computed). */
             'ends_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            /** full (default), first_half or second_half (half-day types, single date). */
-            'day_part' => ['sometimes', Rule::in([DayPart::Full->value, DayPart::FirstHalf->value, DayPart::SecondHalf->value])],
+            /** Ignored: leave is a whole day, or hours for hourly types (half days were removed). Only `full` or `hours` are accepted. */
+            'day_part' => ['sometimes', Rule::in([DayPart::Full->value, DayPart::Hours->value])],
             /** HH:MM, hourly leave only, inside the shift, on the type's step (15 minutes). */
             'starts_at' => ['sometimes', 'nullable', 'date_format:H:i'],
             'ends_at' => ['sometimes', 'nullable', 'date_format:H:i'],
@@ -74,7 +74,6 @@ abstract class LeaveSpecRequest extends FormRequest
         return new LeaveSpec(
             startsOn: CarbonImmutable::parse($this->string('starts_on')->toString()),
             endsOn: $this->filled('ends_on') ? CarbonImmutable::parse($this->string('ends_on')->toString()) : null,
-            part: $this->has('day_part') ? DayPart::from($this->string('day_part')->toString()) : DayPart::Full,
             startsAt: $this->filled('starts_at') ? $this->string('starts_at')->toString() : null,
             endsAt: $this->filled('ends_at') ? $this->string('ends_at')->toString() : null,
         );

@@ -14,6 +14,8 @@ use Modules\Employees\Models\Employee;
  * start day). Every instant belongs to exactly one date: the boundary between date D and D+1 is midnight,
  * except after a night shift (D's working hours cross midnight), where it is the shift end + 6 hours, but never
  * later than 1 hour before D+1's shift starts (and never before the night shift ends).
+ *
+ * A date is FINAL once its window has closed (boundaryAfter <= now): its punches can no longer change.
  */
 final readonly class PunchWindow
 {
@@ -24,26 +26,26 @@ final readonly class PunchWindow
     public function __construct(private WorkCalendar $calendar) {}
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} [from, to) of the punches that belong to $date */
-    public function for(Employee $employee, CarbonImmutable $date): array
+    public function for(Employee $employee, CarbonImmutable $date, ?CalculationContext $context = null): array
     {
         $day = $date->startOfDay();
 
-        return [$this->boundaryAfter($employee, $day->subDay()), $this->boundaryAfter($employee, $day)];
+        return [$this->boundaryAfter($employee, $day->subDay(), $context), $this->boundaryAfter($employee, $day, $context)];
     }
 
     /** The first instant that no longer belongs to $date. */
-    public function boundaryAfter(Employee $employee, CarbonImmutable $date): CarbonImmutable
+    public function boundaryAfter(Employee $employee, CarbonImmutable $date, ?CalculationContext $context = null): CarbonImmutable
     {
         $day = $date->startOfDay();
         $midnight = $day->addDay();
-        $hours = $this->calendar->hoursFor($employee, $day);
+        $hours = $this->hours($employee, $day, $context);
 
         if (! $hours instanceof WorkingHours || ! $hours->crossesMidnight) {
             return $midnight;
         }
 
         $boundary = $hours->endsAt->addHours(self::NIGHT_SHIFT_TAIL_HOURS);
-        $next = $this->calendar->hoursFor($employee, $midnight);
+        $next = $this->hours($employee, $midnight, $context);
 
         if ($next instanceof WorkingHours) {
             $limit = $next->startsAt->subHours(self::NEXT_SHIFT_MARGIN_HOURS);
@@ -51,5 +53,16 @@ final readonly class PunchWindow
         }
 
         return $boundary;
+    }
+
+    /** Whether no punch can still be added to $date: its window has closed. */
+    public function isClosed(Employee $employee, CarbonImmutable $date, ?CalculationContext $context = null): bool
+    {
+        return $this->boundaryAfter($employee, $date, $context) <= CarbonImmutable::now();
+    }
+
+    private function hours(Employee $employee, CarbonImmutable $day, ?CalculationContext $context): ?WorkingHours
+    {
+        return $context instanceof CalculationContext ? $context->hours($day) : $this->calendar->hoursFor($employee, $day);
     }
 }

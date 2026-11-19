@@ -20,10 +20,10 @@ return [
     'rule_days_only' => 'Only allowed for leave counted in days.',
     'rule_quota_minutes_only' => 'A monthly quota is only for hourly (minutes) leave.',
     'rule_minutes_only' => 'Only allowed for hourly (minutes) leave.',
-    'rule_half_day_working_days' => 'Half days are only allowed for leave counted in working days.',
     'rule_fixed_and_max' => 'Use either a fixed length or a maximum per request, not both.',
     'rule_carry_over_accrual_only' => 'Carry-over is only for leave with monthly accrual.',
     'rule_restricted_document_type' => 'Restricted (medical) attachments cannot be filed under a document type that managers can see.',
+    'half_day_removed' => 'Half days are no longer available: leave is taken in whole days, or in hours as hourly leave.',
     'no_balance_type' => 'This leave type has no balance.',
 
     // Eligibility
@@ -42,9 +42,6 @@ return [
     // Counting and rules
     'ends_before_starts' => 'The end date cannot be before the start date.',
     'range_too_long' => 'A request can cover at most :days days.',
-    'day_part_invalid' => 'Invalid day part for this leave type.',
-    'half_day_not_allowed' => 'This leave type cannot be taken as half days.',
-    'half_day_single_date' => 'A half day must be a single date.',
     'no_working_days' => 'The selected dates contain no working days for this employee.',
     'hourly_single_date' => 'Hourly leave must be on a single date.',
     'time_required' => 'Enter a time as HH:MM.',

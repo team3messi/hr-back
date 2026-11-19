@@ -16,8 +16,9 @@ use Modules\Leave\Models\LeaveType;
  * balance mode never change. The resulting combination must be consistent:
  *  - minutes (hourly): balance monthly_quota or none, working-day counting, step and min/max minutes
  *    set (min and max multiples of the step, min <= max), no day-only rules;
- *  - days: balance accrual_monthly, annual_grant or none, no minute rules; half days only with
- *    working-day counting; not both max_per_request and fixed_per_request;
+ *  - days: balance accrual_monthly, annual_grant or none, no minute rules; not both max_per_request and
+ *    fixed_per_request;
+ *  - half days were removed (owner decision): allows_half_day is always false;
  *  - carry_over_max only for accrual_monthly;
  *  - restricted attachments (medical, E5/D6) are never copied into a document type visible to
  *    department managers (D5).
@@ -118,10 +119,6 @@ final class SaveLeaveType
                 }
             }
 
-            if ($type->allows_half_day && $type->counting !== LeaveCounting::WorkingDays) {
-                $errors['allows_half_day'] = __('leave.rule_half_day_working_days');
-            }
-
             if ($type->max_per_request !== null && $type->fixed_per_request !== null) {
                 $errors['fixed_per_request'] = __('leave.rule_fixed_and_max');
             }
@@ -133,6 +130,10 @@ final class SaveLeaveType
             if ($visible === true) {
                 $errors['attachment_document_type_id'] = __('leave.rule_restricted_document_type');
             }
+        }
+
+        if ($type->allows_half_day) {
+            $errors['allows_half_day'] = __('leave.half_day_removed');
         }
 
         if ($type->carry_over_max !== null && $type->balance_mode !== BalanceMode::AccrualMonthly) {

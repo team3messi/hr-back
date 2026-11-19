@@ -167,36 +167,72 @@ describe('recalculation triggers (T9)', function () {
     });
 });
 
-describe('attendance:compute-previous-day', function () {
-    it('computes yesterday and notifies unexcused absences and incomplete days once (T2, T4)', function () {
-        Event::fake([EmployeeAbsent::class, DayIncomplete::class]);
-        $incomplete = lvEmployee();
-        atcPunch($incomplete, '2026-11-18 08:00');
-        $present = lvEmployee();
-        atcPunch($present, '2026-11-18 08:00');
-        atcPunch($present, '2026-11-18 16:00');
-        $onLeave = lvEmployee();
-        lvRequest($onLeave, lvType('annual'), ['2026-11-18']);
-
-        $this->artisan('attendance:compute-previous-day')->assertSuccessful();
-        $this->artisan('attendance:compute-previous-day')->assertSuccessful();
-
-        Event::assertDispatchedTimes(EmployeeAbsent::class, 1);
-        Event::assertDispatched(EmployeeAbsent::class, fn (EmployeeAbsent $e): bool => $e->employeeId === $this->employee->id && $e->date === '2026-11-18');
-        Event::assertDispatchedTimes(DayIncomplete::class, 1);
-        Event::assertDispatched(DayIncomplete::class, fn (DayIncomplete $e): bool => $e->employeeId === $incomplete->id);
-        expect(atcStatus($present, '2026-11-18'))->toBe(DayStatus::Present)
-            ->and(atcStatus($onLeave, '2026-11-18'))->toBe(DayStatus::OnLeave)
-            ->and(AttendanceDay::query()->where('employee_id', $this->employee->id)->sole()->absence_notified_at)->not->toBeNull();
+describe('attendance:finalize-days (hourly)', function () {
+    beforeEach(function () {
+        // Hired the day before yesterday: the 3-day lookback only covers 17 and 18 November for these employees.
+        $this->employee->update(['hire_date' => '2026-11-17']);
     });
 
-    it('keeps the notified marks when a day is recomputed later', function () {
+    it('finalizes closed days and notifies unexcused absences and incomplete days once (T2, T4)', function () {
+        Event::fake([EmployeeAbsent::class, DayIncomplete::class]);
+        $incomplete = lvEmployee(hire: '2026-11-18');
+        atcPunch($incomplete, '2026-11-18 08:00');
+        $present = lvEmployee(hire: '2026-11-18');
+        atcPunch($present, '2026-11-18 08:00');
+        atcPunch($present, '2026-11-18 16:00');
+        $onLeave = lvEmployee(hire: '2026-11-18');
+        lvRequest($onLeave, lvType('annual'), ['2026-11-18']);
+
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+
+        Event::assertDispatchedTimes(EmployeeAbsent::class, 2); // 17 and 18 November
+        Event::assertDispatched(EmployeeAbsent::class, fn (EmployeeAbsent $e): bool => $e->employeeId === $this->employee->id && $e->date === '2026-11-18');
+        Event::assertDispatchedTimes(DayIncomplete::class, 1);
+        Event::assertDispatched(DayIncomplete::class, fn (DayIncomplete $e): bool => $e->employeeId === $incomplete->id && $e->date === '2026-11-18');
+        expect(atcStatus($present, '2026-11-18'))->toBe(DayStatus::Present)
+            ->and(atcStatus($onLeave, '2026-11-18'))->toBe(DayStatus::OnLeave)
+            ->and(AttendanceDay::query()->where('employee_id', $this->employee->id)->whereNotNull('absence_notified_at')->count())->toBe(2);
+    });
+
+    it('keeps the notified marks when a day is recomputed later, and still answers to the old command name', function () {
         Event::fake([EmployeeAbsent::class]);
-        $this->artisan('attendance:compute-previous-day')->assertSuccessful();
-        $this->artisan('attendance:recalculate --from=2026-11-18')->assertSuccessful();
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+        $this->artisan('attendance:recalculate --from=2026-11-17 --to=2026-11-18')->assertSuccessful();
         $this->artisan('attendance:compute-previous-day')->assertSuccessful();
 
-        Event::assertDispatchedTimes(EmployeeAbsent::class, 1);
+        Event::assertDispatchedTimes(EmployeeAbsent::class, 2);
+    });
+
+    it('does not finalize a night shift before its window closes: no false incomplete overnight (W4 #1)', function () {
+        Event::fake([DayIncomplete::class, EmployeeAbsent::class]);
+        $night = lvEmployee(hire: '2026-11-18');
+        atcSchedule($night, '22:00', '06:00', crossesMidnight: true);
+        atcPunch($night, '2026-11-18 22:00');
+
+        $this->travelTo('2026-11-19 00:50:00'); // still at work: the 18th's window closes at 12:00
+        $this->artisan('attendance:recalculate --from=2026-11-18')->assertSuccessful(); // a transient row may exist
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+        expect(AttendanceDay::query()->where('employee_id', $night->id)->whereDate('date', '2026-11-18')->sole()->incomplete_notified_at)->toBeNull();
+        Event::assertNotDispatched(DayIncomplete::class);
+
+        atcPunch($night, '2026-11-19 06:00');
+        $this->travelTo('2026-11-19 12:50:00'); // window closed at 12:00
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+
+        expect(atcStatus($night, '2026-11-18'))->toBe(DayStatus::Present);
+        Event::assertNotDispatched(DayIncomplete::class, fn (DayIncomplete $e): bool => $e->employeeId === $night->id);
+    });
+
+    it('catches up missed runs within the 3-day lookback (W4 #9)', function () {
+        Event::fake([EmployeeAbsent::class]);
+        $this->travelTo('2026-11-21 10:00:00'); // nothing ran on 19, 20 November
+
+        $this->artisan('attendance:finalize-days')->assertSuccessful();
+
+        Event::assertDispatched(EmployeeAbsent::class, fn (EmployeeAbsent $e): bool => $e->employeeId === $this->employee->id && $e->date === '2026-11-18');
+        Event::assertDispatched(EmployeeAbsent::class, fn (EmployeeAbsent $e): bool => $e->date === '2026-11-19');
+        Event::assertNotDispatched(EmployeeAbsent::class, fn (EmployeeAbsent $e): bool => $e->date === '2026-11-20'); // Friday: weekend
     });
 });
 

@@ -6,13 +6,17 @@ namespace Modules\Notifications;
 
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
+use Modules\Workflow\Services\ApproverResolver;
 
 /**
- * The employee's current manager for notifications: the nearest manager up the department tree who is not the
- * employee themselves (a manager's own events go to the parent department's manager).
+ * The employee's current manager for notifications: the nearest USABLE manager up the department tree who is not
+ * the employee themselves (a manager's own events go to the parent department's manager). Usable = an active
+ * employee with an active account, the same rule as the approval engine (ApproverResolver::isUsable).
  */
-final class CurrentManager
+final readonly class CurrentManager
 {
+    public function __construct(private ApproverResolver $resolver) {}
+
     public function of(Employee $employee): ?Employee
     {
         $department = $employee->department;
@@ -22,7 +26,7 @@ final class CurrentManager
             $visited[$department->id] = true;
             $manager = $department->manager;
 
-            if ($manager instanceof Employee && $manager->id !== $employee->id) {
+            if ($manager instanceof Employee && $manager->id !== $employee->id && $this->resolver->isUsable($manager)) {
                 return $manager;
             }
 

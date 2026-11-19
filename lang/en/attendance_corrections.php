@@ -19,6 +19,8 @@ return [
     'outside_shift' => 'This time is more than :hours hours away from the scheduled hours.',
     'leave_overlap' => 'This time is covered by approved leave.',
     'one_per_day' => 'There is already a pending or approved correction for this day.',
+    'window_closed' => 'The correction window for this day is closed. HR can record the punch directly.',
+    'cancelled_terminated' => 'Cancelled: the employee was terminated.',
     'not_pending' => 'This correction is no longer pending.',
     'superseded' => 'Superseded by fingerprint correction :id',
     'punch_in_future' => 'A punch cannot be in the future.',

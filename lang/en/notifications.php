@@ -67,6 +67,10 @@ return [
             'title' => 'Missing punch',
             'body' => 'Your attendance on :date has only one punch. Submit a fingerprint correction by :deadline.',
         ],
+        'employee_no_deadline' => [
+            'title' => 'Missing punch',
+            'body' => 'Your attendance on :date has only one punch. Contact HR to correct it.',
+        ],
     ],
     'attendance_lateness' => [
         'manager' => [

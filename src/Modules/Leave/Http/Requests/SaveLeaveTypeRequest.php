@@ -44,6 +44,7 @@ final class SaveLeaveTypeRequest extends FormRequest
             'counting' => [$required, Rule::enum(LeaveCounting::class)],
             /** `accrual_monthly`, `annual_grant`, `monthly_quota` (minutes types) or `none`. Locked on system types. */
             'balance_mode' => [$required, Rule::enum(BalanceMode::class)],
+            /** Always false: half days were removed (only full days and hourly leave); true is refused. */
             'allows_half_day' => ['sometimes', 'boolean'],
             /** Days carried into the next year (accrual_monthly only); null = no carry-over. */
             'carry_over_max' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:366'],

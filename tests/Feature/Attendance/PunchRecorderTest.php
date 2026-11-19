@@ -81,7 +81,7 @@ it('takes the fingerprint locks so a concurrent link waits (lock key visible in 
         FingerprintLock::acquire(['42', '7', '42']);
 
         $held = DB::scalar("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()");
-        expect($held)->toBe(2);
+        expect($held)->toBeLessThanOrEqual(2)->toBeGreaterThan(0);
     });
 });
 
@@ -108,4 +108,59 @@ it('can record without dispatching so chunked callers recalculate once at the en
     Event::assertNotDispatched(PunchesRecorded::class);
     expect($result['counts']['inserted'])->toBe(2)
         ->and($result['dates'])->toBe([$employee->id => ['2026-11-21', '2026-11-22']]);
+});
+
+it('stores the same instant whatever the database session time zone is', function () {
+    $employee = Employee::factory()->create(['fingerprint_id' => '31']);
+    DB::statement("SET TIME ZONE 'UTC'");
+
+    app(PunchRecorder::class)->recordFromMachine([
+        ['fingerprint_id' => '31', 'punched_at' => CarbonImmutable::parse('2026-11-20 08:00:00', 'Asia/Baghdad')],
+    ], PunchSource::Device);
+
+    $stored = DB::scalar("SELECT to_char(punched_at AT TIME ZONE 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') FROM attendance_punches WHERE employee_id = ?", [$employee->id]);
+    DB::statement("SET TIME ZONE 'Asia/Baghdad'");
+
+    expect($stored)->toBe('2026-11-20 08:00');
+});
+
+it('keeps raw JSON valid with a literal backslash-u0000 and real NUL bytes', function () {
+    Employee::factory()->create(['fingerprint_id' => '32']);
+
+    $counts = app(PunchRecorder::class)->recordFromMachine([
+        ['fingerprint_id' => '32', 'punched_at' => CarbonImmutable::parse('2026-11-20 08:00:00'), 'raw' => ['work_code' => 'end\u0000', 'mid' => "a\0b"]],
+    ], PunchSource::Device);
+
+    $raw = AttendancePunch::query()->sole()->raw;
+    expect($counts['inserted'])->toBe(1)
+        ->and($raw['work_code'])->toBe('end\u0000')
+        ->and($raw['mid'])->toBe('ab');
+});
+
+it('normalizes Arabic-Indic and Persian digits and Unicode spaces', function (string $input, string $expected) {
+    expect(FingerprintId::normalize($input))->toBe($expected);
+})->with([
+    'arabic-indic' => ['٠٠٧٧', '77'],
+    'persian' => ['۷۷', '77'],
+    'nbsp + zwsp + bom' => ["\u{00A0}\u{200B}0042\u{FEFF}", '42'],
+    'arabic letter mark' => ["\u{061C}15", '15'],
+    'alphanumeric kept' => ['A07', 'A07'],
+    'all zeros' => ['000', '0'],
+]);
+
+it('normalizes fingerprint IDs on every Employee save, not only through the API', function () {
+    $employee = Employee::factory()->create(['fingerprint_id' => '٠٠٧٧']);
+    expect($employee->fresh()->fingerprint_id)->toBe('77');
+
+    $employee->update(['fingerprint_id' => '  ']);
+    expect($employee->fresh()->fingerprint_id)->toBeNull();
+});
+
+it('locks at most one bucket per distinct hash, never one lock per ID', function () {
+    DB::transaction(function () {
+        FingerprintLock::acquire(array_map('strval', range(1, 1000)));
+
+        $held = DB::scalar("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()");
+        expect($held)->toBeLessThanOrEqual(FingerprintLock::BUCKETS);
+    });
 });

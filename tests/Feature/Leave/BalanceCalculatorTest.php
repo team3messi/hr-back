@@ -79,13 +79,12 @@ describe('monthly accrual (annual leave)', function () {
         lvRequest($employee, lvType('annual'), ['2026-02-01'], LeaveRequestStatus::Completed);
         lvRequest($employee, lvType('annual'), ['2026-12-22'], LeaveRequestStatus::Pending);
         lvRequest($employee, lvType('annual'), ['2026-12-23'], LeaveRequestStatus::Rejected)->days()->update(['is_active' => false]);
-        lvRequest($employee, lvType('annual'), ['2026-03-01'], part: DayPart::FirstHalf);
 
         $balance = $this->calc->balance($employee, lvType('annual'), lvAt('2026-03-10'));
 
-        expect($balance->used)->toBe(3.5)
+        expect($balance->used)->toBe(3.0)
             ->and($balance->reserved)->toBe(1.0)
-            ->and($balance->available)->toBe(0.75); // 5.25 − 3.5 − 1
+            ->and($balance->available)->toBe(1.25); // 5.25 − 3 − 1
     });
 
     it('counts only next year\'s own accrual for a next-year date (E10)', function () {

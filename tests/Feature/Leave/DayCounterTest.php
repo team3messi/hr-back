@@ -24,9 +24,9 @@ beforeEach(function () {
     $this->counter = app(DayCounter::class);
 });
 
-function lvCount(string $from, string $to, string $code = 'annual', DayPart $part = DayPart::Full, ?string $startsAt = null, ?string $endsAt = null, ?Employee $employee = null): LeaveCount
+function lvCount(string $from, string $to, string $code = 'annual', ?string $startsAt = null, ?string $endsAt = null, ?Employee $employee = null): LeaveCount
 {
-    return app(DayCounter::class)->count($employee ?? lvEmployee(), lvType($code), CarbonImmutable::parse($from), CarbonImmutable::parse($to), $part, $startsAt, $endsAt);
+    return app(DayCounter::class)->count($employee ?? lvEmployee(), lvType($code), CarbonImmutable::parse($from), CarbonImmutable::parse($to), $startsAt, $endsAt);
 }
 
 function lvCountError(callable $count): array
@@ -61,13 +61,6 @@ it('counts every calendar day for maternity', function () {
     expect(lvCount('2026-11-19', '2027-02-24', 'maternity')->total)->toBe(98.0);
 });
 
-it('counts a half day as 0.5 on one date of a half-day type only', function () {
-    expect(lvCount('2026-11-22', '2026-11-22', part: DayPart::SecondHalf)->days[0])
-        ->part->toBe(DayPart::SecondHalf)->amount->toBe(0.5)
-        ->and(lvCountError(fn () => lvCount('2026-11-22', '2026-11-23', part: DayPart::FirstHalf)))->toHaveKey('day_part')
-        ->and(lvCountError(fn () => lvCount('2026-11-22', '2026-11-22', 'sick', DayPart::FirstHalf)))->toHaveKey('day_part');
-});
-
 it('rejects a range without working days, a reversed range and a range over 366 days', function () {
     expect(lvCountError(fn () => lvCount('2026-11-20', '2026-11-20')))->toHaveKey('starts_on')
         ->and(lvCountError(fn () => lvCount('2026-11-22', '2026-11-21')))->toHaveKey('ends_on')
@@ -76,7 +69,7 @@ it('rejects a range without working days, a reversed range and a range over 366 
 
 describe('hourly leave (E11)', function () {
     it('counts the minutes inside the shift', function () {
-        $count = lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, '09:00', '10:30');
+        $count = lvCount('2026-11-19', '2026-11-19', 'hourly', '09:00', '10:30');
 
         expect($count->total)->toBe(90.0)
             ->and($count->days[0]->part)->toBe(DayPart::Hours)
@@ -84,12 +77,12 @@ describe('hourly leave (E11)', function () {
     });
 
     it('rejects times outside the shift, off the 15-minute step, missing, or on a day without hours', function () {
-        expect(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, '07:30', '09:00')))->toHaveKey('starts_at')
-            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, '15:30', '16:30')))->toHaveKey('starts_at')
-            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, '09:10', '10:10')))->toHaveKey('starts_at')
-            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, null, '10:00')))->toHaveKey('starts_at')
-            ->and(lvCountError(fn () => lvCount('2026-11-20', '2026-11-20', 'hourly', DayPart::Hours, '09:00', '10:00')))->toHaveKey('starts_on')
-            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-22', 'hourly', DayPart::Hours, '09:00', '10:00')))->toHaveKey('ends_on');
+        expect(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '07:30', '09:00')))->toHaveKey('starts_at')
+            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '15:30', '16:30')))->toHaveKey('starts_at')
+            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '09:10', '10:10')))->toHaveKey('starts_at')
+            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', null, '10:00')))->toHaveKey('starts_at')
+            ->and(lvCountError(fn () => lvCount('2026-11-20', '2026-11-20', 'hourly', '09:00', '10:00')))->toHaveKey('starts_on')
+            ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-22', 'hourly', '09:00', '10:00')))->toHaveKey('ends_on');
     });
 
     it('handles a night shift crossing midnight', function () {
@@ -97,7 +90,7 @@ describe('hourly leave (E11)', function () {
         $night = WorkSchedule::factory()->withHours('22:00', '06:00', crossesMidnight: true)->create();
         ScheduleAssignment::factory()->forEmployee($employee)->create(['work_schedule_id' => $night->id, 'effective_from' => '2000-01-01']);
 
-        $count = lvCount('2026-11-19', '2026-11-19', 'hourly', DayPart::Hours, '23:00', '01:00', $employee);
+        $count = lvCount('2026-11-19', '2026-11-19', 'hourly', '23:00', '01:00', $employee);
 
         expect($count->total)->toBe(120.0)
             ->and($count->endsAt?->format('Y-m-d H:i'))->toBe('2026-11-20 01:00');

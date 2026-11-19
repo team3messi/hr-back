@@ -239,6 +239,20 @@ describe('POST administrative-needs/{id}/withdraw', function () {
             ->and(w3InstanceOf($need)->status->value)->toBe('approved');
     });
 
+    it('cancels pending needs when the employee is terminated (E6), keeping completed ones', function () {
+        $completed = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        w3ActingAs($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($completed)->id.'/approve')->assertOk();
+        $pending = w3SubmitNeed($this->w->employee);
+
+        w3ActingAs($this->w->hr);
+        $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'استقالة'])->assertOk();
+
+        expect($pending->refresh()->status->value)->toBe('cancelled')
+            ->and(w3InstanceOf($pending)->cancel_reason)->toBe(__('requests.cancelled_terminated'))
+            ->and($completed->refresh()->status->value)->toBe('completed');
+    });
+
     it('refuses (422) a need that is no longer pending', function () {
         $need = w3SubmitNeed($this->w->employee);
         $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertOk();

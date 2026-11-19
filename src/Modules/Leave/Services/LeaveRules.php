@@ -22,8 +22,8 @@ use Modules\Leave\Models\LeaveType;
  *  - timing (D7), skipped when $anyDate (leave.record_any_date): min_notice_working_days N → start on or
  *    after today + N working days; late_submission_working_days N → today at most N working days after
  *    the end; same_day_only → the date is today; start_after_today → starts after today;
- *  - overlaps with the employee's active leave: a full day blocks everything; the two halves of one date
- *    can coexist; hourly leave is blocked by any day leave and by overlapping hourly times.
+ *  - overlaps with the employee's active leave: a day of leave blocks everything that date; hourly leave is
+ *    also blocked by overlapping hourly times.
  */
 final readonly class LeaveRules
 {
@@ -52,7 +52,7 @@ final readonly class LeaveRules
         $this->entitlements->assertEligible($employee, $type, $start);
 
         $end = $this->endDate($type, $spec);
-        $count = $this->counter->count($employee, $type, $start, $end, $spec->part, $spec->startsAt, $spec->endsAt);
+        $count = $this->counter->count($employee, $type, $start, $end, $spec->startsAt, $spec->endsAt);
 
         $this->assertLimits($type, $count);
 
@@ -159,23 +159,19 @@ final readonly class LeaveRules
         }
     }
 
+    /** Day leave clashes with any leave that date; two hourly leaves only when their times overlap. */
     private function clashes(CountedDay $mine, LeaveRequestDay $other, LeaveCount $count): bool
     {
-        if ($mine->part === DayPart::Full || $other->part === DayPart::Full) {
+        if ($mine->part !== DayPart::Hours || $other->part !== DayPart::Hours) {
             return true;
         }
 
-        if ($mine->part === DayPart::Hours && $other->part === DayPart::Hours) {
-            $otherStart = substr($other->request->starts_at ?? '', 0, 5);
-            $otherEnd = substr($other->request->ends_at ?? '', 0, 5);
-            $start = $count->startsAt?->format('H:i') ?? '';
-            $end = $count->endsAt?->format('H:i') ?? '';
+        $otherStart = substr($other->request->starts_at ?? '', 0, 5);
+        $otherEnd = substr($other->request->ends_at ?? '', 0, 5);
+        $start = $count->startsAt?->format('H:i') ?? '';
+        $end = $count->endsAt?->format('H:i') ?? '';
 
-            return $start < $otherEnd && $otherStart < $end;
-        }
-
-        // Half day vs hourly leave, or the same half twice. The two halves of one date can coexist.
-        return $mine->part === DayPart::Hours || $other->part === DayPart::Hours || $mine->part === $other->part;
+        return $start < $otherEnd && $otherStart < $end;
     }
 
     private function number(float $value): string

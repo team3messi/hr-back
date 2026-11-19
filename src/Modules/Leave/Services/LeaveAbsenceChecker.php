@@ -12,7 +12,7 @@ use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Workflow\Contracts\AbsenceChecker;
 
 /**
- * R19 / E9: a manager is absent on a date when they have approved (or completed) full or half-day leave on it.
+ * R19 / E9: a manager is absent on a date when they have approved (or completed) day leave on it.
  * Hourly leave does not count.
  */
 final class LeaveAbsenceChecker implements AbsenceChecker

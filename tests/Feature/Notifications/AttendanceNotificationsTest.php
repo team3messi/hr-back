@@ -7,6 +7,7 @@ use Modules\Attendance\Events\DayIncomplete;
 use Modules\Attendance\Events\EmployeeAbsent;
 use Modules\Attendance\Events\LatenessThresholdExceeded;
 use Modules\Attendance\Models\FingerprintCorrection;
+use Modules\Calendar\Models\Holiday;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
@@ -63,6 +64,31 @@ it('warns the manager and active hr users when the monthly lateness passes the t
         ->and(array_column(w3AttInbox($this->w->hr), 'kind'))->toBe(['attendance_lateness'])
         ->and(w3AttInbox($inactiveHr))->toBe([])
         ->and(w3AttInbox($this->w->employee))->toBe([]);
+});
+
+it('skips an unusable manager (inactive account) and tells the next manager up', function () {
+    $this->w->manager->update(['is_active' => false]);
+
+    event(new EmployeeAbsent($this->w->employee->employee_id, '2026-11-23'));
+
+    expect(array_column(w3AttInbox($this->w->topManager), 'kind'))->toBe(['attendance_absent']);
+});
+
+it('never sends the lateness warning to the late employee, even when they are in HR', function () {
+    $otherHr = w3InDepartment(w3User(Role::Hr), $this->w->ops);
+
+    event(new LatenessThresholdExceeded($this->w->hr->employee_id, 2026, 11, 90));
+
+    expect(w3AttInbox($this->w->hr))->toBe([])
+        ->and(array_column(w3AttInbox($otherHr), 'kind'))->toBe(['attendance_lateness']);
+});
+
+it('sends the incomplete-day message without a deadline when none can be computed', function () {
+    Holiday::factory()->create(['starts_on' => '2026-11-24', 'ends_on' => '2037-01-01']);
+
+    event(new DayIncomplete($this->w->employee->employee_id, '2026-11-23'));
+
+    expect(w3AttInbox($this->w->employee)[0]['body'])->toBe('يوجد في دوامك بتاريخ 2026-11-23 بصمة واحدة فقط. راجع الموارد البشرية لتصحيحها.');
 });
 
 it('sends a manager\'s own absence to the next manager up', function () {

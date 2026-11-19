@@ -14,6 +14,8 @@ use LogicException;
  */
 final class FingerprintLock
 {
+    public const int BUCKETS = 256;
+
     /** @param  list<string>  $normalizedIds  already normalized with FingerprintId::normalize() */
     public static function acquire(array $normalizedIds): void
     {
@@ -21,7 +23,12 @@ final class FingerprintLock
             throw new LogicException('FingerprintLock::acquire() must run inside a database transaction.');
         }
 
-        $ids = array_values(array_unique($normalizedIds));
+        // Lock hash BUCKETS, not IDs: at most BUCKETS locks per transaction, so a chunk with 1000 distinct IDs can't
+        // exhaust PostgreSQL's shared lock table (max_locks_per_transaction). Same correctness, a bit more serialization.
+        $ids = array_values(array_unique(array_map(
+            fn (string $id): string => 'bucket-'.(crc32($id) % self::BUCKETS),
+            $normalizedIds,
+        )));
         sort($ids, SORT_STRING);
 
         if ($ids === []) {

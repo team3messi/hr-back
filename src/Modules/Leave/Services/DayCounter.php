@@ -20,7 +20,6 @@ use Modules\Leave\Models\LeaveType;
  *    a working day where the employee's schedule (overrides included) has no hours is not deducted; an
  *    employee without any schedule falls back to every company working day;
  *  - calendar_days types (maternity): every day;
- *  - half day (first_half / second_half): 0.5, single-date requests of half-day types only;
  *  - minutes types (hourly): one date, the minutes between starts_at and ends_at (HH:MM), which must
  *    lie inside the employee's hours that day (WorkCalendar::hoursFor), on step boundaries.
  *    For a night shift, a time earlier than the shift start is on the next day.
@@ -40,7 +39,6 @@ final readonly class DayCounter
         LeaveType $type,
         CarbonImmutable $from,
         CarbonImmutable $to,
-        DayPart $part = DayPart::Full,
         ?string $startsAt = null,
         ?string $endsAt = null,
     ): LeaveCount {
@@ -59,24 +57,10 @@ final readonly class DayCounter
             return $this->countMinutes($employee, $type, $from, $to, $startsAt, $endsAt);
         }
 
-        if ($part === DayPart::Hours) {
-            throw ValidationException::withMessages(['day_part' => __('leave.day_part_invalid')]);
-        }
-
-        $half = $part === DayPart::FirstHalf || $part === DayPart::SecondHalf;
-
-        if ($half && ! $type->allows_half_day) {
-            throw ValidationException::withMessages(['day_part' => __('leave.half_day_not_allowed')]);
-        }
-
-        if ($half && ! $from->equalTo($to)) {
-            throw ValidationException::withMessages(['day_part' => __('leave.half_day_single_date')]);
-        }
-
         $days = [];
 
         foreach ($this->countedDates($employee, $type, $from, $to) as $date) {
-            $days[] = new CountedDay($date, $part, $half ? 0.5 : 1.0);
+            $days[] = new CountedDay($date, DayPart::Full, 1.0);
         }
 
         if ($days === []) {

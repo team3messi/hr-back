@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Laravel binds dates WITHOUT an offset, so the session time zone decides what is stored. Managed cloud
+            // databases default to UTC: always set it explicitly (Asia/Baghdad, decision C4).
+            'timezone' => env('DB_TIMEZONE', 'Asia/Baghdad'),
         ],
 
         'sqlsrv' => [

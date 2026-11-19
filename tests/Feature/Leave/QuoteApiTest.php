@@ -68,11 +68,12 @@ it('checks each calendar year at its own first day, with only that year\'s accru
         ->assertJsonPath('data.sufficient', false);
 });
 
-it('quotes a half day', function () {
+it('no longer offers half days (owner decision): only full days', function () {
     Sanctum::actingAs($this->user);
 
-    lvQuote(['starts_on' => '2026-11-24', 'day_part' => 'first_half'])
-        ->assertOk()->assertJsonPath('data.amount', 0.5)->assertJsonPath('data.days.0.part', 'first_half')->assertJsonPath('data.ends_on', '2026-11-24');
+    lvQuote(['starts_on' => '2026-11-24', 'day_part' => 'first_half'])->assertUnprocessable()->assertJsonValidationErrors('day_part');
+    lvQuote(['starts_on' => '2026-11-24', 'day_part' => 'full'])
+        ->assertOk()->assertJsonPath('data.amount', 1)->assertJsonPath('data.day_part', 'full')->assertJsonPath('data.days.0.part', 'full');
 });
 
 it('applies the notice rule (D7), skipped for leave.record_any_date', function () {
@@ -144,19 +145,18 @@ it('limits unpaid leave to 30 working days and requires a start after today', fu
     lvQuote(['starts_on' => '2026-11-21', 'ends_on' => '2026-11-26'], 'unpaid')->assertOk()->assertJsonPath('data.balances', null);
 });
 
-it('refuses overlaps with active leave, except the other half of the same day', function () {
-    lvRequest($this->employee, lvType('annual'), ['2026-11-24'], part: DayPart::FirstHalf);
+it('refuses overlaps with active leave', function () {
+    lvRequest($this->employee, lvType('annual'), ['2026-11-24']);
     lvRequest($this->employee, lvType('sick'), ['2026-11-29'], LeaveRequestStatus::Rejected)->days()->update(['is_active' => false]);
     Sanctum::actingAs($this->user);
 
     lvQuote(['starts_on' => '2026-11-22', 'ends_on' => '2026-11-24'])->assertUnprocessable()->assertJsonValidationErrors('starts_on');
-    lvQuote(['starts_on' => '2026-11-24', 'day_part' => 'first_half'])->assertUnprocessable()->assertJsonValidationErrors('starts_on');
-    lvQuote(['starts_on' => '2026-11-24', 'day_part' => 'second_half'])->assertOk();
+    lvQuote(['starts_on' => '2026-11-24'])->assertUnprocessable()->assertJsonValidationErrors('starts_on');
     lvQuote(['starts_on' => '2026-11-29'])->assertOk(); // the rejected leave no longer counts
 });
 
 it('refuses hourly leave on a day with day leave and overlapping hourly leave', function () {
-    lvRequest($this->employee, lvType('annual'), ['2026-11-19'], part: DayPart::SecondHalf);
+    lvRequest($this->employee, lvType('annual'), ['2026-11-19']);
     Sanctum::actingAs($this->user);
 
     lvQuote(['starts_on' => '2026-11-19', 'starts_at' => '09:00', 'ends_at' => '10:00'], 'hourly')->assertUnprocessable()->assertJsonValidationErrors('starts_on');
@@ -185,7 +185,7 @@ it('validates the payload', function () {
     Sanctum::actingAs($this->user);
 
     $this->postJson('/api/v1/leave-requests/quote', [])->assertUnprocessable()->assertJsonValidationErrors(['leave_type_id', 'starts_on']);
-    lvQuote(['starts_on' => '22-11-2026', 'day_part' => 'hours', 'starts_at' => '9am', 'employee_id' => 'nope'])
+    lvQuote(['starts_on' => '22-11-2026', 'day_part' => 'second_half', 'starts_at' => '9am', 'employee_id' => 'nope'])
         ->assertUnprocessable()->assertJsonValidationErrors(['starts_on', 'day_part', 'starts_at', 'employee_id']);
     lvQuote(['employee_id' => '01890000-0000-7000-8000-000000000000', 'starts_on' => '2026-11-22'])
         ->assertUnprocessable()->assertJsonValidationErrors('employee_id');

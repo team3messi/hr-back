@@ -7,6 +7,7 @@ namespace Modules\Employees\Models;
 use Database\Factories\EmployeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Modules\Organization\Models\JobTitle;
 use Modules\Shared\Concerns\Auditable;
+use Modules\Shared\Support\FingerprintId;
 
 /**
  * HR record of an employee.
@@ -167,6 +169,17 @@ final class Employee extends Model
     public function isActive(): bool
     {
         return $this->status === EmployeeStatus::Active;
+    }
+
+    /**
+     * Fingerprint IDs are normalized on EVERY write (requests, seeders, scripts, imports), so device punches always
+     * match (owner decision 2026-11-20: leading zeros and Arabic/Persian digits ignored).
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function fingerprintId(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => FingerprintId::normalizeNullable($value));
     }
 
     protected function casts(): array

@@ -59,9 +59,11 @@ final readonly class SendAttendanceNotifications
             return;
         }
 
-        $deadline = $this->corrections->deadline(CarbonImmutable::parse($event->date))->toDateString();
+        $deadline = $this->corrections->deadline(CarbonImmutable::parse($event->date));
 
-        $this->notifier->send($this->own($employee), $this->message($employee, 'attendance_incomplete', 'employee', $event->date, ['deadline' => $deadline]));
+        $this->notifier->send($this->own($employee), $deadline === null
+            ? $this->message($employee, 'attendance_incomplete', 'employee_no_deadline', $event->date)
+            : $this->message($employee, 'attendance_incomplete', 'employee', $event->date, ['deadline' => $deadline->toDateString()]));
     }
 
     public function latenessExceeded(LatenessThresholdExceeded $event): void
@@ -77,7 +79,10 @@ final readonly class SendAttendanceNotifications
         $manager = $this->currentManager->of($employee);
         $recipients = [
             ...($manager?->user instanceof User ? [$manager->user] : []),
-            ...User::role(Role::Hr->value)->where('is_active', true)->get()->all(),
+            // never the late employee themself, even if they are in HR
+            ...User::role(Role::Hr->value)->where('is_active', true)
+                ->where(fn ($query) => $query->whereNull('employee_id')->orWhere('employee_id', '!=', $employee->id))
+                ->get()->all(),
         ];
 
         $this->notifier->send($recipients, $this->message($employee, 'attendance_lateness', 'manager', $firstOfMonth, [

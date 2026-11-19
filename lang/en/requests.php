@@ -17,6 +17,7 @@ return [
     ],
     'employee_terminated' => 'This employee is terminated: no new requests can be submitted for them.',
     'restricted_copy_visible' => 'A restricted file (e.g. a medical report) cannot be copied into a document type that managers can see.',
+    'cancelled_terminated' => 'Cancelled: the employee was terminated.',
     'not_pending' => 'This request is no longer pending.',
     'invalid_status_change' => 'A fault report cannot move from ":from" to ":to".',
     'note_required_not_fault' => 'Explain why this is not a fault.',

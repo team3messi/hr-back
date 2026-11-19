@@ -121,32 +121,6 @@ describe('leave', function () {
             ->and(atcDay($this->employee, '2026-11-16')->status)->toBe(DayStatus::Absent);
     });
 
-    it('expects only the other half on a half day of leave', function () {
-        lvRequest($this->employee, lvType('annual'), ['2026-11-15'], part: DayPart::FirstHalf);
-        lvRequest($this->employee, lvType('annual'), ['2026-11-16'], part: DayPart::SecondHalf);
-        lvRequest($this->employee, lvType('annual'), ['2026-11-17'], part: DayPart::FirstHalf);
-        atcPunch($this->employee, '2026-11-15 12:30');
-        atcPunch($this->employee, '2026-11-15 16:00');
-        atcPunch($this->employee, '2026-11-16 08:00');
-        atcPunch($this->employee, '2026-11-16 12:00');
-
-        expect(atcDay($this->employee, '2026-11-15'))
-            ->status->toBe(DayStatus::Present)
-            ->scheduled_start->format('H:i')->toBe('12:00')
-            ->late_minutes->toBe(30)
-            ->and(atcDay($this->employee, '2026-11-16'))
-            ->scheduled_end->format('H:i')->toBe('12:00')
-            ->early_leave_minutes->toBe(0)
-            ->and(atcDay($this->employee, '2026-11-17')->status)->toBe(DayStatus::Absent);
-    });
-
-    it('treats both halves of the same date as a full day of leave', function () {
-        lvRequest($this->employee, lvType('annual'), ['2026-11-15'], part: DayPart::FirstHalf);
-        lvRequest($this->employee, lvType('annual'), ['2026-11-15'], part: DayPart::SecondHalf);
-
-        expect(atcDay($this->employee, '2026-11-15')->status)->toBe(DayStatus::OnLeave);
-    });
-
     it('lets approved hourly leave cover lateness and early leave (A4)', function () {
         lvRequest($this->employee, lvType('hourly'), ['2026-11-15'], part: DayPart::Hours, amountPerDay: 60, startsAt: '08:00:00', endsAt: '09:00:00');
         lvRequest($this->employee, lvType('hourly'), ['2026-11-16'], part: DayPart::Hours, amountPerDay: 60, startsAt: '08:00:00', endsAt: '09:00:00');

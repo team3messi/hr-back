@@ -1,6 +1,6 @@
 # Phase 3 Plan: Attendance
 
-**Status:** 🟡 Draft, awaiting the project owner's approval.
+**Status:** ✅ Built (2026-11-20).
 **Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 3: A1–A6) plus section 1 below.
 
 ---
@@ -18,6 +18,12 @@
 | T7 | Fingerprint corrections | Add a missing check-in and/or check-out, or fix a wrong time; one request per day; reason required; within 3 working days (A5); only for scheduled working days; can't overlap approved leave for that time. Flow: employee → department manager → HR on the **same approval engine** (manager may submit on behalf). On final approval the corrected punch is added (originals kept, marked) and the day is recalculated. |
 | T8 | Device and imports | The device is registered by **serial number**; pushes from unknown serials are rejected and logged. ⚠️ Many ZKTeco models push over **plain HTTP**: the endpoint requires HTTPS when the model supports it, otherwise it relies on the registered serial + an **IP allow-list** (the office's public IP); verify on the device. Punches with an unknown fingerprint ID go to an **"unmatched" list** for HR to link, and are applied once linked. File import supports ZKTeco's standard attendance export (attlog) and a simple CSV; duplicates are ignored. |
 | T9 | Calculation | Each day is recalculated when punches arrive, nightly for the previous day (to detect absences), and after corrections, leave, holidays or schedule changes. The device clock is treated as Asia/Baghdad. |
+
+| T10 | Lateness precision | **Whole minutes**: seconds are ignored (08:10:59 = 10 min = within the grace; late from 08:11:00). Same for early leave and the overtime threshold. |
+| T11 | Overtime threshold / breaks | No break deduction; overtime counts only beyond **15 minutes** after the shift end (setting `attendance_overtime_threshold_minutes`), then in full. |
+| T12 | Fingerprint IDs | Numeric IDs ignore **leading zeros**; Arabic-Indic and Persian digits and invisible spaces are normalized everywhere. |
+| T13 | Device IP allow-list | **Required**; very broad ranges refused. The office's static public IP is confirmed before go-live. |
+| T14 | No half-day leave | **Reverses R10**: only full-day leave (and hourly leave). |
 
 Already agreed (A1–A6): first punch = in, last punch = out (night shifts: punches up to the next morning belong to
 the start day); 10-minute grace for check-in and check-out; approved hourly leave covers lateness/early leave;

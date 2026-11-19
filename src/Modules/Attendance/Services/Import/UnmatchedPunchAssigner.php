@@ -22,8 +22,18 @@ use Modules\Shared\Support\FingerprintId;
  */
 final class UnmatchedPunchAssigner
 {
-    /** FingerprintId::normalize() in SQL (digits-only: no leading zeros; otherwise trimmed). */
-    public const string NORMALIZED_SQL = "(CASE WHEN btrim(fingerprint_id) ~ '^[0-9]+\$' THEN coalesce(nullif(ltrim(btrim(fingerprint_id), '0'), ''), '0') ELSE btrim(fingerprint_id) END)";
+    /**
+     * FingerprintId::normalize() in SQL, step for step (keep the two identical):
+     * 1. trim FingerprintId::TRIM_CLASS at both ends; 2. Arabic-Indic / Persian digits → ASCII;
+     * 3. digits only → leading zeros stripped (all zeros → '0'), otherwise unchanged.
+     */
+    public const string NORMALIZED_SQL = '(CASE WHEN '.self::DIGITS_SQL." ~ '^[0-9]+$' THEN coalesce(nullif(ltrim(".self::DIGITS_SQL.", '0'), ''), '0') ELSE ".self::DIGITS_SQL.' END)';
+
+    /** FingerprintId::TRIM_CLASS as a PostgreSQL regex bracket body. */
+    private const string TRIM_CLASS_SQL = '\\u0009-\\u000D\\u0020\\u00A0\\u1680\\u2000-\\u200F\\u2028\\u2029\\u202F\\u205F\\u3000\\u061C\\uFEFF';
+
+    /** Steps 1 and 2 applied to the fingerprint_id column. */
+    private const string DIGITS_SQL = "translate(regexp_replace(fingerprint_id, '^[".self::TRIM_CLASS_SQL.']+|['.self::TRIM_CLASS_SQL."]+$', '', 'g'), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')";
 
     public function __construct(private readonly PunchRecorder $recorder) {}
 
