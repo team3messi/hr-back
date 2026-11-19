@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Identity\Enums;
+
+/**
+ * The 7 system roles. Roles stack; every user with an employee record also has `employee`.
+ * "Department manager" is not a role: it is derived from departments.manager_employee_id.
+ */
+enum Role: string
+{
+    case Employee = 'employee';
+    case Hr = 'hr';
+    case Administration = 'administration';
+    case Ceo = 'ceo';
+    case Auditor = 'auditor';
+    case SystemAdmin = 'system_admin';
+    case Owner = 'owner';
+
+    /**
+     * Default permissions (approved matrix, docs/PHASE_1_PLAN.md section 4).
+     * Applied only when a role is first created; afterwards system_admin manages them.
+     *
+     * @return list<Permission>
+     */
+    public function defaultPermissions(): array
+    {
+        return match ($this) {
+            self::Hr => [
+                Permission::EmployeesViewAll,
+                Permission::EmployeesManage,
+                Permission::EmployeesViewFinancial,
+                Permission::AccountsManage,
+                Permission::OrganizationManage,
+                Permission::ContractsViewAll,
+                Permission::ContractsManage,
+                Permission::DocumentsViewAll,
+                Permission::DocumentsManage,
+                Permission::DocumentTypesManage,
+                Permission::SchedulesViewAll,
+                Permission::SchedulesManage,
+            ],
+            self::Administration => [
+                Permission::EmployeesViewAll,
+                Permission::EmployeesViewFinancial,
+                Permission::OrganizationManage,
+                Permission::ContractsViewAll,
+                Permission::DocumentsViewAll,
+                Permission::SchedulesViewAll,
+                Permission::SettingsManage,
+                Permission::AuditView,
+            ],
+            self::Ceo => [
+                Permission::EmployeesViewAll,
+            ],
+            self::SystemAdmin => [
+                Permission::RolesManage,
+                Permission::SettingsManage,
+                Permission::AuditView,
+            ],
+            self::Employee, self::Auditor, self::Owner => [],
+        };
+    }
+}

@@ -12,12 +12,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
+            // Linked HR record (nullable: system_admin / owner may have none). FK added once `employees` exists.
+            $table->uuid('employee_id')->nullable()->unique();
             $table->string('name');
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
+            // Optional: not every employee has an email. Used for login and password-reset links.
+            $table->string('email')->nullable()->unique();
             $table->string('password');
-            $table->rememberToken();
+            $table->boolean('must_change_password')->default(true);
+            $table->boolean('is_active')->default(true)->index();
+            $table->timestamp('last_login_at')->nullable();
             $table->timestamps();
         });
 
@@ -29,7 +33,7 @@ return new class extends Migration
 
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
+            $table->foreignUuid('user_id')->nullable()->index();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');

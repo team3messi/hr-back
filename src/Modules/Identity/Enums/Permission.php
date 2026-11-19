@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Identity\Enums;
+
+/**
+ * Permissions that can be toggled per role from the admin panel (system_admin).
+ *
+ * "Own record" and "department manager" access are NOT permissions: they are derived
+ * automatically in Policies (an employee always sees their own file; a department
+ * manager always sees their subtree's non-financial data).
+ */
+enum Permission: string
+{
+    case EmployeesViewAll = 'employees.view_all';
+    case EmployeesManage = 'employees.manage';
+    case EmployeesViewFinancial = 'employees.view_financial';
+    case AccountsManage = 'accounts.manage';
+    case RolesManage = 'roles.manage';
+    case OrganizationManage = 'organization.manage';
+    case ContractsViewAll = 'contracts.view_all';
+    case ContractsManage = 'contracts.manage';
+    case DocumentsViewAll = 'documents.view_all';
+    case DocumentsManage = 'documents.manage';
+    case DocumentTypesManage = 'document_types.manage';
+    case SchedulesViewAll = 'schedules.view_all';
+    case SchedulesManage = 'schedules.manage';
+    case SettingsManage = 'settings.manage';
+    case AuditView = 'audit.view';
+}

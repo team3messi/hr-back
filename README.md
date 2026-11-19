@@ -30,9 +30,18 @@ docker compose up -d          # or: podman compose up -d
 # 2. Install dependencies, create .env, generate the app key and run migrations
 composer setup
 
-# 3. Run the API
+# 3. Seed roles, permissions, the default schedule and the first system_admin
+#    (set HR_ADMIN_EMAIL / HR_ADMIN_PASSWORD in .env first)
+php artisan db:seed
+
+# 4. Run the API
 php artisan serve             # http://localhost:8000
 ```
+
+In the `local` environment, `db:seed` also creates **fake demo data** (3 departments, 11 employees, demo document
+types). Demo accounts use the password `password1`: `hr@demo.test`, `admin@demo.test`, `ceo@demo.test`,
+`it.manager@demo.test`, `support.manager@demo.test`, `employee1@demo.test` … `employee6@demo.test`,
+`sysadmin@demo.test`. Demo data never runs in other environments.
 
 Default local database credentials (development only) are in `.env.example`: user `hr`, password `secret`, port `5432`.
 

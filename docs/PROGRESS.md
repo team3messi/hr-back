@@ -25,7 +25,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
-| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | 🟡 Planned, awaiting approval ([plan](PHASE_1_PLAN.md)) |
+| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | 🔵 In progress: Stage 1 done ([plan](PHASE_1_PLAN.md)) |
 | 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications | Planned |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
@@ -57,6 +57,16 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 
 ---
 
+## Phase 1: Foundation 🔵
+
+| Stage | Scope | Status |
+|---|---|---|
+| 1. Foundation (lead) | All Phase 1 tables, models, factories, seeders; roles & permissions; append-only audit log; settings; Arabic/English locale | ✅ Done (86 tests) |
+| 2. Parallel build (3 workers) | W1 Identity & Audit API · W2 Organization & Employees API · W3 Documents & Calendar API | ⏳ Next |
+| 3. Integration (lead) | Review, docs, OpenAPI check, quality gate, push | Planned |
+
+---
+
 ## Key decisions log
 
 | Date | Decision |
@@ -68,6 +78,8 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 2026-11-18 | Ask-first rule: no business rule, edge case or design detail is decided without the project owner's answer |
 | 2026-11-18 | Work may be split across up to 3 parallel AI workers; one lead owns shared files, the quality gate and pushes |
 | 2026-11-18 | Always use the latest stable versions of Laravel, PHP, PostgreSQL and all packages |
+| 2026-11-18 | Phase 1 planned through 45 questions + 11 edge cases, all answered by the project owner ([plan](PHASE_1_PLAN.md)) |
+| 2026-11-19 | Remaining phases: build Phase 1 first, then one 'big picture' question round for Phases 2–8 before Phase 2 |
 | 2026-11-18 | Timezone `Asia/Baghdad`; default weekend Friday only; weekend days and official holidays fully configurable |
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |

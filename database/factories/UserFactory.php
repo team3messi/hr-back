@@ -2,44 +2,53 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
 
 /**
  * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
-    protected static ?string $password;
+    protected $model = User::class;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
+    protected static ?string $password = null;
+
     public function definition(): array
     {
         return [
+            'employee_id' => null,
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'password' => static::$password ??= Hash::make('password1'),
+            'must_change_password' => false,
+            'is_active' => true,
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
+    /** Account linked to a new employee; name and email follow the employee (kept in sync). */
+    public function forEmployee(?Employee $employee = null): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
+        return $this->state(function () use ($employee): array {
+            $employee ??= Employee::factory()->create();
+
+            return [
+                'employee_id' => $employee->id,
+                'name' => $employee->full_name_ar,
+                'email' => $employee->email,
+            ];
+        });
+    }
+
+    public function mustChangePassword(): static
+    {
+        return $this->state(['must_change_password' => true]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(['is_active' => false]);
     }
 }
