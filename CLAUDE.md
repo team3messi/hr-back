@@ -2,7 +2,7 @@
 
 HR management system backend for an internal company portal: employees, attendance (fingerprint device),
 leave & requests with approvals, store & custody, memos, circulars, monthly evaluations & reports,
-confidential complaints, contracts, thank-you letters, warnings, and (later) payroll.
+confidential complaints, contracts, thank-you letters and warnings. Payroll is out of scope (owner, 2026-11-20).
 
 - **Stack:** Laravel (latest stable) · PHP (latest stable) · PostgreSQL (latest stable) · JSON API consumed by a
   separate React app (`hr-front`).
@@ -138,7 +138,7 @@ hr-back/
 5. Complaints
 6. Monthly evaluations, monthly department reports, scheduler/reminders/escalation
 7. Contracts, thank-you letters, warnings, circulars, memos
-8. Payroll (pending specification)
+8. ~~Payroll~~: out of scope (not in the requirements document; owner decision 2026-11-20)
 
 ---
 
@@ -158,7 +158,7 @@ Phase-by-phase business decisions for Phases 2–8: `docs/ROADMAP_DECISIONS.md`.
 
 | # | Topic | Answer |
 |---|---|---|
-| C1 | Payroll | **Not in v1**; decided after Phase 7 (see `docs/ROADMAP_DECISIONS.md`). |
+| C1 | Payroll | **Out of scope** (owner, 2026-11-20): not in the requirements document. |
 | C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
 | C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
 | C7 | Hosting | **Cloud / external server.** |

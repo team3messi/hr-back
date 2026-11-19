@@ -100,8 +100,9 @@
 | L1 | Letters | **Both**: the system generates a numbered Arabic PDF draft from an HR-editable template, then the signed copy is uploaded. (A PDF package will be proposed and approved before installing.) |
 | L2 | Warning levels | **Three levels**: لفت نظر (note), إنذار (warning), إنذار نهائي (final warning). HR proposes, Administration approves (spec flow); history appears in the employee file. |
 
-## Phase 8: Payroll
+## Phase 8: Payroll (out of scope)
 
 | # | Topic | Decision |
 |---|---|---|
 | P1 | Scope | **Not in v1.** Decided after Phase 7, in its own question round with HR/finance. Phase 1 already hides financial fields; Phase 3 records lateness and overtime for later use. |
+| P2 | Final (2026-11-20) | **Out of scope.** The requirements document doesn't include payroll; v1 = Phases 0–7. Lateness, absence and overtime stay recorded, so a payroll system could use them later. |

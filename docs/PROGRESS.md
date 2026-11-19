@@ -32,7 +32,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](PHASE_5_PLAN.md)) |
 | 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](PHASE_6_PLAN.md)) |
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](PHASE_7_PLAN.md)) |
-| 8 | Payroll | Deferred: not in v1, decided after Phase 7 |
+| 8 | Payroll | ❌ Out of scope: not in the requirements document (owner decision, 2026-11-20) |
 
 ---
 
@@ -218,6 +218,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-20 | Phase 6 decisions M1–M10 (evaluations, reports, schedule, Web Push) ([plan](PHASE_6_PLAN.md)) |
 | 2026-11-20 | Phase 7 decisions G1–G7 (letters, renewals, circulars, memos, numbering) ([plan](PHASE_7_PLAN.md)); owner: nobody acts on their own renewal case |
 | 2026-11-20 | Owner: role-grant lock-down (only the owner grants ceo/owner; no self-promotion); an accused department also counts its manager; thank-you letters to the CEO approved by the owner; warning evidence hidden from the employee; evaluation reopen history and year-end freeze rule |
+| 2026-11-20 | Payroll is out of scope: the requirements document doesn't include it (the only financial rules, hiding financial data from managers and no personal liability for shared custody, are built). v1 = Phases 0–7. |
 
 ---
 
@@ -225,7 +226,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 
 | # | Question | Needed before |
 |---|---|---|
-| C1 | Payroll | **Not in v1**; decided after Phase 7 (see `docs/ROADMAP_DECISIONS.md`). |
+| C1 | Payroll | **Out of scope** (owner, 2026-11-20): the requirements document doesn't include it. |
 | C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
 | C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
 | C7 | Hosting | **Cloud / external server.** |

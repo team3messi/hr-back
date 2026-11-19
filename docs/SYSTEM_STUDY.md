@@ -345,6 +345,7 @@ The defaults above configure v1; all remain editable from the panel.
 
 ## 20. Out of scope / not yet specified
 
-- **Payroll** is mentioned by the project owner but **not specified** in the requirements document (open question C1).
+- **Payroll** is **out of scope** (owner decision, 2026-11-20): the requirements document doesn't include it. Its only
+  financial rules (managers never see financial data; shared custody is not a manager's personal liability) are built.
 - Fingerprint device integration details (open question C2).
 - Leave types, entitlements and accrual rules (open question C3).
