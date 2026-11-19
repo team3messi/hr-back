@@ -38,7 +38,7 @@ it('only lets hr and administration view financial data', function () {
 });
 
 it('does not overwrite permissions changed by system_admin when re-run', function () {
-    RoleModel::findByName(Role::Ceo->value)->revokePermissionTo(Permission::EmployeesViewAll->value);
+    RoleModel::findByName(Role::Ceo->value)->syncPermissions([]);
 
     $this->seed(RolesAndPermissionsSeeder::class);
 

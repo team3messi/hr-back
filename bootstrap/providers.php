@@ -1,6 +1,7 @@
 <?php
 
 use App\Providers\AppServiceProvider;
+use Modules\Attendance\Providers\AttendanceServiceProvider;
 use Modules\Calendar\Providers\CalendarServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
@@ -26,4 +27,5 @@ return [
     LeaveServiceProvider::class,
     RequestsServiceProvider::class,
     NotificationsServiceProvider::class,
+    AttendanceServiceProvider::class,
 ];

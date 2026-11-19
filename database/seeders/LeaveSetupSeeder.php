@@ -90,6 +90,13 @@ class LeaveSetupSeeder extends Seeder
                     ['role', 'hr', 'بانتظار الموارد البشرية', 'Awaiting HR', 2, null],
                 ],
             ],
+            'fingerprint_correction' => [
+                'name_ar' => 'مسار تصحيح البصمة', 'name_en' => 'Fingerprint correction approval',
+                'steps' => [
+                    ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
+                    ['role', 'hr', 'بانتظار الموارد البشرية', 'Awaiting HR', 2, null],
+                ],
+            ],
             'administrative_need' => [
                 'name_ar' => 'مسار طلبات الاحتياج الإداري', 'name_en' => 'Administrative need approval',
                 'steps' => [

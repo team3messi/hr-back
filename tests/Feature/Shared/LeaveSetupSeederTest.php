@@ -44,7 +44,8 @@ it('seeds the default approval chains: leave = manager -> HR, administrative nee
         ->get(['approver_kind', 'approver_role'])->map(fn ($s) => $s->approver_role ?? $s->approver_kind)->all();
 
     expect($steps('leave'))->toBe(['department_manager', 'hr'])
-        ->and($steps('administrative_need'))->toBe(['department_manager', 'administration']);
+        ->and($steps('administrative_need'))->toBe(['department_manager', 'administration'])
+        ->and($steps('fingerprint_correction'))->toBe(['department_manager', 'hr']);
 });
 
 it('is idempotent and never overwrites HR changes', function () {
@@ -54,7 +55,7 @@ it('is idempotent and never overwrites HR changes', function () {
     $this->seed(LeaveSetupSeeder::class);
 
     expect(DB::table('leave_types')->count())->toBe(5)
-        ->and(DB::table('approval_chains')->count())->toBe(2)
+        ->and(DB::table('approval_chains')->count())->toBe(3)
         ->and(DB::table('leave_types')->where('code', 'annual')->value('carry_over_max'))->toEqual('5.00');
 });
 

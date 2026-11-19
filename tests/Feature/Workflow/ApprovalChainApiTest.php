@@ -19,7 +19,7 @@ beforeEach(function () {
 it('lets Administration list and show the chains with their steps', function () {
     Sanctum::actingAs($this->w->admin);
 
-    $this->getJson('/api/v1/approval-chains')->assertOk()->assertJsonCount(2, 'data')
+    $this->getJson('/api/v1/approval-chains')->assertOk()->assertJsonCount(3, 'data')
         ->assertJsonPath('data.0.request_type', 'administrative_need')
         ->assertJsonPath('data.1.steps.1.approver_role', 'hr');
 

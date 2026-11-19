@@ -26,9 +26,9 @@ it('lists roles with their permissions and translated labels', function () {
     $admin = collect($response->json('data'))->firstWhere('name', 'system_admin');
     $deputy = collect($response->json('data'))->firstWhere('name', 'deputy_ceo');
     expect($deputy['label'])->toBe('Deputy CEO')
-        ->and($deputy['permissions'])->toBe(['employees.view_all'])
+        ->and($deputy['permissions'])->toBe(['attendance.view_all', 'employees.view_all'])
         ->and($admin['label'])->toBe('System Administrator')
-        ->and($admin['permissions'])->toBe(['audit.view', 'roles.manage', 'settings.manage']);
+        ->and($admin['permissions'])->toBe(['attendance.devices', 'audit.view', 'roles.manage', 'settings.manage']);
 });
 
 it('lists every permission with a translated label', function () {
@@ -52,7 +52,7 @@ it('replaces the permissions of a role and audit-logs the change', function () {
     expect($ceoUser->fresh()->can('audit.view'))->toBeTrue();
 
     $entry = AuditLog::query()->where('action', AuditAction::RolePermissionsChanged)->sole();
-    expect($entry->old_values)->toBe(['permissions' => ['employees.view_all']])
+    expect($entry->old_values)->toBe(['permissions' => ['attendance.view_all', 'employees.view_all']])
         ->and($entry->new_values)->toBe(['permissions' => ['audit.view', 'employees.view_all']])
         ->and($entry->meta)->toEqual(['role_id' => $ceo->id, 'role' => 'ceo'])
         ->and($entry->actor_user_id)->toBe($this->admin->id);

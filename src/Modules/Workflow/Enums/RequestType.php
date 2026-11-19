@@ -9,4 +9,5 @@ enum RequestType: string
 {
     case Leave = 'leave';
     case AdministrativeNeed = 'administrative_need';
+    case FingerprintCorrection = 'fingerprint_correction';
 }

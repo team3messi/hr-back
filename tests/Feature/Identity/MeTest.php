@@ -47,7 +47,7 @@ it('returns a null employee and no managed departments for accounts without an e
         ->assertOk()
         ->assertJsonPath('data.employee', null)
         ->assertJsonPath('data.managed_department_ids', [])
-        ->assertJsonPath('data.permissions', ['audit.view', 'roles.manage', 'settings.manage']);
+        ->assertJsonPath('data.permissions', ['attendance.devices', 'audit.view', 'roles.manage', 'settings.manage']);
 });
 
 it('works while the temporary password is still unchanged', function () {

@@ -48,6 +48,9 @@ enum Role: string
                 Permission::LeaveRecordAnyDate,
                 Permission::DelegationsManage,
                 Permission::RequestsViewAll,
+                Permission::AttendanceViewAll,
+                Permission::AttendanceManage,
+                Permission::AttendanceDevices,
             ],
             self::Administration => [
                 Permission::EmployeesViewAll,
@@ -62,11 +65,14 @@ enum Role: string
                 Permission::ApprovalChainsManage,
                 Permission::RequestsViewAll,
                 Permission::FaultReportsManage,
+                Permission::AttendanceViewAll,
             ],
             self::Ceo, self::DeputyCeo => [
                 Permission::EmployeesViewAll,
+                Permission::AttendanceViewAll,
             ],
             self::SystemAdmin => [
+                Permission::AttendanceDevices,
                 Permission::RolesManage,
                 Permission::SettingsManage,
                 Permission::AuditView,

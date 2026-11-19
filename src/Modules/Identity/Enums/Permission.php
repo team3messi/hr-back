@@ -38,4 +38,9 @@ enum Permission: string
     case DelegationsManage = 'delegations.manage';
     case RequestsViewAll = 'requests.view_all';
     case FaultReportsManage = 'fault_reports.manage';
+
+    // Phase 3 (T6)
+    case AttendanceViewAll = 'attendance.view_all';
+    case AttendanceManage = 'attendance.manage';
+    case AttendanceDevices = 'attendance.devices';
 }

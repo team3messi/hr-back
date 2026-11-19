@@ -15,6 +15,11 @@ return [
     'settings' => [
         // Carbon day numbers: 0 = Sunday ... 5 = Friday, 6 = Saturday.
         'weekend_days' => [5],
+
+        // Phase 3 attendance (A4, T3, T7)
+        'attendance_grace_minutes' => 10,
+        'attendance_lateness_warning_minutes' => 60,
+        'attendance_correction_window_working_days' => 3,
     ],
 
     /*
