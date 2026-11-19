@@ -5,8 +5,12 @@ use Modules\Calendar\Providers\CalendarServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
 use Modules\Identity\Providers\IdentityServiceProvider;
+use Modules\Leave\Providers\LeaveServiceProvider;
+use Modules\Notifications\Providers\NotificationsServiceProvider;
 use Modules\Organization\Providers\OrganizationServiceProvider;
+use Modules\Requests\Providers\RequestsServiceProvider;
 use Modules\Shared\Providers\SharedServiceProvider;
+use Modules\Workflow\Providers\WorkflowServiceProvider;
 
 return [
     AppServiceProvider::class,
@@ -18,4 +22,8 @@ return [
     EmployeesServiceProvider::class,
     DocumentsServiceProvider::class,
     CalendarServiceProvider::class,
+    WorkflowServiceProvider::class,
+    LeaveServiceProvider::class,
+    RequestsServiceProvider::class,
+    NotificationsServiceProvider::class,
 ];

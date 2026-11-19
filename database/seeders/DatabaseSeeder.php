@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RolesAndPermissionsSeeder::class,
             DefaultScheduleSeeder::class,
+            LeaveSetupSeeder::class,
             InitialAdminSeeder::class,
         ]);
 

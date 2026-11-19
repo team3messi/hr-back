@@ -1,0 +1,119 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Phase 2 defaults (owner decisions R1–R12, D7, D8, E5, E11). Idempotent: existing rows (by code / type)
+ * are left untouched, so HR's later edits are never overwritten. HR can change everything afterwards.
+ */
+class LeaveSetupSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $types = [
+            'annual' => [
+                'name_ar' => 'إجازة اعتيادية', 'name_en' => 'Annual leave',
+                'unit' => 'days', 'counting' => 'working_days', 'balance_mode' => 'accrual_monthly',
+                'allows_half_day' => true, 'carry_over_max' => 10, 'min_notice_working_days' => 1,
+            ],
+            'sick' => [
+                'name_ar' => 'إجازة مرضية', 'name_en' => 'Sick leave',
+                'unit' => 'days', 'counting' => 'working_days', 'balance_mode' => 'annual_grant',
+                'attachment_required_over' => 1, 'attachment_restricted' => true, 'late_submission_working_days' => 3,
+            ],
+            'unpaid' => [
+                'name_ar' => 'إجازة بدون راتب', 'name_en' => 'Unpaid leave',
+                'unit' => 'days', 'counting' => 'working_days', 'balance_mode' => 'none',
+                'max_per_request' => 30, 'start_after_today' => true,
+            ],
+            'maternity' => [
+                'name_ar' => 'إجازة أمومة', 'name_en' => 'Maternity leave',
+                'unit' => 'days', 'counting' => 'calendar_days', 'balance_mode' => 'none',
+                'fixed_per_request' => 98, 'gender' => 'female', 'attachment_required_over' => 0,
+                'attachment_restricted' => true, 'start_after_today' => true,
+            ],
+            'hourly' => [
+                'name_ar' => 'إجازة زمنية', 'name_en' => 'Hourly leave',
+                'unit' => 'minutes', 'counting' => 'working_days', 'balance_mode' => 'monthly_quota',
+                'min_per_request_minutes' => 30, 'max_per_request_minutes' => 180, 'step_minutes' => 15,
+                'same_day_only' => true,
+            ],
+        ];
+
+        // D8: amounts per employment type (days; minutes for hourly leave). Part-time is pro-rated at runtime.
+        $entitlements = [
+            'annual' => ['permanent' => 21, 'fixed_term' => 21, 'part_time' => 21, 'trainee' => 0],
+            'sick' => ['permanent' => 14, 'fixed_term' => 14, 'part_time' => 14, 'trainee' => 7],
+            'hourly' => ['permanent' => 180, 'fixed_term' => 180, 'part_time' => 180, 'trainee' => 180],
+        ];
+
+        $now = now();
+
+        foreach ($types as $code => $attributes) {
+            $id = DB::table('leave_types')->where('code', $code)->value('id');
+
+            if ($id === null) {
+                $id = (string) Str::uuid7();
+                DB::table('leave_types')->insert(array_merge([
+                    'id' => $id, 'code' => $code, 'is_system' => true, 'is_active' => true,
+                    'created_at' => $now, 'updated_at' => $now,
+                ], $attributes));
+            }
+
+            foreach ($entitlements[$code] ?? [] as $employmentType => $amount) {
+                $exists = DB::table('leave_entitlement_defaults')
+                    ->where(['leave_type_id' => $id, 'employment_type' => $employmentType])->exists();
+
+                if (! $exists) {
+                    DB::table('leave_entitlement_defaults')->insert([
+                        'id' => (string) Str::uuid7(), 'leave_type_id' => $id, 'employment_type' => $employmentType,
+                        'amount' => $amount, 'created_at' => $now, 'updated_at' => $now,
+                    ]);
+                }
+            }
+        }
+
+        // Default approval chains (R15, D10, D11). Administration edits them later (D1).
+        $chains = [
+            'leave' => [
+                'name_ar' => 'مسار الإجازات', 'name_en' => 'Leave approval',
+                'steps' => [
+                    ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
+                    ['role', 'hr', 'بانتظار الموارد البشرية', 'Awaiting HR', 2, null],
+                ],
+            ],
+            'administrative_need' => [
+                'name_ar' => 'مسار طلبات الاحتياج الإداري', 'name_en' => 'Administrative need approval',
+                'steps' => [
+                    ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
+                    ['role', 'administration', 'بانتظار الإدارة', 'Awaiting Administration', 2, null],
+                ],
+            ],
+        ];
+
+        foreach ($chains as $requestType => $chain) {
+            if (DB::table('approval_chains')->where('request_type', $requestType)->exists()) {
+                continue;
+            }
+
+            $chainId = (string) Str::uuid7();
+            DB::table('approval_chains')->insert([
+                'id' => $chainId, 'request_type' => $requestType, 'name_ar' => $chain['name_ar'],
+                'name_en' => $chain['name_en'], 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+
+            foreach ($chain['steps'] as $i => [$kind, $role, $labelAr, $labelEn, $remind, $escalate]) {
+                DB::table('approval_chain_steps')->insert([
+                    'id' => (string) Str::uuid7(), 'approval_chain_id' => $chainId, 'position' => $i + 1,
+                    'approver_kind' => $kind, 'approver_role' => $role, 'label_ar' => $labelAr, 'label_en' => $labelEn,
+                    'reminder_after_working_days' => $remind, 'escalate_after_working_days' => $escalate,
+                    'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
+        }
+    }
+}

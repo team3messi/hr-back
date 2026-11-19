@@ -2,7 +2,7 @@
 
 > Kept in sync with `database/migrations`. Every migration change updates this file in the same commit.
 
-**Status:** Phase 1 tables. All primary keys are UUID v7 (`HasUuids`), except Spatie's `roles` / `permissions`
+**Status:** Phase 1 and Phase 2 tables. All primary keys are UUID v7 (`HasUuids`), except Spatie's `roles` / `permissions`
 lookup tables (integer IDs, agreed P2) and framework tables.
 
 ## Organization, people and access
@@ -204,6 +204,171 @@ erDiagram
 Hours on a date come from the schedule **version** with the latest `effective_from` <= that date, so past dates keep
 the hours that applied then. Schedule precedence for an employee on a date: **active override** > **employee** assignment > **department**
 assignment > **company** assignment. Weekend days come from the `weekend_days` setting (default Friday).
+
+## Approval workflow (Phase 2)
+
+```mermaid
+erDiagram
+    approval_chains {
+        uuid id PK
+        string request_type UK "leave | administrative_need"
+        string name_ar
+        bool is_active
+    }
+    approval_chain_steps {
+        uuid id PK
+        uuid approval_chain_id FK
+        smallint position
+        string approver_kind "department_manager | role"
+        string approver_role "nullable"
+        smallint reminder_after_working_days "nullable"
+        smallint escalate_after_working_days "nullable"
+    }
+    approval_instances {
+        uuid id PK
+        string subject_type "morph"
+        uuid subject_id "morph"
+        string request_type
+        uuid requester_employee_id FK
+        uuid submitted_by_user_id FK "real submitter (on behalf)"
+        string status
+        smallint current_position
+    }
+    approval_instance_steps {
+        uuid id PK
+        uuid approval_instance_id FK
+        smallint position "snapshot of the chain step"
+        string status "waiting | pending | approved | rejected | skipped"
+        uuid assigned_employee_id FK "resolved manager"
+        string assigned_role "resolved role"
+        timestamptz remind_at
+        timestamptz escalate_at
+        uuid decided_by_user_id FK
+        uuid on_behalf_of_employee_id FK "delegation"
+    }
+    approval_events {
+        uuid id PK
+        uuid approval_instance_id FK
+        string type "timeline, append-only"
+        timestamptz occurred_at
+    }
+    delegations {
+        uuid id PK
+        uuid delegator_employee_id FK
+        uuid delegate_employee_id FK
+        date starts_on
+        date ends_on
+        timestamptz revoked_at "nullable"
+    }
+    approval_chains ||--o{ approval_chain_steps : "template steps"
+    approval_chains ||--o{ approval_instances : "used by"
+    approval_instances ||--o{ approval_instance_steps : "snapshot"
+    approval_instances ||--o{ approval_events : "timeline"
+```
+
+## Leave (Phase 2)
+
+```mermaid
+erDiagram
+    leave_types {
+        uuid id PK
+        string code UK "annual | sick | unpaid | maternity | hourly | custom"
+        string unit "days | minutes"
+        string counting "working_days | calendar_days"
+        string balance_mode "accrual_monthly | annual_grant | monthly_quota | none"
+        decimal carry_over_max "nullable"
+        bool attachment_restricted "managers can't open"
+    }
+    leave_entitlement_defaults {
+        uuid id PK
+        uuid leave_type_id FK
+        string employment_type
+        decimal amount
+    }
+    employee_leave_entitlements {
+        uuid id PK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        decimal amount
+        date effective_from
+    }
+    leave_balance_entries {
+        uuid id PK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        smallint year
+        smallint month "nullable"
+        string kind "opening | accrual | grant | carry_over | forfeit | adjustment | refund"
+        decimal amount "signed, append-only"
+    }
+    leave_requests {
+        uuid id PK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        date starts_on
+        date ends_on
+        string day_part
+        time starts_at "hourly"
+        decimal amount
+        string status
+    }
+    leave_request_days {
+        uuid id PK
+        uuid leave_request_id FK
+        date date
+        string part
+        decimal amount
+        bool is_active "no double booking"
+    }
+    leave_types ||--o{ leave_entitlement_defaults : "per employment type"
+    leave_types ||--o{ employee_leave_entitlements : "overrides"
+    leave_types ||--o{ leave_requests : "type"
+    leave_requests ||--o{ leave_request_days : "counted days"
+    leave_requests ||--o{ leave_balance_entries : "refunds"
+```
+
+## Requests and notifications (Phase 2)
+
+```mermaid
+erDiagram
+    request_attachments {
+        uuid id PK
+        string attachable_type "morph"
+        uuid attachable_id "morph"
+        string file_path "private disk"
+        bool restricted "medical: managers can't open"
+        uuid employee_document_id FK "copy on approval (D5)"
+    }
+    administrative_needs {
+        uuid id PK
+        uuid employee_id FK
+        string title
+        text description
+        string status
+    }
+    fault_reports {
+        uuid id PK
+        uuid reporter_employee_id FK
+        uuid department_id FK
+        string item_text
+        string status "open | in_progress | resolved | closed_not_fault"
+    }
+    fault_report_status_changes {
+        uuid id PK
+        uuid fault_report_id FK
+        string to_status
+    }
+    notifications {
+        uuid id PK
+        string notifiable_type "morph"
+        uuid notifiable_id "morph"
+        jsonb data
+        timestamp read_at "nullable"
+    }
+    fault_reports ||--o{ fault_report_status_changes : "history"
+```
+
+`users.locale` (default `ar`) stores each account's language for emails and notifications (E7).
 
 ## System
 

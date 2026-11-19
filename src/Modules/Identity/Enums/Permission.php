@@ -28,4 +28,14 @@ enum Permission: string
     case SchedulesManage = 'schedules.manage';
     case SettingsManage = 'settings.manage';
     case AuditView = 'audit.view';
+
+    // Phase 2 (E12)
+    case LeaveTypesManage = 'leave_types.manage';
+    case LeaveViewAll = 'leave.view_all';
+    case LeaveBalancesManage = 'leave_balances.manage';
+    case LeaveRecordAnyDate = 'leave.record_any_date';
+    case ApprovalChainsManage = 'approval_chains.manage';
+    case DelegationsManage = 'delegations.manage';
+    case RequestsViewAll = 'requests.view_all';
+    case FaultReportsManage = 'fault_reports.manage';
 }

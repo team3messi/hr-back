@@ -40,6 +40,12 @@ enum Role: string
                 Permission::DocumentTypesManage,
                 Permission::SchedulesViewAll,
                 Permission::SchedulesManage,
+                Permission::LeaveTypesManage,
+                Permission::LeaveViewAll,
+                Permission::LeaveBalancesManage,
+                Permission::LeaveRecordAnyDate,
+                Permission::DelegationsManage,
+                Permission::RequestsViewAll,
             ],
             self::Administration => [
                 Permission::EmployeesViewAll,
@@ -50,6 +56,10 @@ enum Role: string
                 Permission::SchedulesViewAll,
                 Permission::SettingsManage,
                 Permission::AuditView,
+                Permission::LeaveViewAll,
+                Permission::ApprovalChainsManage,
+                Permission::RequestsViewAll,
+                Permission::FaultReportsManage,
             ],
             self::Ceo => [
                 Permission::EmployeesViewAll,

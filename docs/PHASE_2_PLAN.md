@@ -1,6 +1,6 @@
 # Phase 2 Plan: Approval Workflow, Leave and Requests
 
-**Status:** 🟡 Draft, awaiting the project owner's approval.
+**Status:** 🔵 Approved 2026-11-19. Stage 1 (shared foundation) done; wave A in progress.
 **Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 2: R1–R21, D1–D11) plus the design decisions in section 1 below.
 **Technical design:** proposed by worker 3, reviewed by the lead.
 
@@ -97,7 +97,7 @@ Every endpoint gets feature tests for each role (allowed / forbidden) and appear
 
 ## 6. Execution plan (lead + 3 workers)
 
-**Stage 1 (lead, shared files):** all migrations and the ERD; models, enums and factories; permissions with default
+**Stage 1 (lead, shared files):** all migrations and the ERD; enums; (models and factories: each worker for its own module at the start of wave A, factory code applied by the lead); permissions with default
 roles; new audit actions; seeders (5 system leave types, entitlement defaults per D8, default chains:
 leave = manager → HR, administrative need = manager → Administration); append-only triggers; the `Approvable`
 contract and event classes; scheduler entries; module skeletons; attachment storage service; `users.locale`.

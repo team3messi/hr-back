@@ -10,8 +10,10 @@ use Spatie\Permission\Models\Role as RoleModel;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Creates missing roles and permissions. Default permissions are applied ONLY to newly
- * created roles, so re-running never overwrites what system_admin changed in the admin panel.
+ * Creates missing roles and permissions without ever overwriting what system_admin changed:
+ * - a NEW role gets all its default permissions;
+ * - a NEW permission (added in a later phase) is granted to the existing roles that have it by default;
+ * - permissions that already existed are never re-granted or revoked.
  */
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -19,16 +21,32 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
+        /** @var list<string> $newPermissions */
+        $newPermissions = [];
+
         foreach (Permission::cases() as $permission) {
-            PermissionModel::findOrCreate($permission->value, 'web');
+            $model = PermissionModel::query()->where(['name' => $permission->value, 'guard_name' => 'web'])->first();
+
+            if ($model === null) {
+                PermissionModel::create(['name' => $permission->value, 'guard_name' => 'web']);
+                $newPermissions[] = $permission->value;
+            }
         }
 
         foreach (Role::cases() as $role) {
+            $defaults = array_map(fn (Permission $p) => $p->value, $role->defaultPermissions());
             $model = RoleModel::query()->where(['name' => $role->value, 'guard_name' => 'web'])->first();
 
             if ($model === null) {
-                $model = RoleModel::create(['name' => $role->value, 'guard_name' => 'web']);
-                $model->syncPermissions(array_map(fn (Permission $p) => $p->value, $role->defaultPermissions()));
+                RoleModel::create(['name' => $role->value, 'guard_name' => 'web'])->syncPermissions($defaults);
+
+                continue;
+            }
+
+            $toGrant = array_values(array_intersect($defaults, $newPermissions));
+
+            if ($toGrant !== []) {
+                $model->givePermissionTo($toGrant);
             }
         }
 

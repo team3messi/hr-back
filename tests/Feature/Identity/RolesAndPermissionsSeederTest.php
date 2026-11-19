@@ -6,6 +6,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Spatie\Permission\Models\Role as RoleModel;
+use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
@@ -42,4 +43,16 @@ it('does not overwrite permissions changed by system_admin when re-run', functio
     $this->seed(RolesAndPermissionsSeeder::class);
 
     expect(RoleModel::findByName(Role::Ceo->value)->permissions)->toBeEmpty();
+});
+
+it('grants a permission added in a later phase to the existing roles that have it by default', function () {
+    // Simulate a database seeded before Phase 2: the permission does not exist yet.
+    Spatie\Permission\Models\Permission::findByName(Permission::LeaveViewAll->value)->delete();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    expect(RoleModel::findByName(Role::Hr->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeTrue()
+        ->and(RoleModel::findByName(Role::Administration->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeTrue()
+        ->and(RoleModel::findByName(Role::Ceo->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeFalse();
 });
