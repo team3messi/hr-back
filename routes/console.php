@@ -22,3 +22,6 @@ Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlap
 Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping();
 Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping();
 Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping();
+
+// Phase 3 attendance (T2, T4, T9): finalize yesterday and send absence / incomplete-day notices once.
+Schedule::command('attendance:compute-previous-day')->dailyAt('00:50')->withoutOverlapping();

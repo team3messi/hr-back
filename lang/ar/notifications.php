@@ -7,6 +7,7 @@ return [
     'request_types' => [
         'leave' => 'الإجازة',
         'administrative_need' => 'الاحتياج الإداري',
+        'fingerprint_correction' => 'تصحيح البصمة',
     ],
     'approval' => [
         'step_activated' => [
@@ -49,6 +50,28 @@ return [
             'title' => 'تم إلغاء الطلب',
             'body' => 'تم إلغاء طلب :type الخاص بـ :requester.',
             'body_with_note' => 'تم إلغاء طلب :type الخاص بـ :requester. السبب: :note',
+        ],
+    ],
+    'attendance_absent' => [
+        'employee' => [
+            'title' => 'سُجّل غيابك',
+            'body' => 'سُجّلت غائباً (بدون عذر) بتاريخ :date. إن كان ذلك خطأً فقدّم طلب إجازة أو تصحيح بصمة.',
+        ],
+        'manager' => [
+            'title' => 'غياب أحد موظفيك',
+            'body' => 'سُجّل :employee غائباً (بدون عذر) بتاريخ :date.',
+        ],
+    ],
+    'attendance_incomplete' => [
+        'employee' => [
+            'title' => 'بصمة ناقصة',
+            'body' => 'يوجد في دوامك بتاريخ :date بصمة واحدة فقط. قدّم طلب تصحيح بصمة قبل :deadline.',
+        ],
+    ],
+    'attendance_lateness' => [
+        'manager' => [
+            'title' => 'تنبيه تأخير',
+            'body' => 'بلغ مجموع التأخير والخروج المبكر لـ :employee :minutes دقيقة في :month (الحد: :threshold دقيقة).',
         ],
     ],
     'leave_generic' => 'إجازة',

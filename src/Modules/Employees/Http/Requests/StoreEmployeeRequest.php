@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Shared\Support\FingerprintId;
 
 /**
  * Required fields per S1: employee number, Arabic full name, department, job title, hire date,
@@ -22,6 +23,16 @@ final class StoreEmployeeRequest extends FormRequest
     public function authorize(): bool
     {
         return Gate::allows('create', Employee::class);
+    }
+
+    /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), before the uniqueness check (owner decision). */
+    protected function prepareForValidation(): void
+    {
+        $id = $this->input('fingerprint_id');
+
+        if (is_string($id)) {
+            $this->merge(['fingerprint_id' => FingerprintId::normalizeNullable($id)]);
+        }
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

@@ -34,11 +34,13 @@ use Modules\Employees\Models\Employee;
  * @property int $covered_by_leave_minutes
  * @property string|null $work_schedule_id
  * @property Carbon $computed_at
+ * @property Carbon|null $absence_notified_at
+ * @property Carbon|null $incomplete_notified_at
  */
 #[Fillable([
     'employee_id', 'date', 'status', 'is_excused', 'scheduled_start', 'scheduled_end', 'first_in', 'last_out',
     'worked_minutes', 'late_minutes', 'early_leave_minutes', 'overtime_minutes', 'covered_by_leave_minutes',
-    'work_schedule_id', 'computed_at',
+    'work_schedule_id', 'computed_at', 'absence_notified_at', 'incomplete_notified_at',
 ])]
 #[UseFactory(AttendanceDayFactory::class)]
 final class AttendanceDay extends Model
@@ -70,6 +72,8 @@ final class AttendanceDay extends Model
             'overtime_minutes' => 'integer',
             'covered_by_leave_minutes' => 'integer',
             'computed_at' => 'datetime',
+            'absence_notified_at' => 'datetime',
+            'incomplete_notified_at' => 'datetime',
         ];
     }
 }

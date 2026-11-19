@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Notifications\Listeners;
 
-use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Leave\Events\LeaveAttachmentMissing;
@@ -12,10 +11,10 @@ use Modules\Leave\Events\LeaveCancelled;
 use Modules\Leave\Events\LeaveRecorded;
 use Modules\Leave\Events\LeaveRefunded;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Notifications\CurrentManager;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 use Modules\Notifications\StepApprovers;
-use Modules\Organization\Models\Department;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Models\ApprovalInstanceStep;
@@ -36,6 +35,7 @@ final readonly class SendLeaveNotifications
     public function __construct(
         private Notifier $notifier,
         private StepApprovers $approvers,
+        private CurrentManager $currentManager,
     ) {}
 
     public function recorded(LeaveRecorded $event): void
@@ -48,7 +48,7 @@ final readonly class SendLeaveNotifications
 
         $this->notifier->send($this->employeeUser($leave), $this->message($leave, 'leave_recorded', 'employee'));
 
-        $manager = $this->currentManagerOf($leave->employee);
+        $manager = $this->currentManager->of($leave->employee);
 
         if ($manager?->user instanceof User) {
             $this->notifier->send([$manager->user], $this->message($leave, 'leave_recorded', 'manager', forManager: true));
@@ -122,26 +122,6 @@ final readonly class SendLeaveNotifications
     private function hrUsers(): array
     {
         return array_values(User::role(Role::Hr->value)->where('is_active', true)->get()->all());
-    }
-
-    /** The nearest manager up the department tree who is not the employee themselves. */
-    private function currentManagerOf(Employee $employee): ?Employee
-    {
-        $department = $employee->department;
-        $visited = [];
-
-        while ($department instanceof Department && ! isset($visited[$department->id])) {
-            $visited[$department->id] = true;
-            $manager = $department->manager;
-
-            if ($manager instanceof Employee && $manager->id !== $employee->id) {
-                return $manager;
-            }
-
-            $department = $department->parent;
-        }
-
-        return null;
     }
 
     private function pendingStep(LeaveRequest $leave): ?ApprovalInstanceStep

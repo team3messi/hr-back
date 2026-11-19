@@ -6,9 +6,11 @@ namespace Modules\Leave\Actions;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Leave\Enums\LeaveRequestStatus;
+use Modules\Leave\Events\LeaveShortened;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Services\LeaveLock;
@@ -71,6 +73,9 @@ final readonly class ShortenLeaveRequest
             }
 
             $this->audit->record(AuditAction::LeaveShortened, $request, new: $change, actorUserId: $user?->id);
+
+            $id = $request->id;
+            DB::afterCommit(fn () => Event::dispatch(new LeaveShortened($id, $from)));
         });
 
         return $request->refresh()->load(ShowLeaveRequest::RELATIONS);

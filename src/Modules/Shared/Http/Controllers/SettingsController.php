@@ -18,7 +18,7 @@ final class SettingsController
     /**
      * Show system settings.
      *
-     * `settings.manage` only (system admin, administration).
+     * Every setting. `settings.manage` (system admin, administration) or `attendance.manage` (HR).
      */
     public function show(ShowSettingsRequest $request, Settings $settings): SettingsResource
     {
@@ -28,7 +28,9 @@ final class SettingsController
     /**
      * Update system settings.
      *
-     * `settings.manage` only. Send only the keys to change. Every change is audit-logged.
+     * Send only the keys to change. `weekend_days` needs `settings.manage`; the attendance settings need
+     * `attendance.manage` (HR) or `settings.manage`; a body with a key you may not change → 403.
+     * Every change is audit-logged.
      */
     public function update(UpdateSettingsRequest $request, UpdateSettings $updateSettings): SettingsResource
     {

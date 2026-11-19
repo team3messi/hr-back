@@ -20,6 +20,8 @@ return [
         'attendance_grace_minutes' => 10,
         'attendance_lateness_warning_minutes' => 60,
         'attendance_correction_window_working_days' => 3,
+        // Owner decision 2026-11-20: staying up to this many minutes after the shift end isn't overtime.
+        'attendance_overtime_threshold_minutes' => 15,
     ],
 
     /*

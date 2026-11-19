@@ -55,6 +55,9 @@ confidential complaints, contracts, thank-you letters, warnings, and (later) pay
     - The lead answers workers' routine technical questions using this file's conventions, and **escalates complex,
       business-rule or architectural questions to the user**.
     - Only split work that is truly independent; dependent work runs sequentially.
+    - Workers run Pint, PHPStan and Pest **only on an explicit list of their own files/test paths**, never on a shared
+      folder: a formatter run over a folder rewrites files other workers are editing at the same moment.
+    - Each worker runs tests on its own database (`DB_DATABASE=hr_test_wN`) so parallel runs don't collide.
 15. **Latest stable versions only:** always install the latest stable versions of Laravel, PHP, PostgreSQL and every
     Composer package/tool. Check the current version before installing.
 

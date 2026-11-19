@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Attendance\Actions;
+
+use Modules\Attendance\Contracts\EmployeeMonthTotals;
+use Modules\Attendance\Contracts\MonthlyTotals;
+use Modules\Organization\Models\Department;
+
+/** A department subtree's monthly attendance totals (T3): per employee, plus the department total. */
+final readonly class ShowAttendanceDepartmentMonthly
+{
+    public function __construct(private MonthlyTotals $totals) {}
+
+    /** @return array{employees: list<EmployeeMonthTotals>, total: EmployeeMonthTotals} */
+    public function handle(Department $department, int $year, int $month): array
+    {
+        $rows = $this->totals->forDepartment($department, $year, $month);
+
+        $sum = fn (string $field): int => array_sum(array_map(fn (EmployeeMonthTotals $row): int => $row->{$field}, $rows));
+
+        return [
+            'employees' => $rows,
+            'total' => new EmployeeMonthTotals(
+                employeeId: '',
+                year: $year,
+                month: $month,
+                presentDays: $sum('presentDays'),
+                incompleteDays: $sum('incompleteDays'),
+                unexcusedAbsentDays: $sum('unexcusedAbsentDays'),
+                excusedAbsentDays: $sum('excusedAbsentDays'),
+                onLeaveDays: $sum('onLeaveDays'),
+                workedMinutes: $sum('workedMinutes'),
+                lateMinutes: $sum('lateMinutes'),
+                earlyLeaveMinutes: $sum('earlyLeaveMinutes'),
+                overtimeMinutes: $sum('overtimeMinutes'),
+                coveredByLeaveMinutes: $sum('coveredByLeaveMinutes'),
+                lateDays: $sum('lateDays'),
+                earlyLeaveDays: $sum('earlyLeaveDays'),
+            ),
+        ];
+    }
+}

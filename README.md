@@ -76,7 +76,7 @@ are always up to date. Send `Accept-Language: ar` (default) or `en` to choose th
 Every change must pass the gate before it is pushed:
 
 ```bash
-composer check      # Pint (style) → Larastan level 8 (static analysis) → Pest (all tests)
+composer check      # Pint (style) → Larastan level 8 (static analysis) → Pest (all tests, 8 parallel processes)
 composer fix        # auto-fix code style
 composer test       # tests only
 ```
@@ -130,3 +130,40 @@ Full rules: [`CLAUDE.md`](CLAUDE.md), section C.
 - Timezone: `Asia/Baghdad` (`APP_TIMEZONE`).
 - Default locale: Arabic (`APP_LOCALE=ar`), fallback English.
 - Weekend days and official holidays are **system settings**, never hardcoded (default weekend: Friday).
+
+## Deployment notes
+
+Decisions to make when the server is set up (hosting: cloud, decision C7):
+
+- **HTTPS** everywhere (the refresh-token cookie is `Secure`; hr-front and the API must be on the same site).
+- **Reverse proxy / TLS terminator:** trust it (`$middleware->trustProxies(at: [...])` with `X-Forwarded-For`), otherwise
+  `$request->ip()` is the proxy's address and the fingerprint device's IP allow-list (T8) won't work.
+- **ZKTeco device (ADMS push):** many models can only push over plain HTTP. Expose `/iclock/*` accordingly and protect it
+  with the registered serial number + the office's public IP in the device's allow-list (T8).
+- **Scheduler:** run `php artisan schedule:run` every minute (approval reminders/escalations, leave accrual, attendance
+  computation, token pruning). **Queue worker:** run `php artisan queue:work` (notification emails).
+
+### ZKTeco device setup (ADMS push)
+
+1. Register the device in the HR system first (`POST /api/v1/attendance/devices`, system_admin or HR): its **serial
+   number** (device: Menu → System Info → Device Info), a name/location, and `allowed_ips` = the office's public IP.
+2. On the device (Menu → COMM. → Cloud Server Setting; names vary slightly by model):
+   - Server Mode = **ADMS**, Enable Domain Name = **ON**
+   - Server Address = the API host name only (e.g. `hr-api.<company-domain>`, no `http://`, no path)
+   - Server Port = **443** with HTTPS = ON if the model supports it, otherwise **80**
+   - Enable Proxy Server = OFF
+3. Device date/time = Baghdad local time (the server sends TimeZone=3).
+4. Check: within a minute `last_seen_at` is filled in `GET /api/v1/attendance/devices`, and punches appear (unknown
+   fingerprint IDs go to the unmatched list for HR to link). Numeric fingerprint IDs ignore leading zeros (`0007` = `7`).
+
+For a plain-HTTP-only model, the proxy must serve `/iclock/*` on port 80 **without redirecting to https** (devices don't
+follow redirects).
+
+### Go-live checklist
+
+- [ ] Confirm the office has a **static public IP** and enter it as the device's `allowed_ips` (required; owner decision
+      2026-11-20). If the IP changes, update the device record or punches are refused (the device retries).
+- [ ] Verify the ZKTeco model supports ADMS and whether it can push over HTTPS.
+- [ ] Set `HR_ADMIN_EMAIL` / `HR_ADMIN_PASSWORD`, run `php artisan migrate --force && php artisan db:seed --force`.
+- [ ] HR enters opening leave balances (D9) and links any unmatched fingerprint IDs.
+- [ ] Verify maternity eligibility for trainees with HR/legal (I2).

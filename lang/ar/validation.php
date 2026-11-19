@@ -285,6 +285,16 @@ return [
         'delegator_employee_id' => 'المفوِّض',
         'delegate_employee_id' => 'المفوَّض إليه',
         'include_revoked' => 'تضمين التفويضات الملغاة',
+
+        // Attendance devices & settings
+        'serial_number' => 'الرقم التسلسلي',
+        'location' => 'الموقع',
+        'allowed_ips' => 'عناوين IP المسموح بها',
+        'allowed_ips.*' => 'عنوان IP المسموح',
+        'attendance_grace_minutes' => 'دقائق السماح',
+        'attendance_lateness_warning_minutes' => 'حد دقائق التأخير للتنبيه',
+        'attendance_correction_window_working_days' => 'مهلة تصحيح البصمة (أيام عمل)',
+        'attendance_overtime_threshold_minutes' => 'حد احتساب العمل الإضافي (دقائق)',
     ],
 
 ];

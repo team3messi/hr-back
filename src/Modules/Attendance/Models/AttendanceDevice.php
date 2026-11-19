@@ -7,11 +7,13 @@ namespace Modules\Attendance\Models;
 use Database\Factories\AttendanceDeviceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Attendance\Policies\AttendanceDevicePolicy;
 use Modules\Shared\Concerns\Auditable;
 
 /**
@@ -28,6 +30,7 @@ use Modules\Shared\Concerns\Auditable;
  */
 #[Fillable(['serial_number', 'name', 'location', 'allowed_ips', 'is_active', 'last_seen_at'])]
 #[UseFactory(AttendanceDeviceFactory::class)]
+#[UsePolicy(AttendanceDevicePolicy::class)]
 final class AttendanceDevice extends Model
 {
     use Auditable;

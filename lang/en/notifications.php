@@ -7,6 +7,7 @@ return [
     'request_types' => [
         'leave' => 'leave',
         'administrative_need' => 'administrative need',
+        'fingerprint_correction' => 'fingerprint correction',
     ],
     'approval' => [
         'step_activated' => [
@@ -49,6 +50,28 @@ return [
             'title' => 'Request cancelled',
             'body' => 'The :type request of :requester was cancelled.',
             'body_with_note' => 'The :type request of :requester was cancelled. Reason: :note',
+        ],
+    ],
+    'attendance_absent' => [
+        'employee' => [
+            'title' => 'Recorded absent',
+            'body' => 'You were recorded absent (unexcused) on :date. If this is wrong, submit leave or a fingerprint correction.',
+        ],
+        'manager' => [
+            'title' => 'Team member absent',
+            'body' => ':employee was recorded absent (unexcused) on :date.',
+        ],
+    ],
+    'attendance_incomplete' => [
+        'employee' => [
+            'title' => 'Missing punch',
+            'body' => 'Your attendance on :date has only one punch. Submit a fingerprint correction by :deadline.',
+        ],
+    ],
+    'attendance_lateness' => [
+        'manager' => [
+            'title' => 'Lateness warning',
+            'body' => 'Late arrival and early leave of :employee reached :minutes minutes in :month (threshold: :threshold minutes).',
         ],
     ],
     'leave_generic' => 'leave',

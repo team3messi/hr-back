@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Modules\Attendance\Enums\PunchSource;
 use Modules\Attendance\Events\PunchesRecorded;
 use Modules\Attendance\Models\AttendancePunch;
+use Modules\Attendance\Services\FingerprintLock;
 use Modules\Attendance\Services\PunchRecorder;
 use Modules\Employees\Models\Employee;
+use Modules\Shared\Support\FingerprintId;
 
 it('stores machine punches, matches employees by fingerprint ID, ignores duplicates and keeps unknown IDs unmatched', function () {
     Event::fake([PunchesRecorded::class]);
@@ -34,4 +37,75 @@ it('stores machine punches, matches employees by fingerprint ID, ignores duplica
 
     Event::assertDispatched(PunchesRecorded::class, fn (PunchesRecorded $e) => $e->employeeId === $employee->id && $e->dates === ['2026-11-22']);
     Event::assertDispatchedTimes(PunchesRecorded::class, 1);
+});
+
+it('ignores leading zeros of numeric fingerprint IDs but keeps alphanumeric IDs exact', function () {
+    $employee = Employee::factory()->create(['fingerprint_id' => '7']);
+    $at = CarbonImmutable::parse('2026-11-22 08:00:00');
+
+    $counts = app(PunchRecorder::class)->recordFromMachine([
+        ['fingerprint_id' => '0007', 'punched_at' => $at],
+        ['fingerprint_id' => 'A007', 'punched_at' => $at],
+    ], PunchSource::Device);
+
+    expect($counts)->toBe(['inserted' => 2, 'duplicate' => 0, 'unmatched' => 1])
+        ->and(AttendancePunch::query()->where('employee_id', $employee->id)->sole()->fingerprint_id)->toBe('7')
+        ->and(FingerprintId::normalize(' 000 '))->toBe('0')
+        ->and(FingerprintId::normalize('0A1'))->toBe('0A1');
+});
+
+it('stores large inputs in chunks with bounded memory and few queries', function () {
+    Event::fake([PunchesRecorded::class]);
+    $employee = Employee::factory()->create(['fingerprint_id' => '42']);
+    $start = CarbonImmutable::parse('2025-01-01 08:00:00');
+    $punches = [];
+
+    for ($i = 0; $i < 20_000; $i++) {
+        $punches[] = ['fingerprint_id' => $i % 2 === 0 ? '42' : (string) (1000 + $i % 50), 'punched_at' => $start->addMinutes($i)];
+    }
+
+    DB::enableQueryLog();
+    $before = memory_get_peak_usage(true);
+
+    $counts = app(PunchRecorder::class)->recordFromMachine($punches, PunchSource::Import);
+
+    expect($counts['inserted'])->toBe(20_000)
+        ->and($counts['unmatched'])->toBe(10_000)
+        ->and(count(DB::getQueryLog()))->toBeLessThan(100) // ~3 queries per 1000-punch chunk, not 20k inserts
+        ->and(memory_get_peak_usage(true) - $before)->toBeLessThan(96 * 1024 * 1024)
+        ->and(AttendancePunch::query()->where('employee_id', $employee->id)->count())->toBe(10_000);
+});
+
+it('takes the fingerprint locks so a concurrent link waits (lock key visible in pg_locks)', function () {
+    DB::transaction(function () {
+        FingerprintLock::acquire(['42', '7', '42']);
+
+        $held = DB::scalar("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()");
+        expect($held)->toBe(2);
+    });
+});
+
+it('never fails a batch because of broken bytes in the raw copy', function () {
+    Employee::factory()->create(['fingerprint_id' => '5']);
+
+    $counts = app(PunchRecorder::class)->recordFromMachine([
+        ['fingerprint_id' => '5', 'punched_at' => CarbonImmutable::parse('2026-11-22 08:00:00'), 'raw' => ['line' => "5\t2026-11-22 08:00:00\t\xC3\x28\x00junk"]],
+    ], PunchSource::Device);
+
+    expect($counts['inserted'])->toBe(1)
+        ->and(AttendancePunch::query()->sole()->raw['line'])->toContain('2026-11-22 08:00:00')->not->toContain("\x00");
+});
+
+it('can record without dispatching so chunked callers recalculate once at the end', function () {
+    Event::fake([PunchesRecorded::class]);
+    $employee = Employee::factory()->create(['fingerprint_id' => '9']);
+
+    $result = app(PunchRecorder::class)->recordWithoutDispatch([
+        ['fingerprint_id' => '9', 'punched_at' => CarbonImmutable::parse('2026-11-21 08:00:00')],
+        ['fingerprint_id' => '9', 'punched_at' => CarbonImmutable::parse('2026-11-22 08:00:00')],
+    ], PunchSource::Import);
+
+    Event::assertNotDispatched(PunchesRecorded::class);
+    expect($result['counts']['inserted'])->toBe(2)
+        ->and($result['dates'])->toBe([$employee->id => ['2026-11-21', '2026-11-22']]);
 });

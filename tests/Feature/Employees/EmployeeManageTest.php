@@ -154,6 +154,34 @@ describe('POST employees', function () {
     });
 });
 
+describe('fingerprint IDs ignore leading zeros (owner decision)', function () {
+    it('stores the normalized ID and refuses one that only differs by leading zeros, on create', function () {
+        Sanctum::actingAs(w2User([Role::Hr]));
+        Employee::factory()->create(['fingerprint_id' => '7']);
+
+        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['fingerprint_id' => '0007']))
+            ->assertUnprocessable()->assertJsonValidationErrors('fingerprint_id');
+        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['fingerprint_id' => '00420']))
+            ->assertCreated()->assertJsonPath('data.fingerprint_id', '420');
+        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['employee_number' => 'E-9002', 'fingerprint_id' => 'AB-01', 'email' => 'other@example.com']))
+            ->assertCreated()->assertJsonPath('data.fingerprint_id', 'AB-01');
+    });
+
+    it('refuses a clash on update and keeps its own ID valid with leading zeros', function () {
+        Sanctum::actingAs(w2User([Role::Hr]));
+        Employee::factory()->create(['fingerprint_id' => '7']);
+        $employee = w2EmployeeWithHistory();
+        $employee->update(['fingerprint_id' => '15']);
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['fingerprint_id' => '007'])
+            ->assertUnprocessable()->assertJsonValidationErrors('fingerprint_id');
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['fingerprint_id' => '0015'])
+            ->assertOk()->assertJsonPath('data.fingerprint_id', '15');
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['fingerprint_id' => ''])
+            ->assertOk()->assertJsonPath('data.fingerprint_id', null);
+    });
+});
+
 describe('PATCH employees/{id}', function () {
     it('updates the sent fields only', function () {
         $employee = w2EmployeeWithHistory();

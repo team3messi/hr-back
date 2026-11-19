@@ -25,9 +25,10 @@ use Modules\Identity\Models\User;
  * @property int $rows_duplicate
  * @property int $rows_unmatched
  * @property int $rows_invalid
+ * @property list<array{line: int, reason: string}>|null $invalid_lines
  * @property string|null $imported_by_user_id
  */
-#[Fillable(['file_name', 'format', 'rows_total', 'rows_imported', 'rows_duplicate', 'rows_unmatched', 'rows_invalid', 'imported_by_user_id'])]
+#[Fillable(['file_name', 'format', 'rows_total', 'rows_imported', 'rows_duplicate', 'rows_unmatched', 'rows_invalid', 'invalid_lines', 'imported_by_user_id'])]
 #[UseFactory(AttendanceImportBatchFactory::class)]
 final class AttendanceImportBatch extends Model
 {
@@ -56,6 +57,7 @@ final class AttendanceImportBatch extends Model
             'rows_duplicate' => 'integer',
             'rows_unmatched' => 'integer',
             'rows_invalid' => 'integer',
+            'invalid_lines' => 'array',
         ];
     }
 }

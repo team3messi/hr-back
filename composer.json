@@ -54,8 +54,9 @@
             "@php artisan dev"
         ],
         "test": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
-            "@php artisan test"
+            "@php artisan test --parallel --processes=8"
         ],
         "lint": [
             "pint --test"
@@ -67,6 +68,7 @@
             "pint"
         ],
         "check": [
+            "Composer\\Config::disableProcessTimeout",
             "@lint",
             "@analyse",
             "@test"
@@ -108,6 +110,6 @@
         "lint": "Check code style (Pint) without changing files.",
         "analyse": "Static analysis (Larastan, level 8).",
         "fix": "Fix code style (Pint).",
-        "check": "Quality gate before every push: style + static analysis + all tests."
+        "check": "Quality gate before every push: style + static analysis + all tests (parallel)."
     }
 }

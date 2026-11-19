@@ -14,7 +14,13 @@ beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 it('shows the settings to system_admin and administration', function (string $role) {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
 
-    $this->getJson('/api/v1/settings')->assertOk()->assertExactJson(['data' => ['weekend_days' => [5]]]);
+    $this->getJson('/api/v1/settings')->assertOk()->assertExactJson(['data' => [
+        'weekend_days' => [5],
+        'attendance_grace_minutes' => 10,
+        'attendance_lateness_warning_minutes' => 60,
+        'attendance_correction_window_working_days' => 3,
+        'attendance_overtime_threshold_minutes' => 15,
+    ]]);
 })->with(['system_admin', 'administration']);
 
 it('updates the weekend days (sorted) and audit-logs the change', function (string $role) {
@@ -69,7 +75,7 @@ it('is forbidden for other roles', function (string $role) {
 
     $this->getJson('/api/v1/settings')->assertForbidden();
     $this->patchJson('/api/v1/settings', ['weekend_days' => [5]])->assertForbidden();
-})->with(['employee', 'hr', 'ceo', 'auditor', 'owner']);
+})->with(['employee', 'ceo', 'deputy_ceo', 'auditor', 'owner']);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/settings')->assertUnauthorized();
