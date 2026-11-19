@@ -7,7 +7,9 @@ namespace Modules\Identity\Actions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Enums\Role;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
@@ -16,13 +18,14 @@ use Modules\Shared\Services\AuditLogger;
  *
  * - The `employee` role belongs exactly to users linked to an employee record (Q4).
  * - The last active system_admin can never lose that role (S11).
+ * - Who may change which role: RoleGrantGuard (owner-only ceo/owner, no self-promotion, narrow rights).
  */
 final readonly class SyncUserRoles
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private RoleGrantGuard $guard) {}
 
     /** @param list<string> $roles */
-    public function handle(User $user, array $roles): User
+    public function handle(User $user, array $roles, ?User $actor = null): User
     {
         $hasEmployeeRole = in_array(Role::Employee->value, $roles, true);
 
@@ -34,8 +37,15 @@ final readonly class SyncUserRoles
             throw ValidationException::withMessages(['roles' => __('identity.employee_role_not_allowed')]);
         }
 
-        return DB::transaction(function () use ($user, $roles): User {
+        return DB::transaction(function () use ($user, $roles, $actor): User {
+            // Lock the target so two concurrent role changes are checked one after the other.
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+            $user->unsetRelation('roles');
             $old = array_values(array_filter($user->getRoleNames()->all(), is_string(...)));
+
+            if ($actor !== null) {
+                $this->guard->check($actor, $user, $old, $roles);
+            }
 
             if ($this->wouldRemoveLastSystemAdmin($user, $old, $roles)) {
                 throw ValidationException::withMessages(['roles' => __('identity.last_system_admin')]);
@@ -49,6 +59,12 @@ final readonly class SyncUserRoles
 
             if ($old !== $new) {
                 $this->audit->record(AuditAction::RolesChanged, $user, old: ['roles' => $old], new: ['roles' => $new]);
+
+                $protected = RoleGrantGuard::protectedChanges($old, $new);
+
+                if ($protected['added'] !== [] || $protected['removed'] !== []) {
+                    ProtectedRolesChanged::dispatch($user->id, $protected['added'], $protected['removed'], $actor?->id);
+                }
             }
 
             return $user->load(['roles', 'employee']);

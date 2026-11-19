@@ -55,6 +55,7 @@ final class UserController
             $request->string('name')->toString(),
             $request->string('email')->toString(),
             $request->roles(),
+            $request->user(),
         );
 
         return (new IssuedPasswordResource($result))->response()->setStatusCode(201);
@@ -77,11 +78,14 @@ final class UserController
     /**
      * Replace a user's roles.
      *
-     * `roles.manage` only. Accounts linked to an employee must keep `employee`; accounts without one cannot
-     * get it. The last active `system_admin` cannot lose that role. Business-rule violations → 422 on `roles`.
+     * `roles.manage`, or a narrow right: Administration may change only `storekeeper`; the owner only `ceo` / `owner`.
+     * Only the owner may grant or remove `ceo` / `owner`; nobody may give themselves hr, administration, ceo,
+     * deputy_ceo or owner (every change of these 5 notifies the owners and the CEO). Accounts linked to an employee
+     * must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot lose that role.
+     * Business-rule violations → 422 on `roles`.
      */
     public function syncRoles(SyncUserRolesRequest $request, User $user, SyncUserRoles $syncRoles): UserResource
     {
-        return new UserResource($syncRoles->handle($user, $request->roles()));
+        return new UserResource($syncRoles->handle($user, $request->roles(), $request->user()));
     }
 }

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Modules\Shared\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Enums\Role;
+use Modules\Identity\Models\User;
 
 /**
  * Per-key authorization (owner decision, T6): weekend_days needs settings.manage; the attendance settings need
@@ -22,12 +25,19 @@ final class UpdateSettingsRequest extends FormRequest
         'attendance_overtime_threshold_minutes' => [Permission::SettingsManage, Permission::AttendanceManage],
     ];
 
+    /**
+     * Complaint settings: hard-coded to the administration ROLE (Phase 5, A23), not a permission, so a system admin
+     * can't appoint itself as the escalation director and read escalated complaints.
+     */
+    public const array ADMINISTRATION_ONLY_KEYS = ['complaints_escalation_user_id', 'complaints_overdue_working_days'];
+
     /** Integer settings with their allowed range. */
     private const array INTEGER_RANGES = [
         'attendance_grace_minutes' => [0, 60],
         'attendance_lateness_warning_minutes' => [1, 1440],
         'attendance_correction_window_working_days' => [1, 30],
         'attendance_overtime_threshold_minutes' => [0, 240],
+        'complaints_overdue_working_days' => [1, 60],
     ];
 
     public function authorize(): bool
@@ -38,7 +48,17 @@ final class UpdateSettingsRequest extends FormRequest
             return false;
         }
 
+        if (array_intersect(self::ADMINISTRATION_ONLY_KEYS, array_keys($this->all())) !== []
+            && ! $user->hasRole(Role::Administration->value)) {
+            return false;
+        }
+
         $keys = array_keys(array_intersect_key(self::KEY_PERMISSIONS, $this->all()));
+        $complaintKeysOnly = $keys === [] && array_intersect(self::ADMINISTRATION_ONLY_KEYS, array_keys($this->all())) !== [];
+
+        if ($complaintKeysOnly) {
+            return true;
+        }
 
         // An empty body needs one of the permissions; every key sent needs one of its own permissions.
         $checks = $keys === [] ? [[Permission::SettingsManage, Permission::AttendanceManage]] : array_map(fn (string $key): array => self::KEY_PERMISSIONS[$key], $keys);
@@ -54,7 +74,7 @@ final class UpdateSettingsRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, list<string>> */
+    /** @return array<string, list<mixed>> */
     public function rules(): array
     {
         return [
@@ -72,6 +92,20 @@ final class UpdateSettingsRequest extends FormRequest
             'attendance_correction_window_working_days' => ['sometimes', 'integer', 'between:1,30'],
             /** Minutes after the shift end before time counts as overtime, 0–240. */
             'attendance_overtime_threshold_minutes' => ['sometimes', 'integer', 'between:0,240'],
+            /**
+             * The Administration & HR director who receives overdue normal / confidential complaints: an ACTIVE user
+             * with the hr or administration role, or null. The administration role only.
+             */
+            'complaints_escalation_user_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('users', 'id')->where('is_active', true),
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $user = is_string($value) ? User::query()->find($value) : null;
+
+                    if ($user instanceof User && ! $user->hasAnyRole([Role::Hr->value, Role::Administration->value])) {
+                        $fail(__('identity.complaints_escalation_user_role'));
+                    }
+                }],
+            /** Working days before an open complaint is overdue, 1–60. The administration role only. */
+            'complaints_overdue_working_days' => ['sometimes', 'integer', 'between:1,60'],
         ];
     }
 
@@ -84,6 +118,11 @@ final class UpdateSettingsRequest extends FormRequest
             $days = array_map(intval(...), array_filter($this->array('weekend_days'), is_numeric(...)));
             sort($days);
             $changes['weekend_days'] = $days;
+        }
+
+        if ($this->exists('complaints_escalation_user_id')) {
+            $value = $this->input('complaints_escalation_user_id');
+            $changes['complaints_escalation_user_id'] = is_string($value) ? $value : null;
         }
 
         foreach (array_keys(self::INTEGER_RANGES) as $key) {

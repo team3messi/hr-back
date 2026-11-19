@@ -20,6 +20,8 @@ it('shows the settings to system_admin and administration', function (string $ro
         'attendance_lateness_warning_minutes' => 60,
         'attendance_correction_window_working_days' => 3,
         'attendance_overtime_threshold_minutes' => 15,
+        'complaints_escalation_user_id' => null,
+        'complaints_overdue_working_days' => 10,
     ]]);
 })->with(['system_admin', 'administration']);
 

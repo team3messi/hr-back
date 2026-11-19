@@ -22,6 +22,9 @@ return [
         'attendance_correction_window_working_days' => 3,
         // Owner decision 2026-11-20: staying up to this many minutes after the shift end isn't overtime.
         'attendance_overtime_threshold_minutes' => 15,
+        // Phase 5: the Administration & HR director who receives overdue normal/confidential complaints (never the CEO).
+        'complaints_escalation_user_id' => null,
+        'complaints_overdue_working_days' => 10,
     ],
 
     /*

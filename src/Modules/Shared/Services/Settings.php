@@ -50,10 +50,15 @@ final class Settings
 
         $actorId = Auth::id();
 
-        Setting::query()->updateOrCreate(
-            ['key' => $key],
-            ['value' => $value, 'updated_by_user_id' => is_string($actorId) ? $actorId : null],
-        );
+        if ($value === null) {
+            // null = "not set" (e.g. no complaint escalation director): drop the stored row (the jsonb column is NOT NULL).
+            Setting::query()->where('key', $key)->delete();
+        } else {
+            Setting::query()->updateOrCreate(
+                ['key' => $key],
+                ['value' => $value, 'updated_by_user_id' => is_string($actorId) ? $actorId : null],
+            );
+        }
 
         Cache::forget(self::CACHE_KEY);
 

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Modules\Identity\Actions;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Identity\Services\TemporaryPasswordGenerator;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
@@ -19,17 +21,22 @@ final readonly class CreateUserAccount
     public function __construct(
         private TemporaryPasswordGenerator $passwords,
         private AuditLogger $audit,
+        private RoleGrantGuard $guard,
     ) {}
 
     /**
      * @param  list<string>  $roles
      * @return array{user: User, temporary_password: string}
      */
-    public function handle(string $name, string $email, array $roles): array
+    public function handle(string $name, string $email, array $roles, ?User $actor = null): array
     {
+        if ($actor !== null) {
+            $this->guard->check($actor, null, [], $roles);
+        }
+
         $temporaryPassword = $this->passwords->generate();
 
-        $user = DB::transaction(function () use ($name, $email, $roles, $temporaryPassword): User {
+        $user = DB::transaction(function () use ($name, $email, $roles, $temporaryPassword, $actor): User {
             $user = User::query()->create([
                 'employee_id' => null,
                 'name' => $name,
@@ -43,6 +50,12 @@ final readonly class CreateUserAccount
 
             $this->audit->record(AuditAction::RolesChanged, $user, old: ['roles' => []], new: ['roles' => $roles]);
             $this->audit->record(AuditAction::TemporaryPasswordIssued, $user, meta: ['reason' => 'account_created']);
+
+            $protected = RoleGrantGuard::protectedChanges([], $roles);
+
+            if ($protected['added'] !== []) {
+                ProtectedRolesChanged::dispatch($user->id, $protected['added'], [], $actor?->id);
+            }
 
             return $user;
         });

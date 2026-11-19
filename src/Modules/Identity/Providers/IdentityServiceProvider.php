@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Modules\Identity\Providers;
 
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use Modules\Identity\Console\GrantRoleCommand;
+use Modules\Identity\Events\ProtectedRolesChanged;
+use Modules\Identity\Listeners\NotifyProtectedRolesChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Policies\UserPolicy;
 use Modules\Shared\Providers\ModuleServiceProvider;
@@ -19,6 +23,11 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Gate::policy(User::class, UserPolicy::class);
+        Event::listen(ProtectedRolesChanged::class, NotifyProtectedRolesChanged::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([GrantRoleCommand::class]);
+        }
 
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $token, bool $isValid): bool => $isValid && self::tokenIsUsable($token),

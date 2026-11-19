@@ -7,6 +7,7 @@ namespace Modules\Shared\Services;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use LogicException;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
@@ -34,6 +35,12 @@ final class AuditLogger
         array $meta = [],
         ?string $actorUserId = null,
     ): AuditLog {
+        if ($subject !== null && self::isComplaintSubject($subject)) {
+            // Phase 5: complaints never enter audit_logs (administration and system_admin read it); they have
+            // their own access log. Even the existence of a confidential complaint must not leak here.
+            throw new LogicException('Complaints are never written to the audit log; use the complaint access log.');
+        }
+
         $actorId = $actorUserId ?? Auth::id();
 
         return AuditLog::query()->create([
@@ -48,6 +55,11 @@ final class AuditLogger
             'ip_address' => $this->request->ip(),
             'user_agent' => $this->request->userAgent(),
         ]);
+    }
+
+    public static function isComplaintSubject(Model $subject): bool
+    {
+        return str_starts_with($subject::class, 'Modules\\Complaints\\');
     }
 
     /**

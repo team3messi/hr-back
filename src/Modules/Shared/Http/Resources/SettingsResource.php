@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class SettingsResource extends JsonResource
 {
-    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed} */
+    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed} */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;
@@ -50,6 +50,18 @@ final class SettingsResource extends JsonResource
              * @var int
              */
             'attendance_overtime_threshold_minutes' => $settings['attendance_overtime_threshold_minutes'] ?? null,
+            /**
+             * The Administration & HR director who receives overdue normal / confidential complaints (null = none).
+             *
+             * @var string|null
+             */
+            'complaints_escalation_user_id' => $settings['complaints_escalation_user_id'] ?? null,
+            /**
+             * Working days before an open complaint is overdue.
+             *
+             * @var int
+             */
+            'complaints_overdue_working_days' => $settings['complaints_overdue_working_days'] ?? null,
         ];
     }
 }

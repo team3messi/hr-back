@@ -6,6 +6,7 @@ namespace Modules\Identity\Policies;
 
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\RoleGrantGuard;
 
 final class UserPolicy
 {
@@ -29,8 +30,9 @@ final class UserPolicy
             : $actor->can(Permission::RolesManage->value);
     }
 
+    /** roles.manage, or a narrow right (Administration: storekeeper only; owner: ceo/owner only). RoleGrantGuard checks the roles. */
     public function assignRoles(User $actor): bool
     {
-        return $actor->can(Permission::RolesManage->value);
+        return RoleGrantGuard::mayUseRoleEndpoint($actor);
     }
 }

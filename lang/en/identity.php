@@ -17,6 +17,18 @@ return [
     'last_system_admin' => 'The last active system administrator cannot lose the system administrator role.',
     'system_admin_needs_roles_manage' => 'The system administrator role must keep the role management permission.',
 
+    'owner_only_roles' => 'Only the owner can grant or remove the CEO and owner roles.',
+    'no_self_protected_roles' => 'You cannot give yourself the HR, administration, CEO, deputy CEO or owner role.',
+    'roles_outside_your_right' => 'You may only change the roles your right covers.',
+    'complaints_escalation_user_role' => 'The escalation director must be an active user with the HR or administration role.',
+
+    'notifications' => [
+        'protected_roles_changed' => [
+            'title' => 'Sensitive role change',
+            'body' => ':actor changed the roles of :user. Added: :added. Removed: :removed.',
+        ],
+    ],
+
     'roles' => [
         'employee' => 'Employee',
         'hr' => 'Human Resources',
@@ -26,6 +38,7 @@ return [
         'auditor' => 'Auditor',
         'system_admin' => 'System Administrator',
         'owner' => 'Owner',
+        'storekeeper' => 'Storekeeper',
     ],
 
     'permissions' => [
@@ -35,7 +48,7 @@ return [
             'view_financial' => 'View financial data',
         ],
         'accounts' => ['manage' => 'Manage employee accounts and passwords'],
-        'roles' => ['manage' => 'Manage roles and permissions'],
+        'roles' => ['manage' => 'Manage roles and permissions', 'grant_storekeeper' => 'Grant or remove the storekeeper role'],
         'organization' => ['manage' => 'Manage departments and job titles'],
         'contracts' => [
             'view_all' => 'View all contracts',
@@ -52,5 +65,18 @@ return [
         ],
         'settings' => ['manage' => 'Edit system settings'],
         'audit' => ['view' => 'View the audit log'],
+        'store' => [
+            'manage_catalog' => 'Manage store categories and items',
+            'receive_stock' => 'Record stock received',
+            'handover' => 'Hand over items and record returns',
+            'adjust_stock' => 'Adjust stock (with a reason)',
+            'view_all' => 'View all store data and quantities',
+        ],
+        'custody' => [
+            'view_all' => 'View all custody',
+            'manage' => 'Manage custody returns and transfers',
+            'write_off' => 'Write off items and custody',
+        ],
+        'inventory' => ['manage' => 'Manage inventory count schedules and reviews'],
     ],
 ];

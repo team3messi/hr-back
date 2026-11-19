@@ -20,6 +20,8 @@ final class ListAuditLogs
     {
         return AuditLog::query()
             ->with('actor')
+            // Defense in depth (Phase 5): complaint entries never appear here, even if one were written.
+            ->where(fn (Builder $q) => $q->whereNull('subject_type')->orWhere('subject_type', 'not like', 'complaint%'))
             ->when($filters['actor_user_id'] ?? null, fn (Builder $q, string $id) => $q->where('actor_user_id', $id))
             ->when($filters['action'] ?? null, fn (Builder $q, string $action) => $q->where('action', $action))
             ->when($filters['subject_type'] ?? null, fn (Builder $q, string $type) => $q->where('subject_type', $type))
