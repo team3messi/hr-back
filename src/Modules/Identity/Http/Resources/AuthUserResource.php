@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Identity\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
+
+/**
+ * The logged-in user (login and GET auth/me).
+ *
+ * @mixin User
+ */
+final class AuthUserResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $employee = $this->employee;
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            /** True while the temporary password has not been changed: only auth endpoints are usable. */
+            'must_change_password' => $this->must_change_password,
+            'last_login_at' => $this->last_login_at?->toIso8601String(),
+            /** @var list<string> */
+            'roles' => $this->getRoleNames()->values()->all(),
+            /** @var list<string> */
+            'permissions' => $this->getAllPermissions()->pluck('name')->sort()->values()->all(),
+            /** Linked HR record, or null for accounts without one. */
+            'employee' => $employee === null ? null : [
+                'id' => $employee->id,
+                'employee_number' => $employee->employee_number,
+                'full_name_ar' => $employee->full_name_ar,
+                'full_name_en' => $employee->full_name_en,
+                'department' => [
+                    'id' => $employee->department->id,
+                    'name' => $employee->department->name,
+                ],
+                'job_title' => [
+                    'id' => $employee->jobTitle->id,
+                    'name' => $employee->jobTitle->name,
+                ],
+            ],
+            /**
+             * IDs of every department the user has department-manager rights over (managed departments and their subtrees).
+             *
+             * @var list<string>
+             */
+            'managed_department_ids' => $employee?->managedDepartmentSubtreeIds() ?? [],
+        ];
+    }
+}

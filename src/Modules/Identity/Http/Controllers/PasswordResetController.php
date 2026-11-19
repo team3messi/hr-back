@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Identity\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Modules\Identity\Actions\ResetPassword;
+use Modules\Identity\Actions\SendPasswordResetLink;
+use Modules\Identity\Http\Requests\ForgotPasswordRequest;
+use Modules\Identity\Http\Requests\ResetPasswordRequest;
+
+/**
+ * @tags Auth
+ */
+final class PasswordResetController
+{
+    /**
+     * Request a password-reset link.
+     *
+     * Emails a reset link to an active account with this email. Always returns the same 200 response,
+     * whether or not such an account exists. Users without an email ask HR for a temporary password.
+     *
+     * @unauthenticated
+     */
+    public function forgot(ForgotPasswordRequest $request, SendPasswordResetLink $sendLink): JsonResponse
+    {
+        $sendLink->handle($request->string('email')->toString());
+
+        return response()->json(['message' => __('identity.reset_link_sent')]);
+    }
+
+    /**
+     * Reset the password.
+     *
+     * Sets a new password using the token from the emailed link. Clears `must_change_password` and logs out
+     * every device. Invalid or expired token → 422 on `email`.
+     *
+     * @unauthenticated
+     */
+    public function reset(ResetPasswordRequest $request, ResetPassword $resetPassword): JsonResponse
+    {
+        $resetPassword->handle(
+            $request->string('email')->toString(),
+            $request->string('token')->toString(),
+            $request->string('password')->toString(),
+        );
+
+        return response()->json(['message' => __('identity.password_reset')]);
+    }
+}

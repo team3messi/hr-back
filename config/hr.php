@@ -29,4 +29,15 @@ return [
 
     'supported_locales' => ['ar', 'en'],
 
+    // Language used when a request has no (supported) Accept-Language header. Read from env, not from
+    // config('app.locale'), because App::setLocale() overwrites that value for the rest of the process.
+    'default_locale' => env('APP_LOCALE', 'ar'),
+
+    /*
+    | The React app (hr-front). Used to build links in emails, e.g. the password-reset link:
+    | {frontend_url}{password_reset_path}?token=...&email=...
+    */
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    'password_reset_path' => env('FRONTEND_PASSWORD_RESET_PATH', '/reset-password'),
+
 ];

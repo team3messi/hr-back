@@ -1,6 +1,6 @@
 # Phase 1 Plan: Foundation
 
-**Status:** 🔵 In progress. Stage 1 (foundation) done; Stage 2 (3 parallel workers) next.
+**Status:** ✅ Done (2026-11-19). 825 tests passing.
 **Scope:** organization & hierarchy, users & roles, employee profiles, contracts & documents, work calendar,
 audit log, settings.
 
@@ -70,6 +70,21 @@ audit log, settings.
 | S11 | Last system admin | The last active `system_admin` cannot lose that role. |
 | S12 | Account list | `GET users` (list/search) for `system_admin` and `hr`. |
 | S13 | Re-hire | Not in Phase 1: a terminated employee stays terminated (HR can still correct data). |
+
+### Decisions made during Stage 2 (2026-11-19)
+
+| # | Question | Decision |
+|---|---|---|
+| S14 | Future-dated terminations / department or job-title changes | **Not allowed.** Dates must be today or in the past; changes take effect when entered. |
+| S15 | Employee's own financial data | An employee always sees their **own** financial fields. Managers never see others'; others only with `employees.view_financial`. |
+| S16 | Corrections | Hire-date correction moves the first job-history start. Termination date and reason can be corrected after termination (no re-hire). The account display name follows the Arabic full name. Replaced contract files are kept. |
+| S17 | File downloads (documents, contract files, photos) | Access is checked, then a 5-minute signed URL is returned as `{"data": {"url", "expires_at"}}` (needed because `<img>` tags cannot send a Bearer token). Document and contract-file downloads audit `document_downloaded`; **photo views are not audited** (S21). Files are stored with the content-detected extension and served with `X-Content-Type-Options: nosniff`. |
+| S18 | Login security details | One generic error for every failed login; a dummy hash check prevents timing-based account discovery; throttled attempts audited as `login_throttled`; forgot/reset password limited to 6 requests per minute; new password must differ from the current one. |
+| S19 | Role safety | The `employee` role is only for accounts linked to an employee. The `system_admin` role can never lose `roles.manage`. |
+| S20 | Calendar details | Yearly holidays recur from their first year onward (29 Feb only in leap years). Overlapping overrides: the most specific wins (employee > department > nearer ancestor > everyone; tie → latest start). Inactive schedules cannot be newly assigned. |
+| S21 | Audit of photo views | **Not audited**: photos are not documents, and logging every view would flood the audit log. Access is still permission-checked. |
+| S22 | Termination reason | Visible only to the employee and to `employees.view_all` roles. Department managers see the status and date, **not the reason**. |
+| S23 | Future hire date | Allowed when creating an employee (preparation before day one). Before the start date, hire-date and department/job-title changes are corrections to the first history entry; after the start, the normal today-or-past rules apply. |
 
 ---
 

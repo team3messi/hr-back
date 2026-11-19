@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Employees\Http\Requests;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Modules\Employees\Enums\EmploymentType;
+use Modules\Employees\Models\Contract;
+
+final class StoreContractRequest extends FormRequest
+{
+    /** Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors. */
+    public function authorize(): bool
+    {
+        return Gate::allows('create', Contract::class);
+    }
+
+    /** @return array<string, ValidationRule|array<mixed>|string> */
+    public function rules(): array
+    {
+        return [
+            /** Contract type = employment type (S3). */
+            'type' => ['required', Rule::enum(EmploymentType::class)],
+            'starts_on' => ['required', 'date_format:Y-m-d'],
+            /** Required for fixed_term and trainee; optional (open-ended) for permanent and part_time. Must be >= starts_on. */
+            'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            /** Optional signed contract: PDF, JPG or PNG, max 10 MB. Send as multipart/form-data. */
+            'file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ];
+    }
+}

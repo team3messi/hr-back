@@ -30,6 +30,9 @@ use Modules\Shared\Concerns\Auditable;
  * @property int $size_bytes
  * @property Carbon|null $expires_on
  * @property string|null $uploaded_by_user_id
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property-read DocumentType $documentType
  * @property-read Employee $employee
  */

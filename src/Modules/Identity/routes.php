@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Route;
+use Modules\Identity\Http\Controllers\AuthController;
+use Modules\Identity\Http\Controllers\PasswordResetController;
+use Modules\Identity\Http\Controllers\PermissionController;
+use Modules\Identity\Http\Controllers\RoleController;
+use Modules\Identity\Http\Controllers\UserController;
+
+Route::prefix('auth')->group(function (): void {
+    Route::post('login', [AuthController::class, 'login'])->name('auth.login');
+    Route::middleware('throttle:6,1')->group(function (): void {
+        Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->name('auth.forgot-password');
+        Route::post('reset-password', [PasswordResetController::class, 'reset'])->name('auth.reset-password');
+    });
+
+    // Reachable while the temporary password is still unchanged (no account.usable).
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::post('logout-all', [AuthController::class, 'logoutAll'])->name('auth.logout-all');
+        Route::get('me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
+    });
+});
+
+Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
+    Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::post('users', [UserController::class, 'store'])->name('users.store');
+    Route::post('users/{user}/temporary-password', [UserController::class, 'issueTemporaryPassword'])
+        ->name('users.temporary-password');
+    Route::put('users/{user}/roles', [UserController::class, 'syncRoles'])->name('users.roles');
+
+    Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
+    Route::put('roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->name('roles.permissions');
+    Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+});

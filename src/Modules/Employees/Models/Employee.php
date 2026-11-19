@@ -145,6 +145,25 @@ final class Employee extends Model
         return in_array($other->department_id, $this->managedDepartmentSubtreeIds(), true);
     }
 
+    /** Full name in the current locale (English when requested and filled, otherwise Arabic). */
+    public function translatedName(): string
+    {
+        if (app()->getLocale() === 'en' && is_string($this->full_name_en) && $this->full_name_en !== '') {
+            return $this->full_name_en;
+        }
+
+        return $this->full_name_ar;
+    }
+
+    /** The current (open) job-history period, if any. */
+    public function currentJobHistory(): ?EmployeeJobHistory
+    {
+        return $this->hasMany(EmployeeJobHistory::class)
+            ->whereNull('ended_on')
+            ->orderByDesc('started_on')
+            ->first();
+    }
+
     public function isActive(): bool
     {
         return $this->status === EmployeeStatus::Active;

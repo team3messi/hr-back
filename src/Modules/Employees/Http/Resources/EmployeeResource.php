@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Employees\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Employees\Models\Employee;
+use Modules\Employees\Services\FinancialAttributeFilter;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+
+/**
+ * Employee profile. Financial attributes (Employee::FINANCIAL_ATTRIBUTES) are included for the employee
+ * themself and for viewers with `employees.view_financial`; department managers never receive their staff's.
+ *
+ * @mixin Employee
+ */
+final class EmployeeResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $employee = $this->resource;
+        $viewer = $request->user();
+
+        $data = [
+            'id' => $employee->id,
+            'employee_number' => $employee->employee_number,
+            /** ID of the employee on the fingerprint device. */
+            'fingerprint_id' => $employee->fingerprint_id,
+            /** Full name in the request language (English if requested and filled, otherwise Arabic). */
+            'name' => $employee->translatedName(),
+            'full_name_ar' => $employee->full_name_ar,
+            'full_name_en' => $employee->full_name_en,
+            'gender' => $employee->gender,
+            'date_of_birth' => $employee->date_of_birth?->toDateString(),
+            'national_id_number' => $employee->national_id_number,
+            'phone' => $employee->phone,
+            'email' => $employee->email,
+            'address' => $employee->address,
+            /** Whether a photo exists; get it from `GET employees/{id}/photo`. */
+            'has_photo' => $employee->photo_path !== null,
+            'department_id' => $employee->department_id,
+            /** @var array{id: string, code: string, name: string} */
+            'department' => $this->whenLoaded('department', fn (): array => [
+                'id' => $employee->department->id,
+                'code' => $employee->department->code,
+                'name' => $employee->department->name,
+            ]),
+            'job_title_id' => $employee->job_title_id,
+            /** @var array{id: string, name: string} */
+            'job_title' => $this->whenLoaded('jobTitle', fn (): array => [
+                'id' => $employee->jobTitle->id,
+                'name' => $employee->jobTitle->name,
+            ]),
+            'hire_date' => $employee->hire_date->toDateString(),
+            'employment_type' => $employee->employment_type,
+            'status' => $employee->status,
+            'terminated_at' => $employee->terminated_at?->toDateString(),
+            /** Only for the employee themself and users with `employees.view_all` (not for department managers). */
+            'termination_reason' => $this->when(
+                $viewer instanceof User
+                    && ($viewer->employee_id === $employee->id || $viewer->can(Permission::EmployeesViewAll->value)),
+                $employee->termination_reason,
+            ),
+            'created_at' => $employee->created_at?->toIso8601String(),
+            'updated_at' => $employee->updated_at?->toIso8601String(),
+            ...$employee->only(Employee::FINANCIAL_ATTRIBUTES),
+        ];
+
+        return app(FinancialAttributeFilter::class)->filter($data, $viewer instanceof User ? $viewer : null, $employee->id);
+    }
+}

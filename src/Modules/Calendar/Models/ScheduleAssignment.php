@@ -7,6 +7,7 @@ namespace Modules\Calendar\Models;
 use Database\Factories\ScheduleAssignmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,31 @@ final class ScheduleAssignment extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /**
+     * Assignments in effect on the date (Y-m-d).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCoveringDate(Builder $query, string $date): void
+    {
+        $query->whereDate('effective_from', '<=', $date)
+            ->where(fn (Builder $q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $date));
+    }
+
+    /**
+     * Assignments whose effective range intersects [$from, $to] ($to = null: open-ended).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOverlapping(Builder $query, string $from, ?string $to): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $from));
+
+        if ($to !== null) {
+            $query->whereDate('effective_from', '<=', $to);
+        }
     }
 
     protected function casts(): array

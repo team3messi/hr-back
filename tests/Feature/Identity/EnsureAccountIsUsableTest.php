@@ -28,13 +28,21 @@ it('blocks accounts that must still change their temporary password', function (
         ->assertJsonPath('code', 'password_change_required');
 });
 
-it('blocks disabled accounts and revokes their tokens', function () {
+it('blocks an already-authenticated user whose account was disabled and revokes their tokens', function () {
     $user = User::factory()->inactive()->create();
-    $token = $user->createToken('test')->plainTextToken;
+    $user->createToken('test');
+    Sanctum::actingAs($user);
 
-    $this->withToken($token)->getJson('/api/v1/__usable-probe')
+    $this->getJson('/api/v1/__usable-probe')
         ->assertForbidden()
         ->assertJsonPath('code', 'account_disabled');
 
     expect($user->tokens()->count())->toBe(0);
+});
+
+it('rejects the token of a disabled account at authentication (401)', function () {
+    $user = User::factory()->inactive()->create();
+    $token = $user->createToken('test')->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/__usable-probe')->assertUnauthorized();
 });

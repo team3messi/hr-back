@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Employees\Http\Requests;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Modules\Employees\Enums\EmploymentType;
+use Modules\Employees\Enums\Gender;
+use Modules\Employees\Models\Employee;
+
+final class UpdateEmployeeRequest extends FormRequest
+{
+    /** Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors. */
+    public function authorize(): bool
+    {
+        return $this->route('employee') instanceof Employee && Gate::allows('update', $this->route('employee'));
+    }
+
+    /** @return array<string, ValidationRule|array<mixed>|string> */
+    public function rules(): array
+    {
+        $employee = $this->route('employee');
+        $employeeId = $employee instanceof Employee ? $employee->id : null;
+        $userId = $employee instanceof Employee ? $employee->user?->id : null;
+        // HR may prepare a record before day one; once the employee has started, the hire date is in the past.
+        $notStartedYet = $employee instanceof Employee && $employee->hire_date->gt(Carbon::today());
+
+        return [
+            'employee_number' => ['sometimes', 'required', 'string', 'max:32', Rule::unique('employees', 'employee_number')->ignore($employeeId)],
+            'fingerprint_id' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('employees', 'fingerprint_id')->ignore($employeeId)],
+            'full_name_ar' => ['sometimes', 'required', 'string', 'max:255'],
+            'full_name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'gender' => ['sometimes', 'required', Rule::enum(Gender::class)],
+            'date_of_birth' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
+            'national_id_number' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('employees', 'national_id_number')->ignore($employeeId)],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            /** Changing it also changes the login email of the linked account (S2). */
+            'email' => [
+                'sometimes', 'nullable', 'email', 'max:255',
+                Rule::unique('employees', 'email')->ignore($employeeId),
+                Rule::unique('users', 'email')->ignore($userId),
+            ],
+            'address' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            /** Must be an active department. A change closes the current job-history period and opens a new one. */
+            'department_id' => ['sometimes', 'required', 'bail', 'uuid', Rule::exists('departments', 'id')],
+            /** Must be an active job title. A change closes the current job-history period and opens a new one. */
+            'job_title_id' => ['sometimes', 'required', 'bail', 'uuid', Rule::exists('job_titles', 'id')],
+            /**
+             * Correction of the hire date. May be in the future only while the employee has not started yet
+             * (current hire date after today); otherwise not after today. The first job-history period's start
+             * moves with it; rejected if it would fall after that period's end. For a terminated employee it
+             * cannot be after `terminated_at`.
+             */
+            'hire_date' => [
+                'sometimes', 'required', 'date_format:Y-m-d',
+                ...($notStartedYet ? [] : ['before_or_equal:today']),
+            ],
+            'employment_type' => ['sometimes', 'required', Rule::enum(EmploymentType::class)],
+            /**
+             * Correction for an already-terminated employee only (422 otherwise; use the terminate endpoint):
+             * not in the future, not before the hire date nor the start of the last job-history period, whose
+             * end date follows it. There is no re-activation.
+             */
+            'terminated_at' => ['sometimes', 'required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            /** Correction for an already-terminated employee only. */
+            'termination_reason' => ['sometimes', 'required', 'string', 'max:2000'],
+            /**
+             * Start date of the new department / job title (default today). Not in the future, not before the
+             * current period started nor before the hire date. Ignored when neither changes.
+             * Before the employee has started (current hire date after today) a change is a correction of the
+             * first period: omit this, or send the (resulting) hire date.
+             */
+            'effective_date' => [
+                'sometimes', 'nullable', 'date_format:Y-m-d',
+                ...($notStartedYet ? [] : ['before_or_equal:today']),
+            ],
+        ];
+    }
+}

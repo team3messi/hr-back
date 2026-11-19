@@ -12,6 +12,7 @@ enum AuditAction: string
     case Restored = 'restored';
     case LoginSucceeded = 'login_succeeded';
     case LoginFailed = 'login_failed';
+    case LoginThrottled = 'login_throttled';
     case Logout = 'logout';
     case PasswordChanged = 'password_changed';
     case PasswordReset = 'password_reset';

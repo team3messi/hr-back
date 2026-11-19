@@ -2,7 +2,7 @@
 
 **Repository:** `team3messi/hr-back` (submodule of `team3messi/HR`)
 **Frontend:** `team3messi/hr-front`, built by a teammate against the OpenAPI docs
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 ---
 
@@ -25,8 +25,8 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
-| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | 🔵 In progress: Stage 1 done ([plan](PHASE_1_PLAN.md)) |
-| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications | Planned |
+| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](PHASE_1_PLAN.md)) |
+| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications | ⏳ Next (after the roadmap question round for Phases 2–8) |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
 | 5 | Complaints (3 confidentiality levels) | Planned |
@@ -50,20 +50,41 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Quality gate: Pint + Larastan (level 8) + Pest, via `composer check` | ✅ |
 | Documentation: README, PROGRESS, ERD, SYSTEM_STUDY | ✅ |
 
-**Tests:** 7 passing (Feature on PostgreSQL, Architecture). Business-module tests start in Phase 1.
+**Tests:** 7 passing (Feature on PostgreSQL, Architecture).
 
 > **Note:** Phase 0 was first built with strict Hexagonal Architecture, then restructured on 2026-11-18 to the
 > Laravel-native modular architecture after the decision below.
 
 ---
 
-## Phase 1: Foundation 🔵
+## Phase 1: Foundation ✅
 
 | Stage | Scope | Status |
 |---|---|---|
-| 1. Foundation (lead) | All Phase 1 tables, models, factories, seeders; roles & permissions; append-only audit log; settings; Arabic/English locale | ✅ Done (86 tests) |
-| 2. Parallel build (3 workers) | W1 Identity & Audit API · W2 Organization & Employees API · W3 Documents & Calendar API | ⏳ Next |
-| 3. Integration (lead) | Review, docs, OpenAPI check, quality gate, push | Planned |
+| 1. Foundation (lead) | All Phase 1 tables, models, factories, seeders; roles & permissions; append-only audit log; settings; Arabic/English | ✅ |
+| 2. Parallel build (3 AI workers) | W1 login, accounts, roles, settings & audit API · W2 departments, employees & contracts API · W3 documents & work calendar API | ✅ |
+| 3. Integration (lead) | Cross-review, security fixes, end-to-end test, full quality gate | ✅ |
+
+**What the system can do now (API, 50 endpoints, documented at `/docs/api`):**
+- **Login & accounts:** login by email or employee number; forced change of the temporary password; password reset by email;
+  sessions expire after 30 days of inactivity; brute-force protection; HR issues temporary passwords; system admin manages
+  roles and permissions per role.
+- **Organization:** department tree with automatic manager rights over the whole subtree; job titles.
+- **Employees:** create (with login account), edit, terminate, photo, job history, contracts; financial fields hidden from
+  department managers; termination reason hidden from managers.
+- **Documents:** typed documents with per-type manager visibility; secure 5-minute download links; soft delete and restore.
+- **Work calendar:** configurable weekend (default Friday) and official holidays; multiple schedules and night shifts;
+  employee > department (inherited down the tree) > company precedence; Ramadan-style temporary overrides; working-day
+  calculations used by later phases.
+- **Audit log:** every change, login, password event and document download, tamper-proof at database level.
+
+**Quality:** 825 automated tests passing (including one end-to-end test of the whole flow through the API), static
+analysis at the strictest practical level (Larastan 8) with 0 errors, code style enforced. A cross-review between the AI
+workers found and fixed a privacy leak (permission checked before validation), race conditions (row locks), and
+file-type hardening before release.
+
+**Known limitation (accepted):** moving an employee into a department at the exact moment that department is being
+deactivated is not serialized. Very unlikely at the current scale; can be tightened later.
 
 ---
 
@@ -80,6 +101,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 2026-11-18 | Always use the latest stable versions of Laravel, PHP, PostgreSQL and all packages |
 | 2026-11-18 | Phase 1 planned through 45 questions + 11 edge cases, all answered by the project owner ([plan](PHASE_1_PLAN.md)) |
 | 2026-11-19 | Remaining phases: build Phase 1 first, then one 'big picture' question round for Phases 2–8 before Phase 2 |
+| 2026-11-19 | Phase 1 completed: 23 additional decisions recorded during the build (S1–S23 in the [plan](PHASE_1_PLAN.md)) |
 | 2026-11-18 | Timezone `Asia/Baghdad`; default weekend Friday only; weekend days and official holidays fully configurable |
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |

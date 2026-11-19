@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'weekend_hours' => 'Working hours cannot be placed on a weekend day.',
+    'shift_times' => 'The end time must be after the start time.',
+    'night_shift_times' => 'For a night shift, the end time (next day) must be before the start time.',
+    'schedule_in_use' => 'This schedule is used by an assignment or an override and cannot be deleted.',
+    'schedule_inactive' => 'This schedule is inactive and cannot be used.',
+    'department_required' => 'A department is required for a department assignment.',
+    'department_not_allowed' => 'A department can only be set for a department assignment.',
+    'employee_required' => 'An employee is required for an employee assignment.',
+    'employee_not_allowed' => 'An employee can only be set for an employee assignment.',
+    'effective_to_before_from' => 'The end date must be on or after the start date.',
+    'assignment_overlap' => 'Another assignment for the same target overlaps this period.',
+    'ends_before_starts' => 'The end date must be on or after the start date.',
+    'override_targets_required' => 'Choose at least one department or employee, or apply the override to everyone.',
+    'override_targets_not_allowed' => 'An override that applies to everyone cannot have department or employee targets.',
+    'yearly_holiday_too_long' => 'A holiday that repeats every year must be shorter than one year.',
+    'range_too_long' => 'The range cannot be longer than :days days.',
+];

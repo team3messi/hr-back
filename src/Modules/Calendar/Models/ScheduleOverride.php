@@ -7,6 +7,7 @@ namespace Modules\Calendar\Models;
 use Database\Factories\ScheduleOverrideFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,16 @@ final class ScheduleOverride extends Model
     public function targets(): HasMany
     {
         return $this->hasMany(ScheduleOverrideTarget::class);
+    }
+
+    /**
+     * Overrides whose period covers the date (Y-m-d).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeActiveOn(Builder $query, string $date): void
+    {
+        $query->whereDate('starts_on', '<=', $date)->whereDate('ends_on', '>=', $date);
     }
 
     protected function casts(): array

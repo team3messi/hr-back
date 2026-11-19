@@ -10,6 +10,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Picks the API language from the Accept-Language header (ar / en). Default: Arabic.
+ *
+ * The locale is set on EVERY request, so a long-running process (queue worker, Octane, tests)
+ * never carries the previous request's language over to a request without the header.
  */
 final class SetLocaleFromHeader
 {
@@ -17,12 +20,12 @@ final class SetLocaleFromHeader
     {
         /** @var list<string> $supported */
         $supported = config('hr.supported_locales');
+        $default = config()->string('hr.default_locale');
 
-        $preferred = $request->getPreferredLanguage($supported);
+        $header = $request->headers->get('Accept-Language');
+        $preferred = is_string($header) && trim($header) !== '' ? $request->getPreferredLanguage($supported) : null;
 
-        if (is_string($preferred) && $request->hasHeader('Accept-Language')) {
-            app()->setLocale($preferred);
-        }
+        app()->setLocale(is_string($preferred) && in_array($preferred, $supported, true) ? $preferred : $default);
 
         return $next($request);
     }
