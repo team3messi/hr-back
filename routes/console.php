@@ -43,3 +43,4 @@ Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOver
 // Phase 7: contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.
 Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping();
+Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverlapping(); // closes 3-working-day response windows

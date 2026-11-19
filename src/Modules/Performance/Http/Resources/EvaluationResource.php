@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Performance\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Performance\Enums\EvaluationStatus;
+use Modules\Performance\Models\EmployeeEvaluation;
+use Modules\Performance\Models\EmployeeEvaluationScore;
+
+/**
+ * An evaluation as seen by someone allowed (EvaluationAccess): the employee, their manager(s) or Admin/HR. Grades are
+ * shown as the word + number; the month's attendance next to it (frozen once submitted).
+ *
+ * @property array{evaluation: EmployeeEvaluation, attendance: array<string, int|string>|null}|EmployeeEvaluation $resource
+ */
+final class EvaluationResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        [$evaluation, $attendance, $detail] = is_array($this->resource)
+            ? [$this->resource['evaluation'], $this->resource['attendance'], true]
+            : [$this->resource, null, false];
+
+        $cycle = $evaluation->cycle;
+        $data = [
+            'id' => $evaluation->id,
+            'cycle' => ['id' => $cycle->id, 'year' => $cycle->year, 'month' => $cycle->month],
+            'employee' => ['id' => $evaluation->employee->id, 'employee_number' => $evaluation->employee->employee_number, 'name' => $evaluation->employee->translatedName()],
+            'department' => ['id' => $evaluation->department->id, 'name' => $evaluation->department->name],
+            /** Null = evaluated by Administration (top-level manager). */
+            'evaluator' => $evaluation->evaluator === null ? null : ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->translatedName()],
+            'evaluated_by_administration' => $evaluation->evaluated_by_administration,
+            /** draft | submitted | acknowledged | excluded */
+            'status' => $evaluation->status,
+            'submitted_at' => $evaluation->submitted_at?->toIso8601String(),
+            'acknowledged_at' => $evaluation->acknowledged_at?->toIso8601String(),
+            'has_comment' => $evaluation->commented_at !== null,
+            'is_objection' => $evaluation->is_objection,
+        ];
+
+        if (! $detail) {
+            return $data;
+        }
+
+        $names = collect($cycle->criteria_snapshot ?? [])->keyBy('id');
+
+        return [
+            ...$data,
+            'exclusion_reason' => $evaluation->status === EvaluationStatus::Excluded ? $evaluation->exclusion_reason : null,
+            /** The cycle's criteria (frozen when the forms opened) with the grade given, if any. */
+            'scores' => $names->values()->map(function (array $criterion) use ($evaluation): array {
+                $score = $evaluation->scores->first(fn (EmployeeEvaluationScore $s): bool => $s->criterion_id === $criterion['id']);
+
+                return [
+                    'criterion_id' => $criterion['id'],
+                    'code' => $criterion['code'],
+                    'name' => app()->getLocale() === 'en' && ($criterion['name_en'] ?? '') !== '' ? $criterion['name_en'] : $criterion['name_ar'],
+                    /** 1 (weak) … 5 (excellent), null = not graded yet. */
+                    'grade' => $score?->grade->value,
+                    'grade_label' => $score?->grade->label(),
+                ];
+            })->all(),
+            /** The month's attendance: live while a draft, frozen at submission. */
+            'attendance' => $attendance,
+            'employee_comment' => $evaluation->employee_comment,
+            'commented_at' => $evaluation->commented_at?->toIso8601String(),
+            'hr_response' => $evaluation->hr_response,
+            'hr_responded_at' => $evaluation->hr_responded_at?->toIso8601String(),
+            'reopened_at' => $evaluation->reopened_at?->toIso8601String(),
+            'reopen_reason' => $evaluation->reopen_reason,
+            /**
+             * EARLIER comments / objections and HR responses, from before a reopen (oldest first); shown labelled as
+             * earlier, to the same viewers as the evaluation.
+             *
+             * @var list<array{comment: string|null, is_objection: bool, commented_at: string|null, hr_response: string|null, hr_responded_at: string|null, reopened_at: string}>
+             */
+            'comment_history' => array_map(fn (array $entry): array => [
+                'comment' => $entry['comment'],
+                'is_objection' => $entry['is_objection'],
+                'commented_at' => $entry['commented_at'],
+                'hr_response' => $entry['hr_response'],
+                'hr_responded_at' => $entry['hr_responded_at'],
+                'reopened_at' => $entry['reopened_at'],
+            ], $evaluation->comment_history ?? []),
+        ];
+    }
+}

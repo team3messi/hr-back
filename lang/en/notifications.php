@@ -8,6 +8,7 @@ return [
         'leave' => 'leave',
         'administrative_need' => 'administrative need',
         'fingerprint_correction' => 'fingerprint correction',
+        'memo' => 'memo',
     ],
     'approval' => [
         'step_activated' => [
@@ -160,6 +161,50 @@ return [
             'title' => 'Fault report updated',
             'body' => 'Your fault report ":item" is now: :status.',
             'body_with_note' => 'Your fault report ":item" is now: :status. Note: :note',
+        ],
+    ],
+    'circular' => [
+        'published' => [
+            'title' => 'New circular',
+            'body' => 'Circular :number: :title',
+            'body_ack' => 'Circular :number: :title. Please read and acknowledge it.',
+        ],
+        'withdrawn' => [
+            'title' => 'Circular withdrawn',
+            'body' => 'Circular :number (:title) was withdrawn.',
+        ],
+        'ack_reminder' => [
+            'title' => 'Reminder: acknowledge a circular',
+            'body' => 'Please acknowledge circular :number: :title.',
+        ],
+    ],
+    'contract_renewal' => [
+        'opened' => [
+            'title' => 'Contract ending soon',
+            'body' => 'The contract of :employee ends on :ends_on. HR recommendation needed; Administration decides by :due.',
+        ],
+        'remind_hr' => [
+            'title' => 'Reminder: contract renewal recommendation',
+            'body' => 'The renewal case of :employee (contract ends :ends_on) is still waiting for HR\'s recommendation.',
+        ],
+        'remind_administration' => [
+            'title' => 'Overdue: contract renewal decision',
+            'body' => 'The renewal decision for :employee (contract ends :ends_on) was due on :due.',
+        ],
+        'decided' => [
+            'title' => 'Contract renewal decided',
+            'body' => 'Administration decided: :decision for :employee. Please inform the employee.',
+        ],
+        'informed' => [
+            'title' => 'Your contract',
+            'body' => 'Decision on your contract ending :ends_on: :decision.',
+        ],
+    ],
+    'issue' => [
+        'status_changed' => [
+            'title' => 'Issue updated',
+            'body' => 'Issue :number ":title" is now: :status.',
+            'body_with_note' => 'Issue :number ":title" is now: :status. Note: :note',
         ],
     ],
 ];

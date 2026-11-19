@@ -8,6 +8,7 @@ return [
         'leave' => 'الإجازة',
         'administrative_need' => 'الاحتياج الإداري',
         'fingerprint_correction' => 'تصحيح البصمة',
+        'memo' => 'المطالعة',
     ],
     'approval' => [
         'step_activated' => [
@@ -160,6 +161,50 @@ return [
             'title' => 'تحديث بلاغ العطل',
             'body' => 'أصبحت حالة بلاغ العطل ":item": :status.',
             'body_with_note' => 'أصبحت حالة بلاغ العطل ":item": :status. ملاحظة: :note',
+        ],
+    ],
+    'circular' => [
+        'published' => [
+            'title' => 'تعميم جديد',
+            'body' => 'التعميم :number: :title',
+            'body_ack' => 'التعميم :number: :title. يرجى قراءته وتأكيد الاطلاع.',
+        ],
+        'withdrawn' => [
+            'title' => 'سحب تعميم',
+            'body' => 'تم سحب التعميم :number (:title).',
+        ],
+        'ack_reminder' => [
+            'title' => 'تذكير: تأكيد الاطلاع على تعميم',
+            'body' => 'يرجى تأكيد الاطلاع على التعميم :number: :title.',
+        ],
+    ],
+    'contract_renewal' => [
+        'opened' => [
+            'title' => 'عقد قارب على الانتهاء',
+            'body' => 'ينتهي عقد :employee في :ends_on. مطلوب توصية الموارد البشرية، وتقرر الإدارة قبل :due.',
+        ],
+        'remind_hr' => [
+            'title' => 'تذكير: توصية تجديد عقد',
+            'body' => 'ملف تجديد عقد :employee (ينتهي :ends_on) ما زال بانتظار توصية الموارد البشرية.',
+        ],
+        'remind_administration' => [
+            'title' => 'متأخر: قرار تجديد عقد',
+            'body' => 'كان قرار تجديد عقد :employee (ينتهي :ends_on) مستحقاً في :due.',
+        ],
+        'decided' => [
+            'title' => 'صدر قرار تجديد العقد',
+            'body' => 'قررت الإدارة: :decision بشأن :employee. يرجى إبلاغ الموظف.',
+        ],
+        'informed' => [
+            'title' => 'عقدك',
+            'body' => 'القرار بشأن عقدك المنتهي في :ends_on: :decision.',
+        ],
+    ],
+    'issue' => [
+        'status_changed' => [
+            'title' => 'تحديث مشكلة',
+            'body' => 'أصبحت حالة المشكلة :number ":title": :status.',
+            'body_with_note' => 'أصبحت حالة المشكلة :number ":title": :status. ملاحظة: :note',
         ],
     ],
 ];

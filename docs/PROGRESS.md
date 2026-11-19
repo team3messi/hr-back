@@ -30,8 +30,8 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | ✅ Built ([plan](PHASE_3_PLAN.md)) |
 | 4 | Store (inventory) & custody | ✅ Built and cross-reviewed ([plan](PHASE_4_PLAN.md)) |
 | 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](PHASE_5_PLAN.md)) |
-| 6 | Monthly evaluations, monthly department reports, reminders & escalation | 🔵 In progress ([plan](PHASE_6_PLAN.md)) |
-| 7 | Contracts, thank-you letters, warnings, circulars, memos | 🔵 In progress ([plan](PHASE_7_PLAN.md)) |
+| 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](PHASE_6_PLAN.md)) |
+| 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](PHASE_7_PLAN.md)) |
 | 8 | Payroll | Deferred: not in v1, decided after Phase 7 |
 
 ---
@@ -113,6 +113,86 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 
 ---
 
+## Phase 4: Store and custody ✅ (built and cross-reviewed)
+
+- **Store:** catalog with fixed units and optional serial numbers. One append-only stock ledger (stock never goes
+  below zero; deducted only at handover). Receipts, adjustments and write-offs. Low-stock alerts.
+- **Item requests:** on the approval engine (manager → Administration). Personal or shared (department) requests;
+  Administration may only lower quantities; partial handovers; direct handover without a request for e.g. new-hire
+  kits (K1, K5, K6).
+- **Handover records:** numbered, acknowledged by the recipient in the app; printable, with a signed scan (K2).
+- **Custody:** personal and shared custody. Returns (damaged ones decided by Administration), write-offs, transfers
+  with a new handover record, follow-up persons and scheduled inventory counts (K3, K7, K8).
+- **Termination:** the termination warning shows open custody (K9). Fault reports can link to custody (K10). New
+  `storekeeper` role (K11).
+- **Tests:** 85 (Store 40, Custody 45) plus store notifications.
+
+## Phase 5: Complaints ✅ (built and cross-reviewed)
+
+- **Levels and routing:** four levels (normal, confidential, very confidential, owner channel). The level forced by
+  the accused (1–5 people or departments) is applied automatically and can only be raised. Overdue complaints escalate
+  to the Admin & HR director, never the CEO.
+- **Privacy:**
+  - An accused person never sees the complaint anywhere; hidden or unknown complaints are always 404.
+  - Content and files are encrypted.
+  - Notifications are content-free.
+  - Complaints are not in the general audit log; a separate append-only access log records every read and action.
+  - Complaints can never be edited or deleted (database triggers).
+- **Workflow:** messages (shared or internal), forward, take, assign, close (final), disclosure of the outcome after
+  closing, and CEO / owner delegations.
+- **Oversight:** the owner's access-log oversight; the auditor's monthly counts ("<3" for small numbers). Role grants
+  for ceo/owner are locked down (A23).
+- **Tests:** 157, including the full role × level × party × state visibility matrix.
+
+## Phase 6: Evaluations, department reports, reminders ✅ (built and cross-reviewed)
+
+- **Evaluations:**
+  - Monthly forms open on the 1st for everyone active on the last day and hired by the 15th (M1, M2).
+  - Evaluator: the department manager; up the tree when there is none; a manager by the parent manager; a top-level
+    manager by Administration. Forms can be reassigned (audited).
+  - 5 criteria on a word scale, snapshotted per cycle (M4). Attendance is frozen on the form at submission.
+  - Strict privacy: the employee (after submission), their managers and Admin/HR only; never the CEO; no grades in
+    audit or notifications (M3).
+  - Reopen until acknowledged, acknowledgment, one comment/objection within 5 working days, HR response.
+- **Reports:** a consistency report (completion, grade distribution, identical-grade flag for 3+ employees; M5) and an
+  automatic year-end summary (.5 rounds up, frozen after December; M6).
+- **Department reports:** compiled automatically (attendance, leave, pending requests, evaluations, custody, circular
+  acknowledgments), manager notes, refresh until submitted (M7).
+- **Schedule:**
+  - One combined month-end alert.
+  - Daily reminders for 3 working days, one escalation on day 4, and a Late flag that stays (M1, M8, M9).
+  - A department is complete only when both evaluations and the report are in.
+- **Web Push:** to browsers / the PWA, next to in-app + email (M10).
+- **Owner decisions after review:** a reopened evaluation moves the earlier comment/response to a history and gives a
+  fresh comment window; the year summary freezes when December is complete (31 January at the latest), after which
+  that year can't be reopened; private notification kinds push only a generic text.
+- **Tests:** Performance 23, Department reports 20, plus push notifications.
+
+## Phase 7: Contracts, letters, warnings, circulars, memos ✅ (built and cross-reviewed)
+
+- **Letters:** HR-editable templates with placeholders. Arabic PDFs (mPDF) with frozen text, signed-copy upload and
+  archiving into the employee file (G1).
+- **Thank-you letters:** drafted by Administration or the CEO; the CEO's approval issues them; the employee
+  acknowledges; managers see only that one was issued (G3).
+- **Warnings:** a manager's recommendation or HR starts a case; the employee has 3 working days to respond; HR
+  proposes; Administration decides; HR informs. Hidden from managers (G4).
+- **Contract renewals:**
+  - A daily job alerts HR + Administration 30 days before a contract ends.
+  - HR recommends (reminded after 2 working days); Administration decides within 5 working days of the alert (daily
+    reminder when late); HR informs, with an optional numbered letter archived into the file (G2).
+  - Cases close by themselves when the employee leaves or the contract is renewed. Nobody acts on their own case.
+    Managers are not involved.
+- **Circulars:** a manager to their department subtree; Administration to department heads (acknowledgment required),
+  everyone or chosen departments. Recipients frozen at publishing; reads and acknowledgments tracked; reminders every
+  2 working days; withdraw with a reason. Acknowledgment counts feed the Phase 6 department report (G5).
+- **Memos:** on the approval engine (manager → Administration). A leave memo becomes an approved leave at final
+  approval (rules still apply; a failure blocks the approval). A problem memo becomes a tracked issue with a status
+  history handled by Administration (G6).
+- **Numbering:** one shared yearly service: TL, WR, CR, MM, IS, CL; handovers keep HO (G7).
+- **Owner decisions after review:** nobody drafts or approves a thank-you letter for themselves (a letter to the CEO
+  is approved by the owner); employees never see warning evidence or HR's proposal.
+- **Tests:** Letters 40, Circulars 13, Memos 7, Contracts 11.
+
 ## Key decisions log
 
 | Date | Decision |
@@ -132,6 +212,12 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |
 | 2026-11-18 | API documentation via OpenAPI (Scramble) is the contract with the frontend |
+
+| 2026-11-20 | Phase 4 decisions K1–K11 (store and custody) ([plan](PHASE_4_PLAN.md)) |
+| 2026-11-20 | Phase 5 complaint levels, visibility and privacy controls agreed ([plan](PHASE_5_PLAN.md)) |
+| 2026-11-20 | Phase 6 decisions M1–M10 (evaluations, reports, schedule, Web Push) ([plan](PHASE_6_PLAN.md)) |
+| 2026-11-20 | Phase 7 decisions G1–G7 (letters, renewals, circulars, memos, numbering) ([plan](PHASE_7_PLAN.md)); owner: nobody acts on their own renewal case |
+| 2026-11-20 | Owner: role-grant lock-down (only the owner grants ceo/owner; no self-promotion); an accused department also counts its manager; thank-you letters to the CEO approved by the owner; warning evidence hidden from the employee; evaluation reopen history and year-end freeze rule |
 
 ---
 

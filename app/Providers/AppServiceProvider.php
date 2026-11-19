@@ -36,6 +36,18 @@ class AppServiceProvider extends ServiceProvider
             'item_request' => 'Modules\\Store\\Models\\ItemRequest',
             'handover' => 'Modules\\Store\\Models\\Handover',
             'store_category' => 'Modules\\Store\\Models\\StoreCategory',
+            // Phase 7
+            'thank_you_letter' => 'Modules\\Letters\\Models\\ThankYouLetter',
+            'warning' => 'Modules\\Letters\\Models\\Warning',
+            'letter_template' => 'Modules\\Letters\\Models\\LetterTemplate',
+            'circular' => 'Modules\\Circulars\\Models\\Circular',
+            'memo' => 'Modules\\Memos\\Models\\Memo',
+            'issue' => 'Modules\\Memos\\Models\\Issue',
+            'contract_renewal_case' => 'Modules\\Contracts\\Models\\ContractRenewalCase',
+            'employee_evaluation' => 'Modules\\Performance\\Models\\EmployeeEvaluation',
+            'evaluation_criterion' => 'Modules\\Performance\\Models\\EvaluationCriterion',
+            'performance_cycle' => 'Modules\\Performance\\Models\\PerformanceCycle',
+            'department_report' => 'Modules\\DepartmentReports\\Models\\DepartmentReport',
         ]);
 
         // Password rules (agreed P8): at least 8 characters, one letter and one number.

@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Memos\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Memos\Models\Issue;
+use Modules\Memos\Models\IssueStatusChange;
+
+/** @mixin Issue */
+final class IssueResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'number' => $this->number,
+            'reporter' => $this->whenLoaded('reporter', fn (): array => ['id' => $this->reporter->id, 'name' => $this->reporter->translatedName()]),
+            'memo_id' => $this->memo_id,
+            'title' => $this->title,
+            'description' => $this->description,
+            /** open | in_progress | resolved | closed */
+            'status' => $this->status,
+            'status_note' => $this->status_note,
+            'handled_by_user_id' => $this->handled_by_user_id,
+            'resolved_at' => $this->resolved_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'history' => $this->whenLoaded('statusChanges', fn (): array => $this->statusChanges->map(fn (IssueStatusChange $c): array => [
+                'from_status' => $c->from_status,
+                'to_status' => $c->to_status,
+                'note' => $c->note,
+                'changed_by_user_id' => $c->changed_by_user_id,
+                'occurred_at' => $c->created_at->toIso8601String(),
+            ])->values()->all()),
+        ];
+    }
+}

@@ -4,23 +4,42 @@ declare(strict_types=1);
 
 namespace Modules\Notifications\Providers;
 
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 use Modules\Attendance\Events\DayIncomplete;
 use Modules\Attendance\Events\EmployeeAbsent;
 use Modules\Attendance\Events\LatenessThresholdExceeded;
+use Modules\Circulars\Events\CircularAckReminder;
+use Modules\Circulars\Events\CircularPublished;
+use Modules\Circulars\Events\CircularWithdrawn;
+use Modules\Contracts\Events\RenewalNotice;
 use Modules\Custody\Events\InventoryCountDue;
 use Modules\Custody\Events\InventoryCountOverdue;
 use Modules\Custody\Events\InventoryCountReminder;
+use Modules\DepartmentReports\Events\DepartmentReminderDue;
+use Modules\DepartmentReports\Events\DepartmentsEscalated;
+use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
+use Modules\DepartmentReports\Events\MonthEndAlertDue;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Leave\Events\LeaveAttachmentMissing;
 use Modules\Leave\Events\LeaveCancelled;
 use Modules\Leave\Events\LeaveRecorded;
 use Modules\Leave\Events\LeaveRefunded;
+use Modules\Memos\Events\IssueStatusChanged;
+use Modules\Notifications\Listeners\QueueWebPush;
 use Modules\Notifications\Listeners\SendAttendanceNotifications;
+use Modules\Notifications\Listeners\SendCommunicationNotifications;
 use Modules\Notifications\Listeners\SendFaultReportNotifications;
 use Modules\Notifications\Listeners\SendLeaveNotifications;
+use Modules\Notifications\Listeners\SendPerformanceNotifications;
 use Modules\Notifications\Listeners\SendStoreNotifications;
 use Modules\Notifications\Listeners\SendWorkflowNotifications;
+use Modules\Notifications\Push\PushSender;
+use Modules\Notifications\Push\WebPushSender;
+use Modules\Performance\Events\EvaluationCommented;
+use Modules\Performance\Events\EvaluationReopened;
+use Modules\Performance\Events\EvaluationResponded;
+use Modules\Performance\Events\EvaluationSubmitted;
 use Modules\Requests\Events\FaultReportStatusChanged;
 use Modules\Requests\Events\FaultReportSubmitted;
 use Modules\Shared\Providers\ModuleServiceProvider;
@@ -39,8 +58,24 @@ use Modules\Workflow\Events\StepReminded;
  */
 final class NotificationsServiceProvider extends ModuleServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(PushSender::class, WebPushSender::class);
+    }
+
     public function boot(): void
     {
+        // Phase 6: every in-app notification is also sent as Web Push (queued) to the user's subscriptions.
+        Event::listen(NotificationSent::class, [QueueWebPush::class, 'handle']);
+        Event::listen(MonthEndAlertDue::class, [SendPerformanceNotifications::class, 'monthEnd']);
+        Event::listen(DepartmentReminderDue::class, [SendPerformanceNotifications::class, 'reminder']);
+        Event::listen(DepartmentsEscalated::class, [SendPerformanceNotifications::class, 'escalated']);
+        Event::listen(EvaluationAcknowledgmentDue::class, [SendPerformanceNotifications::class, 'acknowledgmentDue']);
+        Event::listen(EvaluationSubmitted::class, [SendPerformanceNotifications::class, 'submitted']);
+        Event::listen(EvaluationCommented::class, [SendPerformanceNotifications::class, 'commented']);
+        Event::listen(EvaluationResponded::class, [SendPerformanceNotifications::class, 'responded']);
+        Event::listen(EvaluationReopened::class, [SendPerformanceNotifications::class, 'reopened']);
+
         parent::boot();
 
         Event::listen(FaultReportSubmitted::class, [SendFaultReportNotifications::class, 'submitted']);
@@ -69,6 +104,12 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         Event::listen(InstanceApproved::class, [SendWorkflowNotifications::class, 'instanceApproved']);
         Event::listen(InstanceRejected::class, [SendWorkflowNotifications::class, 'instanceRejected']);
         Event::listen(InstanceCancelled::class, [SendWorkflowNotifications::class, 'instanceCancelled']);
+
+        Event::listen(CircularPublished::class, [SendCommunicationNotifications::class, 'circularPublished']);
+        Event::listen(CircularWithdrawn::class, [SendCommunicationNotifications::class, 'circularWithdrawn']);
+        Event::listen(CircularAckReminder::class, [SendCommunicationNotifications::class, 'circularAckReminder']);
+        Event::listen(RenewalNotice::class, [SendCommunicationNotifications::class, 'renewal']);
+        Event::listen(IssueStatusChanged::class, [SendCommunicationNotifications::class, 'issueStatusChanged']);
     }
 
     protected function modulePath(): string

@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Documents\Models\DocumentType;
+use Modules\Documents\Models\EmployeeDocument;
+use Modules\Identity\Enums\Role;
+use Modules\Identity\Models\User;
+use Modules\Letters\Actions\ArchiveLetterToEmployeeFile;
+use Modules\Letters\Actions\Warnings\CloseWarningResponseWindows;
+use Modules\Letters\Models\Warning;
+use Modules\Letters\Services\LetterDocuments;
+use Modules\Organization\Models\Department;
+
+require_once __DIR__.'/LetterHelpers.php';
+
+beforeEach(function () {
+    Storage::fake('local');
+    $this->travelTo('2026-11-22 10:00:00'); // Sunday; Friday is the weekend
+    $this->u = ltrOrg();
+});
+
+function ltrNotified(User $user, string $kind): bool
+{
+    return DB::table('notifications')->where('notifiable_id', $user->id)->where('type', $kind)->exists();
+}
+
+function ltrRecommend(array $u): string
+{
+    ltrAs($u['M']);
+
+    return test()->post('/api/v1/warnings', [
+        'employee_id' => $u['E']->employee_id,
+        'incident_date' => '2026-11-20',
+        'description' => 'تأخر متكرر عن الدوام دون عذر',
+        'attachments' => [UploadedFile::fake()->createWithContent('evidence.pdf', "%PDF-1.4\nx\n%%EOF")],
+    ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+}
+
+it('runs the full G4 flow: recommend → record → respond → propose → approve → inform', function () {
+    $id = ltrRecommend($this->u);
+    expect(ltrNotified($this->u['H'], 'warning_recommended'))->toBeTrue()
+        ->and(DB::table('request_attachments')->where('attachable_id', $id)->value('purpose'))->toBe('evidence');
+
+    // Not visible to the employee before HR records it.
+    ltrAs($this->u['E']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertNotFound();
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/record")->assertOk()
+        ->assertJsonPath('data.status', 'recorded')
+        ->assertJsonPath('data.response_due_on', '2026-11-25'); // Mon, Tue, Wed (3 working days)
+    expect(ltrNotified($this->u['E'], 'warning_recorded'))->toBeTrue();
+
+    ltrAs($this->u['E']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.view', 'employee')->assertJsonMissingPath('data.proposal_text');
+    $this->post("/api/v1/warnings/{$id}/respond", ['response' => 'كان لدي ظرف طارئ', 'file' => UploadedFile::fake()->createWithContent('note.pdf', "%PDF-1.4\ny\n%%EOF")], ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('data.status', 'awaiting_proposal');
+    $this->postJson("/api/v1/warnings/{$id}/respond", ['response' => 'again'])->assertUnprocessable();
+    expect(ltrNotified($this->u['H'], 'warning_responded'))->toBeTrue();
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'final_warning', 'proposal_text' => 'تكرار المخالفة'])
+        ->assertOk()->assertJsonPath('data.status', 'proposed');
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden(); // HR can't decide
+    expect(ltrNotified($this->u['A'], 'warning_proposed'))->toBeTrue();
+
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved', 'note' => 'يعتمد'])
+        ->assertOk()->assertJsonPath('data.status', 'approved')->assertJsonPath('data.number', 'WR-2026-0001');
+    expect(Warning::query()->findOrFail($id)->body)->toContain(e('تأخر متكرر عن الدوام دون عذر'));
+
+    // The employee doesn't see the decision until informed.
+    ltrAs($this->u['E']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertJsonPath('data.decision', null)->assertJsonPath('data.number', null);
+    $this->getJson("/api/v1/warnings/{$id}/pdf-link")->assertForbidden();
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/inform")->assertOk()->assertJsonPath('data.status', 'informed');
+
+    $warning = Warning::query()->findOrFail($id);
+    $document = EmployeeDocument::query()->findOrFail($warning->employee_document_id);
+    expect(DocumentType::query()->findOrFail($document->document_type_id)->code)->toBe('warning')
+        ->and(DocumentType::query()->findOrFail($document->document_type_id)->visible_to_manager)->toBeFalse()
+        ->and(ltrNotified($this->u['E'], 'warning_informed'))->toBeTrue()
+        ->and(ltrNotified($this->u['M'], 'warning_closed_for_recommender'))->toBeTrue();
+
+    ltrAs($this->u['E']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertJsonPath('data.decision', 'approved')->assertJsonPath('data.final_level', 'final_warning');
+    $url = $this->getJson("/api/v1/warnings/{$id}/pdf-link")->assertOk()->json('data.url');
+    app('auth')->forgetGuards();
+    expect($this->get($url)->assertOk()->getContent())->toStartWith('%PDF');
+});
+
+it('shows the recommending manager status + final level only', function () {
+    $id = ltrRecommend($this->u);
+
+    ltrAs($this->u['M']);
+    $data = $this->getJson("/api/v1/warnings/{$id}")->assertOk()->json('data');
+    expect(array_keys($data))->toBe(['id', 'view', 'employee_id', 'employee_name', 'status', 'final_level'])
+        ->and($data['view'])->toBe('recommender');
+    $this->getJson('/api/v1/warnings')->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.description');
+
+    foreach (['record', 'propose', 'decide', 'inform'] as $step) {
+        $this->postJson("/api/v1/warnings/{$id}/{$step}", [])->assertForbidden();
+    }
+    $this->getJson("/api/v1/warnings/{$id}/pdf-link")->assertForbidden();
+});
+
+it('hides a case from everyone else with 404', function (string $key) {
+    $id = ltrRecommend($this->u);
+    ltrAs($this->u[$key]);
+
+    $this->getJson("/api/v1/warnings/{$id}")->assertNotFound();
+    $this->postJson("/api/v1/warnings/{$id}/respond", [])->assertNotFound();
+    $this->getJson('/api/v1/warnings')->assertJsonCount(0, 'data');
+})->with(['colleague' => ['Q'], 'other manager' => ['OM'], 'ceo' => ['C'], 'employee before recording' => ['E']]);
+
+it('lets a manager recommend only for their own subtree, and never for themselves', function () {
+    ltrAs($this->u['OM']);
+    $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['E']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->assertForbidden();
+
+    ltrAs($this->u['E']); // not a manager
+    $this->postJson('/api/v1/warnings', [])->assertForbidden();
+
+    ltrAs($this->u['H']);
+    $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['H']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['employee_id']);
+});
+
+it('records at once when HR starts the case', function () {
+    ltrAs($this->u['H']);
+    $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['E']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'مخالفة'])
+        ->assertCreated()->assertJsonPath('data.status', 'recorded')->assertJsonPath('data.source', 'hr');
+    expect(ltrNotified($this->u['E'], 'warning_recorded'))->toBeTrue();
+});
+
+it('closes the response window after 3 working days and lets HR proceed', function () {
+    ltrAs($this->u['H']);
+    $id = $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['E']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->json('data.id');
+
+    $this->travelTo('2026-11-25 23:00:00'); // last day: still open
+    expect(app(CloseWarningResponseWindows::class)->handle())->toBe(0);
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertUnprocessable();
+
+    $this->travelTo('2026-11-26 08:00:00');
+    ltrAs($this->u['E']);
+    $this->postJson("/api/v1/warnings/{$id}/respond", ['response' => 'late'])->assertUnprocessable();
+
+    $this->artisan('warnings:response-deadlines')->assertSuccessful();
+    expect(Warning::query()->findOrFail($id)->status->value)->toBe('awaiting_proposal')
+        ->and(ltrNotified($this->u['H'], 'warning_window_closed'))->toBeTrue()
+        ->and(app(CloseWarningResponseWindows::class)->handle())->toBe(0); // idempotent
+});
+
+it('closes a rejected case without a letter', function () {
+    ltrAs($this->u['H']);
+    $id = $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['E']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->json('data.id');
+    $this->travelTo('2026-11-26 08:00:00');
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertOk();
+
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'rejected'])->assertUnprocessable()->assertJsonValidationErrors(['note']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'rejected', 'note' => 'غير كافٍ'])->assertOk()->assertJsonPath('data.number', null);
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/inform")->assertOk();
+    expect(Warning::query()->findOrFail($id)->employee_document_id)->toBeNull();
+    $this->getJson("/api/v1/warnings/{$id}/pdf-link")->assertUnprocessable();
+});
+
+it('never lets a decider act on their own case', function () {
+    ltrAs($this->u['H']);
+    $id = $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['A']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->json('data.id');
+    $this->travelTo('2026-11-26 08:00:00');
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertOk();
+
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden(); // the subject only has the employee view
+    $this->getJson("/api/v1/warnings/{$id}")->assertJsonPath('data.view', 'employee');
+});
+
+it('validates the case and requires authentication', function () {
+    $this->getJson('/api/v1/warnings')->assertUnauthorized();
+    ltrAs($this->u['H']);
+    $this->postJson('/api/v1/warnings', ['incident_date' => '2030-01-01'])->assertUnprocessable()
+        ->assertJsonValidationErrors(['employee_id', 'incident_date', 'description']);
+});
+
+it('gives HR or Administration staff the EMPLOYEE view of a case about themselves, and no actions on it', function () {
+    $office = Department::query()->findOrFail($this->u['H']->employee->department_id);
+    $officeManager = ltrUser($office);
+    $office->update(['manager_employee_id' => $officeManager->employee_id]);
+    $otherHr = ltrUser($office, Role::Hr);
+
+    // Recommended by the office manager: the subject (an HR user) doesn't see it yet.
+    ltrAs($officeManager);
+    $id = $this->post('/api/v1/warnings', [
+        'employee_id' => $this->u['H']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x',
+        'attachments' => [UploadedFile::fake()->createWithContent('e.pdf', "%PDF-1.4\nx\n%%EOF")],
+    ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+    ltrAs($this->u['H']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertNotFound();
+    $this->getJson('/api/v1/warnings')->assertJsonMissing(['id' => $id]);
+    $this->postJson("/api/v1/warnings/{$id}/record")->assertNotFound();
+
+    ltrAs($otherHr);
+    $this->postJson("/api/v1/warnings/{$id}/record")->assertOk();
+    $this->travelTo('2026-11-26 08:00:00');
+    ltrAs($otherHr);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'warning', 'proposal_text' => 'SECRET PROPOSAL'])->assertOk();
+
+    ltrAs($this->u['H']);
+    $body = $this->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.view', 'employee')->assertJsonPath('data.status', 'under_review')->json();
+    expect(json_encode($body))->not->toContain('SECRET PROPOSAL');
+    foreach (['record', 'propose', 'inform'] as $step) {
+        $this->postJson("/api/v1/warnings/{$id}/{$step}", [])->assertForbidden();
+    }
+    expect(Warning::query()->findOrFail($id)->attachmentsVisibleTo($this->u['H']))->toBeFalse()
+        ->and(Warning::query()->findOrFail($id)->attachmentsVisibleTo($otherHr))->toBeTrue();
+});
+
+it('reveals the decision to the employee and the recommender only once HR informs', function () {
+    $id = ltrRecommend($this->u);
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/record")->assertOk();
+    $this->travelTo('2026-11-26 08:00:00');
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertOk();
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertOk();
+
+    foreach (['E', 'M'] as $key) {
+        ltrAs($this->u[$key]);
+        $this->getJson("/api/v1/warnings/{$id}")->assertJsonPath('data.status', 'under_review')->assertJsonPath('data.final_level', null);
+        $this->getJson('/api/v1/warnings?status=approved')->assertOk()->assertJsonCount(1, 'data'); // the filter is ignored: no probing
+    }
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/inform")->assertOk();
+
+    foreach (['E', 'M'] as $key) {
+        ltrAs($this->u[$key]);
+        $this->getJson("/api/v1/warnings/{$id}")->assertJsonPath('data.status', 'informed')->assertJsonPath('data.final_level', 'note');
+    }
+});
+
+it('checks the manager\'s subtree before validation', function () {
+    ltrAs($this->u['OM']);
+    $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['E']->employee_id])->assertForbidden();   // incomplete payload: still 403
+    $this->postJson('/api/v1/warnings', ['employee_id' => (string) Str::uuid7()])->assertForbidden();         // unknown id: 403, not 422
+});
+
+it('removes an archived PDF when the surrounding transaction rolls back', function () {
+    $typeId = app(LetterDocuments::class)->typeId('warning');
+
+    try {
+        DB::transaction(function () use ($typeId) {
+            app(ArchiveLetterToEmployeeFile::class)->handle($this->u['E']->employee, $typeId, 'T', "%PDF-1.4\n%%EOF", null);
+
+            throw new RuntimeException('later failure');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect(Storage::disk('local')->allFiles('employee-documents'))->toBe([]);
+});

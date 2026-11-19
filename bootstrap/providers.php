@@ -3,14 +3,20 @@
 use App\Providers\AppServiceProvider;
 use Modules\Attendance\Providers\AttendanceServiceProvider;
 use Modules\Calendar\Providers\CalendarServiceProvider;
+use Modules\Circulars\Providers\CircularsServiceProvider;
 use Modules\Complaints\Providers\ComplaintsServiceProvider;
+use Modules\Contracts\Providers\ContractsServiceProvider;
 use Modules\Custody\Providers\CustodyServiceProvider;
+use Modules\DepartmentReports\Providers\DepartmentReportsServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
 use Modules\Identity\Providers\IdentityServiceProvider;
 use Modules\Leave\Providers\LeaveServiceProvider;
+use Modules\Letters\Providers\LettersServiceProvider;
+use Modules\Memos\Providers\MemosServiceProvider;
 use Modules\Notifications\Providers\NotificationsServiceProvider;
 use Modules\Organization\Providers\OrganizationServiceProvider;
+use Modules\Performance\Providers\PerformanceServiceProvider;
 use Modules\Requests\Providers\RequestsServiceProvider;
 use Modules\Shared\Providers\SharedServiceProvider;
 use Modules\Store\Providers\StoreServiceProvider;
@@ -34,4 +40,10 @@ return [
     StoreServiceProvider::class,
     CustodyServiceProvider::class,
     ComplaintsServiceProvider::class,
+    PerformanceServiceProvider::class,
+    DepartmentReportsServiceProvider::class,
+    LettersServiceProvider::class,
+    ContractsServiceProvider::class,
+    CircularsServiceProvider::class,
+    MemosServiceProvider::class,
 ];

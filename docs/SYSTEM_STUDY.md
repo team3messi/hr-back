@@ -95,6 +95,14 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
 - **Stock is deducted only when delivery is confirmed**, never on submission or approval. The record holds
   item, quantity, recipient, date and request number.
 
+> **Settled in Phase 4** ([plan](PHASE_4_PLAN.md)):
+> - A `storekeeper` role (granted by Administration) records handovers.
+> - Shared (department) requests may be filed only by the department's manager or its follow-up person.
+> - Administration may lower, never raise, requested quantities. Partial handovers are allowed. Direct handovers
+>   without a request need a reason.
+> - Employees see availability, never quantities.
+> - Low-stock alerts go to the storekeeper and Administration.
+
 ---
 
 ## 7. Electronic memos (المطالعات)
@@ -103,12 +111,26 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
 - A **leave memo becomes a leave request**; a **problem memo becomes a tracked issue report**.
 - A department manager receives their staff's memos according to the memo routing.
 
+> **Settled in Phase 7** (G6, [plan](PHASE_7_PLAN.md)):
+> - Memos follow the approval engine (manager → Administration); on-behalf submission is allowed.
+> - A leave memo becomes an **approved** leave at final approval: balance and overlap rules apply, and a failure
+>   blocks the approval.
+> - A problem memo becomes an issue (open → in progress → resolved / closed) handled by Administration, visible to the
+>   reporter and their managers.
+
 ---
 
 ## 8. Circulars (التعاميم)
 
 - A department manager sends circulars **to their own department only**.
 - Administration circulars addressed to department heads require **electronic acknowledgment of receipt**.
+
+> **Settled in Phase 7** (G5):
+> - The manager's "own department" includes its sub-departments.
+> - Administration may also address all employees or chosen departments, with optional acknowledgment.
+> - Recipients are frozen at publishing.
+> - Reminders every 2 working days while an acknowledgment is pending.
+> - No editing: withdraw with a reason (recipients notified).
 
 ---
 
@@ -141,11 +163,28 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
   to detect evaluations becoming a formality.
 - **Annual evaluation (v1):** no separate annual form; an **automatic year-end summary** of the monthly evaluations.
 
+> **Settled in Phase 6** (M2–M6, [plan](PHASE_6_PLAN.md)):
+> - Who gets a form: active on the month's last day and hired by the 15th.
+> - Who evaluates: no manager → the next one up; a manager → the parent manager; a top-level manager →
+>   Administration.
+> - Forms may be excluded (e.g. a full-month leave) with a reason.
+> - Administration may reopen a form until the employee acknowledges it.
+> - The comment window is 5 working days; an objection notifies HR, which may respond. Grades never change
+>   automatically.
+> - Consistency flag: all of a manager's evaluations in a month (3+ employees) identical on every criterion.
+> - The year-end summary averages each criterion (rounded half up) and is frozen after December.
+> - The CEO has no access.
+
+
 ## 11. Monthly department report
 
 - The system **auto-compiles** department data; the manager adds notes and submits it to Administration.
 - **Contents:** attendance, lateness and absence; leave; pending requests; completed evaluations; department custody;
   circular acknowledgments.
+
+> **Settled in Phase 6** (M7): the report covers the manager's direct staff. The manager can refresh it until
+> submitting; a parent manager sees the reports of sub-departments.
+
 
 ## 12. Evaluation and report schedule
 
@@ -163,6 +202,9 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
 **Notification channels:** in-app, email, and phone notification (app/browser push in v1; SMS once a provider exists).
 The end-of-month message combines evaluation + report into **one** notification. Reminders repeat while work is
 outstanding, then escalate on day 4.
+
+> **Settled in Phase 6** (M8–M10): one escalation on day 4; the Late flag stays even if submitted later; the deadline
+> and alert time are settings; push = Web Push (browser / PWA).
 
 ---
 
@@ -199,6 +241,15 @@ accused's identity requires.
 > **Implementation note:** this is the highest-risk area of the system. Visibility rules are enforced by Policies and
 > query scopes, and covered by feature tests for every role × level × accused combination.
 
+> **Settled in Phase 5** ([plan](PHASE_5_PLAN.md)):
+> - Four levels (adds the owner channel for complaints against the CEO); 1–5 accused, the strictest level wins.
+> - Normal complaints go to the complainant's manager first, Admin & HR only after forwarding or escalation.
+> - Overdue = 10 working days.
+> - An accused person never sees the complaint anywhere.
+> - Content is encrypted; there is a separate access log, and complaints are excluded from the general audit log.
+> - The auditor's counts show "<3" for 1–2.
+> - Outcome disclosure to the accused only after closing, by the handler's choice.
+
 ---
 
 ## 14. Contracts
@@ -209,10 +260,23 @@ accused's identity requires.
   **within 5 working days** → HR informs the employee immediately after the decision, within the notice period required
   by the contract and applicable law.
 
+> **Settled in Phase 7** (G2):
+> - The alert covers every contract with an end date (one alert at 30 days).
+> - HR is reminded after 2 working days; Administration daily once the 5-working-day decision is late.
+> - "Renew" doesn't create the new contract automatically (HR records it and links it); "not renew" doesn't
+>   terminate.
+> - Optional numbered renewal / non-renewal letter archived into the file.
+> - Nobody acts on their own renewal case.
+
+
 ## 15. Thank-you letters
 
 - Issued **only by the CEO in coordination with Administration**. A department manager can neither propose nor issue one.
 - The employee receives a notification and **acknowledges receipt**; the letter is stored in their file and record.
+
+> **Settled in Phase 7** (G3): drafted by Administration or the CEO, issued on the CEO's approval (numbered TL-); the
+> manager sees only that a letter was issued.
+
 
 ## 16. Warnings
 
@@ -224,6 +288,14 @@ accused's identity requires.
 
 A warning is **never** issued on the department manager's proposal alone.
 
+> **Settled in Phase 7** (G4):
+> - HR may also start a case itself.
+> - Levels: note (لفت نظر) / warning / final warning.
+> - The response may include a file.
+> - The manager sees status + final level only; the archived warning is hidden from managers.
+> - No expiry in v1.
+
+
 ## 17. Custody (العهد)
 
 - **Personal custody:** recorded in the employee's name.
@@ -232,6 +304,16 @@ A warning is **never** issued on the department manager's proposal alone.
 - Every individual handover is confirmed by a **handover record** in the recipient's name.
 - Shared custody is **not** a personal financial liability of the department manager unless they received it in their
   own name with a separate record.
+
+> **Settled in Phase 4** (K2, K3, K7–K9):
+> - Personal responsibility starts when the recipient acknowledges the handover in the app.
+> - Damaged returns are decided by Administration; lost items are written off with a reason; no financial charge in
+>   v1.
+> - Counts: the follow-up person counts within 3 working days; Administration reviews.
+> - Transfers need a new handover record.
+> - Termination with open custody is a warning, not a block.
+
+§20: no change.
 
 ---
 

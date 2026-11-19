@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Letters\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
+use Modules\Letters\Enums\WarningDecision;
+use Modules\Letters\Enums\WarningStatus;
+use Modules\Letters\Models\Warning;
+use Modules\Letters\Policies\LetterAccess;
+
+/**
+ * A warning case, in one of three views (G4 #11):
+ *  - `full` (HR, Administration): everything, incl. HR's proposal, the decision note and the attachment ids;
+ *  - `employee` (the employee, even when they are HR / Administration staff; from "recorded"): the incident, the
+ *    response window, their response and, once informed, the decision, level and number;
+ *  - `recommender` (the recommending manager): status + the final level only.
+ *
+ * @mixin Warning
+ */
+final class WarningResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $user = $request->user();
+        $access = app(LetterAccess::class);
+        $view = match (true) {
+            $user instanceof User && $access->warningFull($user, $this->resource) => 'full',
+            $user instanceof User && $access->isSubject($user, $this->resource) => 'employee',
+            default => 'recommender',
+        };
+
+        $informed = $this->informed_at !== null;
+        // Outside the full view the decision is revealed only once HR has informed the employee.
+        $status = $view !== 'full' && ! $informed && in_array($this->status, [WarningStatus::Proposed, WarningStatus::Approved, WarningStatus::Rejected], true)
+            ? 'under_review'
+            : $this->status->value;
+        $final = $this->decision === WarningDecision::Approved && ($view === 'full' || $informed);
+
+        $base = [
+            'id' => $this->id,
+            /** full | employee | recommender */
+            'view' => $view,
+            'employee_id' => $this->employee_id,
+            'employee_name' => $this->employee->full_name_ar,
+            /** recommended | recorded | awaiting_proposal | proposed | approved | rejected | informed; outside the full view, proposed / approved / rejected show as `under_review` until the employee is informed. */
+            'status' => $status,
+            /** The approved level (note | warning | final_warning); outside the full view only once informed. */
+            'final_level' => $final ? $this->proposed_level?->value : null,
+        ];
+
+        if ($view === 'recommender') {
+            return $base;
+        }
+
+        $employeeView = [
+            ...$base,
+            'number' => $view === 'full' || $informed ? $this->number : null,
+            'incident_date' => $this->incident_date->toDateString(),
+            'description' => $this->description,
+            'recorded_at' => $this->recorded_at?->toIso8601String(),
+            /** The last day to respond (3 working days after recording). */
+            'response_due_on' => $this->response_due_on?->toDateString(),
+            'employee_response' => $this->employee_response,
+            'responded_at' => $this->responded_at?->toIso8601String(),
+            'decision' => $view === 'full' || $informed ? $this->decision?->value : null,
+            'informed_at' => $this->informed_at?->toIso8601String(),
+        ];
+
+        if ($view === 'employee') {
+            return $employeeView;
+        }
+
+        return [
+            ...$employeeView,
+            /** manager | hr */
+            'source' => $this->source->value,
+            'recommended_by_employee_id' => $this->recommended_by_employee_id,
+            'proposed_level' => $this->proposed_level?->value,
+            'proposal_text' => $this->proposal_text,
+            'proposed_at' => $this->proposed_at?->toIso8601String(),
+            'decision_note' => $this->decision_note,
+            'decided_at' => $this->decided_at?->toIso8601String(),
+            'employee_document_id' => $this->employee_document_id,
+            /** @var list<array{id: string, purpose: string|null}> Download via attachments/{id}/download (HR / Administration). */
+            'attachments' => $this->attachments->sortBy('created_at')->values()->map(fn ($a) => ['id' => $a->id, 'purpose' => $a->getAttribute('purpose')])->all(),
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}
