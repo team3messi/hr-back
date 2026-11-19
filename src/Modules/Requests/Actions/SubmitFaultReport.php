@@ -7,6 +7,10 @@ namespace Modules\Requests\Actions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Modules\Custody\Enums\CustodyStatus;
+use Modules\Custody\Enums\HolderType;
+use Modules\Custody\Models\CustodyRecord;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Requests\Enums\FaultStatus;
@@ -24,9 +28,10 @@ final readonly class SubmitFaultReport
 {
     public function __construct(private AttachmentStore $attachments) {}
 
-    /** @param  array{item_text: string, location: string|null, description: string}  $data */
+    /** @param  array{item_text: string, location: string|null, description: string, custody_record_id: string|null}  $data */
     public function handle(User $reporter, Employee $employee, array $data, ?UploadedFile $photo): FaultReport
     {
+        $this->assertReportableCustody($employee, $data['custody_record_id']);
         $storedPath = null;
 
         try {
@@ -42,7 +47,27 @@ final readonly class SubmitFaultReport
         return $report->load(['reporter', 'department', 'attachments', 'statusChanges.changedBy']);
     }
 
-    /** @param  array{item_text: string, location: string|null, description: string}  $data */
+    /** K10: only the reporter's own open custody, or their department's open shared custody. */
+    private function assertReportableCustody(Employee $employee, ?string $custodyRecordId): void
+    {
+        if ($custodyRecordId === null) {
+            return;
+        }
+
+        $reportable = CustodyRecord::query()
+            ->whereKey($custodyRecordId)
+            ->where('status', CustodyStatus::Open)
+            ->where(fn ($query) => $query
+                ->where(fn ($own) => $own->where('holder_type', HolderType::Employee)->where('holder_employee_id', $employee->id))
+                ->orWhere(fn ($shared) => $shared->where('holder_type', HolderType::Department)->where('holder_department_id', $employee->department_id)))
+            ->exists();
+
+        if (! $reportable) {
+            throw ValidationException::withMessages(['custody_record_id' => __('custody.record_not_reportable')]);
+        }
+    }
+
+    /** @param  array{item_text: string, location: string|null, description: string, custody_record_id: string|null}  $data */
     private function record(User $reporter, Employee $employee, array $data, ?UploadedFile $photo, ?string &$storedPath): FaultReport
     {
         return DB::transaction(function () use ($reporter, $employee, $data, $photo, &$storedPath): FaultReport {

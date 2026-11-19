@@ -27,6 +27,15 @@ class AppServiceProvider extends ServiceProvider
             'administrative_need' => AdministrativeNeed::class,
             'fault_report' => FaultReport::class,
             'fingerprint_correction' => FingerprintCorrection::class,
+            // Phase 4 (class-name strings: the models are being written in parallel).
+            'custody_record' => 'Modules\\Custody\\Models\\CustodyRecord',
+            'custody_return' => 'Modules\\Custody\\Models\\CustodyReturn',
+            'custody_write_off' => 'Modules\\Custody\\Models\\CustodyWriteOff',
+            'inventory_count' => 'Modules\\Custody\\Models\\InventoryCount',
+            'store_item' => 'Modules\\Store\\Models\\StoreItem',
+            'item_request' => 'Modules\\Store\\Models\\ItemRequest',
+            'handover' => 'Modules\\Store\\Models\\Handover',
+            'store_category' => 'Modules\\Store\\Models\\StoreCategory',
         ]);
 
         // Password rules (agreed P8): at least 8 characters, one letter and one number.

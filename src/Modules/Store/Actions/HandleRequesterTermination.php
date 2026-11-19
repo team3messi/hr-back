@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Store\Actions;
+
+use Illuminate\Support\Facades\DB;
+use Modules\Store\Enums\ItemRequestStatus;
+use Modules\Store\Models\ItemRequest;
+use Modules\Workflow\Models\ApprovalInstance;
+use Modules\Workflow\Services\ApprovalEngine;
+
+/**
+ * E6 pattern for store requests: when the requester is terminated, their PENDING personal item requests are
+ * cancelled through the engine (approvers notified). Approved ones stay as they are, but HandoverService refuses to
+ * hand them over (422) while the requester is not active. Shared (department) requests are kept.
+ */
+final readonly class HandleRequesterTermination
+{
+    public function __construct(private ApprovalEngine $engine) {}
+
+    public function handle(string $employeeId): void
+    {
+        $requests = ItemRequest::query()
+            ->where('employee_id', $employeeId)
+            ->whereNull('for_department_id')
+            ->where('status', ItemRequestStatus::Pending)
+            ->get();
+
+        foreach ($requests as $request) {
+            $instance = $request->approvalInstance;
+
+            if ($instance instanceof ApprovalInstance) {
+                DB::transaction(fn () => $this->engine->cancel($instance, null, __('store.cancelled_terminated')));
+            }
+        }
+    }
+}

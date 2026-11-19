@@ -32,6 +32,7 @@ use Modules\Shared\Concerns\Auditable;
  * @property string $reporter_employee_id
  * @property string|null $reported_by_user_id
  * @property string $department_id reporter's department at report time
+ * @property string|null $custody_record_id the reporter's (or their department's) custody item at fault (K10)
  * @property string $item_text
  * @property string|null $location
  * @property string $description
@@ -47,7 +48,7 @@ use Modules\Shared\Concerns\Auditable;
  * @property-read Collection<int, RequestAttachment> $attachments
  * @property-read Collection<int, FaultReportStatusChange> $statusChanges
  */
-#[Fillable(['reporter_employee_id', 'reported_by_user_id', 'department_id', 'item_text', 'location', 'description', 'status', 'status_note', 'handled_by_user_id', 'resolved_at'])]
+#[Fillable(['reporter_employee_id', 'reported_by_user_id', 'department_id', 'custody_record_id', 'item_text', 'location', 'description', 'status', 'status_note', 'handled_by_user_id', 'resolved_at'])]
 #[UseFactory(FaultReportFactory::class)]
 final class FaultReport extends Model implements HasAttachments
 {

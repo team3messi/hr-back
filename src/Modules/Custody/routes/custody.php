@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Route;
+use Modules\Custody\Http\Controllers\CustodyController;
+use Modules\Custody\Http\Controllers\InventoryCountController;
+
+// Custody and inventory counts (worker 3).
+Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
+    Route::get('employees/{employee}/custody', [CustodyController::class, 'employee'])->whereUuid('employee')->name('custody.employee');
+    Route::get('employees/{employee}/termination-checks', [CustodyController::class, 'terminationChecks'])->whereUuid('employee')->name('custody.termination-checks');
+    Route::get('departments/{department}/custody', [CustodyController::class, 'department'])->whereUuid('department')->name('custody.department');
+    Route::put('departments/{department}/custody-follower', [CustodyController::class, 'appointFollower'])->whereUuid('department')->name('custody.follower');
+
+    Route::post('custody/{custody}/return', [CustodyController::class, 'return'])->whereUuid('custody')->name('custody.return');
+    Route::post('custody/{custody}/write-off', [CustodyController::class, 'writeOff'])->whereUuid('custody')->name('custody.write-off');
+    Route::post('custody/{custody}/transfer', [CustodyController::class, 'transfer'])->whereUuid('custody')->name('custody.transfer');
+    Route::post('custody-returns/{return}/decision', [CustodyController::class, 'decide'])->whereUuid('return')->name('custody.returns.decide');
+
+    Route::get('inventory-schedules', [InventoryCountController::class, 'schedules'])->name('custody.schedules.index');
+    Route::post('inventory-schedules', [InventoryCountController::class, 'storeSchedule'])->name('custody.schedules.store');
+    Route::patch('inventory-schedules/{schedule}', [InventoryCountController::class, 'updateSchedule'])->whereUuid('schedule')->name('custody.schedules.update');
+    Route::get('inventory-counts', [InventoryCountController::class, 'index'])->name('custody.counts.index');
+    Route::get('inventory-counts/{count}', [InventoryCountController::class, 'show'])->whereUuid('count')->name('custody.counts.show');
+    Route::put('inventory-counts/{count}/lines', [InventoryCountController::class, 'saveLines'])->whereUuid('count')->name('custody.counts.lines');
+    Route::post('inventory-counts/{count}/submit', [InventoryCountController::class, 'submit'])->whereUuid('count')->name('custody.counts.submit');
+    Route::post('inventory-counts/{count}/review', [InventoryCountController::class, 'review'])->whereUuid('count')->name('custody.counts.review');
+});

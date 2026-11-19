@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Custody\Policies;
+
+use Modules\Custody\Models\DepartmentCustodyFollower;
+use Modules\Custody\Models\InventoryCount;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Organization\Models\Department;
+
+/**
+ * Custody access (K7–K11), registered as named abilities by CustodyRegistrar:
+ *  - an employee's custody: the employee, their managers (subtree), custody.view_all (administration, hr, storekeeper);
+ *  - a department's shared custody: its managers (subtree), its follow-up person, custody.view_all;
+ *  - returns / transfers: custody.manage (storekeeper); write-offs and damaged-return decisions: custody.write_off
+ *    (administration); count schedules and reviews: inventory.manage (administration);
+ *  - counting: the department's follow-up person or its managers; termination checks: employees.manage or view_all.
+ */
+final class CustodyPolicy
+{
+    public const string VIEW_EMPLOYEE = 'custody.view-employee';
+
+    public const string VIEW_DEPARTMENT = 'custody.view-department';
+
+    public const string APPOINT_FOLLOWER = 'custody.appoint-follower';
+
+    public const string VIEW_COUNT = 'custody.view-count';
+
+    public const string FILL_COUNT = 'custody.fill-count';
+
+    public const string TERMINATION_CHECKS = 'custody.termination-checks';
+
+    public function viewEmployee(User $user, Employee $employee): bool
+    {
+        return $user->employee_id === $employee->id
+            || $user->can(Permission::CustodyViewAll->value)
+            || ($user->employee?->isManagerOf($employee) ?? false);
+    }
+
+    public function viewDepartment(User $user, Department $department): bool
+    {
+        return $user->can(Permission::CustodyViewAll->value)
+            || $this->managesOrFollows($user, $department->id);
+    }
+
+    public function appointFollower(User $user, Department $department): bool
+    {
+        return $user->can(Permission::InventoryManage->value)
+            || in_array($department->id, $user->employee?->managedDepartmentSubtreeIds() ?? [], true);
+    }
+
+    public function viewCount(User $user, InventoryCount $count): bool
+    {
+        return $user->can(Permission::InventoryManage->value)
+            || $user->can(Permission::CustodyViewAll->value)
+            || $this->managesOrFollows($user, $count->department_id);
+    }
+
+    public function fillCount(User $user, InventoryCount $count): bool
+    {
+        return $this->managesOrFollows($user, $count->department_id);
+    }
+
+    public function terminationChecks(User $user): bool
+    {
+        return $user->can(Permission::EmployeesManage->value) || $user->can(Permission::CustodyViewAll->value);
+    }
+
+    private function managesOrFollows(User $user, string $departmentId): bool
+    {
+        if ($user->employee_id === null) {
+            return false;
+        }
+
+        return in_array($departmentId, $user->employee?->managedDepartmentSubtreeIds() ?? [], true)
+            || ($user->employee?->isActive() === true
+                && DepartmentCustodyFollower::query()->where('department_id', $departmentId)->where('employee_id', $user->employee_id)->exists());
+    }
+}

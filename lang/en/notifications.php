@@ -115,6 +115,42 @@ return [
             'body' => 'The :type of :requester (:from to :to) has no required document yet. Final approval is blocked until it is attached.',
         ],
     ],
+    'store' => [
+        'ready_for_handover' => [
+            'title' => 'Item request ready to hand over',
+            'body' => 'The item request of :requester is approved and ready to hand over.',
+        ],
+        'handover_recorded' => [
+            'title' => 'Please acknowledge receipt',
+            'body' => 'Handover :number was recorded. Please check the items and acknowledge receipt.',
+        ],
+        'stock_below_minimum' => [
+            'title' => 'Low stock',
+            'body' => 'Stock of :item is :current (minimum :minimum).',
+        ],
+    ],
+    'custody' => [
+        'count_due' => [
+            'title' => 'Inventory count due',
+            'body' => 'The shared custody of :department must be counted (due :due, within 3 working days).',
+        ],
+        'count_reminder' => [
+            'title' => 'Reminder: inventory count',
+            'body' => 'The inventory count of :department (due :due) is not submitted yet.',
+        ],
+        'count_overdue' => [
+            'title' => 'Inventory count overdue',
+            'body' => 'The inventory count of :department (due :due) was not submitted within 3 working days.',
+        ],
+        'follower_vacant' => [
+            'title' => 'Custody follow-up person needed',
+            'body' => ':employee was terminated and was the custody follow-up person of :department. Please appoint another.',
+        ],
+        'terminated_with_custody' => [
+            'title' => 'Terminated employee holds custody',
+            'body' => ':employee was terminated and still holds :count open custody item(s).',
+        ],
+    ],
     'fault_report' => [
         'submitted' => [
             'title' => 'New fault report',

@@ -28,6 +28,8 @@ final class FaultReportResource extends JsonResource
                 'name' => $this->department->name,
             ]),
             'item_text' => $this->item_text,
+            /** The linked custody item (K10), or null. */
+            'custody_record_id' => $this->custody_record_id,
             'location' => $this->location,
             'description' => $this->description,
             /** open | in_progress | resolved | closed_not_fault */

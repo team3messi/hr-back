@@ -115,6 +115,42 @@ return [
             'body' => 'طلب :type الخاص بـ :requester (من :from إلى :to) لم يُرفق به المستند المطلوب بعد. الموافقة النهائية متوقفة حتى إرفاقه.',
         ],
     ],
+    'store' => [
+        'ready_for_handover' => [
+            'title' => 'طلب مواد جاهز للتسليم',
+            'body' => 'تمت الموافقة على طلب المواد الخاص بـ :requester وهو جاهز للتسليم.',
+        ],
+        'handover_recorded' => [
+            'title' => 'يرجى تأكيد الاستلام',
+            'body' => 'سُجّل محضر التسليم :number. يرجى التحقق من المواد وتأكيد الاستلام.',
+        ],
+        'stock_below_minimum' => [
+            'title' => 'انخفاض المخزون',
+            'body' => 'رصيد :item أصبح :current (الحد الأدنى :minimum).',
+        ],
+    ],
+    'custody' => [
+        'count_due' => [
+            'title' => 'موعد جرد العهدة',
+            'body' => 'يجب جرد العهدة المشتركة لـ :department (الموعد :due، خلال 3 أيام عمل).',
+        ],
+        'count_reminder' => [
+            'title' => 'تذكير: جرد العهدة',
+            'body' => 'لم يُقدَّم جرد عهدة :department (الموعد :due) بعد.',
+        ],
+        'count_overdue' => [
+            'title' => 'تأخر جرد العهدة',
+            'body' => 'لم يُقدَّم جرد عهدة :department (الموعد :due) خلال 3 أيام عمل.',
+        ],
+        'follower_vacant' => [
+            'title' => 'مطلوب مسؤول متابعة للعهدة',
+            'body' => 'انتهت خدمة :employee وكان مسؤول متابعة العهدة لـ :department. يرجى تعيين بديل.',
+        ],
+        'terminated_with_custody' => [
+            'title' => 'موظف منتهية خدمته لديه عهدة',
+            'body' => 'انتهت خدمة :employee ولا تزال لديه :count عهدة مفتوحة.',
+        ],
+    ],
     'fault_report' => [
         'submitted' => [
             'title' => 'بلاغ عطل جديد',

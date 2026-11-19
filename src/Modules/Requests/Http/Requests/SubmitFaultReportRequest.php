@@ -27,15 +27,18 @@ final class SubmitFaultReportRequest extends FormRequest
             'item_text' => ['required', 'string', 'max:255'],
             'location' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
+            /** Optional (K10): the faulty item from my open custody or my department's shared custody. */
+            'custody_record_id' => ['sometimes', 'nullable', 'uuid'],
             /** Optional photo: JPG or PNG, max 10 MB. */
             'photo' => ['sometimes', 'nullable', ...AttachmentStore::rules(AttachmentStore::IMAGE_MIMES)],
         ];
     }
 
-    /** @return array{item_text: string, location: string|null, description: string} */
+    /** @return array{item_text: string, location: string|null, description: string, custody_record_id: string|null} */
     public function reportData(): array
     {
         return [
+            'custody_record_id' => $this->filled('custody_record_id') ? $this->string('custody_record_id')->toString() : null,
             'item_text' => $this->string('item_text')->toString(),
             'location' => $this->filled('location') ? $this->string('location')->toString() : null,
             'description' => $this->string('description')->toString(),

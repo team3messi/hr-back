@@ -1,0 +1,337 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Store\Services;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Modules\Custody\Contracts\CustodyRegistry;
+use Modules\Custody\Models\CustodyRecord;
+use Modules\Custody\Models\DepartmentCustodyFollower;
+use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
+use Modules\Organization\Models\Department;
+use Modules\Store\Enums\ItemRequestStatus;
+use Modules\Store\Enums\RecipientType;
+use Modules\Store\Enums\StockMovementType;
+use Modules\Store\Events\HandoverRecorded;
+use Modules\Store\Models\Handover;
+use Modules\Store\Models\HandoverLine;
+use Modules\Store\Models\ItemRequest;
+use Modules\Store\Models\ItemRequestLine;
+use Modules\Store\Models\StoreItem;
+use Modules\Store\Models\StoreItemUnit;
+
+/**
+ * Handovers (K2, K5, K8): the ONLY stock-out for requested items. In one transaction: every item row is locked
+ * (id order), each line goes through StockLedger (≥ 0), the record gets the next HO-YYYY-NNNN number, a RETURNABLE
+ * line opens custody (CustodyRegistry::open, one record per line; a serial unit is its own line), and
+ * HandoverRecorded is dispatched after commit for the receiving employee to acknowledge.
+ *
+ * Line input: ['item_id' => ..., 'quantity' => '2', 'unit_ids' => [...]] (unit_ids required for serial-tracked
+ * items, their count = the quantity); for a request, 'line_id' instead of 'item_id'.
+ */
+final readonly class HandoverService
+{
+    public function __construct(
+        private StockLedger $ledger,
+        private DocumentNumber $numbers,
+    ) {}
+
+    /**
+     * Hands over (part of) an approved request: quantities ≤ what remains per line. Personal → the employee;
+     * shared → the department, received by the requester.
+     *
+     * @param  list<array{line_id: string, quantity: string, unit_ids?: list<string>}>  $lines
+     */
+    public function forRequest(ItemRequest $request, array $lines, User $actor, ?string $notes): Handover
+    {
+        return DB::transaction(function () use ($request, $lines, $actor, $notes): Handover {
+            $request = ItemRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($request->status, [ItemRequestStatus::Approved, ItemRequestStatus::PartiallyHandedOver], true)) {
+                throw ValidationException::withMessages(['item_request' => __('store.request_not_ready')]);
+            }
+
+            // The requester must still be employed (shared requests: the receiving requester too).
+            if (! $this->isActive($request->employee_id)) {
+                throw ValidationException::withMessages(['item_request' => __('store.requester_inactive')]);
+            }
+
+            /** @var array<string, ItemRequestLine> $requestLines */
+            $requestLines = $request->lines()->with('item')->get()->keyBy('id')->all();
+            $prepared = [];
+
+            foreach ($lines as $i => $input) {
+                $line = $requestLines[$input['line_id']] ?? null;
+
+                if (! $line instanceof ItemRequestLine) {
+                    throw ValidationException::withMessages(["lines.{$i}.line_id" => __('store.line_not_of_request')]);
+                }
+
+                $quantity = Quantity::valid($line->item, $input['quantity'], "lines.{$i}.quantity");
+
+                if (Decimal::cmp($quantity, $line->remaining()) > 0) {
+                    throw ValidationException::withMessages(["lines.{$i}.quantity" => __('store.more_than_remaining', ['remaining' => Decimal::display($line->remaining())])]);
+                }
+
+                $prepared[] = ['item' => $line->item, 'quantity' => $quantity, 'unit_ids' => $input['unit_ids'] ?? [], 'request_line' => $line, 'index' => $i];
+            }
+
+            $handover = $this->record(
+                $request->isShared() ? RecipientType::Department : RecipientType::Employee,
+                $request->for_department_id ?? $request->employee_id,
+                $request->employee_id,
+                $prepared,
+                $actor,
+                reason: null,
+                notes: $notes,
+                request: $request,
+            );
+
+            $this->refreshStatus($request);
+
+            return $handover;
+        });
+    }
+
+    /**
+     * Direct handover without a request (K5, e.g. a new-hire kit): reason required, audited.
+     *
+     * @param  list<array{item_id: string, quantity: string, unit_ids?: list<string>}>  $lines
+     */
+    public function direct(RecipientType $type, string $recipientId, ?string $receivedByEmployeeId, array $lines, User $actor, string $reason, ?string $notes): Handover
+    {
+        return DB::transaction(function () use ($type, $recipientId, $receivedByEmployeeId, $lines, $actor, $reason, $notes): Handover {
+            $receivedBy = $this->receiver($type, $recipientId, $receivedByEmployeeId);
+            $prepared = [];
+
+            foreach ($lines as $i => $input) {
+                $item = StoreItem::query()->where('is_active', true)->find($input['item_id']);
+
+                if (! $item instanceof StoreItem) {
+                    throw ValidationException::withMessages(["lines.{$i}.item_id" => __('store.item_inactive')]);
+                }
+
+                $prepared[] = ['item' => $item, 'quantity' => Quantity::valid($item, $input['quantity'], "lines.{$i}.quantity"), 'unit_ids' => $input['unit_ids'] ?? [], 'request_line' => null, 'index' => $i];
+            }
+
+            return $this->record($type, $recipientId, $receivedBy, $prepared, $actor, $reason, $notes);
+        });
+    }
+
+    /**
+     * K8 transfer, inside the custody module's transaction: a new numbered handover to the new holder with one line
+     * (same item / unit / quantity) and NO stock movement, then a new custody record. The caller closes $from.
+     */
+    public function transfer(CustodyRecord $from, string $toHolderType, string $toHolderId, string $receivedByEmployeeId, User $actor, ?string $notes): Handover
+    {
+        return DB::transaction(function () use ($from, $toHolderType, $toHolderId, $receivedByEmployeeId, $actor, $notes): Handover {
+            $type = RecipientType::from($toHolderType);
+            $handover = Handover::query()->create([
+                'number' => $this->numbers->next('handover', 'HO'),
+                'recipient_type' => $type,
+                'recipient_employee_id' => $type === RecipientType::Employee ? $toHolderId : null,
+                'recipient_department_id' => $type === RecipientType::Department ? $toHolderId : null,
+                'received_by_employee_id' => $receivedByEmployeeId,
+                'handed_over_by_user_id' => $actor->id,
+                'handed_over_at' => now(),
+                'reason' => 'transfer',
+                'notes' => $notes,
+                'transferred_from_custody_id' => $from->id,
+            ]);
+
+            $line = HandoverLine::query()->create([
+                'handover_id' => $handover->id,
+                'item_id' => $from->getAttribute('item_id'),
+                'unit_id' => $from->getAttribute('unit_id'),
+                'quantity' => $from->getAttribute('quantity'),
+            ]);
+            $line->setRelation('handover', $handover);
+            app(CustodyRegistry::class)->open($line);
+
+            HandoverRecorded::dispatch($handover->id);
+
+            return $handover;
+        });
+    }
+
+    /** K2: the receiving employee confirms receipt in the app (once). */
+    public function acknowledge(Handover $handover, User $user): Handover
+    {
+        return DB::transaction(function () use ($handover, $user): Handover {
+            $locked = Handover::query()->whereKey($handover->id)->lockForUpdate()->firstOrFail();
+
+            if ($user->employee_id !== $locked->received_by_employee_id) {
+                throw ValidationException::withMessages(['handover' => __('store.not_receiver')]);
+            }
+
+            if ($locked->acknowledged_at !== null) {
+                throw ValidationException::withMessages(['handover' => __('store.already_acknowledged')]);
+            }
+
+            $locked->forceFill(['acknowledged_at' => now(), 'acknowledged_by_user_id' => $user->id])->save();
+
+            return $locked;
+        });
+    }
+
+    /** Administration closes what remains of an approved / partially handed-over request (K5). */
+    public function closeRemaining(ItemRequest $request, string $note): ItemRequest
+    {
+        return DB::transaction(function () use ($request, $note): ItemRequest {
+            $locked = ItemRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, [ItemRequestStatus::Approved, ItemRequestStatus::PartiallyHandedOver], true)) {
+                throw ValidationException::withMessages(['item_request' => __('store.request_not_closable')]);
+            }
+
+            $locked->forceFill(['status' => ItemRequestStatus::Closed, 'close_note' => $note])->save();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * @param  list<array{item: StoreItem, quantity: string, unit_ids: list<string>, request_line: ItemRequestLine|null, index: int}>  $lines
+     */
+    private function record(RecipientType $type, string $recipientId, string $receivedBy, array $lines, User $actor, ?string $reason, ?string $notes, ?ItemRequest $request = null): Handover
+    {
+        if ($lines === []) {
+            throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
+        }
+
+        $this->ledger->lockItems(array_map(fn (array $l): string => $l['item']->id, $lines));
+
+        $handover = Handover::query()->create([
+            'number' => $this->numbers->next('handover', 'HO'),
+            'item_request_id' => $request?->id,
+            'recipient_type' => $type,
+            'recipient_employee_id' => $type === RecipientType::Employee ? $recipientId : null,
+            'recipient_department_id' => $type === RecipientType::Department ? $recipientId : null,
+            'received_by_employee_id' => $receivedBy,
+            'handed_over_by_user_id' => $actor->id,
+            'handed_over_at' => now(),
+            'reason' => $reason,
+            'notes' => $notes,
+        ]);
+
+        foreach ($lines as $line) {
+            $this->handLine($handover, $line, $actor, $request);
+        }
+
+        HandoverRecorded::dispatch($handover->id);
+
+        return $handover->load('lines');
+    }
+
+    /** @param  array{item: StoreItem, quantity: string, unit_ids: list<string>, request_line: ItemRequestLine|null, index: int}  $input */
+    private function handLine(Handover $handover, array $input, User $actor, ?ItemRequest $request): void
+    {
+        $item = $input['item'];
+        $i = $input['index'];
+        $unitIds = array_values(array_unique($input['unit_ids']));
+
+        if ($item->track_serials) {
+            if (Decimal::cmp(sprintf('%d', count($unitIds)), $input['quantity']) !== 0) {
+                throw ValidationException::withMessages(["lines.{$i}.unit_ids" => __('store.units_count_mismatch')]);
+            }
+
+            $parts = array_map(fn (string $unitId): array => ['unit_id' => $unitId, 'quantity' => '1'], $unitIds);
+        } else {
+            if ($unitIds !== []) {
+                throw ValidationException::withMessages(["lines.{$i}.unit_ids" => __('store.units_not_tracked')]);
+            }
+
+            $parts = [['unit_id' => null, 'quantity' => $input['quantity']]];
+        }
+
+        foreach ($parts as $part) {
+            if ($part['unit_id'] !== null && ! StoreItemUnit::query()->whereKey($part['unit_id'])->where('item_id', $item->id)->exists()) {
+                throw ValidationException::withMessages(["lines.{$i}.unit_ids" => __('store.unit_not_of_item')]);
+            }
+
+            $movement = $this->ledger->post($item, StockMovementType::Handover, $part['quantity'], $actor, array_filter([
+                'handover_id' => $handover->id,
+                'item_request_id' => $request?->id,
+                'unit_id' => $part['unit_id'],
+            ], fn (?string $v): bool => $v !== null));
+
+            $line = HandoverLine::query()->create([
+                'handover_id' => $handover->id,
+                'item_id' => $item->id,
+                'unit_id' => $part['unit_id'],
+                'quantity' => $part['quantity'],
+                'stock_movement_id' => $movement->id,
+            ]);
+
+            if ($item->isReturnable()) {
+                $line->setRelation('handover', $handover);
+                app(CustodyRegistry::class)->open($line);
+            }
+        }
+
+        $requestLine = $input['request_line'];
+
+        if ($requestLine instanceof ItemRequestLine) {
+            $requestLine->forceFill(['quantity_handed_over' => Decimal::add($requestLine->quantity_handed_over, $input['quantity'])])->save();
+        }
+    }
+
+    private function refreshStatus(ItemRequest $request): void
+    {
+        $remaining = $request->lines()->get()->contains(fn (ItemRequestLine $line): bool => Decimal::cmp($line->remaining(), '0') > 0);
+        $request->forceFill(['status' => $remaining ? ItemRequestStatus::PartiallyHandedOver : ItemRequestStatus::HandedOver])->save();
+    }
+
+    /**
+     * Who receives: the (active) employee themselves, or for an active department the chosen active member, its
+     * active follow-up person, or its (active) manager. Inactive people can never acknowledge (K2), so they are refused.
+     */
+    private function receiver(RecipientType $type, string $recipientId, ?string $chosen): string
+    {
+        if ($type === RecipientType::Employee) {
+            if (! $this->isActive($recipientId)) {
+                throw ValidationException::withMessages(['recipient_id' => __('store.recipient_invalid')]);
+            }
+
+            return $recipientId;
+        }
+
+        $department = Department::query()->where('is_active', true)->find($recipientId);
+
+        if (! $department instanceof Department) {
+            throw ValidationException::withMessages(['recipient_id' => __('store.recipient_invalid')]);
+        }
+
+        // A follow-up person or manager who is no longer active (e.g. terminated) is skipped.
+        $followerId = DepartmentCustodyFollower::query()->where('department_id', $department->id)->value('employee_id');
+        $follower = is_string($followerId) && $this->isActive($followerId) ? $followerId : null;
+        $manager = $department->manager_employee_id !== null && $this->isActive($department->manager_employee_id) ? $department->manager_employee_id : null;
+
+        if ($chosen !== null) {
+            $inDepartment = Employee::query()->whereKey($chosen)->where('department_id', $department->id)->where('status', EmployeeStatus::Active)->exists();
+
+            if (! $inDepartment && ! in_array($chosen, array_filter([$manager, $follower]), true)) {
+                throw ValidationException::withMessages(['received_by_employee_id' => __('store.receiver_not_in_department')]);
+            }
+
+            return $chosen;
+        }
+
+        $default = $follower ?? $manager;
+
+        if ($default === null) {
+            throw ValidationException::withMessages(['received_by_employee_id' => __('store.receiver_required')]);
+        }
+
+        return $default;
+    }
+
+    private function isActive(string $employeeId): bool
+    {
+        return Employee::query()->whereKey($employeeId)->where('status', EmployeeStatus::Active)->exists();
+    }
+}

@@ -370,6 +370,104 @@ erDiagram
 
 `users.locale` (default `ar`) stores each account's language for emails and notifications (E7).
 
+## Store and custody (Phase 4)
+
+`stock_movements` is append-only (database triggers). `store_items.current_stock` is a cached balance changed only by
+the StockLedger together with a movement, and can never go below zero (CHECK). Custody is opened only by a handover
+line of a returnable item; a write-off decided on a damaged return links to that return.
+
+```mermaid
+erDiagram
+    store_categories ||--o{ store_items : groups
+    store_items ||--o{ store_item_units : "serial units"
+    store_items ||--o{ stock_movements : ledger
+    store_items ||--o{ item_request_lines : requested
+    item_requests ||--|{ item_request_lines : lines
+    employees ||--o{ item_requests : requests
+    departments ||--o{ item_requests : "shared for"
+    item_requests ||--o{ handovers : "handed over by"
+    handovers ||--|{ handover_lines : lines
+    store_items ||--o{ handover_lines : item
+    store_item_units ||--o{ handover_lines : unit
+    stock_movements ||--o| handover_lines : "stock out"
+    handover_lines ||--o| custody_records : opens
+    employees ||--o{ custody_records : "personal holder"
+    departments ||--o{ custody_records : "shared holder"
+    custody_records ||--o{ custody_returns : returns
+    custody_records ||--o{ custody_write_offs : "write-offs"
+    custody_returns ||--o| custody_write_offs : "damaged decided"
+    custody_records ||--o{ handovers : "transferred from"
+    departments ||--o| department_custody_followers : "follow-up person"
+    inventory_count_schedules ||--o{ inventory_counts : opens
+    departments ||--o{ inventory_counts : counted
+    inventory_counts ||--|{ inventory_count_lines : lines
+    custody_records ||--o{ inventory_count_lines : counted
+    custody_records ||--o{ fault_reports : "fault on"
+
+    store_items {
+        uuid id PK
+        uuid category_id FK
+        string unit "piece|box|pack|ream|set|kg|litre|metre"
+        string kind "consumable|returnable"
+        bool track_serials
+        decimal min_stock
+        decimal current_stock "CHECK >= 0"
+        bool below_min_alerted
+    }
+    stock_movements {
+        uuid id PK
+        uuid item_id FK
+        string type "receipt|handover|return|adjustment_in|adjustment_out|write_off"
+        smallint direction "+1|-1"
+        decimal quantity
+        decimal balance_after
+        text reason
+    }
+    item_requests {
+        uuid id PK
+        uuid employee_id FK
+        uuid for_department_id FK "null = personal"
+        string status
+    }
+    item_request_lines {
+        uuid id PK
+        decimal quantity_requested
+        decimal quantity_approved "lowered by Administration"
+        decimal quantity_handed_over
+    }
+    handovers {
+        uuid id PK
+        string number "HO-YYYY-NNNN"
+        uuid item_request_id FK "null = direct"
+        string recipient_type "employee|department"
+        uuid received_by_employee_id FK
+        timestamptz acknowledged_at
+    }
+    custody_records {
+        uuid id PK
+        string holder_type "employee|department"
+        decimal quantity
+        string status "open|returned|written_off|transferred"
+    }
+    custody_returns {
+        uuid id PK
+        string condition "good|damaged|lost"
+        string decision "repaired|written_off"
+    }
+    custody_write_offs {
+        uuid id PK
+        uuid custody_record_id FK "null = from stock"
+        uuid custody_return_id FK "unique"
+        text reason
+    }
+    inventory_counts {
+        uuid id PK
+        uuid department_id FK "one open per department"
+        date due_on
+        string status "open|submitted|reviewed"
+    }
+```
+
 ## System
 
 ```mermaid

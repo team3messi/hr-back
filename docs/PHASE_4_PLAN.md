@@ -1,6 +1,6 @@
 # Phase 4 Plan: Store and Custody
 
-**Status:** 🔵 Approved (2026-11-20), in progress.
+**Status:** ✅ Built and cross-reviewed (2026-11-20).
 **Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 4: ST1–ST4) plus section 1 below.
 **Technical design:** proposed by worker 3. **Team:** slave2 + slave3 (Phase 5 runs in parallel with slave1 + slave4).
 

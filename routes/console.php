@@ -26,3 +26,6 @@ Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping();
 // Phase 3 attendance (T2, T4, T9): hourly, finalize the last 3 days whose punch window has CLOSED (night shifts
 // included) and send absence / incomplete-day notices once. Catches up missed runs.
 Schedule::command('attendance:finalize-days')->hourlyAt(50)->withoutOverlapping();
+
+// Phase 4: inventory counts (open due counts, daily reminders, overdue → Administration).
+Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlapping();
