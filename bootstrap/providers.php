@@ -3,6 +3,7 @@
 use App\Providers\AppServiceProvider;
 use Modules\Attendance\Providers\AttendanceServiceProvider;
 use Modules\Calendar\Providers\CalendarServiceProvider;
+use Modules\Complaints\Providers\ComplaintsServiceProvider;
 use Modules\Custody\Providers\CustodyServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
@@ -32,4 +33,5 @@ return [
     AttendanceServiceProvider::class,
     StoreServiceProvider::class,
     CustodyServiceProvider::class,
+    ComplaintsServiceProvider::class,
 ];

@@ -468,6 +468,70 @@ erDiagram
     }
 ```
 
+## Complaints (Phase 5)
+
+Never deleted or truncated (database triggers); the history tables are append-only; the level can only be raised
+(never below the forced minimum); a closed complaint is frozen. Subject, description, messages, closing note and
+attachment names are encrypted (APP_KEY); attachment files are encrypted on disk. Complaints never enter
+`audit_logs`; every access goes to `complaint_access_logs` (metadata only).
+
+```mermaid
+erDiagram
+    employees ||--o{ complaints : files
+    departments ||--o{ complaints : "routing (frozen)"
+    complaints ||--o| complaints : "references (CP3)"
+    complaints ||--|{ complaint_parties : accuses
+    employees ||--o{ complaint_parties : accused
+    departments ||--o{ complaint_parties : accused
+    complaints ||--o{ complaint_level_changes : history
+    complaints ||--o{ complaint_assignments : handlers
+    complaints ||--o{ complaint_messages : messages
+    complaints ||--o{ complaint_attachments : files
+    complaint_messages ||--o{ complaint_attachments : "attached to"
+    complaints ||--o{ complaint_access_logs : "access log"
+    complaints ||--o{ complaint_disclosures : "disclosed to"
+    users ||--o{ complaint_delegations : "CEO / owner delegates"
+
+    complaints {
+        uuid id PK
+        string number "CMP-YYYY-NNNN"
+        string level "normal|confidential|very_confidential|owner"
+        string minimum_level "forced by the accused"
+        string channel "department_manager|administration|ceo|owner"
+        string status "open|in_progress|closed"
+        text subject "encrypted"
+        text description "encrypted"
+        uuid handler_user_id FK
+        timestamptz due_at "10 working days"
+        timestamptz escalated_at
+        text closing_note "encrypted"
+    }
+    complaint_parties {
+        uuid id PK
+        string party_type "employee|department"
+        string forced_level
+        string forced_reason
+    }
+    complaint_messages {
+        uuid id PK
+        string audience "shared|internal"
+        text body "encrypted"
+    }
+    complaint_access_logs {
+        uuid id PK
+        uuid user_id FK
+        string action
+        jsonb meta "never content"
+    }
+    complaint_delegations {
+        uuid id PK
+        string channel "ceo|owner"
+        date starts_on
+        date ends_on
+        timestamptz revoked_at
+    }
+```
+
 ## System
 
 ```mermaid

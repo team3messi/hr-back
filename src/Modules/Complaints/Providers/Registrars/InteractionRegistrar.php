@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Complaints\Providers\Registrars;
+
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
+use Modules\Complaints\Events\ComplaintClosed;
+use Modules\Complaints\Events\ComplaintDisclosed;
+use Modules\Complaints\Events\ComplaintFiled;
+use Modules\Complaints\Events\ComplaintMessagePosted;
+use Modules\Complaints\Events\ComplaintOverdue;
+use Modules\Complaints\Events\ComplaintRouted;
+use Modules\Complaints\Listeners\SendComplaintNotifications;
+use Modules\Shared\Providers\Registrars\Registrar;
+
+/** Worker 4 (messages, attachments, access log, stats, notifications): event listeners. */
+final class InteractionRegistrar implements Registrar
+{
+    public function register(Application $app): void {}
+
+    public function boot(Application $app): void
+    {
+        Event::listen(ComplaintMessagePosted::class, [SendComplaintNotifications::class, 'messagePosted']);
+        Event::listen(ComplaintFiled::class, [SendComplaintNotifications::class, 'filed']);
+        Event::listen(ComplaintRouted::class, [SendComplaintNotifications::class, 'routed']);
+        Event::listen(ComplaintClosed::class, [SendComplaintNotifications::class, 'closed']);
+        Event::listen(ComplaintDisclosed::class, [SendComplaintNotifications::class, 'disclosed']);
+        Event::listen(ComplaintOverdue::class, [SendComplaintNotifications::class, 'overdue']);
+    }
+}

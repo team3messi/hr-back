@@ -1,6 +1,6 @@
 # Phase 5 Plan: Complaints
 
-**Status:** 🔵 Approved (2026-11-20), in progress.
+**Status:** ✅ Built and cross-reviewed (2026-11-20).
 **Sources:** the original Arabic PDF (§5 complaints and privacy, the role table) + `SYSTEM_STUDY.md` §13 + CP1–CP3.
 **Design:** worker 1 (module, data, routing) and worker 4 (visibility matrix), merged and agreed by both.
 **Team:** slave1 + slave4.
@@ -18,7 +18,9 @@ This is the highest-risk area of the system: every rule below is covered by a ro
 | **Very confidential (VC)** | The **CEO** + delegates the CEO records personally | Administration/HR staff (hr / administration roles, the Admin & HR director, members of departments flagged Admin/HR), the Admin/HR department, or the deputy CEO |
 | **Owner (OW)** | The **owner** + a delegate the owner records (board / independent channel) | the **CEO** (or: complainant = CEO and Admin/HR accused) |
 
-- 1–5 accused per complaint; the **strictest** forced level wins. The owner can't be accused in v1.
+- 1–5 accused per complaint; the **strictest** forced level wins. An accused **department** forces the strictest of
+  its department rule and the level its current manager would force if named (owner decision, 2026-11-20).
+  The complainant is never a party of their own complaint. The owner can't be accused in v1.
 - The forced level and routing department are frozen at filing; party checks are evaluated live.
 - The complainant (while open) and the handler may **raise** the level, never lower it. Earlier handlers lose access,
   counts and notifications at once (the form warns that they have already seen it).

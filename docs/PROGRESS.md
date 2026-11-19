@@ -29,7 +29,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ✅ Built and integrated ([plan](PHASE_2_PLAN.md)); final docs pass pending |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | ✅ Built ([plan](PHASE_3_PLAN.md)) |
 | 4 | Store (inventory) & custody | ✅ Built and cross-reviewed ([plan](PHASE_4_PLAN.md)) |
-| 5 | Complaints (3 confidentiality levels + owner channel) | 🔵 In progress ([plan](PHASE_5_PLAN.md)) |
+| 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](PHASE_5_PLAN.md)) |
 | 6 | Monthly evaluations, monthly department reports, reminders & escalation | Planned |
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | Planned |
 | 8 | Payroll | Deferred: not in v1, decided after Phase 7 |

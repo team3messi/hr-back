@@ -29,3 +29,6 @@ Schedule::command('attendance:finalize-days')->hourlyAt(50)->withoutOverlapping(
 
 // Phase 4: inventory counts (open due counts, daily reminders, overdue → Administration).
 Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlapping();
+
+// Phase 5: overdue complaints (N/CF → the Admin & HR director, never the CEO; VC/OW → a reminder).
+Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping();
