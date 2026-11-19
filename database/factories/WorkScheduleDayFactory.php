@@ -16,7 +16,8 @@ class WorkScheduleDayFactory extends Factory
     public function definition(): array
     {
         return [
-            'work_schedule_id' => WorkSchedule::factory(),
+            'work_schedule_version_id' => fn (): string => WorkSchedule::factory()->create()
+                ->versions()->create(['effective_from' => '2000-01-01'])->id,
             'weekday' => 0,
             'starts_at' => '08:00',
             'ends_at' => '16:00',

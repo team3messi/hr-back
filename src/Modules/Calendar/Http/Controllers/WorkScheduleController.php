@@ -31,7 +31,7 @@ final class WorkScheduleController
     }
 
     /**
-     * Show a work schedule with its hours per weekday.
+     * Show a work schedule with its current hours and all hour versions.
      *
      * Requires `schedules.view_all`.
      */
@@ -39,29 +39,33 @@ final class WorkScheduleController
     {
         Gate::authorize('view', $schedule);
 
-        return new WorkScheduleResource($schedule->load('days'));
+        return new WorkScheduleResource($schedule->load(['currentVersion.days', 'versions.days']));
     }
 
     /**
      * Create a work schedule.
      *
-     * Requires `schedules.manage` (hr). Hours cannot be placed on a weekend day (settings).
-     * A normal shift must end after it starts; a night shift (`crosses_midnight`) ends before its
-     * start time, on the next day.
+     * Requires `schedules.manage` (hr). Creates the first hours version, effective from `effective_from`
+     * (default today). Hours cannot be placed on a weekend day (settings). A normal shift must end after
+     * it starts; a night shift (`crosses_midnight`) ends before its start time, on the next day, and
+     * not after the next weekday's start time.
      */
     public function store(SaveScheduleRequest $request, SaveWorkSchedule $action): WorkScheduleResource
     {
-        return new WorkScheduleResource($action->handle(null, $request->scheduleAttributes(), $request->days()));
+        return new WorkScheduleResource($action->handle(null, $request->scheduleAttributes(), $request->days(), $request->effectiveFrom()));
     }
 
     /**
      * Update a work schedule.
      *
-     * Requires `schedules.manage`. When `days` is sent it replaces all days; omitted = unchanged.
+     * Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a
+     * new hours version from that date (or replaces the version starting on that date); earlier dates
+     * keep their hours. Once the schedule is used by an assignment or override, `effective_from` must
+     * be today or later. Omit `days` to leave the hours unchanged.
      */
     public function update(SaveScheduleRequest $request, WorkSchedule $schedule, SaveWorkSchedule $action): WorkScheduleResource
     {
-        return new WorkScheduleResource($action->handle($schedule, $request->scheduleAttributes(), $request->days()));
+        return new WorkScheduleResource($action->handle($schedule, $request->scheduleAttributes(), $request->days(), $request->effectiveFrom()));
     }
 
     /**

@@ -9,16 +9,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Services\AuthTokens;
 use Modules\Organization\Models\Department;
 
 /**
  * Terminates an employee: status terminated, job history closed on the termination date, login
- * account disabled and all its tokens revoked. All data is kept.
+ * account disabled and every session revoked (access tokens and refresh families). All data is kept.
  *
  * Blocked while the employee manages any department (P4): HR must assign a new manager first.
  */
-final class TerminateEmployee
+final readonly class TerminateEmployee
 {
+    public function __construct(private AuthTokens $tokens) {}
+
     public function handle(Employee $employee, string $terminatedAt, string $reason): Employee
     {
         return DB::transaction(function () use ($employee, $terminatedAt, $reason): Employee {
@@ -66,7 +69,8 @@ final class TerminateEmployee
         $user = $employee->user;
         if ($user !== null) {
             $user->update(['is_active' => false]);
-            $user->tokens()->delete();
+            // Every session: access tokens AND refresh-token families (not only the access tokens).
+            $this->tokens->revokeAll($user);
         }
 
         return $employee;

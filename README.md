@@ -11,6 +11,7 @@ architecture** using the **Action pattern**. The React frontend lives in the sib
 | [`docs/SYSTEM_STUDY.md`](docs/SYSTEM_STUDY.md) | System study: roles, modules and business rules |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Progress tracker: phases, status, decisions, open questions |
 | [`docs/ERD.md`](docs/ERD.md) | Database diagram (Mermaid), kept in sync with migrations |
+| [`docs/API_CHANGELOG.md`](docs/API_CHANGELOG.md) | Contract changes the frontend must follow |
 | [`CLAUDE.md`](CLAUDE.md) | Agreed engineering rules and architecture |
 
 ---
@@ -61,7 +62,8 @@ podman run -d --name hr-postgres \
 | URL | What |
 |---|---|
 | `GET /api/v1/...` | API (versioned) |
-| `GET /docs/api` | Interactive OpenAPI documentation (Scramble), the contract for `hr-front` |
+| `GET /docs/swagger` | **Swagger UI**, the contract for `hr-front` |
+| `GET /docs/api` | Same OpenAPI document in Scramble's viewer |
 | `GET /docs/api.json` | Raw OpenAPI spec |
 | `GET /up` | Health check |
 

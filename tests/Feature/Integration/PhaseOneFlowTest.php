@@ -44,6 +44,15 @@ function loginToken(string $login, string $password): string
     return api('POST', 'auth/login', data: ['login' => $login, 'password' => $password])->assertOk()->json('data.token');
 }
 
+/** POST auth/refresh with only the HttpOnly refresh cookie (no Bearer token). */
+function refreshSession(string $refreshToken): TestResponse
+{
+    app('auth')->forgetGuards();
+
+    return test()->withoutToken()->withCredentials()->withUnencryptedCookie('hr_refresh_token', $refreshToken)
+        ->postJson('/api/v1/auth/refresh');
+}
+
 /** Creates an employee via the API and returns [employee id, user id, temporary password]. */
 function hireEmployee(string $hrToken, string $number, string $departmentId, string $jobTitleId): array
 {
@@ -77,14 +86,22 @@ it('runs the Phase 1 flow end to end through the API', function () {
     expect($tempPassword)->toBeString()->not->toBeEmpty();
 
     // 2. First login by employee number with the temporary password; forced password change.
-    $employee = loginToken('E1001', $tempPassword);
+    $login = api('POST', 'auth/login', data: ['login' => 'E1001', 'password' => $tempPassword])
+        ->assertOk()->assertJsonPath('data.expires_in', 900);
+    $employee = $login->json('data.token');
+    $employeeRefresh = $login->getCookie('hr_refresh_token', decrypt: false)?->getValue();
+    expect($employeeRefresh)->toBeString()->not->toBeEmpty();
 
     api('GET', 'auth/me', $employee)->assertOk()->assertJsonPath('data.must_change_password', true);
     api('GET', 'me/profile', $employee)->assertForbidden()->assertJsonPath('code', 'password_change_required');
 
-    api('POST', 'auth/change-password', $employee, [
+    // Changing the password ends every session and starts a new one for this device (new token + cookie).
+    $changed = api('POST', 'auth/change-password', $employee, [
         'current_password' => $tempPassword, 'password' => 'MyNewPass1', 'password_confirmation' => 'MyNewPass1',
     ])->assertOk();
+    api('GET', 'auth/me', $employee)->assertUnauthorized();
+    $employee = $changed->json('data.token');
+    $employeeRefresh = $changed->getCookie('hr_refresh_token', decrypt: false)?->getValue();
 
     api('GET', 'me/profile', $employee)->assertOk()->assertJsonPath('data.id', $employeeId);
 
@@ -95,9 +112,9 @@ it('runs the Phase 1 flow end to end through the API', function () {
     api('PATCH', "departments/{$parentId}", $hr, ['manager_employee_id' => $managerId])->assertOk();
 
     $manager = loginToken('E1000', $managerTemp);
-    api('POST', 'auth/change-password', $manager, [
+    $manager = api('POST', 'auth/change-password', $manager, [
         'current_password' => $managerTemp, 'password' => 'Manager99x', 'password_confirmation' => 'Manager99x',
-    ])->assertOk();
+    ])->assertOk()->json('data.token');
 
     api('GET', 'auth/me', $manager)->assertOk()
         ->assertJsonPath('data.managed_department_ids', fn (array $ids) => collect($ids)->sort()->values()->all() === collect([$parentId, $childId])->sort()->values()->all());
@@ -144,10 +161,21 @@ it('runs the Phase 1 flow end to end through the API', function () {
         ->and($days['2026-11-27']['is_weekend'])->toBeTrue()   // Friday
         ->and($days['2026-11-23']['is_working_day'])->toBeTrue();
 
-    // 6. Termination disables the account everywhere.
+    // 6. Access tokens live 15 minutes; the refresh cookie (from change-password) renews them.
+    $this->travel(16)->minutes();
+    api('GET', 'auth/me', $employee)->assertUnauthorized();
+
+    $refreshed = refreshSession((string) $employeeRefresh)->assertOk()->assertJsonPath('data.user.id', $employeeUserId);
+    $employee = $refreshed->json('data.token');
+    $employeeRefresh = $refreshed->getCookie('hr_refresh_token', decrypt: false)?->getValue();
+    api('GET', 'me/profile', $employee)->assertOk();
+
+    // Termination disables the account everywhere, including the refresh cookie.
+    $hr = loginToken('hr@company.test', 'password1');
     api('POST', "employees/{$employeeId}/terminate", $hr, ['terminated_at' => '2026-11-22', 'termination_reason' => 'Resigned'])->assertOk();
 
     api('GET', 'auth/me', $employee)->assertUnauthorized();
+    refreshSession((string) $employeeRefresh)->assertUnauthorized();
     api('POST', 'auth/login', data: ['login' => 'E1001', 'password' => 'MyNewPass1'])->assertUnprocessable();
 
     // The audit log (administration) shows the key events.

@@ -13,7 +13,7 @@ final class ListWorkSchedules
     public function handle(?bool $isActive, int $perPage): LengthAwarePaginator
     {
         return WorkSchedule::query()
-            ->with('days')
+            ->with(['currentVersion.days', 'versions.days'])
             ->when($isActive !== null, fn ($query) => $query->where('is_active', $isActive))
             ->orderBy('name_ar')
             ->paginate($perPage);

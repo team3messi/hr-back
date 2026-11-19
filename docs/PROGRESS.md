@@ -26,7 +26,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
 | 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](PHASE_1_PLAN.md)) |
-| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ⏳ Next |
+| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | 🟡 Planned, awaiting approval ([plan](PHASE_2_PLAN.md)) |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
 | 5 | Complaints (3 confidentiality levels) | Planned |
@@ -82,6 +82,14 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 analysis at the strictest practical level (Larastan 8) with 0 errors, code style enforced. A cross-review between the AI
 workers found and fixed a privacy leak (permission checked before validation), race conditions (row locks), and
 file-type hardening before release.
+
+**Improvements after Phase 1 (2026-11-19):**
+- **Login hardened at the frontend teammate's request:** 15-minute access tokens plus a rotating refresh token in a
+  secure cookie (`HttpOnly; Secure; SameSite=Strict`) with theft detection; CORS restricted to the frontend.
+  Two independent security reviews by the AI workers; all findings fixed.
+- **Swagger UI** for the frontend at `/docs/swagger`; contract changes listed in [API_CHANGELOG.md](API_CHANGELOG.md).
+- **Calendar review fixes:** a holiday typo could freeze day calculations (fixed + guarded); schedule hours are now
+  versioned by date so past attendance keeps its hours; the weekend cannot be changed while schedules conflict.
 
 **Known limitation (accepted):** moving an employee into a department at the exact moment that department is being
 deactivated is not serialized. Very unlikely at the current scale; can be tightened later.

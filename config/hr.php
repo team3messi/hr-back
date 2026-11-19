@@ -38,6 +38,26 @@ return [
     | {frontend_url}{password_reset_path}?token=...&email=...
     */
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+
+    /*
+    | Authentication (agreed 2026-11-19, replaces Q11's single long-lived token):
+    | short-lived Bearer access token + rotating refresh token in an HttpOnly cookie.
+    */
+    'auth' => [
+        'access_token_minutes' => (int) env('HR_ACCESS_TOKEN_MINUTES', 15),
+        // Refresh tokens expire after this many days without use (keeps Q12's 30-day inactivity rule).
+        'refresh_inactivity_days' => (int) env('HR_REFRESH_INACTIVITY_DAYS', 30),
+        // Re-sending a just-rotated refresh token within this window is treated as a harmless race
+        // (two tabs refreshing together), not as theft.
+        'refresh_reuse_grace_seconds' => (int) env('HR_REFRESH_REUSE_GRACE_SECONDS', 30),
+        'refresh_cookie' => [
+            'name' => env('HR_REFRESH_COOKIE', 'hr_refresh_token'),
+            'path' => '/api/v1/auth',
+            'domain' => env('HR_REFRESH_COOKIE_DOMAIN'), // null = API host only
+            'secure' => (bool) env('HR_REFRESH_COOKIE_SECURE', true),
+            'same_site' => 'strict',
+        ],
+    ],
     'password_reset_path' => env('FRONTEND_PASSWORD_RESET_PATH', '/reset-password'),
 
 ];

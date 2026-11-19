@@ -9,7 +9,9 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Identity\Enums\Role;
+use Modules\Identity\Models\RefreshToken;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AuthTokens;
 use Modules\Organization\Models\Department;
 use Modules\Organization\Models\JobTitle;
 use Modules\Shared\Models\AuditLog;
@@ -315,6 +317,30 @@ describe('POST employees/{id}/terminate', function () {
             ->and($employee->jobHistory()->first()?->ended_on?->toDateString())->toBe('2026-11-15')
             ->and($account->fresh()?->is_active)->toBeFalse()
             ->and($account->tokens()->count())->toBe(0);
+    });
+
+    it('revokes every refresh session of the account: the refresh cookie no longer works', function () {
+        $employee = w2EmployeeWithHistory();
+        $account = $employee->user()->firstOrFail();
+        $tokens = app(AuthTokens::class);
+        $phone = $tokens->issue($account, null, '10.0.0.1', 'phone');
+        $laptop = $tokens->issue($account, null, '10.0.0.2', 'laptop');
+        Sanctum::actingAs(w2User([Role::Hr]));
+
+        $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'Resigned'])
+            ->assertOk();
+
+        expect(RefreshToken::query()->where('user_id', $account->id)->count())->toBe(2)
+            ->and(RefreshToken::query()->where('user_id', $account->id)->whereNull('revoked_at')->count())->toBe(0)
+            ->and($account->tokens()->count())->toBe(0);
+
+        foreach ([$phone, $laptop] as $session) {
+            $this->app['auth']->forgetGuards();
+            $this->withoutToken()->withCredentials()
+                ->withUnencryptedCookie(config()->string('hr.auth.refresh_cookie.name'), $session['refresh_token'])
+                ->postJson('/api/v1/auth/refresh')
+                ->assertUnauthorized();
+        }
     });
 
     it('works for an employee without an account', function () {

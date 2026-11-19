@@ -29,6 +29,7 @@ use Modules\Shared\Concerns\HasTranslatedName;
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  * @property bool $applies_to_everyone
+ * @property Carbon|null $created_at
  * @property-read WorkSchedule $schedule
  */
 #[Fillable(['work_schedule_id', 'name_ar', 'name_en', 'starts_on', 'ends_on', 'applies_to_everyone'])]

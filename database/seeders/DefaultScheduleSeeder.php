@@ -25,9 +25,12 @@ class DefaultScheduleSeeder extends Seeder
             'is_active' => true,
         ]);
 
+        // Hours apply from today, the same date as the company assignment below.
+        $version = $schedule->versions()->create(['effective_from' => now()->toDateString()]);
+
         // Carbon: 6 = Saturday, 0 = Sunday ... 4 = Thursday. Friday (5) is the weekend.
         foreach ([6, 0, 1, 2, 3, 4] as $weekday) {
-            $schedule->days()->create([
+            $version->days()->create([
                 'weekday' => $weekday,
                 'starts_at' => '08:00',
                 'ends_at' => '16:00',

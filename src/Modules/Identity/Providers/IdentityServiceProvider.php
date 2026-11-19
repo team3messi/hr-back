@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Identity\Providers;
 
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
@@ -15,9 +14,6 @@ use Modules\Shared\Providers\ModuleServiceProvider;
 
 final class IdentityServiceProvider extends ModuleServiceProvider
 {
-    /** Tokens expire after this many days without use (agreed Q12). */
-    public const int TOKEN_INACTIVITY_DAYS = 30;
-
     public function boot(): void
     {
         parent::boot();
@@ -42,12 +38,14 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         return dirname(__DIR__);
     }
 
-    /** Rejects tokens unused for 30 days and tokens of disabled accounts. */
+    /**
+     * Rejects access tokens of disabled accounts and tokens at or after their `expires_at` (Sanctum
+     * itself still accepts a token at the exact expiry second). Access tokens live
+     * `hr.auth.access_token_minutes`; the refresh cookie keeps the session alive.
+     */
     private static function tokenIsUsable(PersonalAccessToken $token): bool
     {
-        $lastActivity = $token->last_used_at ?? $token->created_at;
-
-        if (! $lastActivity instanceof Carbon || $lastActivity->lt(now()->subDays(self::TOKEN_INACTIVITY_DAYS))) {
+        if ($token->expires_at !== null && ! $token->expires_at->isFuture()) {
             return false;
         }
 

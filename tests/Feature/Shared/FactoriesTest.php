@@ -35,6 +35,6 @@ it('links a user account to an employee with the same email', function () {
 it('creates a schedule with hours on the given weekdays', function () {
     $schedule = WorkSchedule::factory()->withHours('22:00', '06:00', [0, 1], crossesMidnight: true)->create();
 
-    expect($schedule->days)->toHaveCount(2)
-        ->and($schedule->days->every->crosses_midnight)->toBeTrue();
+    expect($schedule->versions->sole()->days)->toHaveCount(2)
+        ->and($schedule->versions->sole()->days->every->crosses_midnight)->toBeTrue();
 });

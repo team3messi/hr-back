@@ -11,6 +11,7 @@ return [
     'reset_link_sent' => 'If an active account with this email exists, a password reset link has been sent to it.',
     'reset_token_invalid' => 'This password reset link is invalid or has expired.',
     'password_reset' => 'Your password has been reset. You can now log in.',
+    'refresh_invalid' => 'Your session has expired. Please log in again.',
     'employee_role_required' => 'An account linked to an employee must keep the employee role.',
     'employee_role_not_allowed' => 'The employee role is only for accounts linked to an employee.',
     'last_system_admin' => 'The last active system administrator cannot lose the system administrator role.',

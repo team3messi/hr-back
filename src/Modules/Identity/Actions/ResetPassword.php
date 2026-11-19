@@ -7,6 +7,7 @@ namespace Modules\Identity\Actions;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AuthTokens;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
@@ -16,7 +17,10 @@ use Modules\Shared\Services\AuditLogger;
  */
 final readonly class ResetPassword
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(
+        private AuthTokens $tokens,
+        private AuditLogger $audit,
+    ) {}
 
     public function handle(string $email, string $token, string $newPassword): void
     {
@@ -24,7 +28,7 @@ final readonly class ResetPassword
             ['email' => $email, 'token' => $token, 'password' => $newPassword, 'is_active' => true],
             function (User $user, string $password): void {
                 $user->forceFill(['password' => $password, 'must_change_password' => false])->save();
-                $user->tokens()->delete();
+                $this->tokens->revokeAll($user);
 
                 $this->audit->record(AuditAction::PasswordReset, $user, actorUserId: $user->id);
             },

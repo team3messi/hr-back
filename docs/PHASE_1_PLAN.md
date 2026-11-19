@@ -86,6 +86,16 @@ audit log, settings.
 | S22 | Termination reason | Visible only to the employee and to `employees.view_all` roles. Department managers see the status and date, **not the reason**. |
 | S23 | Future hire date | Allowed when creating an employee (preparation before day one). Before the start date, hire-date and department/job-title changes are corrections to the first history entry; after the start, the normal today-or-past rules apply. |
 
+### Decisions made after Phase 1 (2026-11-19)
+
+| # | Question | Decision |
+|---|---|---|
+| S24 | Login design (frontend teammate's request) | **Replaces Q11.** Login returns a **15-minute access token** (Bearer) and sets a rotating **refresh token** in an `HttpOnly; Secure; SameSite=Strict` cookie (path `/api/v1/auth`). `POST auth/refresh` rotates it; re-use of an old token revokes that login (theft detection), except within a 30-second grace window (two tabs). 30-day inactivity now applies to the refresh token. Changing the password issues new credentials for the current device and logs out all others. Logout works with the cookie alone. Frontend and API must be on the **same site**. |
+| S25 | API documentation UI | **Swagger UI** at `/docs/swagger` over the generated OpenAPI document (same access rule as the docs: not in production). |
+| S26 | Yearly holidays | A holiday that repeats yearly is **at most 31 days**. Day-scanning calculations stop with a clear error (422) instead of looping when no working day exists. |
+| S27 | Editing schedule hours | Hours are **versioned by date**: an edit creates a version with an effective date (today or later once the schedule is in use); past dates keep their old hours. |
+| S28 | Changing the weekend | **Refused** while any active schedule has hours on a newly added weekend day; the error lists those schedules. |
+
 ---
 
 ## 3. Modules and data model

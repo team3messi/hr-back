@@ -11,6 +11,10 @@ use Modules\Identity\Http\Controllers\UserController;
 
 Route::prefix('auth')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->name('auth.login');
+    // No Bearer token: authenticated by the HttpOnly refresh cookie.
+    Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1')->name('auth.refresh');
+    // Bearer token OR refresh cookie (an expired access token must not block logging out).
+    Route::post('logout', [AuthController::class, 'logout'])->middleware('throttle:30,1')->name('auth.logout');
     Route::middleware('throttle:6,1')->group(function (): void {
         Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->name('auth.forgot-password');
         Route::post('reset-password', [PasswordResetController::class, 'reset'])->name('auth.reset-password');
@@ -18,7 +22,6 @@ Route::prefix('auth')->group(function (): void {
 
     // Reachable while the temporary password is still unchanged (no account.usable).
     Route::middleware('auth:sanctum')->group(function (): void {
-        Route::post('logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::post('logout-all', [AuthController::class, 'logoutAll'])->name('auth.logout-all');
         Route::get('me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');

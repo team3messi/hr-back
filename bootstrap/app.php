@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Identity\Http\Middleware\EnsureAccountIsUsable;
 use Modules\Shared\Http\Middleware\SetLocaleFromHeader;
 
@@ -23,4 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A misconfigured calendar (every day a weekend or holiday) is a business problem, not a crash.
+        $exceptions->render(fn (NoWorkingDayFound $e) => response()->json([
+            'message' => __('calendar.no_working_day'),
+            'code' => 'no_working_day',
+        ], 422));
     })->create();

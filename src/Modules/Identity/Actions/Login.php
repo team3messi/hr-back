@@ -9,12 +9,14 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AuthTokens;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Logs in by email OR employee number + password and issues a Sanctum token.
+ * Logs in by email OR employee number + password and starts a new session: a short-lived access
+ * token plus a refresh token (new family) that the controller puts in the HttpOnly cookie.
  *
  * Failures always return the same generic message (no account enumeration).
  * P10: 5 failed attempts per minute per login + IP, then 429 until the minute passes.
@@ -31,10 +33,13 @@ final class Login
      */
     private static ?string $dummyHash = null;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuthTokens $tokens,
+        private readonly AuditLogger $audit,
+    ) {}
 
-    /** @return array{user: User, token: string} */
-    public function handle(string $login, string $password, string $ip): array
+    /** @return array{user: User, token: string, expires_in: int, refresh_token: string} */
+    public function handle(string $login, string $password, string $ip, ?string $userAgent = null): array
     {
         $throttleKey = 'login:'.Str::lower($login).'|'.$ip;
 
@@ -63,11 +68,11 @@ final class Login
 
         $user->forceFill(['last_login_at' => now()])->save();
 
-        $token = $user->createToken('api')->plainTextToken;
+        $session = $this->tokens->issue($user, null, $ip, $userAgent);
 
         $this->audit->record(AuditAction::LoginSucceeded, $user, actorUserId: $user->id);
 
-        return ['user' => $user, 'token' => $token];
+        return ['user' => $user] + $session;
     }
 
     private function findUser(string $login): ?User

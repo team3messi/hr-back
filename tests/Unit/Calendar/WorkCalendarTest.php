@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Calendar\Enums\ScheduleSource;
+use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Calendar\Models\Holiday;
 use Modules\Calendar\Models\ScheduleAssignment;
 use Modules\Calendar\Models\ScheduleOverride;
@@ -180,7 +181,26 @@ describe('working days', function () {
         app(Settings::class)->set('weekend_days', [0, 1, 2, 3, 4, 5, 6]);
 
         w3Calendar()->addWorkingDays(w3Date('2026-11-19'), 1);
-    })->throws(InvalidArgumentException::class);
+    })->throws(NoWorkingDayFound::class, 'Every weekday is a weekend day');
+
+    it('stops with a domain error instead of looping when holidays cover every date (stored before the 31-day rule)', function () {
+        // 29 Feb 2024 – 28 Feb 2025, yearly: from 2025 on, every date is covered.
+        w3Holiday('2024-02-29', '2025-02-28', yearly: true);
+
+        w3Calendar()->addWorkingDays(w3Date('2026-11-19'), 1);
+    })->throws(NoWorkingDayFound::class, 'No working day found in 3660 consecutive days');
+
+    it('goes back past such a holiday to the dates it does not cover', function () {
+        w3Holiday('2024-02-29', '2025-02-28', yearly: true); // 1 Jan – 28 Feb 2024 stay uncovered
+
+        expect(w3Calendar()->addWorkingDays(w3Date('2026-11-19'), -1)->toDateString())->toBe('2024-02-28');
+    });
+
+    it('still finds a working day after a long run of holidays', function () {
+        w3Holiday('2026-11-22', '2028-11-21'); // two years of holidays, not repeating
+
+        expect(w3Calendar()->addWorkingDays(w3Date('2026-11-21'), 1)->toDateString())->toBe('2028-11-22');
+    });
 });
 
 describe('schedule resolution', function () {
@@ -316,6 +336,32 @@ describe('schedule resolution', function () {
 
         expect(w3Calendar()->scheduleFor($this->employee, w3Date('2026-11-16'))->override->id)->toBe($later->id);
     });
+
+    it('breaks override ties with the same start date by the latest created_at, then the highest id', function () {
+        $newer = w3Override(WorkSchedule::factory()->create(), '2026-11-10', '2026-11-20');
+        $older = w3Override(WorkSchedule::factory()->create(), '2026-11-10', '2026-11-25');
+        $newer->forceFill(['created_at' => '2026-11-02 09:00:00'])->save();
+        $older->forceFill(['created_at' => '2026-11-01 09:00:00'])->save();
+
+        expect(w3Calendar()->scheduleFor($this->employee, w3Date('2026-11-16'))->override->id)->toBe($newer->id);
+
+        $older->forceFill(['created_at' => '2026-11-02 09:00:00'])->save();
+        $highestId = collect([$newer->id, $older->id])->sort()->last();
+
+        expect(w3Calendar()->scheduleFor($this->employee, w3Date('2026-11-16'))->override->id)->toBe($highestId);
+    });
+
+    it('resolves the same override whatever the insertion order (deterministic ties)', function () {
+        $first = w3Override(WorkSchedule::factory()->create(), '2026-11-10', '2026-11-20');
+        $second = w3Override(WorkSchedule::factory()->create(), '2026-11-10', '2026-11-20');
+        $first->forceFill(['created_at' => '2026-11-01 09:00:00'])->save();
+        $second->forceFill(['created_at' => '2026-11-01 09:00:00'])->save();
+        $expected = collect([$first->id, $second->id])->sort()->last();
+
+        foreach (range(1, 5) as $ignored) {
+            expect(w3Calendar()->scheduleFor($this->employee, w3Date('2026-11-16'))->override->id)->toBe($expected);
+        }
+    });
 });
 
 describe('working hours', function () {
@@ -358,6 +404,21 @@ describe('working hours', function () {
             ->and($hours->crossesMidnight)->toBeTrue()
             ->and($hours->durationInMinutes())->toBe(480)
             ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-20')))->toBeNull();
+    });
+
+    it('uses the hours version in effect on each date, and none before the first version', function () {
+        $schedule = WorkSchedule::factory()
+            ->withHours('08:00', '16:00', effectiveFrom: '2026-11-10')
+            ->withHours('09:00', '13:00', [0, 1], effectiveFrom: '2026-11-18')
+            ->create();
+        ScheduleAssignment::factory()->create(['work_schedule_id' => $schedule->id]);
+
+        expect(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-09')))->toBeNull()                  // before any version
+            ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-16'))->startsAt->format('H:i'))->toBe('08:00')
+            ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-17'))->startsAt->format('H:i'))->toBe('08:00')
+            ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-18')))->toBeNull()               // Wednesday: no hours in the new version
+            ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-22'))->startsAt->format('H:i'))->toBe('09:00')
+            ->and(w3Calendar()->hoursFor($this->employee, w3Date('2026-11-22'))->endsAt->format('H:i'))->toBe('13:00');
     });
 
     it('uses the override schedule hours during the override', function () {

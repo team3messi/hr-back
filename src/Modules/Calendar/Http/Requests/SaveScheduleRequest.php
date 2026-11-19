@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace Modules\Calendar\Http\Requests;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 use Modules\Calendar\Models\WorkSchedule;
 use Modules\Calendar\Services\ScheduleDayData;
 
 /**
- * Create (POST) or update (PATCH) a work schedule. When `days` is sent it replaces the whole
- * set of days; omitted on PATCH = unchanged.
+ * Create (POST) or update (PATCH) a work schedule. `days` is the whole set of hours for the version
+ * effective from `effective_from`; omitted on PATCH = hours unchanged.
  */
 final class SaveScheduleRequest extends FormRequest
 {
@@ -36,6 +38,8 @@ final class SaveScheduleRequest extends FormRequest
             'name_ar' => [$required, 'string', 'max:255', Rule::unique('work_schedules', 'name_ar')->ignore($schedule instanceof WorkSchedule ? $schedule->id : null)],
             'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
+            /** Y-m-d. The date the sent `days` apply from. Optional on create (default today); required on PATCH with `days`. */
+            'effective_from' => [$schedule instanceof WorkSchedule ? 'required_with:days' : 'sometimes', 'date_format:Y-m-d'],
             'days' => ['sometimes', 'array', 'max:7'],
             /** Carbon weekday: 0 = Sunday ... 6 = Saturday. */
             'days.*.weekday' => ['required', 'integer', 'between:0,6', 'distinct'],
@@ -46,6 +50,23 @@ final class SaveScheduleRequest extends FormRequest
             /** Night shift: ends on the next calendar day (belongs to the day it starts). */
             'days.*.crosses_midnight' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** @return list<callable(Validator): void> */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($this->has('effective_from') && ! $this->has('days')) {
+                    $validator->errors()->add('effective_from', __('calendar.effective_from_without_days'));
+                }
+            },
+        ];
+    }
+
+    public function effectiveFrom(): ?CarbonImmutable
+    {
+        return $this->has('effective_from') ? CarbonImmutable::parse($this->string('effective_from')->toString()) : null;
     }
 
     /** @return array<string, mixed> Validated schedule attributes (without days). */

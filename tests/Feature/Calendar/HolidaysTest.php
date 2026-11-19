@@ -99,7 +99,32 @@ describe('POST holidays', function () {
         'bad date' => [['starts_on' => '21-03-2027'], 'starts_on'],
         'ends before starts' => [['ends_on' => '2027-03-20'], 'ends_on'],
         'yearly holiday of a whole year' => [['ends_on' => '2028-03-21', 'repeats_yearly' => true], 'ends_on'],
+        'yearly holiday of 32 days' => [['ends_on' => '2027-04-21', 'repeats_yearly' => true], 'ends_on'],
+        '29 February to 28 February, yearly' => [['starts_on' => '2024-02-29', 'ends_on' => '2025-02-28', 'repeats_yearly' => true], 'ends_on'],
     ]);
+
+    it('accepts a yearly holiday of exactly 31 days, both ends included', function () {
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->postJson('/api/v1/holidays', ['name_ar' => 'شهر', 'starts_on' => '2027-03-01', 'ends_on' => '2027-03-31', 'repeats_yearly' => true])
+            ->assertCreated();
+        $this->postJson('/api/v1/holidays', ['name_ar' => 'شهر', 'starts_on' => '2027-12-15', 'ends_on' => '2028-01-14', 'repeats_yearly' => true])
+            ->assertCreated();
+    });
+
+    it('explains the 31-day limit in the request language', function () {
+        w3ActingAs(w3User(Role::Hr));
+        $payload = ['name_ar' => 'طويلة', 'starts_on' => '2027-03-01', 'ends_on' => '2027-04-01', 'repeats_yearly' => true];
+
+        expect($this->postJson('/api/v1/holidays', $payload, ['Accept-Language' => 'en'])->json('errors.ends_on.0'))
+            ->toBe('A holiday that repeats every year can be at most 31 days long.');
+    });
+
+    it('allows a long holiday that does not repeat', function () {
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->postJson('/api/v1/holidays', ['name_ar' => 'طويلة', 'starts_on' => '2027-03-01', 'ends_on' => '2027-06-01'])->assertCreated();
+    });
 
     it('is forbidden without schedules.manage', function (Role $role) {
         w3ActingAs(w3User($role));
@@ -130,10 +155,50 @@ describe('PATCH holidays/{id}', function () {
     });
 
     it('validates the resulting dates', function () {
+        $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-22']);
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-23'])
+            ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
+    });
+
+    it('moves a single-day holiday as a whole when only starts_on is sent', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-21']);
         w3ActingAs(w3User(Role::Hr));
 
+        $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-25'])
+            ->assertOk()
+            ->assertJsonPath('data.starts_on', '2027-03-25')
+            ->assertJsonPath('data.ends_on', '2027-03-25');
+        $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-20'])
+            ->assertOk()
+            ->assertJsonPath('data.ends_on', '2027-03-20');
+    });
+
+    it('keeps the end of a range when only starts_on is sent', function () {
+        $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-24']);
+        w3ActingAs(w3User(Role::Hr));
+
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-22'])
+            ->assertOk()
+            ->assertJsonPath('data.ends_on', '2027-03-24');
+    });
+
+    it('turns a single day into a range when both dates are sent', function () {
+        $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-21']);
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-22', 'ends_on' => '2027-03-23'])
+            ->assertOk()
+            ->assertJsonPath('data.starts_on', '2027-03-22')
+            ->assertJsonPath('data.ends_on', '2027-03-23');
+    });
+
+    it('applies the 31-day limit when a range becomes yearly', function () {
+        $holiday = Holiday::factory()->create(['starts_on' => '2027-03-01', 'ends_on' => '2027-05-01']);
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->patchJson("/api/v1/holidays/{$holiday->id}", ['repeats_yearly' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
     });
 

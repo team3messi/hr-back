@@ -21,6 +21,7 @@ it('logs in by email and returns a token, roles, permissions and the password fl
     $response = $this->postJson('/api/v1/auth/login', ['login' => 'ali@company.test', 'password' => 'password1'])
         ->assertOk()
         ->assertJsonPath('data.token_type', 'Bearer')
+        ->assertJsonPath('data.expires_in', 900)
         ->assertJsonPath('data.user.id', $user->id)
         ->assertJsonPath('data.user.roles', ['hr'])
         ->assertJsonPath('data.user.must_change_password', false);

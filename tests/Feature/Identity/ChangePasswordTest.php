@@ -18,23 +18,26 @@ function changePasswordPayload(array $overrides = []): array
     ];
 }
 
-it('changes the password, clears the flag and logs out only the other devices', function () {
+it('changes the password, clears the flag and replaces every token with a new session for this device', function () {
     $user = User::factory()->mustChangePassword()->create();
     $current = $user->createToken('current');
     $user->createToken('other');
 
-    $this->withToken($current->plainTextToken)
+    $newToken = $this->withToken($current->plainTextToken)
         ->postJson('/api/v1/auth/change-password', changePasswordPayload())
-        ->assertOk();
+        ->assertOk()
+        ->json('data.token');
 
     $user->refresh();
     expect(Hash::check('newPass99', $user->password))->toBeTrue()
         ->and($user->must_change_password)->toBeFalse()
-        ->and($user->tokens()->pluck('id')->all())->toBe([$current->accessToken->id])
+        ->and($user->tokens()->count())->toBe(1)
+        ->and($user->tokens()->whereKey($current->accessToken->id)->exists())->toBeFalse()
         ->and(AuditLog::query()->where('action', AuditAction::PasswordChanged)->sole()->subject_id)->toBe($user->id);
 
-    // The current device keeps working and the account is now usable.
-    $this->withToken($current->plainTextToken)->getJson('/api/v1/auth/me')->assertJsonPath('data.must_change_password', false);
+    // This device continues with the new token, and the account is now usable.
+    app('auth')->forgetGuards();
+    $this->withToken($newToken)->getJson('/api/v1/auth/me')->assertJsonPath('data.must_change_password', false);
 });
 
 it('never writes the password to the audit log', function () {

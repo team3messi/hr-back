@@ -95,6 +95,16 @@ erDiagram
     employees ||--o{ employee_job_history : "history"
     employees ||--o{ contracts : "has"
     employees |o--o| users : "login account"
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        uuid family_id "one family per login"
+        string token_hash UK "sha256 only"
+        timestamp last_used_at "nullable"
+        timestamp rotated_at "nullable"
+        timestamp revoked_at "nullable"
+    }
+    users ||--o{ refresh_tokens : "sessions"
     users }o--o{ roles : "model_has_roles"
     roles }o--o{ permissions : "role_has_permissions"
 ```
@@ -139,9 +149,14 @@ erDiagram
         string name_en "nullable"
         bool is_active
     }
-    work_schedule_days {
+    work_schedule_versions {
         uuid id PK
         uuid work_schedule_id FK
+        date effective_from "unique per schedule"
+    }
+    work_schedule_days {
+        uuid id PK
+        uuid work_schedule_version_id FK
         smallint weekday "0 = Sun ... 6 = Sat"
         time starts_at
         time ends_at
@@ -179,13 +194,15 @@ erDiagram
         date ends_on
         bool repeats_yearly
     }
-    work_schedules ||--o{ work_schedule_days : "hours per weekday"
+    work_schedules ||--o{ work_schedule_versions : "hours versioned by date"
+    work_schedule_versions ||--o{ work_schedule_days : "hours per weekday"
     work_schedules ||--o{ schedule_assignments : "assigned via"
     work_schedules ||--o{ schedule_overrides : "used by"
     schedule_overrides ||--o{ schedule_override_targets : "targets"
 ```
 
-Schedule precedence for an employee on a date: **active override** > **employee** assignment > **department**
+Hours on a date come from the schedule **version** with the latest `effective_from` <= that date, so past dates keep
+the hours that applied then. Schedule precedence for an employee on a date: **active override** > **employee** assignment > **department**
 assignment > **company** assignment. Weekend days come from the `weekend_days` setting (default Friday).
 
 ## System

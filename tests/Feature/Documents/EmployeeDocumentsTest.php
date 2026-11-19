@@ -326,6 +326,13 @@ describe('GET documents/{id}/download', function () {
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     });
 
+    it('refuses (403, not 500) a document whose employee is soft-deleted', function (string $who) {
+        $this->employee->delete();
+        w3ActingAs($who === 'hr' ? w3User(Role::Hr) : w3ManagerOf($this->parent));
+
+        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertForbidden();
+    })->with(['hr', 'manager']);
+
     it('requires authentication', function () {
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertUnauthorized();
     });

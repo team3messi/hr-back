@@ -28,6 +28,7 @@ final readonly class GetEmployeeSchedule
             $isHoliday,
             $isWorkingDay,
             $resolved,
+            $resolved?->schedule->versionOn($date),
             $isWorkingDay && $resolved instanceof ResolvedSchedule ? $this->calendar->hoursOf($resolved, $date) : null,
         );
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Actions;
 
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AuthTokens;
 use Modules\Identity\Services\TemporaryPasswordGenerator;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
@@ -17,6 +18,7 @@ final readonly class IssueTemporaryPassword
 {
     public function __construct(
         private TemporaryPasswordGenerator $passwords,
+        private AuthTokens $tokens,
         private AuditLogger $audit,
     ) {}
 
@@ -26,7 +28,7 @@ final readonly class IssueTemporaryPassword
         $temporaryPassword = $this->passwords->generate();
 
         $user->forceFill(['password' => $temporaryPassword, 'must_change_password' => true])->save();
-        $user->tokens()->delete();
+        $this->tokens->revokeAll($user);
 
         $this->audit->record(AuditAction::TemporaryPasswordIssued, $user, meta: ['reason' => 'issued_by_admin']);
 

@@ -44,6 +44,8 @@ final class EmployeeScheduleResource extends JsonResource
                 'effective_to' => $resolved->assignment->effective_to?->toDateString(),
             ],
             'schedule' => $resolved === null ? null : new WorkScheduleResource($resolved->schedule),
+            /** The schedule's hours version in effect on this date; null when it has none yet. */
+            'version' => $day->version === null ? null : WorkScheduleResource::version($day->version),
             /** Hours on this date; null on non-working days or when the schedule has no hours that weekday. */
             'hours' => $day->hours === null ? null : [
                 /** ISO 8601 date-time. */

@@ -13,7 +13,7 @@ it('seeds the default company schedule: Saturday to Thursday, 08:00 to 16:00', f
     $this->seed(DatabaseSeeder::class);
 
     $assignment = ScheduleAssignment::query()->where('scope', AssignmentScope::Company)->sole();
-    $days = $assignment->schedule->days;
+    $days = $assignment->schedule->currentVersion->days;
 
     expect($days->pluck('weekday')->sort()->values()->all())->toBe([0, 1, 2, 3, 4, 6])
         ->and($days->every(fn ($d) => substr($d->starts_at, 0, 5) === '08:00' && substr($d->ends_at, 0, 5) === '16:00'))->toBeTrue();

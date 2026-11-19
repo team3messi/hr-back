@@ -22,13 +22,20 @@ final class EmployeeDocumentPolicy
         return $this->seesAllDocumentsOf($user, $employee) || $this->isManagerOf($user, $employee);
     }
 
+    /** Refused when the employee record is soft-deleted (the relation resolves to null). */
     public function view(User $user, EmployeeDocument $document): bool
     {
-        if ($this->seesAllDocumentsOf($user, $document->employee)) {
+        $employee = $document->employee;
+
+        if (! $employee instanceof Employee) {
+            return false;
+        }
+
+        if ($this->seesAllDocumentsOf($user, $employee)) {
             return true;
         }
 
-        return $this->isManagerOf($user, $document->employee) && $document->documentType->isVisibleToManager();
+        return $this->isManagerOf($user, $employee) && $document->documentType->isVisibleToManager();
     }
 
     public function create(User $user, Employee $employee): bool

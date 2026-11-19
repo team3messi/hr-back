@@ -31,6 +31,22 @@
 | R20 | Notifications | Phase 2: **in-app + email**. Browser/phone push in Phase 6. SMS later. |
 | R21 | Other requests in Phase 2 | **Administrative need** (Employee → Manager → Administration) and **fault/damage reports** (tracked by Administration). Store-item requests come in Phase 4, fingerprint corrections in Phase 3. |
 
+### Phase 2 detailed decisions (2026-11-19)
+
+| # | Topic | Decision |
+|---|---|---|
+| D1 | Who edits approval chains | **Administration**. Changes apply to NEW requests only; in-progress requests keep their chain. Audited. |
+| D2 | Rejection | A **reason is required**; a rejection at any step **ends** the request (the employee can submit a new one). Approval notes are optional. |
+| D3 | Conflict of interest | **Nobody approves their own request**, at any step. If the requester is the only user with the step's role (e.g. the only HR user), the step goes to Administration. |
+| D4 | Manager tools (v1) | "Pending my action" inbox, team leave balances, department leave calendar, and **submit on behalf** of an employee (real submitter recorded, employee notified; the manager's own approval step is skipped). |
+| D5 | Attachments | Stored on the request, and **copied to the employee's documents** on approval (document type set per leave type). |
+| D6 | Medical reports | **Department managers cannot open them** (they see "attached: yes/no" + dates); HR verifies. |
+| D7 | Timing | Annual: at least 1 working day ahead, no past dates. Hourly: same day (before, or afterwards the same day), inside shift hours. Sick: up to 3 working days after the period ends. Maternity/unpaid: before the start. No overlaps. HR can record leave for any date (audited). |
+| D8 | Entitlement per employment type | Permanent / fixed-term: 21 annual, 14 sick, 3 h/month. Part-time: same, pro-rated by scheduled hours. Trainee: 0 annual, 7 sick, 3 h/month. New hires accrue from the hire month if hired on or before the 15th. |
+| D9 | Opening balances | HR enters each employee's opening balance once; later **manual adjustments (+/−) with a required reason**, audited, shown in the balance history. |
+| D10 | Administrative need & fault report | Admin need: title, description, optional attachment; Employee → Manager → Administration; Administration completes it (with a note) or rejects it (with a reason). Fault report: what (free text, a custody item later), location, description, optional photo; **no approval chain**, goes straight to Administration; Open → In progress → Resolved (or Closed: not a fault); the reporter and their manager see the status. |
+| D11 | Statuses and reminders | Awaiting department manager / Awaiting HR (or Administration) / Approved / Rejected / Cancelled / Completed (leave: automatically after its last day). Manager step: reminder after 2 working days, escalation after 3. Final step (HR/Administration): reminder after 2 working days, no escalation. Each step records who acted, when, the note, and "on behalf of". |
+
 ## Phase 3: Attendance
 
 | # | Topic | Decision |

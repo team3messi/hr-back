@@ -9,13 +9,14 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 use Modules\Calendar\Enums\AssignmentScope;
 use Modules\Calendar\Enums\ScheduleSource;
+use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Calendar\Models\Holiday;
 use Modules\Calendar\Models\ScheduleAssignment;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Models\WorkScheduleDay;
+use Modules\Calendar\Models\WorkScheduleVersion;
 use Modules\Employees\Models\Employee;
 use Modules\Shared\Services\Settings;
 use stdClass;
@@ -28,22 +29,27 @@ use stdClass;
  *
  * Holidays: company-wide full days, single day or range. A `repeats_yearly` holiday recurs on the
  * same month/day range every year from the year of its starts_on onward; a range that wraps the
- * year (e.g. 31 Dec – 1 Jan) recurs too, and 29 February only exists in leap years.
+ * year (e.g. 31 Dec – 1 Jan) recurs too, and 29 February only exists in leap years. A repeating
+ * holiday is at most 31 days long (owner decision), so it can never cover the whole year.
  *
  * Schedule resolution for an employee on a date (only rules whose dates cover the date count):
  *  1. Override (e.g. Ramadan): one that applies to everyone, targets the employee, or targets the
  *     employee's department or any ancestor of it (S8). When several apply, the most specific wins:
  *     employee target > department target (nearer department > farther ancestor) > applies_to_everyone;
- *     a tie goes to the override with the latest starts_on.
+ *     a tie goes to the latest starts_on, then the most recently created (created_at, then id).
  *  2. Employee assignment.
  *  3. Department assignment of the employee's department, else of the nearest ancestor that has one (S8).
  *  4. Company assignment.
  *
- * Working hours: none on non-working days. A night shift (crosses_midnight) ends on the next
- * calendar day and belongs to the day it starts (Q35c).
+ * Working hours: none on non-working days. They come from the schedule version in effect on the
+ * date (latest effective_from on or before it; no version yet = no hours). A night shift
+ * (crosses_midnight) ends on the next calendar day and belongs to the day it starts (Q35c).
  */
 final readonly class WorkCalendar
 {
+    /** Safety limit: day scanning stops with NoWorkingDayFound after this many consecutive non-working days. */
+    public const int MAX_SCAN_DAYS = 3660;
+
     public function __construct(private Settings $settings) {}
 
     /** @return list<int> Carbon day numbers (0 = Sunday ... 6 = Saturday). */
@@ -78,6 +84,8 @@ final readonly class WorkCalendar
     /**
      * The date $days working days after $date ($date itself is not counted). Negative values go back.
      * With 0, returns $date itself.
+     *
+     * @throws NoWorkingDayFound when no working day exists within MAX_SCAN_DAYS consecutive days
      */
     public function addWorkingDays(CarbonInterface $date, int $days): CarbonImmutable
     {
@@ -88,13 +96,14 @@ final readonly class WorkCalendar
         }
 
         if (count(array_unique($this->weekendDays())) >= 7) {
-            throw new InvalidArgumentException('Every weekday is a weekend day: there are no working days.');
+            throw NoWorkingDayFound::allWeekend();
         }
 
         $step = $days > 0 ? 1 : -1;
         $remaining = abs($days);
         // Load holidays window by window instead of one query per day.
         $windowDays = max(31, $remaining * 2);
+        $nonWorkingInARow = 0;
 
         while (true) {
             $windowEnd = $current->addDays($step * $windowDays);
@@ -104,12 +113,19 @@ final readonly class WorkCalendar
             for ($i = 0; $i < $windowDays; $i++) {
                 $current = $current->addDays($step);
 
-                if (! $this->isWeekend($current) && ! $holidays->has($current->toDateString())) {
-                    $remaining--;
-
-                    if ($remaining === 0) {
-                        return $current;
+                if ($this->isWeekend($current) || $holidays->has($current->toDateString())) {
+                    if (++$nonWorkingInARow >= self::MAX_SCAN_DAYS) {
+                        throw NoWorkingDayFound::afterScanning(self::MAX_SCAN_DAYS, $current->toDateString());
                     }
+
+                    continue;
+                }
+
+                $nonWorkingInARow = 0;
+                $remaining--;
+
+                if ($remaining === 0) {
+                    return $current;
                 }
             }
         }
@@ -167,7 +183,7 @@ final readonly class WorkCalendar
         }
 
         $assignments = ScheduleAssignment::query()
-            ->with('schedule.days')
+            ->with('schedule.versions.days')
             ->coveringDate($day)
             ->where(fn (Builder $query) => $query
                 ->where('scope', AssignmentScope::Company)
@@ -217,7 +233,13 @@ final readonly class WorkCalendar
     {
         $day = $this->day($date);
 
-        $scheduleDay = $resolved->schedule->days->first(fn (WorkScheduleDay $d): bool => $d->weekday === $day->dayOfWeek);
+        $version = $resolved->schedule->versionOn($day);
+
+        if (! $version instanceof WorkScheduleVersion) {
+            return null;
+        }
+
+        $scheduleDay = $version->days->first(fn (WorkScheduleDay $d): bool => $d->weekday === $day->dayOfWeek);
 
         if (! $scheduleDay instanceof WorkScheduleDay) {
             return null;
@@ -294,7 +316,7 @@ final readonly class WorkCalendar
     private function overrideFor(Employee $employee, string $day, array $departmentChain): ?ScheduleOverride
     {
         $overrides = ScheduleOverride::query()
-            ->with(['schedule.days', 'targets'])
+            ->with(['schedule.versions.days', 'targets'])
             ->activeOn($day)
             ->where(fn (Builder $query) => $query
                 ->where('applies_to_everyone', true)
@@ -309,13 +331,25 @@ final readonly class WorkCalendar
         foreach ($overrides as $override) {
             $rank = $this->overrideRank($override, $employee, $departmentChain);
 
-            if ($best === null || $rank < $bestRank || ($rank === $bestRank && $override->starts_on->greaterThan($best->starts_on))) {
+            if ($best === null || $rank < $bestRank || ($rank === $bestRank && $this->isNewer($override, $best))) {
                 $best = $override;
                 $bestRank = $rank;
             }
         }
 
         return $best;
+    }
+
+    /** Tie-break between equally specific overrides: latest starts_on, then latest created_at, then highest id. */
+    private function isNewer(ScheduleOverride $candidate, ScheduleOverride $current): bool
+    {
+        $key = fn (ScheduleOverride $override): array => [
+            $override->starts_on->toDateString(),
+            $override->created_at?->format('Y-m-d H:i:s.u') ?? '',
+            $override->id,
+        ];
+
+        return $key($candidate) > $key($current);
     }
 
     /**

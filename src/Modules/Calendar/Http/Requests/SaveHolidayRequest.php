@@ -31,9 +31,9 @@ final class SaveHolidayRequest extends FormRequest
             'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
             /** Y-m-d */
             'starts_on' => [$required, 'date_format:Y-m-d'],
-            /** Y-m-d, on or after starts_on. Defaults to starts_on (single day) on create. */
+            /** Y-m-d, on or after starts_on. Defaults to starts_on (single day) on create, and follows starts_on when a single-day holiday is moved. */
             'ends_on' => ['sometimes', 'date_format:Y-m-d'],
-            /** Recurs on the same day(s) every year from starts_on's year onward. The range must be shorter than a year. */
+            /** Recurs on the same day(s) every year from starts_on's year onward. The range can be at most 31 days (both ends included). */
             'repeats_yearly' => ['sometimes', 'boolean'],
         ];
     }

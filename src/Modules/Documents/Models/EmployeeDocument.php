@@ -34,7 +34,7 @@ use Modules\Shared\Concerns\Auditable;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read DocumentType $documentType
- * @property-read Employee $employee
+ * @property-read Employee|null $employee null when the employee is soft-deleted
  */
 #[Fillable(['employee_id', 'document_type_id', 'title', 'file_path', 'original_name', 'mime_type', 'size_bytes', 'expires_on', 'uploaded_by_user_id'])]
 #[UseFactory(EmployeeDocumentFactory::class)]
