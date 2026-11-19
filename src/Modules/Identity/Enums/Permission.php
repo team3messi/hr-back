@@ -43,4 +43,16 @@ enum Permission: string
     case AttendanceViewAll = 'attendance.view_all';
     case AttendanceManage = 'attendance.manage';
     case AttendanceDevices = 'attendance.devices';
+
+    // Phase 4 (K11)
+    case StoreManageCatalog = 'store.manage_catalog';
+    case StoreReceiveStock = 'store.receive_stock';
+    case StoreHandover = 'store.handover';
+    case StoreAdjustStock = 'store.adjust_stock';
+    case StoreViewAll = 'store.view_all';
+    case CustodyViewAll = 'custody.view_all';
+    case CustodyManage = 'custody.manage';
+    case CustodyWriteOff = 'custody.write_off';
+    case InventoryManage = 'inventory.manage';
+    case RolesGrantStorekeeper = 'roles.grant_storekeeper';
 }

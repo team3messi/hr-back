@@ -20,7 +20,7 @@ it('lists roles with their permissions and translated labels', function () {
 
     $response = $this->withHeader('Accept-Language', 'en')->getJson('/api/v1/roles')
         ->assertOk()
-        ->assertJsonCount(8, 'data')
+        ->assertJsonCount(9, 'data')
         ->assertJsonPath('meta.per_page', 15);
 
     $admin = collect($response->json('data'))->firstWhere('name', 'system_admin');

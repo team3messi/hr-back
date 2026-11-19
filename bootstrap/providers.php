@@ -3,6 +3,7 @@
 use App\Providers\AppServiceProvider;
 use Modules\Attendance\Providers\AttendanceServiceProvider;
 use Modules\Calendar\Providers\CalendarServiceProvider;
+use Modules\Custody\Providers\CustodyServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
 use Modules\Identity\Providers\IdentityServiceProvider;
@@ -11,6 +12,7 @@ use Modules\Notifications\Providers\NotificationsServiceProvider;
 use Modules\Organization\Providers\OrganizationServiceProvider;
 use Modules\Requests\Providers\RequestsServiceProvider;
 use Modules\Shared\Providers\SharedServiceProvider;
+use Modules\Store\Providers\StoreServiceProvider;
 use Modules\Workflow\Providers\WorkflowServiceProvider;
 
 return [
@@ -28,4 +30,6 @@ return [
     RequestsServiceProvider::class,
     NotificationsServiceProvider::class,
     AttendanceServiceProvider::class,
+    StoreServiceProvider::class,
+    CustodyServiceProvider::class,
 ];

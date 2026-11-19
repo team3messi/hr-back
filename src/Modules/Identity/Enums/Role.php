@@ -19,6 +19,8 @@ enum Role: string
     case Auditor = 'auditor';
     case SystemAdmin = 'system_admin';
     case Owner = 'owner';
+    /** Phase 4 (K11): runs the store; granted/revoked by Administration (roles.grant_storekeeper) or system_admin. */
+    case Storekeeper = 'storekeeper';
 
     /**
      * Default permissions (approved matrix, docs/PHASE_1_PLAN.md section 4).
@@ -51,6 +53,8 @@ enum Role: string
                 Permission::AttendanceViewAll,
                 Permission::AttendanceManage,
                 Permission::AttendanceDevices,
+                Permission::StoreViewAll,
+                Permission::CustodyViewAll,
             ],
             self::Administration => [
                 Permission::EmployeesViewAll,
@@ -66,6 +70,13 @@ enum Role: string
                 Permission::RequestsViewAll,
                 Permission::FaultReportsManage,
                 Permission::AttendanceViewAll,
+                Permission::StoreManageCatalog,
+                Permission::StoreAdjustStock,
+                Permission::StoreViewAll,
+                Permission::CustodyViewAll,
+                Permission::CustodyWriteOff,
+                Permission::InventoryManage,
+                Permission::RolesGrantStorekeeper,
             ],
             self::Ceo, self::DeputyCeo => [
                 Permission::EmployeesViewAll,
@@ -76,6 +87,14 @@ enum Role: string
                 Permission::RolesManage,
                 Permission::SettingsManage,
                 Permission::AuditView,
+            ],
+            self::Storekeeper => [
+                Permission::StoreManageCatalog,
+                Permission::StoreReceiveStock,
+                Permission::StoreHandover,
+                Permission::StoreViewAll,
+                Permission::CustodyViewAll,
+                Permission::CustodyManage,
             ],
             self::Employee, self::Auditor, self::Owner => [],
         };
