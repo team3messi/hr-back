@@ -26,13 +26,13 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
 | 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](PHASE_1_PLAN.md)) |
-| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications | ⏳ Next (after the roadmap question round for Phases 2–8) |
+| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ⏳ Next |
 | 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | Planned |
 | 4 | Store (inventory) & custody | Planned |
 | 5 | Complaints (3 confidentiality levels) | Planned |
 | 6 | Monthly evaluations, monthly department reports, reminders & escalation | Planned |
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | Planned |
-| 8 | Payroll (pending specification) | Blocked: needs requirements |
+| 8 | Payroll | Deferred: not in v1, decided after Phase 7 |
 
 ---
 
@@ -102,6 +102,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-18 | Phase 1 planned through 45 questions + 11 edge cases, all answered by the project owner ([plan](PHASE_1_PLAN.md)) |
 | 2026-11-19 | Remaining phases: build Phase 1 first, then one 'big picture' question round for Phases 2–8 before Phase 2 |
 | 2026-11-19 | Phase 1 completed: 23 additional decisions recorded during the build (S1–S23 in the [plan](PHASE_1_PLAN.md)) |
+| 2026-11-19 | Roadmap round for Phases 2–8 completed: leave rules, attendance (ZKTeco, cloud), store, complaints, evaluations, letters; payroll deferred ([decisions](ROADMAP_DECISIONS.md)) |
 | 2026-11-18 | Timezone `Asia/Baghdad`; default weekend Friday only; weekend days and official holidays fully configurable |
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |
@@ -113,7 +114,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 
 | # | Question | Needed before |
 |---|---|---|
-| C1 | Is payroll in v1? If so, what are the salary rules? (not in the requirements document) | Phase 8 |
-| C2 | Fingerprint device brand/model; network connection or file export? | Phase 3 |
-| C3 | Leave types, annual entitlement, accrual and carry-over rules | Phase 2 |
-| C7 | Hosting target (company server or cloud) | Deployment |
+| C1 | Payroll | **Not in v1**; decided after Phase 7 (see `docs/ROADMAP_DECISIONS.md`). |
+| C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
+| C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
+| C7 | Hosting | **Cloud / external server.** |

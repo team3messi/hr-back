@@ -149,11 +149,13 @@ hr-back/
 - **Frontend:** `hr-front` is built by a teammate; the OpenAPI docs are the contract.
 - **`docs/PROGRESS.md`:** written in English, for the user's supervisor.
 
-## F. Open business questions
+## F. Former open questions (all answered 2026-11-19)
 
-| # | Question | Needed before |
+Phase-by-phase business decisions for Phases 2–8: `docs/ROADMAP_DECISIONS.md`.
+
+| # | Topic | Answer |
 |---|---|---|
-| C1 | Is payroll in v1? If so, what are the salary rules? (not in the spec) | Phase 8 |
-| C2 | Fingerprint device brand/model; network connection or file export? | Phase 3 |
-| C3 | Leave types, annual entitlement, accrual and carry-over rules | Phase 2 |
-| C7 | Hosting target (company server or cloud) | Deployment |
+| C1 | Payroll | **Not in v1**; decided after Phase 7 (see `docs/ROADMAP_DECISIONS.md`). |
+| C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
+| C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
+| C7 | Hosting | **Cloud / external server.** |
