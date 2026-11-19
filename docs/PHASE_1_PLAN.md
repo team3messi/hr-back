@@ -63,6 +63,13 @@ audit log, settings.
 | S4 | Manager rights in the department tree | A manager has rights over their department's **whole subtree**. |
 | S5 | Who may view financial data (once it exists) | `hr` and `administration` only. |
 | S6 | Holidays (Q37) | Fixed-date holidays can be marked `repeats_yearly`. |
+| S7 | Accounts without an employee record (owner, extra system admin) | Created by `system_admin` only, with a generated temporary password shown once. |
+| S8 | Schedule / override for a department with sub-departments | Sub-departments inherit from the **nearest parent** department, then the company. Overrides targeting a department cover its whole subtree. |
+| S9 | Department, job title and document type lists | Readable by any logged-in user (for dropdowns; no personal data). |
+| S10 | Changing your password | Logs out all **other** devices; the current one stays logged in. |
+| S11 | Last system admin | The last active `system_admin` cannot lose that role. |
+| S12 | Account list | `GET users` (list/search) for `system_admin` and `hr`. |
+| S13 | Re-hire | Not in Phase 1: a terminated employee stays terminated (HR can still correct data). |
 
 ---
 
