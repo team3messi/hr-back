@@ -58,7 +58,7 @@
         "test": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
-            "@php artisan test --parallel --processes=8"
+            "@php artisan test --parallel --processes=8 --exclude-group=security-spec"
         ],
         "lint": [
             "pint --test"
@@ -93,6 +93,11 @@
         ],
         "docs:openapi": [
             "@php -d memory_limit=2G artisan scramble:export --path=docs/openapi.json"
+        ],
+        "test:security": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test tests/Security --group=security-spec"
         ]
     },
     "extra": {
@@ -116,6 +121,7 @@
         "analyse": "Static analysis (Larastan, level 8).",
         "fix": "Fix code style (Pint).",
         "check": "Quality gate before every push: style + static analysis + all tests (parallel).",
-        "docs:openapi": "Export the OpenAPI (Swagger) document to docs/openapi.json for the frontend"
+        "docs:openapi": "Export the OpenAPI (Swagger) document to docs/openapi.json for the frontend",
+        "test:security": "Open security findings: the auditor's exploit tests still tagged security-spec (they fail until fixed)."
     }
 }

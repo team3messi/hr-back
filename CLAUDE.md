@@ -58,7 +58,16 @@ confidential complaints, contracts, thank-you letters and warnings. Payroll is o
     - Workers run Pint, PHPStan and Pest **only on an explicit list of their own files/test paths**, never on a shared
       folder: a formatter run over a folder rewrites files other workers are editing at the same moment.
     - Each worker runs tests on its own database (`DB_DATABASE=hr_test_wN`) so parallel runs don't collide.
-15. **Latest stable versions only:** always install the latest stable versions of Laravel, PHP, PostgreSQL and every
+15. **Security audits (owner rules, 2026-11-21):**
+    - The audit runs in an independent session that didn't write the code; it never fixes its own findings.
+    - Its exploit tests live in `tests/Security/` and **belong to the auditor**: workers must not change their
+      assertions or setup. A worker who believes a test is wrong reports it; the auditor decides.
+    - A test tagged `security-spec` asserts the safe behaviour of an open finding (it fails until fixed). The normal
+      gate (`composer check`) excludes that group; `composer test:security` runs it.
+    - A test leaves the `security-spec` group only after the auditor has reviewed the `tests/Security/` diff.
+    - At the end of the fix phase the group must be empty, or every remaining test is listed with a reason in
+      `SECURITY_AUDIT.md`.
+16. **Latest stable versions only:** always install the latest stable versions of Laravel, PHP, PostgreSQL and every
     Composer package/tool. Check the current version before installing.
 
 ---
