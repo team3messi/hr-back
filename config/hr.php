@@ -56,6 +56,13 @@ return [
     | Authentication (agreed 2026-11-19, replaces Q11's single long-lived token):
     | short-lived Bearer access token + rotating refresh token in an HttpOnly cookie.
     */
+    // Go-live (H1): the load balancer / TLS proxy addresses (comma-separated IPs or CIDRs) whose X-Forwarded-* headers
+    // are trusted, so request IPs (device allow-list, throttles, audit log) are the real client's. Empty = none.
+    'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
+
+    // Go-live (M3): /up also fails when the scheduler hasn't run for this many minutes (0 = don't check).
+    'health_scheduler_max_minutes' => (int) env('HEALTH_SCHEDULER_MAX_MINUTES', 0),
+
     // Phase 6 (M10): Web Push (VAPID). Generate keys once per environment; never commit them.
     'push' => [
         'vapid_public_key' => env('VAPID_PUBLIC_KEY'),

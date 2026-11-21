@@ -1,0 +1,78 @@
+# Deployment and Operations
+
+How to put hr-back on a cloud server and keep it healthy. Start from **`.env.production.example`** (never copy
+`.env.example`, which has development defaults: debug on, public API docs, emails written to the log).
+
+## Critical secrets
+
+- **`APP_KEY`** encrypts complaint content and complaint files. **Losing or changing it makes every complaint
+  permanently unreadable.** Store it offline (password manager / sealed envelope) with the CEO and the system admin,
+  separately from the backups. To rotate it: put the old key in `APP_PREVIOUS_KEYS` (comma-separated) and **never remove
+  it**.
+- **VAPID keys** (Web Push): generate once per environment and never change them (it invalidates every browser
+  subscription).
+- `.env` is `chmod 600`, owned by the deploy user, never committed.
+
+## Step by step
+
+**0. Decisions before the server exists:** API host (`hr-api.<domain>`) and front host (same registrable domain, because the refresh cookie is SameSite=Strict), the TLS terminator, the static office IP, the SMTP provider, the backup target, and who holds the APP_KEY copy.
+
+**1. Server**
+- Ubuntu LTS (or similar) with PHP 8.5 FPM (extensions: pgsql, mbstring, intl, gd, bcmath, gmp or bcmath for web-push, openssl, zip) and PostgreSQL 18 (managed, or local with a strong password).
+- nginx; Composer 2; systemd or supervisor.
+- Firewall: 443 open; 80 open only for ACME and, if the ZKTeco model is HTTP-only, `/iclock/*`; the DB port closed to the internet.
+
+**2. Database:** create role `hr` (strong password) and database `hr`, owned by `hr`; timezone Asia/Baghdad.
+
+**3. Code:** `git clone` (main) → `composer install --no-dev --optimize-autoloader`.
+
+**4. `.env` (production)**
+- `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://hr-api.<domain>`, `APP_TIMEZONE=Asia/Baghdad`, `APP_LOCALE=ar`.
+- `php artisan key:generate`, then **store APP_KEY offline immediately (H2)**.
+- `DB_*` (with `DB_TIMEZONE=Asia/Baghdad`); `QUEUE_CONNECTION=database`; `CACHE_STORE=database`; `SESSION_DRIVER=database`; `SESSION_SECURE_COOKIE=true`.
+- `LOG_CHANNEL=stack`, `LOG_STACK=daily`, `LOG_LEVEL=warning`, `LOG_DAILY_DAYS=30`.
+- `MAIL_MAILER=smtp` plus host, port, user, password, scheme and `MAIL_FROM_*` (never `log`).
+- `FRONTEND_URL=https://hr.<domain>`, `CORS_ALLOWED_ORIGINS=https://hr.<domain>`, `HR_REFRESH_COOKIE_SECURE=true`, `HR_REFRESH_COOKIE_DOMAIN=` (empty = the API host).
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (generate once, L6), `VAPID_SUBJECT=mailto:...`.
+- `HR_ADMIN_NAME` / `HR_ADMIN_EMAIL` / `HR_ADMIN_PASSWORD` (a temporary password, changed at first login, then removed from .env).
+- `TRUSTED_PROXIES=<proxy CIDR>` (never `*`) and `HEALTH_SCHEDULER_MAX_MINUTES=5`.
+- `chmod 600 .env`, owned by the deploy user.
+
+**5. Migrate and seed:** `php artisan migrate --force` → `php artisan db:seed --force` (roles, permissions, schedule, criteria, document types, first system admin).
+
+**6. Permissions:** `chown -R www-data: storage bootstrap/cache` with `chmod -R ug+rwX` (this includes storage/app/private and storage/app/mpdf-tmp). Do NOT run `storage:link` unless something needs the public disk.
+
+**7. Optimize:** `php artisan config:cache route:cache event:cache view:cache` (re-run on every deploy). `php artisan about` must show Environment = production and Debug = OFF.
+
+**8. nginx**
+- TLS (Let's Encrypt), HSTS, root = `public/`, `client_max_body_size 12m` (attachments are 10 MB).
+- Deny access to dotfiles and `storage/`.
+- `/iclock/*`: served on 80 without an https redirect if the device can't do HTTPS.
+- Pass X-Forwarded-For only from the trusted proxy.
+
+**9. Background processes**
+- cron: `* * * * * www-data php /srv/hr-back/artisan schedule:run >> /dev/null 2>&1`.
+- systemd `hr-queue.service`: `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600 --sleep=3`, `Restart=always`.
+- Deploy hook: `php artisan queue:restart`.
+
+**10. Backups (M5, H2)**
+- nightly `pg_dump -Fc hr` plus `storage/app/private` (exclude mpdf-tmp) → encrypted off-site storage; keep 30 daily + 12 monthly.
+- APP_KEY and .env kept separately (offline).
+- **Restore drill** before go-live and quarterly: restore into a scratch DB and folder, log in, open an employee document, a letter PDF, **a complaint and a complaint attachment** (proves APP_KEY).
+
+**11. Smoke tests:**
+- `GET /up` returns 200; `GET /docs/swagger` returns **403**; login, refresh and logout work from hr-front over https;
+- a password-reset email arrives (and is NOT in the log);
+- a test push reaches a browser;
+- register the ZKTeco device (serial plus office IP): `last_seen_at` fills within a minute and a test punch appears;
+- `php artisan schedule:list` shows all 19 entries;
+- a queued email is processed (`jobs` empty, `failed_jobs` empty).
+
+**12. Monitoring**
+- uptime check on `/up` (it checks the database and, with `HEALTH_SCHEDULER_MAX_MINUTES`, the scheduler heartbeat);
+- an alert on `failed_jobs > 0`, on disk usage of storage and the DB, and on the daily log for ERROR;
+- after one month, review `pg_stat_statements` for slow queries (M4).
+
+**13. Go-live data (from README):** HR enters opening leave balances (D9), links unmatched fingerprint IDs, the system admin changes the first password, the first CEO is created on the server (`php artisan identity:grant-role <email> ceo`); the CEO then grants the other sensitive roles, and the I2 maternity check is done with HR/legal.
+
+**14. After go-live:** remove `HR_ADMIN_PASSWORD` from .env. Rotate nothing (APP_KEY, VAPID) without the documented procedure (APP_PREVIOUS_KEYS; re-subscription for VAPID).

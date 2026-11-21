@@ -46,7 +46,7 @@ beforeEach(function () {
 /** @return list<string> kinds of the user's in-app notifications */
 function drKinds(User $user): array
 {
-    return $user->notifications()->orderBy('created_at')->pluck('type')->all();
+    return $user->notifications()->reorder()->orderBy('created_at')->orderBy('id')->pluck('type')->all();
 }
 
 it('notifies the manager at month end, reminds them, and escalates late departments to Administration', function () {

@@ -11,6 +11,7 @@ architecture** using the **Action pattern**. The React frontend lives in the sib
 | [`docs/SYSTEM_STUDY.md`](docs/SYSTEM_STUDY.md) | System study: roles, modules and business rules |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Progress tracker: phases, status, decisions, open questions |
 | [`docs/ERD.md`](docs/ERD.md) | Database diagram (Mermaid), kept in sync with migrations |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | **Server setup, backups, APP_KEY rules, monitoring** (with `.env.production.example`) |
 | [`docs/FRONTEND_GUIDE.md`](docs/FRONTEND_GUIDE.md) | **Start here (hr-front):** screens per module, who sees what, flows, notifications, gotchas |
 | [`docs/openapi.json`](docs/openapi.json) | Full OpenAPI 3.1 (Swagger) spec: import into Swagger Editor / Postman or generate an API client; refresh with `composer docs:openapi` |
 | [`docs/API_CHANGELOG.md`](docs/API_CHANGELOG.md) | Contract changes the frontend must follow |

@@ -3,6 +3,11 @@
 namespace App\Providers;
 
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -10,6 +15,7 @@ use Modules\Attendance\Models\FingerprintCorrection;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Requests\Models\AdministrativeNeed;
 use Modules\Requests\Models\FaultReport;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,6 +26,25 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Go-live H1: trust X-Forwarded-* only from the configured proxies (never '*').
+        $proxies = config()->array('hr.trusted_proxies');
+        if ($proxies !== []) {
+            TrustProxies::at($proxies);
+        }
+
+        // Go-live M3: /up checks the database (and, when configured, the scheduler heartbeat).
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::select('select 1');
+
+            $maxMinutes = config()->integer('hr.health_scheduler_max_minutes');
+            if ($maxMinutes > 0) {
+                $lastRun = Cache::get('scheduler:last_run');
+                if (! is_int($lastRun) || $lastRun < now()->subMinutes($maxMinutes)->getTimestamp()) {
+                    throw new RuntimeException('The scheduler has not run recently.');
+                }
+            }
+        });
+
         // Stable names for polymorphic request subjects (approval instances, attachments, audit log), so the
         // database and the API don't depend on PHP class names. Not enforced: Phase 1 models keep their class names.
         Relation::morphMap([

@@ -18,7 +18,17 @@ final class EmailNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly NotificationMessage $message) {}
+    /** A transient SMTP failure is retried (go-live M2). */
+    public int $tries = 3;
+
+    /** @var list<int> seconds before each retry */
+    public array $backoff = [60, 300];
+
+    public function __construct(public readonly NotificationMessage $message)
+    {
+        // Never email about data that is rolled back afterwards.
+        $this->afterCommit();
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array

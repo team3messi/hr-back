@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use Modules\Identity\Models\RefreshToken;
 
@@ -9,38 +10,44 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Locks expire (minutes) just above each job's worst run time, so a crashed run never blocks a job for a day (go-live M1).
+
+// Scheduler heartbeat for the /up health check (HEALTH_SCHEDULER_MAX_MINUTES) and queue housekeeping (go-live M2/M3).
+Schedule::call(fn () => Cache::forever('scheduler:last_run', now()->getTimestamp()))->everyMinute()->name('scheduler-heartbeat');
+Schedule::command('queue:prune-failed --hours=720')->daily();
+
 // Auth housekeeping: refresh tokens unused for 30 days, and expired 15-minute access tokens.
 Schedule::command('model:prune', ['--model' => [RefreshToken::class]])->daily();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 // Phase 2: approval reminders/escalations (R17, D11) and rerouting away from absent managers (R19).
-Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutOverlapping();
-Schedule::command('workflow:reroute-absent')->dailyAt('00:05')->withoutOverlapping();
+Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::command('workflow:reroute-absent')->dailyAt('00:05')->withoutOverlapping(120);
 
 // Phase 2 leave jobs (R5, R7, E10). All idempotent and catch up missed runs.
-Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping();
-Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping();
-Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping();
-Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping();
+Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping(120);
+Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping(120);
+Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping(120);
+Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping(120);
 
 // Phase 3 attendance (T2, T4, T9): hourly, finalize the last 3 days whose punch window has CLOSED (night shifts
 // included) and send absence / incomplete-day notices once. Catches up missed runs.
-Schedule::command('attendance:finalize-days')->hourlyAt(50)->withoutOverlapping();
+Schedule::command('attendance:finalize-days')->hourlyAt(50)->withoutOverlapping(50);
 
 // Phase 4: inventory counts (open due counts, daily reminders, overdue → Administration).
-Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlapping();
+Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlapping(120);
 
 // Phase 5: overdue complaints (N/CF → the Admin & HR director, never the CEO; VC/OW → a reminder).
-Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping();
+Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping(50);
 
 // Phase 6: monthly evaluations and department reports (each idempotent; see docs/PHASE_6_PLAN.md).
-Schedule::command('performance:month-end-alert')->everyFifteenMinutes()->withoutOverlapping(); // acts once, last working day, from the alert time
-Schedule::command('performance:open-cycle')->dailyAt('00:30')->withoutOverlapping();           // opens last month's cycle on the 1st; catches up
-Schedule::command('performance:remind')->dailyAt('09:00')->withoutOverlapping();               // working days: incomplete departments + acknowledgments
-Schedule::command('performance:escalate')->dailyAt('09:30')->withoutOverlapping();             // day 4: one escalation + Late flag
-Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOverlapping();     // January, after December's escalation day
+Schedule::command('performance:month-end-alert')->everyFifteenMinutes()->withoutOverlapping(10); // acts once, last working day, from the alert time
+Schedule::command('performance:open-cycle')->dailyAt('00:30')->withoutOverlapping(120);           // opens last month's cycle on the 1st; catches up
+Schedule::command('performance:remind')->dailyAt('09:00')->withoutOverlapping(120);               // working days: incomplete departments + acknowledgments
+Schedule::command('performance:escalate')->dailyAt('09:30')->withoutOverlapping(120);             // day 4: one escalation + Late flag
+Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOverlapping(120);     // January, after December's escalation day
 
 // Phase 7: contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.
-Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping();
-Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping();
-Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverlapping(); // closes 3-working-day response windows
+Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping(120);
+Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping(120);
+Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverlapping(120); // closes 3-working-day response windows
