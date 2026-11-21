@@ -223,7 +223,7 @@ Other complaint controls verified:
 | G-01 | **High** | A CEO complaint delegate sees a very-confidential complaint **against the Deputy CEO** once the Deputy's account is disabled (likewise for the CEO). The "executive is a party" check only considers *active* seat holders, while filing forces the level using `hasRole`, which ignores `is_active`. | `Complaints/Services/ComplaintVisibilityService.php:399-408` (`usersWithRoles` filters `is_active=true` at `:441-443`); `Complaints/Services/LevelResolver.php:58` | P, R+ | H |
 | G-02 | **High** | The HR director setting (`complaints_escalation_user_id`) is checked against the hr role only when it is saved. A former HR member stays in the HR pool and remains the escalation target after losing hr, so they can be moved to deputy_ceo, ceo or system_admin while still seeing normal and confidential complaints. Any HR member can also set the director to themselves. | `Complaints/Services/ComplaintSettings.php:20`; `ComplaintVisibilityService.php:311-312`; `Shared/Http/Requests/UpdateSettingsRequest.php:115-121`; no listener on role change (grep) | P (first step), R | H / M for the role-change step |
 | G-03 | **High** | HR can silently take over any **ordinary** account. A temporary password is returned in plaintext and nothing notifies the user. That reaches complainants (including complaints against HR, which are VC), department heads (approvals, evaluations) and storekeepers (deliveries). This is a V7 design trade-off. | `Identity/Actions/IssueTemporaryPassword.php:59-66`; `Employees/Http/Controllers/EmployeeController.php:103` (on create) | R+ | H |
-| G-04 | **High** | `/iclock` device authentication is the device serial (visible on the device) plus the source IP only: no secret, no signature. Anyone behind an allow-listed IP or range (up to /24) can forge ATTLOG punches for any PIN, dated up to 2 years back, 5,000 lines per request. Forged punches bypass the correction workflow and record no actor. | `Attendance/Services/DevicePush/DeviceGate.php:20-53`; `Attendance/Actions/ReceiveDevicePush.php:30-56`; `Attendance/Services/PunchRecorder.php:33-129` | R+ | H. ASSUMPTION: devices sit behind a shared office NAT IP. |
+| G-04 | **High**: **DEFERRED, connection method to be decided** (the tests stay as documentation of the decided rules; `/iclock` is off by default) | `/iclock` device authentication is the device serial (visible on the device) plus the source IP only: no secret, no signature. Anyone behind an allow-listed IP or range (up to /24) can forge ATTLOG punches for any PIN, dated up to 2 years back, 5,000 lines per request. Forged punches bypass the correction workflow and record no actor. | `Attendance/Services/DevicePush/DeviceGate.php:20-53`; `Attendance/Actions/ReceiveDevicePush.php:30-56`; `Attendance/Services/PunchRecorder.php:33-129` | R+ | H. ASSUMPTION: devices sit behind a shared office NAT IP. |
 | G-05 | Med-High | `attendance.devices` is not sensitive and is held by system_admin. Registering a device or editing `allowed_ips` enables G-04 from any IP, which defeats V21's reason for making `attendance.manage` sensitive. | `Identity/Enums/Permission.php:80-87`; `Identity/Enums/Role.php` (system_admin); `Attendance/Policies/AttendanceDevicePolicy.php:13-31` | R+ | H |
 | G-06 | **High** (owner re-rate: breaks decision (b)) | The CEO can remove `deputy_ceo` from the Deputy and grant it to someone else through `PUT users/{u}/roles`, so the CEO picks their own overseer. V20 says seats are reassigned on the server only. | `Identity/Services/RoleGrantGuard.php:53-78,147-163` (only checks that the seat is free); `Identity/Actions/SyncUserRoles.php:40-57` | R+ | H |
 | G-07 | **High** (owner re-rate, combined with G-40: HR sets itself as manager → reads past complaints) | `organization.manage` (ordinary, not sensitive, no self check) sets `manager_employee_id`. That creates a department head, with subtree profiles, first-stage approvals, evaluations, complaint routing and party status. HR can make itself (or anyone) manager of the root department. A manager change also reroutes complaints with no complaint log entry. | `Organization/Policies/DepartmentPolicy.php:26-34`; `Organization/Services/DepartmentRules.php:120-131` | R | H |
@@ -261,6 +261,9 @@ Other complaint controls verified:
 | G-39 | Info | Members of the "CEO's office" named individually are not forced to ceo_accused; only the CEO, or a department the CEO manages, is. | `LevelResolver.php:50,88-97` | R | H. ASSUMPTION: the "office" is the department the CEO manages. |
 | G-40 | Low (High in combination with G-07) | A newly assigned department manager immediately sees past normal complaints of that department, closed ones included (routing uses the current manager). | `ComplaintVisibilityService.php:167-191` | R | H |
 
+| G-44 | **High** (owner finding) | **Adding a FIRST email to a used no-email account bypasses G-41.** HR adds an address it controls, confirms it itself, then sends a reset link, taking over the account (for example a complainant without an email). **Owner rule:** adding a first email to an account that has ever logged in goes through the same two-person approval as a no-email reset (the CEO or the Deputy, never a party to an open complaint of that employee, never the subject); the normal G-41 confirmation follows. An account that never logged in gets a first email normally. | `Employees/Actions/UpdateEmployee.php` (email sync), `Identity` email-change flow | owner finding; spec in §6.4 | H |
+| G-46 | **High** (owner rule) | **Rogue device.** An HR member registers a device, or changes an existing device's allowed IP, to an address they control and pushes forged punches for a **colleague** (G-45 covers only self-punching). **Rule:** a new device, or any allowed-IP change, stays inactive until a **second person** approves it (the CEO, the Deputy or another HR member; never the person who made the change). Until then every punch from it is **quarantined**. The CEO and the Deputy are notified of every registration and allowed-IP change. | `Attendance` device endpoints | owner; spec in §6.6 | H |
+| G-47 | **High** (owner rule, systemic) | **Canonical UUIDs.** Self and party checks compared the raw request string with stored ids, while validation and PostgreSQL accept an upper-case UUID (G-07, G-10, G-11, P-A01 bypasses). **Rule:** normalize every UUID to lower case at the boundary (route binding and request validation), once; self and party checks compare loaded models or normalized keys. | see the grep list in §6.6 | auditor + owner; sweep spec | H |
 | G-42 | Low-Med (owner promotion) | A Deputy CEO who manages a department can **decide a warning they recommended themselves**. Only the subject is barred from deciding. Recommender and decider should differ (two-person rule); with the Deputy as recommender, the CEO decides (or the case waits). | `Letters/Policies/LetterAccess.php:94-111`; `Letters/Actions/Warnings/DecideWarning.php:40-44` | R | H |
 | G-43 | Low-Med (owner promotion) | `ReviewInventoryCount` does not check that the reviewer differs from the counter or follower, so one person can count and approve their own inventory count. | `Custody/Actions/ReviewInventoryCount.php` | R | H |
 
@@ -443,31 +446,340 @@ fixed test then leaves the group and joins the normal gate.
 
 ### 6.3 New items needing a human decision (from Phase 1)
 
-| ID | Question | Recommendation |
+All of these were decided by the owner on 2026-11-21 (Phase 2 approval). **Owner condition:** before workers fix an Inferred finding rated Low-Med or higher, the auditor writes its exploit test (tagged `security-spec`), so every fix has a failing test first.
+
+| ID | Question | Decision |
 |---|---|---|
-| H-16 | G-04 fix shape: one /32 per device plus quarantine of back-dated device punches, and/or a VPN or reverse proxy in front of `/iclock`. | Both: /32 + quarantine in code, VPN in deployment. |
-| H-17 | P-B10: should the first-stage approver (the manager) see the leave **type** of a sick leave? H-13 covers only reports. | Show "leave" to everyone except the employee, HR and the approver of the current step. |
-| H-18 | P-B01: is a complainant's own department head who holds hr excluded from **confidential** complaints? | Yes (rule: hidden from "the department head and their department"). |
-| H-19 | P-B03: complaint numbering, per complainant or random, instead of the global gapless counter. | A random reference. |
-| H-20 | G-41 B / H-05: also block executive (ceo, deputy_ceo) + system_admin on one account? | Yes. |
-| H-21 | P-B15: may HR shorten a leave retroactively (refunding days already taken)? | Future days only; the past needs a second person. |
-| H-22 | R-02: a separate complaint encryption key before go-live? | Yes, kept outside `.env` (KMS or secret store). |
+| H-16 | How to fix G-04. | **DECIDED:** "Yes, both (/32 per device + quarantine in code, VPN or reverse proxy in deployment). The deployment part depends on the server location, still to confirm." |
+| H-17 | P-B10: should the first-stage approver (manager) see a sick leave's type? | **DECIDED:** "The lead's recommendation. The manager (first-stage approver) sees 'leave', never the restricted type; HR and the employee see it. Apply the same rule to the leave_attachment_missing notification and to approval step notes (P-B09)." |
+| H-18 | P-B01: is a complainant's own department head holding hr excluded from confidential complaints? | **DECIDED:** "Yes, as recommended." |
+| H-19 | P-B03: complaint numbering. | **DECIDED:** "Yes, as recommended": a random, non-sequential reference. |
+| H-20 | Block executive (ceo, deputy_ceo) + system_admin on one account (G-41 B)? | **DECIDED:** "Yes, as recommended." |
+| H-21 | P-B15: may HR shorten a leave retroactively? | **DECIDED:** "Yes, as recommended": future days only; the past needs a second person. |
+| H-22 | R-02: dedicated complaint encryption key? | **DECIDED:** "Yes. A dedicated complaint key outside .env and outside the app directory (a file or env var injected at deploy; a KMS is optional). Required in production, with a documented offline backup and rotation procedure." Config names fixed by the spec tests: see §6.4. |
+| H-01+ | Reset of accounts **without** an email. | **DECIDED** (owner addition): HR submits a `password_reset_requests` row, the CEO or the Deputy approves it, and the one-time password is shown once to the **APPROVER**. The owner notes that the G-03 hole moves to the approver. Mitigations (spec-tested, §6.4): (1) an approver who is a party to any open complaint of that employee (accused, including as manager of an accused department) cannot approve; the other seat may. (2) The first login after the reset shows a security notice: who requested it, who approved it, and the recent logins. (3) Every new account requires an email, so this path stays rare. |
+| G-14+ | An account-wide lockout in addition to the IP-wide limit. | **DECIDED:** the owner **agreed not to add an account-wide lockout** (G-14). Its denial-of-service risk outweighs the gain; the IP-wide limit stays the fix. |
+| H-16+ | Review of quarantined device punches. | **DECIDED:** "(1) HR releases or voids quarantined punches but NEVER their own (403 / skipped); with no other HR member, the CEO or Deputy may; every release/void is audited. (2) Outages are common: the device buffers punches and pushes them late. HR can release a quarantined BATCH from one device in bulk (one action, audited as one batch event listing the ids), still excluding their own punches (they stay quarantined and are reported as skipped); the quarantine list shows the device's offline period next to the batch. Released punches are applied (attendance recalculated). Non-HR → 403." Spec: §6.4. |
+| H-01 d2 | A no-email reset where BOTH seat holders are parties. | **DECIDED:** refused with "contact management directly" (a rare case): 422 at the request or at the approval. |
+| H-01 d3 | Handling of the one-time password. | **DECIDED:** "never stored (hash only) and never appears in logs, queued job payloads, failed_jobs, notifications or audit values; shown ONCE in the approve response with `Cache-Control: no-store`; the audit records only who requested, who approved, when, and for whom." |
+| G-44 | A first email added to a used account. | **DECIDED:** the two-person approval described in G-44 (§3). |
+| H-21+ | Shortening a leave into the past. | **DECIDED:** "stays IMPOSSIBLE (no second-person flow); a real mistake is fixed with a manual balance adjustment (audited, never on one's own balance)." |
+| H-22+ | How strict the complaint key check is. | **DECIDED:** "`php artisan hr:production-check` fails the deploy (missing key / key == APP_KEY / debug on / mail log\|array / local disk served), and complaint features refuse to work without a valid key; the whole app does NOT refuse to boot." |
+| L-01 | Lead decision. | Clearing an account's email via PATCH is refused (422 `identity.account_email_required`): every account needs an email. |
+| H-23 | Devices registered by HR (G-45). | **DECIDED:** an HR member's own punches through a device they registered or re-pointed are quarantined for another HR member. |
+| H-24 | HR handover while a storekeeper is active. | **DECIDED:** HR hands over only when there is NO active storekeeper, never to itself. The guard stands. |
+| H-25 | Revoked Deputy and CEO delegates. | **DECIDED:** CEO delegates stay excluded from complaints against the Deputy even after the Deputy's role is REMOVED (the complaint is against that person). |
+| H-26 | Moving an employee under oneself. | **DECIDED:** blocked; another HR member may. Note (slave3): *creating* a new hire straight into one's own department is not blocked; the auditor considers that acceptable (Info: no existing employee's data is reached). |
+| H-27 | Head excluded from a confidential complaint. | **DECIDED:** both the head at filing and the current head after a transfer. |
+| H-28 | Holiday added on a past date. | **DECIDED:** it never auto-refunds leave already taken. Attendance is recalculated; a refund is a manual balance adjustment by another HR member. |
+| H-29 | Sensitive accounts without an email. | **DECIDED:** the approval path is refused; they get an email through the server command. |
+| H-30 | Legacy complaints with no frozen manager. | **DECIDED:** no backfill; legacy complaints are treated as HR channel. Plus a database rule, the **lead's interpretation** of the owner's "NOT NULL from now on" (the owner may override): `CHECK (channel <> 'department_manager' OR routing_manager_employee_id IS NOT NULL)`. A literal NOT NULL is impossible for complaints filed straight to HR, the CEO or the Deputy. |
+| G-46 | Rogue device. | **DECIDED:** see G-46 in §3. |
+| G-47 | Canonical UUIDs. | **DECIDED:** see G-47 in §3. |
+| ICLK | The `/iclock` connection. | **DECIDED:** disabled by default until the connection method is chosen before go-live: `config('hr.attendance.device_push_enabled')` from env `HR_DEVICE_PUSH_ENABLED`, default `false`, read per request. When off, every `/iclock` route answers 404. G-04 is DEFERRED. |
+| H-31 | Company-wide schedule overrides. | **DECIDED:** "a company-wide schedule override (applies_to_everyone=true) for FUTURE dates is allowed for one HR member, audited (not self-targeting). A company-wide override covering PAST dates (it would erase lateness / absences already recorded, the HR member's own included) needs a SECOND person (another HR member, or the CEO/Deputy)." Spec: `Workflow/H31PastCompanyOverrideTest.php`. |
+| H-32 | Past overrides for departments or named employees. | **DECIDED:** "ANY schedule override that covers a past date (company-wide, departments or specific employees) waits for a second person (another HR member, the CEO or the Deputy; never the requester), exactly like H-31; future-only overrides apply at once." Spec: `Workflow/H32PastOverrideAnyTargetTest.php` (same contract as H-31). |
+| G-40+ | The asserted-user change in the G-40 re-parent case (§6.6). | **DECIDED:** the owner accepted it as documented. |
 
-### 6.4 Lead (master session) recommendations for H-16 to H-22
+### 6.4 Phase 2 spec tests (written before the fixes)
 
-Added by the lead, not by the auditor. **Owner decision: pending.**
+**What these are:** they cover every Inferred finding rated Low-Med or higher, plus the newly DECIDED behaviours. They follow the Phase 1 conventions: the finding ID is in the test name, a scenario comment is in the file header, and every failing test is tagged `security-spec`.
 
-| # | Lead recommendation | Same as the auditor? |
+**How they were checked:**
+- Each was run serially on `hr_test_w1` against a clean export of commit `d2b4500` (`git archive`, in the scratchpad), so the failure is the original behaviour and not a worker's change in progress.
+- They were then run on the live working tree.
+- The untagged **guard** tests pass on both, so a fix can't overshoot (for example, hiding the leave type from HR too).
+
+**Totals:** 40 new tests in 11 files (35 in the first batch plus 5 for H-01).
+- 35 are tagged, and all 35 fail on `d2b4500`.
+- 5 are guards, and all 5 pass.
+- In the live tree, 6 tagged tests already pass because workers have fixed them (pending auditor review): H-20 ×2, H-16 (a), H-01 (1) ×2 and H-01 (3).
+
+| File (`tests/Security/…`) | Test (ID) | Failure on `d2b4500` |
 |---|---|---|
-| H-16 | One fixed /32 per device; back-dated device punches (beyond the correction window) are quarantined for HR review instead of applied; a VPN or reverse proxy in front of `/iclock` in deployment. | Yes |
-| H-17 | The first-stage approver (the manager) sees **"leave"**, not the restricted type (consistent with H-13); HR and the employee see the type. | **No**: the auditor would show the type to the approver. |
-| H-18 | Yes, hide it, as the rule says. | Yes |
-| H-19 | A random reference (e.g. `CMP-7K3F9Q`) instead of the gapless counter. | Yes |
-| H-20 | Yes: `ceo` / `deputy_ceo` never together with `system_admin`. | Yes |
-| H-21 | Future days only; shortening into the past needs a second person (another HR member, or the CEO / Deputy). | Yes |
-| H-22 | Yes: a dedicated complaint key, provided outside `.env` (secret store), required in production. | Yes |
+| `Leave/H17RestrictedLeaveTypeHiddenFromManagersTest.php` | H-17/P-B10 manager leave list | the restricted type id is in the response |
+| | H-17/P-B10 restricted-type filter | `?leave_type_id=<sick>` isolates the sick leaves |
+| | H-17/P-B10 leave detail | the type id is in the response |
+| | H-17/P-B10 team + employee balances | the type id is in the response |
+| | G-16/H-13 department report (LeaveSection) | the type id is in the response |
+| | H-17 `leave_attachment_missing` to the manager | the body names "إجازة مرضية" |
+| | P-B09/H-17 step notes | the manager reads HR's note "knee surgery" |
+| | *guards:* calendar masks the type; employee and HR still see it | pass |
+| `Leave/H21ShortenIntoThePastTest.php` | H-21 HR shortens a leave into the past | 200 (expected 403/422) |
+| | *guard:* shortening the future part still works | pass |
+| `Complaints/H22DedicatedComplaintKeyTest.php` | H-22 description and subject | APP_KEY decrypts them |
+| | H-22 message bodies | APP_KEY decrypts them |
+| | H-22 attachment file and name | APP_KEY decrypts them |
+| | H-22 production check: no key, or key = APP_KEY | command `hr:production-check` missing |
+| | P-B07 production check refuses `log` / `array` mail (2 data rows) | command missing |
+| | production-check baseline: a correct config passes | command missing |
+| `Complaints/Phase2ComplaintSpecTest.php` | G-18/H-12 unhandled alert | sent to the ineligible director, not the Deputy |
+| | H-19 complaint number | `CMP-2026-0001` (sequential) |
+| `Identity/Phase2IdentitySpecTest.php` | G-15 ×2 (CEO ⇄ Deputy disable) | no email to the disabled subject |
+| | G-22 sensitive grant | the pre-existing token survives |
+| | H-20 ×2 (Deputy + system_admin; system_admin + seat) | 200 (expected 422); **already passing in the live tree** |
+| `Identity/PB11AuditLogRevealsWarningsToSysadminTest.php` | P-B11 A warning document type | the type id is visible to the system admin |
+| | P-B11 B termination request | `status: "pending"` is visible |
+| `Letters/G42RecommenderDecidesWarningTest.php` | G-42 the Deputy decides their own recommendation | 200 (expected 403) |
+| `Custody/G43CounterReviewsOwnCountTest.php` | G-43 the counter reviews their own count | 200 (expected 403) |
+| `Workflow/PA01ScheduleOverrideTargetsTest.php` | P-A01 target change audited | no audit row names the added employee |
+| | P-A01/H-04 self-target | 200 (expected 403/422) |
+| `Attendance/H16DevicePinningAndQuarantineTest.php` | H-16 (a) range allow-list refused | 201 (expected 422); **already passing in the live tree** |
+| | H-16 (b) back-dated push quarantined | the punch is applied |
+| | *guard:* a fresh punch from the device's own /32 applies | pass |
+
+**H-01 no-email reset** (`Identity/H01NoEmailResetApprovalTest.php`):
+
+| Test (ID) | Failure on `d2b4500` | Live working tree |
+|---|---|---|
+| H-01 (1) CEO approval refused when the CEO is accused (the Deputy approves) | 200, expected 202 (no request flow) | **passes** (slave4's work, pending review) |
+| H-01 (1) Deputy approval refused when they manage the accused department | same | **passes** (pending review) |
+| H-01 (2) security notice after the first login | same | fails: `data.security_notice` is null |
+| H-01 (3) `POST /employees` without an email → 422 | 201 | **passes** (pending review) |
+| *guard:* `POST /users` without an email → 422 | passes | passes |
+
+**H-01 contract:**
+- `POST /users/{id}/temporary-password` on a no-email account answers 202 with `{data: {id, status: "pending"}}` and no password.
+- `POST /password-reset-requests/{id}/approve` answers 200 with `{data: {temporary_password}}`, or 403.
+- `GET /auth/me` (and the login response) returns `data.security_notice`:
+  ```
+  {
+    reset_requested_by: {id, name},
+    reset_approved_by: {id, name},
+    reset_at,
+    recent_logins: [{at, ip_address}]   // newest first, last 10
+  }
+  ```
+  It is present until the password is changed, and null otherwise.
+
+**H-16 quarantine review** (`Attendance/H16QuarantineReviewTest.php`, 6 tagged tests). G-04b was re-aligned with the quarantine columns (`quarantined_at`, `quarantine_reason`).
+
+| Test | Failure on `d2b4500` | Live working tree |
+|---|---|---|
+| (1) own punch: release and void → 403 | 404, no route | **passes** (pending review) |
+| (1) no other HR member → the CEO may release | 404 | **passes** (pending review) |
+| (1) single release and void audited | 404 | **passes** (pending review) |
+| (2) batch release: own punch skipped, one audit row lists the ids, day recalculated | 404 | fails: 404, no batch route |
+| (2) `meta.offline_period` on the device list | 404 | fails: missing |
+| (1)(2) non-HR (employee, system admin) → 403 on list, release, void and batch | 404 | fails: the batch route returns 404 |
+
+**H-16 batch contract** (sent to slave2):
+- `POST /attendance/quarantined-punches/release-batch {device_id, reason}` returns `{data: {released, skipped}}`.
+- `GET /attendance/quarantined-punches?device_id=…` returns `meta.offline_period: {from, to}`.
+
+**Reset safeguards and G-44** (`Identity/H01ResetSafeguardsTest.php`, 5 tagged tests + 1 guard).
+
+| Test | Failure on `d2b4500` |
+|---|---|
+| Decision 2: both seat holders are parties → 422 "contact management directly" | the request answers 200 (no approval flow) |
+| G-44: HR adds a first email to a used account → 202 `kind: first_email`, email unset, nothing mailed to the new address | 200, applied at once |
+| G-44: a party approver gets 403; an eligible approval mails a confirmation to the new address, which is not live yet | 404, no request is created |
+| Decision 3: the approve response carries `Cache-Control: no-store` | 404, no endpoint |
+| Decision 3: the plaintext is absent from `audit_logs`, `notifications`, `jobs`, `failed_jobs`, `password_reset_requests`, `users.password` and the log events | 404, no endpoint |
+| *guard:* an account that never logged in gets a first email without a request | skipped on `d2b4500` (no table); passes on the live tree |
+
+**Independence (owner rule):** the specs are written from this document, not from workers' diffs. See the per-test statement in the hand-off of 2026-11-21. The H-16 quarantine-review tests and the G-44 tests were re-derived after the rule was set: they use only `d2b4500` columns, HTTP status codes, the contracts written in this section, and notification mail routes.
+
+**H-22 contract (config names fixed by the tests; the lead wires `config/hr.php` and `.env.production.example`):**
+- `config('hr.complaints.key')` comes from env `HR_COMPLAINTS_KEY`. Format: `base64:` + 32 random bytes (the same format as APP_KEY); cipher `config('app.cipher')`.
+- `config('hr.complaints.key_file')` comes from env `HR_COMPLAINTS_KEY_FILE`. It is an absolute path, outside `base_path()`, to a file holding that string, and is used when the key is empty.
+- The key is resolved **lazily**, at first encrypt or decrypt.
+- `php artisan hr:production-check` exits non-zero and names each failed check by its env name. The checks the tests rely on:
+  - `HR_COMPLAINTS_KEY` is missing or equals APP_KEY.
+  - `MAIL_MAILER` is `log` or `array`.
+- The baseline that must pass: `app.debug=false`, `mail.default=smtp`, a complaints key set, `filesystems.disks.local.serve=false`.
+- Per H-22+, the check fails the deploy, and complaint features refuse to work without a valid key; the app itself still boots. Tests cover the command (all five checks) and the refusal of complaint filing without a key.
+
+**Inferred findings below Low-Med** (no test required yet): they keep their "safe behaviour" statement in §6.1.
+
+**P-B07** is testable in code through `hr:production-check` (above), and remains a deployment check in §7 as well.
+
+### 6.5 Phase 2 re-verification (auditor review of the worker fixes, 2026-11-21)
+
+**Method:**
+1. Ran every spec on `hr_test_w1`.
+2. Reviewed each fix with `git diff d2b4500` on the working tree. Four read-only reviewers took one worker each; the auditor ran every probe.
+3. Tried to bypass each fix. A bypass that works becomes a new **failing** test tagged `security-spec`, with its scenario in the file header.
+4. Removed the tag from an **accepted** finding's tests only after diffing `tests/Security` against the auditor's own snapshot. The only changes were the auditor's; no worker edits were found.
+5. A **rejected** finding keeps its original tests tagged, even where they now pass, until its bypass tests pass too.
+
+**Recurring pattern:** most bypasses come from one bug. Self-checks compare the actor's `employee_id` with the **raw request id** using `===` or strict `in_array`. The `uuid` rule, `Rule::exists` and PostgreSQL all accept an **upper-case** UUID, so `strtoupper(own id)` passes validation, misses the self-check, and still lands on the actor's own record. Seen in: G-07, G-10, G-11 and P-A01.
+**Fix for all of them:** compare canonical ids (`strtolower`, or the resolved model's `->id`).
+
+| Finding (worker) | Verdict | Evidence / bypass test (`tests/Security/…`) |
+|---|---|---|
+| G-01 (slave1) | **ACCEPTED** | Party check covers inactive seat holders. Open question: a Deputy whose role was *revoked* (not disabled) is no longer treated as an executive (H-25). |
+| G-02 / H-14 (slave1) | **ACCEPTED** | Only the CEO or Deputy sets the director; the director must hold hr; cleared on every role-removal path; `inHrPool` requires hr. |
+| G-07 org + G-40 (slave3, slave1) | **REJECTED** | `Organization/G07BypassUppercaseUuidTest.php` ×3: an upper-case own id on PATCH, POST or parent move. `Complaints/G40BypassLegacyUnfrozenComplaintTest.php` ×2: complaints with no frozen manager (no backfill) are still decided by the live walk. Owner call: `Organization/G07BypassMoveEmployeeUnderSelfTest.php` (moving an employee under oneself, H-26). |
+| G-08b (slave1) | **ACCEPTED** | `eligibleCeoDelegate` is checked at creation and on every read. A probe granting system_admin after the delegation was refused (probe passed, removed). |
+| G-09 (slave1) | **REJECTED** | `Complaints/G09BypassInactiveCoAccusedTest.php` ×2: a terminated co-accused disables the re-check. `Complaints/G09BypassRerouteNoReevalTest.php`: a reroute on manager change skips `liveLevel()`. |
+| G-12 (slave1) | **REJECTED** | `Complaints/G12BypassStaleEvaluatorAccessTest.php`: an evaluator who later loses hr keeps reading the evaluation (the "lasting access" part of G-12). |
+| G-13 (slave1) | **ACCEPTED** | Completion plus a `uniform_grades` flag only, everywhere. |
+| G-17 (slave1) | **REJECTED** | `Complaints/G17BypassDeputyNotTaggedDeputyTest.php` ×2: a Deputy inside Admin & HR, or an Admin & HR department run by the Deputy, gets a reason other than `deputy_ceo`. |
+| P-B01 / H-18 (slave1) | **ACCEPTED** (core) | Owner call, kept tagged: `Complaints/PB01BypassComplainantTransferredTest.php`. After a transfer, the former head (holding hr) can see the complaint (H-27: head at filing time, or the current one?). |
+| G-18 / H-12 (slave1) | **ACCEPTED** | Alert goes to an eligible HR member, else the Deputy; no content; opaque reference. |
+| H-19 (slave1) | **ACCEPTED** | 8 random characters from a 32-symbol alphabet. Residual: the UUIDv7 id (filing time) is still exposed. |
+| H-22 (slave1) + P-B07 (slave3) | **REJECTED** | `Complaints/H22BypassAppKeyAliasTest.php` ×2: APP_KEY without `=` padding, or a previous APP_KEY, is accepted as the complaint key (string comparison, not bytes). `Complaints/H22BypassProductionCheckTest.php` ×3: `MAIL_MAILER=failover` (falls back to log); key alias; a second served disk over `storage/app/private`. Encryption itself holds: no APP_KEY fallback. |
+| G-14 (slave3) | **REJECTED** | `Identity/G14BypassIpv6RotationTest.php`: rotating addresses inside one /64 is never throttled. `Identity/G14BypassChangePasswordOracleTest.php`: `change-password` is an unthrottled password oracle. |
+| G-25 (slave3) | **ACCEPTED** (part 3) | Role id resolved after `authorize()`. Parts (1) (`LeaveSpecRequest` 422 vs 403) and (2) (`ListEmployeesRequest` without `authorize()`) remain Low and have no spec. |
+| H-17 / P-B09 / G-16 (slave3) | **REJECTED** | `Leave/H17BypassRequestHistoryTest.php`: the manager reads the sick type and HR's note in an employee's request history. `Leave/H17BypassQuoteBalanceTest.php`: a manager's quote reveals a subordinate's sick balance. |
+| H-21 (slave3) | **ACCEPTED** (shorten) | Owner call, kept tagged: `Leave/H21BypassPastHolidayRefundTest.php` (a holiday added on a past date refunds days already taken, E4 vs H-21, H-28). |
+| G-41 (slave4) | **REJECTED** | `Identity/G41BypassPendingThenPromoteTest.php`: a change requested while the account was ordinary is confirmed after the account was granted hr. |
+| G-03 / H-01, decisions 2 and 3, G-44 (slave4) | **ACCEPTED** | Contract met. Owner notes (H-29): the approver receives the password and can log in first, which clears the security notice; legacy *sensitive* accounts without an email get a readable password through the approval. |
+| G-06, G-08a / H-20, G-15, G-42, L-01 (slave4) | **ACCEPTED** | Seat roles refused by the API; combinations checked; subject emailed; recommender never decides; email cannot be cleared. |
+| H-09 (slave4) | **REJECTED** | `Identity/H09BypassSysadminEditsStorekeeperRoleTest.php`: the system admin can give `roles.grant_storekeeper` to the storekeeper role. This is a regression of the V21 lock. |
+| G-22 (slave4) | **REJECTED** | `Identity/G22BypassKnownPasswordSurvivesGrantTest.php`: a password HR already knows still logs in after a sensitive grant. The grant revokes sessions but doesn't rotate the credential. |
+| P-B11 (slave4) | **REJECTED** | `Identity/PB11BypassWarningSubjectRowsTest.php` ×2: warning audit rows (employee id, status, number) and the termination request's `employee_id` are visible to the system admin. |
+| G-20, H-10, G-05 (lead) | **ACCEPTED** | `serve=false`; defaults changed plus a migration; `attendance.devices` is sensitive. **New gap G-45** (bypass of G-05/G-10): `Attendance/G45HrRegistersOwnDeviceTest.php`. HR registers its own /32 "device" and pushes fresh punches for itself (assigned to slave2). |
+| G-04 / H-16 incl. quarantine review and batch (slave2) | **ACCEPTED** | Single-address allow-list on create, update and push (`Attendance/H16BypassAllowListFormsTest.php`, a guard that passes). Back-dated and future punches quarantined. Review: own punch refused, executive fallback, audited, one batch audit row, offline period. |
+| G-10 (slave2) | **REJECTED** | `Workflow/G10BypassUppercaseManualPunchTest.php`; `Workflow/G10BypassUppercaseLinkUnmatchedTest.php`; `Workflow/G10BypassFileImportOwnPinTest.php` (an import of own PIN is applied, back-dated, not quarantined); `Workflow/G10BypassOwnEmployeeRecordFingerprintTest.php` (adopting a PIN with unmatched punches); `Leave/G10BypassShortenOwnLeaveTest.php`. Plus the H-04 remainder specs. |
+| G-11 (slave2) | **REJECTED** | `Workflow/G11BypassUppercaseSelfHandoverTest.php` ×2: employee recipient, and own department with self as receiver. |
+| G-43 (slave2) | **REJECTED** | `Custody/G43BypassFollowerReviewsCountTest.php`: the follower fills the lines, the manager submits, the follower reviews. |
+| P-A01 (slave2) | **REJECTED** (self-target) | Audit fixed. `Workflow/PA01BypassSelfTargetVariantsTest.php` ×2: an upper-case own id, or one's own department. |
+
+**New specs written before the fixes** (all tagged):
+- `Workflow/H04OwnRecordsTest.php`: H-04 remainder covering own contract, own job/department/hire date, own custody write-off, and the CEO fallback (6 tagged + 1 guard).
+- `Store/H11HrHandoverWithoutStorekeeperTest.php`: H-11 (1 tagged + 2 guards). One guard is an ASSUMPTION: while an active storekeeper exists, HR cannot hand over.
+- `Complaints/H22DedicatedComplaintKeyTest.php` gained the H-22+ checks: `APP_DEBUG` on, local disk served, and complaint filing refused without a key.
+- `Identity/Phase2IdentitySpecTest.php` gained L-01.
+
+**Status after the review:**
+- `security-spec` group: **84** tests. 45 fail (open bypasses and the new specs). 39 pass but stay tagged because their finding was rejected.
+- Untagged `tests/Security`: **57** tests, all pass.
+- 46 tags removed in total: 34 for the accepted findings outside slave2's area, 12 for G-04/H-16 (including the allow-list guard).
+
+**New items needing an owner decision:**
+
+| ID | Question |
+|---|---|
+| H-23 | G-45: the rule for devices registered by HR. Recommendation: punches for the registering HR member are quarantined, or device registration needs a second person. |
+| H-24 | H-11: while an active storekeeper exists, may HR hand over? The guard assumes no. |
+| H-25 | G-01: a complaint against a Deputy whose role was *revoked*: should CEO delegates keep being excluded (the complaint was forced to the CEO channel because of them)? |
+| H-26 | G-07: moving an employee into a department one heads (`PATCH /employees {department_id}`): blocked under "nobody makes themselves a manager"? |
+| H-27 | P-B01: is the head excluded the head **at filing time** or the current one (transfer case)? |
+| H-28 | H-21 vs E4: may a holiday added on a past date refund leave already taken? |
+| H-29 | H-01: the approver receives the one-time password and can log in first (the notice then disappears). For legacy sensitive accounts without an email, should the approval path be refused? |
+| H-30 | G-40: backfill the frozen routing manager for complaints filed before the migration? This only matters if real data exists. |
+
+### 6.6 Phase 2, round 2 (re-verification and new owner rules)
+
+**Round-2 verdicts** (the workers reported their rejected findings fixed). The auditor reviewed each fix and re-ran every bypass spec on `hr_test_w1`.
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| G-09 ×3 (slave1) | **ACCEPTED** | `liveLevel()` resolves each party separately: inactive or unresolvable parties fall back to their forced level, and the re-check also runs on reroute. Residual: a complaint already in the HR channel is not re-checked when no forward, escalation or reroute happens (consistent with H-06). |
+| G-12 (slave1) | **ACCEPTED** | Read access is re-checked live. |
+| G-17 ×2 (slave1) | **ACCEPTED** | The decision rests on the parties' role holders. |
+| H-22 ×2 (slave1) + P-B07 ×3 (slave3) | **ACCEPTED** | Keys are compared as decoded bytes against APP_KEY and `previous_keys`. The production check follows failover and round-robin chains and refuses any served disk. |
+| G-40 legacy ×2 (slave1) | **ACCEPTED** | **Setup change (owner ruling):** under H-30 the IT manager is no longer a handler of a legacy complaint, so the "closed" case now closes it as an HR-pool member. The assertion is unchanged. |
+| H-27 (slave1) | **ACCEPTED** | Head at filing (PB01 transfer probe) and current head (guard). |
+| G-41 pending-then-promote, G-22, H-09, P-B11 ×2 (slave4) | **ACCEPTED** | A sensitive grant rotates the password, clears any pending email and cancels pending first-email requests (`SensitiveGrant`). The system admin can't edit grantable roles. Warning, thank-you and termination subject keys are redacted. Info residual: a renewal case's `employee_id` and `new_contract_id` stay visible to the system admin. |
+| G-07 ×3 + parent-cycle, G-14 ×2, H-17 ×2, H-26, H-28 (slave3) | **ACCEPTED** | Bypass specs pass. Login is keyed per IPv4 address or IPv6 /64; `change-password` is throttled. |
+| G-10 ×5, G-11 ×2, G-43, H-04 remainder, H-11/H-24, G-45 (slave2) | **ACCEPTED** | All bypass specs pass. Extra probe `Workflow/Round2Slave2BypassTest.php` G-11 (c) passes (a handover to a department the storekeeper manages, through the default receiver, is refused). Info: HR may still import attendance files with colleagues' PINs (by design; audited batch). |
+| P-A01 ×2 (slave2) | **REJECTED** | The upper-case id and own-department cases pass, but `Workflow/Round2Slave2BypassTest.php` P-A01 (c) fails: targeting a **parent** department covers one's own department (targets include each department's subtree), 200. Open owner question H-31: does `applies_to_everyone=true` by an HR member also count as self-targeting? |
+
+**Spec setup re-alignments** (assertions unchanged):
+- **G-02:** after the G-22 fix, the sensitive grant sets `must_change_password`. The test now completes that step, so the request reaches the visibility check instead of stopping at `account.usable`.
+- **Device specs:** they enable `hr.attendance.device_push_enabled` (off by default).
+
+**New specs (tagged; all fail on the working tree):**
+
+| File (`tests/Security/…`) | Test | Failure now |
+|---|---|---|
+| `Complaints/H25To30ComplaintDecisionsTest.php` | H-25: a revoked Deputy's complaint is hidden from CEO delegates | the delegate is a handler |
+| | H-30: CHECK on `department_manager` ⇒ routing manager set; a violating insert is refused | no such CHECK |
+| | *guards (pass):* H-27 current head excluded; no unfrozen department-manager rows remain | – |
+| `Identity/H29SensitiveNoEmailResetRefusedTest.php` | H-29: sensitive account without an email → 422, no request | 202 (a regression of the approval flow; `d2b4500` answered 422) |
+| `Attendance/G46RogueDeviceApprovalTest.php` | G-46 ×3: quarantine until a second approval; an IP change → pending, the changer can't approve; CEO and Deputy notified; approval audited | punches applied; no approve route (404); no notifications |
+| `Attendance/IclockDisabledByDefaultTest.php` | default false (config file, env unset); off → all 8 `/iclock` routes 404 | `null`; 200 |
+| | *guard (passes):* on → works as before | – |
+| `Platform/G47CanonicalUuidSweepTest.php` | 17 self and party checks: the actor's own id in UPPER case must give the same refusal as lower case (delegations, CEO complaint delegations, complaints, warnings, thank-you letters, evaluations, terminations, roles, temporary passwords, employee record, department manager on update and create, manual punch, unmatched link, schedule override, handover, custody transfer) | `delegation to oneself`: lower case 422, UPPER case **500** (`Rule::notIn([$delegator->id])` against the raw id). On `d2b4500` the thank-you letter case also differed (403 vs 422). |
+
+**G-46 contract:**
+- `POST /attendance/devices/{device}/approve` returns 200, or 403 when the approver is the person who registered the device or made the last IP change.
+- `data.approval_status` is `pending` or `approved`; any `allowed_ips` change sets it back to `pending`.
+- While pending, pushes answer OK and every punch is quarantined.
+- Note for the lead: `AttendanceDevice::factory()` must keep producing **approved** devices.
+
+**H-30 note for the lead:** `ComplaintFactory` creates `department_manager` complaints without a routing manager, so once the CHECK lands the factory needs one.
+
+**G-47: id comparisons on request input** (grep of `src/`, working tree; comparisons between two stored values are canonical and not listed):
+
+| Place | Comparison | Status |
+|---|---|---|
+| `Workflow/Http/Requests/StoreDelegationRequest.php` (rules) | `Rule::notIn([$delegator->id])` against the raw `delegate_employee_id` | **open** (sweep: 500) |
+| `Letters/Http/Requests/ThankYouLetterIndexRequest.php:35` | `$employeeId !== $user->employee_id` (raw) | fixed on the live tree (sweep passes) |
+| `Shared/Services/OwnRecordGuard.php:36` `isOwn()` | `===` on a string id (callers pass raw input: `StoreManualPunchRequest.php:30`, `LinkUnmatchedPunchesRequest.php:28`) | per-site fixes; should go away with boundary normalization |
+| `Organization/Services/DepartmentRules.php:75,97` | `sameId()` / `Str::lower` per site | per-site fix |
+| `Store/Services/HandoverService.php:141,222` | `OwnRecordGuard::same()` per site | per-site fix |
+| `Calendar/Http/Requests/SaveOverrideRequest.php:31` | `in_array` on the input `employee_ids` | per-site fix |
+| `Custody/Actions/TransferCustody.php:46` | raw `=== $toId` (same-holder check) | availability only |
+| `Complaints/Actions/DiscloseComplaint.php:61` | `in_array($employeeId, $allowed, true)` raw | refuses an upper-case id (availability only) |
+| `Leave/Models/LeaveType.php:128` | `$viewer->employee_id === $employeeId` (parameter) | check what the callers pass |
+
+**Counts after round 2:**
+- `security-spec` group: **35** tests. 9 fail (the new specs above). 26 pass and wait for slave2's report.
+- Untagged `tests/Security`: **118** tests, all pass.
+- Tags removed this round: 57 (31 slave1/slave4 + 26 slave3).
+- No worker edit found in `tests/Security`; every change since the last snapshot is the auditor's.
+
+
+**Round 2b** (after slave2's report and the H-30 CHECK landing):
+- **G-40 legacy probe re-aligned** (my test; the forced change is noted here). The H-30 CHECK now refuses a department-manager complaint without a frozen manager, so the setup that nulled the manager also sets `channel = hr`, which is how H-30 treats legacy rows.
+  - The "closed" case's assertion is unchanged.
+  - In the "re-parent" case, the department now moves under GM (manager without hr) and the assertion targets that manager. Under H-30 an HR member legitimately handles an HR-channel complaint, so the old target ($hr) no longer expressed the rule, which is that the new ancestor manager never gets it.
+- **Passing but not yet reported fixed** (tags stay until the worker reports and the auditor reviews): `/iclock` flag ×2, the H-30 CHECK, and the G-47 sweep.
+- **Still failing:** G-46 ×3, H-25, H-29 and P-A01 (c).
+- **Counts:**
+  - `security-spec`: **13** tests (6 fail, 7 pass and wait for review).
+  - Untagged `tests/Security`: all pass.
+  - 21 more tags removed in this round.
+
+
+**Round 3** (lead fixes; reviewed and bypass-probed):
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| G-47 (lead) | **ACCEPTED** | `CanonicalizeUuids` sits in the api group, before `SubstituteBindings`, and covers route parameters, query, form and JSON (recursively). The sweep (17 checks) passes. Bypass attempts: braces, no hyphens and `urn:uuid:` forms are refused by the `uuid` rule itself (same regex as `Str::isUuid`); no id field is validated by `exists` without `uuid`. Residual Info: ids used as array **keys** are not canonicalized (none are used for self-checks today). |
+| `/iclock` flag (lead) | **ACCEPTED** | `EnsureDevicePushEnabled` is on the device-push group, read per request; the default is false. |
+| H-30 CHECK (lead) | **ACCEPTED** | The constraint is `channel <> 'department_manager' OR routing_manager_employee_id IS NOT NULL OR status = 'closed'`. That differs from the spec text: closed legacy rows keep their history. Probe `Complaints/H30ClosedLegacyRowsTest.php` (now an untagged guard) shows a manager appointed later still cannot read a closed legacy department-manager row, so the deviation is accepted. `ComplaintFactory` sets a routing manager. |
+
+**New spec:** `Workflow/H31PastCompanyOverrideTest.php`, 3 tagged plus 1 guard. Today a past company-wide override is created at once (201) instead of pending (202), the edit into the past answers 200, and there is no approve route (404). The guard (a future-only override is applied at once) passes.
+
+**Counts after round 3:**
+- `security-spec`: **12** tests.
+  - Failing: 4 (G-46 quarantine-until-approval, H-31 ×3).
+  - Passing but still tagged: 8. These are G-46 ×2, H-25, H-29 and P-A01 ×4 including (c); workers are finishing them and haven't reported them yet, so they are not reviewed.
+- Untagged `tests/Security`: all pass.
+
+
+**Round 3b:**
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| H-25 (slave1) | **ACCEPTED** | The party check also uses the reason recorded at filing (`forced_reason` ceo or deputy_ceo), so it survives removal of the role. Probe `Identity/Round3H25H29BypassTest.php` H-25 (b), a department run by a former Deputy, passes. |
+| H-29 (slave4) | **REJECTED** | Bypass `Identity/Round3H25H29BypassTest.php` H-29 (b): HR requests a no-email reset for an **ordinary** account (pending), the CEO then grants that account hr, and the Deputy's approval still answers **200 with a readable password** for what is now an HR account. `SensitiveGrant` cancels only pending first-email requests, not pending password-reset requests. **Safe behaviour:** the approval is refused (403/404/409/422) and no password is returned. A sensitive grant should cancel every pending request, or the approval should re-check H-29. |
+
+**Spec setup fix (G-46, my error, reported by slave2):** test 1 pushed a 12:00 punch while the clock stood at 08:00, so H-16 quarantined it as `future`. The setup now travels to 12:05 before that push; the assertion is unchanged.
+
+**G-46 (slave2): REJECTED.** The device-side rule works: all 3 G-46 specs pass after the setup fix (pending on create and on IP change, `device_pending` quarantine, approval refused to the registrant and to the last IP changer, CEO and Deputy notified).
+- **Bypass:** `Attendance/G46BypassRegistrantReleasesQuarantineTest.php`. The registrant HR1 releases the forged colleague punches **himself** through the quarantine review: single release 200, release-batch 200. The review blocks only one's own punches.
+- **Safe behaviour:** a punch quarantined because its device is pending is released only by approving the device (a second person), or never by the device's registrant or last IP changer.
+
+**H-29 (slave4), re-check: ACCEPTED.** Both specs pass. `SensitiveGrant::secure()` cancels every pending reset request, of either kind, and the approval re-checks H-29: an account that has become sensitive gets 422 and no password is generated. The approval-time re-check covers any role path. The paths that grant roles are `SyncUserRoles`, `GrantRoleCommand` and `CreateUserAccount` (a new account, so nothing is pending); `CreateEmployeeAccount` gives only `employee`. Tags removed.
+
+**Final re-verification (slave2's last items):**
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| P-A01 ×4 incl. (c) | **ACCEPTED** | Targeting a department whose subtree contains one's own gives 403; ids are canonical. Tags removed. |
+| H-31 ×3 | **ACCEPTED** | A past company-wide override gives 202 pending, and pending overrides are ignored by `WorkCalendar`. Approval by another HR member, the CEO or the Deputy; the requester gets 403. Extra probe `Workflow/FinalRoundBypassTest.php` H-31 (c), switching a past departmental override to company-wide, gives 202: passes. Tags removed. |
+| G-46 registrant release | **ACCEPTED** | Punches quarantined while their device is pending can't be released through the review (422), and the registrant or last IP changer can't release any punch of that device. Tag removed. |
+| G-46 | **REJECTED** | New bypass `Workflow/FinalRoundBypassTest.php` G-46 (c). A pending device delivers a **60-day-old** buffered punch, and approving the device **applies it**, skipping the H-16 back-dated review. **Safe behaviour:** a device approval releases only punches inside the accepted time window; back-dated or future ones stay quarantined for an explicit HR review. |
 
 ## 7. Pre-launch checklist
+
+**MANDATORY (owner):** every item below must be done and checked before go-live.
 
 | # | Item | Source | Status today |
 |---|---|---|---|
@@ -482,8 +794,117 @@ Added by the lead, not by the auditor. **Owner decision: pending.**
 | 9 | `TRUSTED_PROXIES` = the proxy CIDR only; devices allow-listed by their real public IP (/32). | P-A09, G-04 | Manual |
 | 10 | Postgres: the runtime role is not the table owner (INSERT/SELECT only on `audit_logs` and the complaint tables), so the triggers can't be disabled. | P-A08 | Manual |
 | 11 | `failed_jobs` retention is short, and `storage/logs` are protected and rotated. | P-A07 | Manual |
+| 13 | Device connection decided and tested on the real iFace950 Plus, including offline buffering; `HR_DEVICE_PUSH_ENABLED` switched on only then. | G-04 (DEFERRED), ICLK | **Open** |
 | 12 | Frontend: `npm audit`, raw-HTML sinks, token storage. | §3 | **Awaiting frontend input** |
+| 13 | **Same site for the frontend and the API** (added by the lead, owner decision 2026-11-21): in production `hr-front` and the API must share one registrable site (e.g. `hr.company.com` + `api.company.com`), otherwise the `SameSite=Strict` refresh cookie is never sent and sessions can't be refreshed. Localhost is fine. | F7 (`docs/PHASE_10_PLAN.md`) | Manual |
+| 14 | **Hosting is external (cloud), owner 2026-11-21:** `/iclock` reachable **only through a VPN** (e.g. WireGuard) from the office router, or from a single static office IP if one exists (to confirm with the ISP). | G-04, H-16 | Manual |
+| 15 | **Daily database backups** (plus `storage/app/private`), off-server and encrypted; quarterly restore drill. | `docs/DEPLOYMENT.md` | Manual |
+| 16 | **Offline backups of APP_KEY and of the dedicated complaint key** (H-22), kept separately from the data backups. | R-02, H-22 | Manual |
+| 17 | **HTTPS everywhere** (HSTS), except `/iclock` on plain HTTP only if the device can't do HTTPS, then only over the VPN. | §7 | Manual |
+| 18 | Owner decision 2026-11-21: **no account-wide login lockout** across IPs (it would let anyone lock out the CEO); spraying is throttled per IP (G-14). | G-14 | Decided |
 
+
+## 8. Final state (Phase 2 close)
+
+### 8.1 Tests still tagged `security-spec` (owner rule: each listed with a reason)
+
+**None. The group is empty.**
+- The last items were accepted after the final check: G-46 (c), with the approval re-checking each pending punch against the H-16 window as of its push; and H-32.
+- The final bypass probe `Workflow/FinalRoundBypassTest.php` H-32 (d) passes. It covers the requester changing the schedule of an already approved past override: the change goes back to pending, and the new schedule is not applied.
+- `tests/Security`: **170 tests in 63 files, all pass** (serial, `hr_test_w1`).
+- No worker edit was found in `tests/Security` at any review; every change there is the auditor's.
+
+Info residual: an override that starts **today** is applied at once, although it can cover lateness already recorded this morning (ruled: see §8.3 #8).
+
+### 8.2 Final summary (Status: **fixed**, **deferred**, **needs decision**, **open**. A Low item marked open was not part of the Phase 2 scope, which covered findings rated Low-Med and above. **Owner ruling:** every open Low item is fixed before go-live, test first, or is listed explicitly as an accepted risk)
+
+> **Commits (lead, 2026-11-21):** the fixes were committed per category: `2918c40` platform (central UUID canonicalization, own-record guard, production check, migrations, config), `99c1ea0` complaints, `8c68cc1` accounts and identity, `da0e93f` attendance devices, `fe6e282` separation of duties and privacy. The full gate (Pint, PHPStan level 8, 2504 tests incl. all 170 `tests/Security` tests) ran on the final state that was pushed; the intermediate category commits were not gated one by one.
+
+
+| ID | Sev | Status | Verified by (`tests/Security/…`) | Commit |
+|---|---|---|---|---|
+| G-01 | High | fixed | Complaints/ComplaintExploitsTest (G-01, G-01b); H25To30 (H-25); Round3H25H29Bypass (H-25 b) | 99c1ea0 |
+| G-02 | High | fixed | ComplaintExploitsTest (G-02); PerformanceAndConfigExploitsTest (H-14, H-14b) | 99c1ea0, 2918c40 |
+| G-03 | High | fixed | IdentityExploitsTest (G-03 ×2); H01NoEmailResetApproval; H01ResetSafeguards; H29SensitiveNoEmailResetRefused; Round3H25H29Bypass (H-29 b) | 8c68cc1 |
+| G-04 | High | **deferred** (owner: to the end, not blocking; `/iclock` off by default) | DevicePushExploitsTest; H16DevicePinningAndQuarantine; H16QuarantineReview; H16BypassAllowListForms; IclockDisabledByDefault | — |
+| G-05 | Med-High | fixed | DevicePushExploitsTest (G-05) | 8c68cc1, da0e93f, 2918c40 |
+| G-06 | High | fixed | IdentityExploitsTest (G-06, G-06c) | 8c68cc1 |
+| G-07 | High | fixed | ComplaintExploitsTest (G-07 ×2); Organization/G07BypassUppercaseUuid; G07BypassMoveEmployeeUnderSelf | fe6e282 |
+| G-08 | Medium | fixed | ComplaintExploitsTest (G-08a/b); Phase2IdentitySpec (H-20 ×2) | 8c68cc1 |
+| G-09 | Medium | fixed | ComplaintExploitsTest (G-09); G09BypassInactiveCoAccused; G09BypassRerouteNoReeval | 99c1ea0 |
+| G-10 | Medium | fixed | SeparationOfDuties (G-10a/b); G10Bypass* ×5; H04OwnRecords | fe6e282 |
+| G-11 | Medium | fixed | SeparationOfDuties (G-11); G11BypassUppercaseSelfHandover; Round2Slave2Bypass (G-11 c) | fe6e282 |
+| G-12 | Medium | fixed | SeparationOfDuties (G-12); G12BypassStaleEvaluatorAccess | fe6e282, 99c1ea0 |
+| G-13 | Medium | fixed | PerformanceAndConfigExploitsTest (G-13) | fe6e282 |
+| G-14 | Medium | fixed (no account lockout, by decision) | IdentityExploitsTest (G-14); G14BypassIpv6Rotation; G14BypassChangePasswordOracle | 8c68cc1 |
+| G-15 | Med-Low | fixed | Phase2IdentitySpec (G-15 ×2) | 8c68cc1 |
+| G-16 / P-B10 / P-B09 | Med-Low | fixed | Leave/H17RestrictedLeaveTypeHiddenFromManagers; H17BypassRequestHistory; H17BypassQuoteBalance | fe6e282 |
+| G-17 | Low-Med | fixed | ComplaintExploitsTest (G-17); G17BypassDeputyNotTaggedDeputy | 99c1ea0 |
+| G-18 | Low-Med | fixed | Phase2ComplaintSpec (G-18) | 99c1ea0 |
+| G-19 | Low | open (no spec) | – | — |
+| G-20 | Low | fixed | PerformanceAndConfigExploitsTest (G-20) | 2918c40 |
+| G-21 | Low | open (no spec; email and renewal push in clear) | – | — |
+| G-22 | Low-Med | fixed | Phase2IdentitySpec (G-22); G22BypassKnownPasswordSurvivesGrant | 8c68cc1 |
+| G-23 | Low | open (no spec; `login` / `file` meta keys) | – | — |
+| G-24 | Low | open (no spec) | – | — |
+| G-25 | Low | part 3 fixed; parts 1–2 open | IdentityExploitsTest (G-25) | — |
+| G-26, G-27, G-28, G-29, G-30, G-31, G-32, G-35, G-36, G-38 | Low / Info | open (no spec) | – | — |
+| G-33 | Low | partly fixed (change-password throttled); forgot-password timing open | G14BypassChangePasswordOracle | — |
+| G-34 | Low | pre-launch checklist (§7) | – | — |
+| G-37 | Info | fixed by H-11 | Store/H11HrHandoverWithoutStorekeeper | fe6e282 |
+| G-39 | Info | decided as is (H-15) | – | — |
+| G-40 | Low → High with G-07 | fixed (H-30) | ComplaintExploitsTest (G-07+G-40); G40BypassLegacyUnfrozenComplaint; H25To30 (H-30); H30ClosedLegacyRows | 99c1ea0 |
+| G-41 | Critical | fixed | G41EmailChangeTakeover ×4; G41BypassPendingThenPromote; H01ResetSafeguards (G-44, decisions 2 and 3); Phase2IdentitySpec (L-01) | 8c68cc1 |
+| G-42 | Low-Med | fixed | Letters/G42RecommenderDecidesWarning | 8c68cc1 |
+| G-43 | Low-Med | fixed | Custody/G43CounterReviewsOwnCount; G43BypassFollowerReviewsCount | fe6e282 |
+| G-44 | High | fixed | H01ResetSafeguards (G-44 ×2) | 8c68cc1 |
+| G-45 | Medium | fixed | Attendance/G45HrRegistersOwnDevice | da0e93f |
+| G-46 | High | fixed | G46RogueDeviceApproval ×3; G46BypassRegistrantReleasesQuarantine; FinalRoundBypass (G-46 c) | da0e93f, fe6e282 |
+| G-47 | High | fixed (central `CanonicalizeUuids`) | Platform/G47CanonicalUuidSweep | 2918c40 |
+| H-04 remainder, H-11 | decided | fixed | Workflow/H04OwnRecords; Store/H11HrHandoverWithoutStorekeeper | fe6e282 |
+| H-21 / P-B15, H-28 | decided | fixed | Leave/H21ShortenIntoThePast; H21BypassPastHolidayRefund | fe6e282 |
+| H-22 / R-02, P-B07 | decided | fixed | Complaints/H22DedicatedComplaintKey; H22BypassAppKeyAlias; H22BypassProductionCheck | 99c1ea0 |
+| H-31 | decided | fixed | Workflow/H31PastCompanyOverride; FinalRoundBypass (H-31 c) | fe6e282 |
+| H-32 | decided | fixed | Workflow/H32PastOverrideAnyTarget; FinalRoundBypass (H-32 d) | fe6e282 |
+| ICLK | decided | fixed | Attendance/IclockDisabledByDefault | da0e93f |
+| P-B01 / H-18, H-27 | Low-Med | fixed | PB01ConfidentialSeenByOwnHeadWithHr; PB01BypassComplainantTransferred; H25To30 (H-27 guard) | 99c1ea0 |
+| P-B03 / H-19 | Low | fixed | Phase2ComplaintSpec (H-19) | 99c1ea0 |
+| P-B11 | Low-Med | fixed (Info residual: renewal audit rows) | PB11AuditLogRevealsWarningsToSysadmin; PB11BypassWarningSubjectRows | 8c68cc1 |
+| P-A01 | Low-Med | fixed | Workflow/PA01ScheduleOverrideTargets; PA01BypassSelfTargetVariants; Round2Slave2Bypass (P-A01 c) | fe6e282 |
+| H-09 | Low | fixed | IdentityExploitsTest (H-09); H09BypassSysadminEditsStorekeeperRole | 8c68cc1 |
+| H-10 | Info | fixed | PerformanceAndConfigExploitsTest (H-10) | 8c68cc1, 2918c40 |
+| P-B02, P-B04, P-B06, P-B14, P-B16, P-A02, P-A03, P-A04, P-A05, P-A06, P-C01 | Low | open (no spec) | – | — |
+| P-B05, P-B08, P-B12, P-B13, P-B17, P-A07, P-A08, P-A09, P-A10 | Info | open (P-A08, P-A09: checklist §7) | – | — |
+
+### 8.3 Needs human decision (open)
+
+| # | Item |
+|---|---|
+| 1 | (b) The Deputy CEO deciding warnings, renewals and terminations about the CEO. **Owner ruling: keep the current default (the Deputy CEO decides about the CEO); the owner confirms later. NOT blocking.** |
+| 2 | G-04: the device connection method (VPN or reverse proxy, server location), tested on the real iFace950 Plus including offline buffering, before `HR_DEVICE_PUSH_ENABLED` is switched on. **Owner ruling: deferred to the end; `/iclock` stays off until then. NOT blocking.** |
+| 3 | H-30: the lead's interpretation, a conditional CHECK that also exempts closed rows, instead of the owner's literal "NOT NULL". **Pending owner decision** (the owner is deciding after an explanation). |
+| 4 | ~~H-32~~ **RESOLVED** (owner, DECIDED §6.3): any override covering a past date waits for a second person. Spec `Workflow/H32PastOverrideAnyTargetTest.php` (3 tagged + 1 guard). Today it fails: 201 or 200 instead of 202. |
+| 5 | H-01: the approver of a no-email reset receives the one-time password and could log in first, which clears the security notice. The mitigation is weak, but the contract is met. |
+| 6 | The remaining **Low** items (§8.2 "open"). **Owner ruling: they WILL be fixed before go-live in the next round**, test first as before. The auditor writes their specs after this round. Any Low item not worth fixing gets an explicit "accepted risk" line with the reason (the auditor proposes, the owner decides). |
+| 7 | Info residuals: renewal-case `employee_id` / `new_contract_id` visible to the system admin in the audit log; array-key UUIDs not canonicalized; a new hire can be created straight into one's own department. |
+| 8 | **H-33, today overrides: DECIDED (next round, with the Low items; not blocking now).** Owner: an override starting TODAY counts as past once the workday has started for ANY of its targets (by their schedule's start time today). Created before the start of work: applies at once. Created after: needs a second person, like H-32. The spec is written first in the Low-items round. |
+
+### 8.4 Breaking / needs review (API and behaviour changes the frontend must know)
+
+| Area | Change |
+|---|---|
+| Auth | `login` answers 429 after 30 failures per minute per IP (IPv6 per /64); `change-password` is throttled. New `POST auth/confirm-email {token}`. `GET auth/me` and the login response carry `data.security_notice` (`reset_requested_by`, `reset_approved_by`, `reset_at`, `recent_logins[]`) after an approved no-email reset. Reset links are blocked for 72 h after an email change. |
+| Accounts | `POST users/{id}/temporary-password`: a used account gets an emailed link (no plaintext); a no-email ordinary account gets **202** with a pending request; a sensitive no-email account gets 422. New `GET password-reset-requests`, `POST password-reset-requests/{id}/approve` (one-time password, `Cache-Control: no-store`), `…/reject`, `…/cancel`. A sensitive role grant rotates the password and signs the account out (the holder must use the reset link). |
+| Employees | An email change is **pending** until the new address confirms (the old address is notified). Sensitive accounts' email: 403 (server command `identity:change-email`). A first email on a used account answers **202** `kind: first_email`. Clearing an email: 422 `identity.account_email_required`. `POST employees` requires an email. HR's own records (contract, job, department, hire date, fingerprint, custody, leave, punches): 403. Moving an employee into one's own reach: 403/422. |
+| Roles and organization | Seat roles (ceo, deputy_ceo) are refused by the API (422). System admin can't be combined with hr, ceo or deputy_ceo. Storekeeper is granted by HR or the CEO only. `organization.manage` and `attendance.devices` are sensitive. Nobody appoints themselves manager. |
+| Settings | `complaints_escalation_user_id`: CEO or Deputy only; it must hold hr and is cleared when hr is removed. |
+| Leave | For managers, restricted types (sick, maternity) appear as plain leave (`leave_type` masked) in the list, detail, balances, history, quote, request history, department report and notifications, and a restricted type filter is ignored. Shortening a leave into the past: 422. A past holiday no longer auto-refunds. |
+| Complaints | Number format: random reference (e.g. `CMP-XXXX-XXXX`). A Deputy CEO inside HR shows `forced_reason: deputy_ceo` (not `administration_hr_staff`). The level may rise on forward, escalation or reroute. Manager changes reroute open complaints to HR. Complaint features need `HR_COMPLAINTS_KEY` (or `_FILE`). |
+| Evaluations | The consistency report has no `grade_distribution` (`uniform_grades` flag instead). Reassignment is limited to managers up the tree or HR. |
+| Attendance | `/iclock` answers 404 unless `HR_DEVICE_PUSH_ENABLED=true`. Device allow-lists take single addresses only. Devices carry `approval_status` and need `POST attendance/devices/{id}/approve` by a second person. New quarantine endpoints: `GET attendance/quarantined-punches` (`meta.offline_period`), `POST …/{punch}/release`, `…/void`, `POST …/release-batch`. Punches carry `is_quarantined` and `quarantine_reason` (`backdated`, `future`, `device_pending`). An import of one's own PIN is marked invalid (`own_punch`). |
+| Schedule overrides | **Any** override covering a past date (company-wide, departments or named employees; also an edit that moves one into the past or changes its targets / schedule) answers **202** pending and has no effect until `POST schedule-overrides/{id}/approve` by a second person (403 for the requester); `approval_status`. Future-only overrides apply at once. Self or own-subtree targets: 403/422. |
+| Store and letters | HR hands over only when no storekeeper is active (never to itself). A warning's recommender can't decide it. |
+| Platform | All UUIDs are lower-cased at the boundary (no response change). New deploy check `php artisan hr:production-check`; new env `HR_COMPLAINTS_KEY` / `HR_COMPLAINTS_KEY_FILE` and `HR_DEVICE_PUSH_ENABLED`. |
 
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 

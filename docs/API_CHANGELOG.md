@@ -3,6 +3,10 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-21: Security audit fixes (BREAKING)
+
+See **`docs/FRONTEND_SECURITY_CHANGES.md`** (the full list: auth throttling and security notice, pending email changes, reset approvals, role and self-action refusals, masked leave types, random complaint references, device approval and quarantine, `/iclock` off by default, past schedule overrides needing a second person, new env variables).
+
 ## 2026-11-21: Phase 9: role model v2 (BREAKING)
 
 ### Roles

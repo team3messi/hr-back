@@ -274,7 +274,7 @@
         "/users/{user}/temporary-password": {
             "post": {
                 "operationId": "users.temporary-password",
-                "description": "Replaces the password with a generated one (returned ONCE), forces a change at next login and logs out\nevery device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.\nA disabled account stays disabled.\n\nSensitive accounts (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask): NO password is returned. A reset\nlink is emailed to the account's own address and the answer is `{\"data\": {\"sent\": true}}`; 422 when the account\nhas no email address. The CEO and the Deputy CEO are notified.",
+                "description": "Replaces the password with a generated one (returned ONCE), forces a change at next login and logs out\nevery device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.\nA disabled account stays disabled.\n\nH-01: the password is returned ONLY for a brand-new ordinary account that has never logged in (the holder is\ntold). Every other account, and every sensitive one (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask),\ngets a reset link at its own address: the answer is `{\"data\": {\"sent\": true}}`, 422 when it has no email\naddress. Sensitive accounts notify the CEO and the Deputy CEO. An account WITHOUT an email: 202 with a\npending reset request that an active CEO / Deputy CEO approves (`password-reset-requests/{id}/approve`).",
                 "summary": "Issue a new temporary password",
                 "tags": [
                     "Accounts",
@@ -329,6 +329,24 @@
                                                 "data"
                                             ]
                                         }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`PasswordResetRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PasswordResetRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
                                     ]
                                 }
                             }
@@ -2047,6 +2065,543 @@
                 }
             }
         },
+        "/attendance/quarantined-punches": {
+            "get": {
+                "operationId": "attendance.quarantined-punches.index",
+                "description": "`attendance.manage` (HR). Device punches dated before the correction window or in the future (security audit\nG-04) are stored but NOT applied until HR releases them. Oldest first; your own punches are not listed.",
+                "summary": "List quarantined device punches",
+                "tags": [
+                    "Attendance",
+                    "QuarantinedPunch"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "device_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `AttendancePunchResource`\n\nPaginated set of `AttendancePunchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/AttendancePunchResource"
+                                                    }
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "first": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "last": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "prev": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "next": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "first",
+                                                        "last",
+                                                        "prev",
+                                                        "next"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "from": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 1
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "links": {
+                                                            "type": "array",
+                                                            "description": "Generated paginator links.",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "url": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "active": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "url",
+                                                                    "label",
+                                                                    "active"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Base path for paginator generated URLs."
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer",
+                                                            "description": "Number of items shown per page.",
+                                                            "minimum": 0
+                                                        },
+                                                        "to": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "description": "Number of the last item in the slice.",
+                                                            "minimum": 1
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "description": "Total number of items being paginated.",
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "from",
+                                                        "last_page",
+                                                        "links",
+                                                        "path",
+                                                        "per_page",
+                                                        "to",
+                                                        "total"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "links",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/AttendancePunchResource"
+                                                    }
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "first": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "last": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "prev": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "next": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "first",
+                                                        "last",
+                                                        "prev",
+                                                        "next"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "from": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 1
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "links": {
+                                                            "type": "array",
+                                                            "description": "Generated paginator links.",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "url": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "active": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "url",
+                                                                    "label",
+                                                                    "active"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Base path for paginator generated URLs."
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer",
+                                                            "description": "Number of items shown per page.",
+                                                            "minimum": 0
+                                                        },
+                                                        "to": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "description": "Number of the last item in the slice.",
+                                                            "minimum": 1
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "description": "Total number of items being paginated.",
+                                                            "minimum": 0
+                                                        },
+                                                        "offline_period": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "from": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "to": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "from",
+                                                                "to"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "from",
+                                                        "last_page",
+                                                        "links",
+                                                        "path",
+                                                        "per_page",
+                                                        "to",
+                                                        "total",
+                                                        "offline_period"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "links",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/attendance/quarantined-punches/release-batch": {
+            "post": {
+                "operationId": "attendance.quarantined-punches.release-batch",
+                "description": "`attendance.manage` (HR). After an outage the device pushes its buffer late: release it in one action (optionally\nnarrowed by `from` / `to` punch days or `punch_ids`). Your own punches stay quarantined and are returned in\n`skipped`. One audit row lists every released id; the days are recalculated.",
+                "summary": "Release a device's quarantined batch",
+                "tags": [
+                    "Attendance",
+                    "QuarantinedPunch"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuarantineBatchRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "released": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "skipped": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "released",
+                                                "skipped"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/attendance/quarantined-punches/{punch}/release": {
+            "post": {
+                "operationId": "attendance.quarantined-punches.release",
+                "description": "`attendance.manage`, never for your own punch. The punch counts from now on and its day is recalculated.",
+                "summary": "Release a quarantined punch",
+                "tags": [
+                    "Attendance",
+                    "QuarantinedPunch"
+                ],
+                "parameters": [
+                    {
+                        "name": "punch",
+                        "in": "path",
+                        "required": true,
+                        "description": "The punch ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuarantineRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AttendancePunchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AttendancePunchResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/attendance/quarantined-punches/{punch}/void": {
+            "post": {
+                "operationId": "attendance.quarantined-punches.void",
+                "description": "`attendance.manage`, never for your own punch. Kept for the record, never applied.",
+                "summary": "Void a quarantined punch",
+                "tags": [
+                    "Attendance",
+                    "QuarantinedPunch"
+                ],
+                "parameters": [
+                    {
+                        "name": "punch",
+                        "in": "path",
+                        "required": true,
+                        "description": "The punch ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuarantineRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AttendancePunchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AttendancePunchResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/attendance/imports": {
             "post": {
                 "operationId": "attendance.imports.store",
@@ -3304,6 +3859,77 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/attendance/devices/{device}/approve": {
+            "post": {
+                "operationId": "attendance.devices.approve",
+                "description": "A new device, or any change of its allowed IPs, stays pending until a SECOND person approves it: the CEO, the\nDeputy CEO or another HR member, never the person who registered it or made the last IP change (403). While\npending, every punch from it is quarantined. Audited.",
+                "summary": "Approve a device (security audit G-46)",
+                "tags": [
+                    "Attendance: devices",
+                    "AttendanceDevice"
+                ],
+                "parameters": [
+                    {
+                        "name": "device",
+                        "in": "path",
+                        "required": true,
+                        "description": "The device ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AttendanceDeviceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AttendanceDeviceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -5131,31 +5757,11 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`ScheduleOverrideResource`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "work_schedule",
-                                                        "departments",
-                                                        "employees"
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
+                                    "type": "string"
                                 }
                             }
                         }
@@ -5205,31 +5811,11 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`ScheduleOverrideResource`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "work_schedule",
-                                                        "departments",
-                                                        "employees"
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
+                                    "type": "string"
                                 }
                             }
                         }
@@ -5274,6 +5860,89 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/schedule-overrides/{override}/approve": {
+            "post": {
+                "operationId": "schedule-overrides.approve",
+                "description": "Another HR member (`schedules.manage`), the CEO or the Deputy CEO; never the person who requested it (403). The\noverride applies from then on and attendance is recalculated.",
+                "summary": "Approve a company-wide override covering past dates (H-31)",
+                "tags": [
+                    "Calendar: schedule overrides",
+                    "ScheduleOverride"
+                ],
+                "parameters": [
+                    {
+                        "name": "override",
+                        "in": "path",
+                        "required": true,
+                        "description": "The override ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ScheduleOverrideResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -12983,7 +13652,7 @@
             },
             "post": {
                 "operationId": "departments.store",
-                "description": "Requires `organization.manage`. The parent must be active; the manager must be an active employee.\nNew departments are active.",
+                "description": "Requires `organization.manage`. The parent must be active; the manager must be an active employee, never the\ncaller (403). New departments are active.",
                 "summary": "Create a department",
                 "tags": [
                     "Departments",
@@ -13158,7 +13827,7 @@
             },
             "patch": {
                 "operationId": "departments.update",
-                "description": "Requires `organization.manage`. Only the sent fields change. The new parent must be active and\ncannot be the department itself or one of its descendants. Send `manager_employee_id: null` to\nremove the manager.",
+                "description": "Requires `organization.manage`. Only the sent fields change. The new parent must be active and\ncannot be the department itself or one of its descendants. Send `manager_employee_id: null` to\nremove the manager. Nobody appoints themselves manager, directly or by moving a department under one\nthey manage (403).",
                 "summary": "Update a department",
                 "tags": [
                     "Departments",
@@ -14157,6 +14826,70 @@
                 }
             }
         },
+        "/auth/confirm-email": {
+            "post": {
+                "operationId": "auth.confirm-email",
+                "description": "G-41: an email change takes effect only here, with the token from the link sent to the NEW address (valid 24 h).\nThe account and the employee record switch to the new address and every session is signed out; reset links\nstay blocked for 72 h. Unknown, used or expired token \u2192 422 on `token`.",
+                "summary": "Confirm a login-email change",
+                "tags": [
+                    "EmailChange"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmEmailChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "\u062a\u0645 \u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
+            }
+        },
         "/me/profile": {
             "get": {
                 "operationId": "me.profile",
@@ -14527,7 +15260,7 @@
             },
             "patch": {
                 "operationId": "employees.update",
-                "description": "Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`\nof an active employee closes the current job-history period and opens a new one from\n`effective_date` (default today). An email change also changes the login email (S2); on a sensitive account\n(ceo, deputy_ceo, hr, system_admin) only by the CEO / Deputy CEO per V7 (403 otherwise).\nA `hire_date` correction moves the start of the first job-history period. Terminated employees can be\ncorrected (including `terminated_at` and `termination_reason`) but not re-activated.",
+                "description": "Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`\nof an active employee closes the current job-history period and opens a new one from\n`effective_date` (default today). Email: on a sensitive account (ceo, deputy_ceo, hr, system_admin) never through\nthe API (403). G-41: for an employee with an account it waits for the new address to confirm. G-44: a FIRST email\nfor an account that has already logged in \u2192 202 with a pending request (`kind: first_email`) for the CEO / Deputy\nCEO; the other fields are saved.\nA `hire_date` correction moves the start of the first job-history period. Terminated employees can be\ncorrected (including `terminated_at` and `termination_reason`) but not re-activated.",
                 "summary": "Update an employee",
                 "tags": [
                     "Employees",
@@ -14564,6 +15297,24 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/EmployeeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`PasswordResetRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PasswordResetRequestResource"
                                         }
                                     },
                                     "required": [
@@ -16784,7 +17535,7 @@
         "/employees/{employee}/leave-balances": {
             "get": {
                 "operationId": "employees.leave-balances.index",
-                "description": "The employee, their department manager (subtree) or `leave.view_all`. One row per active type with a\nbalance, at `date` (default today; a future date includes the accrual earned by then). Pending\nrequests are `reserved` and already deducted from `available` (R13).",
+                "description": "The employee, their department manager (subtree) or `leave.view_all`. One row per active type with a\nbalance, at `date` (default today; a future date includes the accrual earned by then). Pending\nrequests are `reserved` and already deducted from `available` (R13). Restricted (medical) types are left\nout for everyone but the employee and `leave.view_all` (H-17).",
                 "summary": "An employee's leave balances",
                 "tags": [
                     "Leave: balances",
@@ -16851,7 +17602,7 @@
         "/employees/{employee}/leave-balances/history": {
             "get": {
                 "operationId": "employees.leave-balances.history",
-                "description": "Same access as the balances. Ledger entries (`type` = ledger: opening, accrual, grant, carry_over,\ncarry_over_forfeit, adjustment, correction_refund) merged with one `consumed` line per request that\nhas active days that year (negative amount). Newest first.",
+                "description": "Same access as the balances. Ledger entries (`type` = ledger: opening, accrual, grant, carry_over,\ncarry_over_forfeit, adjustment, correction_refund) merged with one `consumed` line per request that\nhas active days that year (negative amount). Newest first. A restricted (medical) type answers 404 to\neveryone but the employee and `leave.view_all` (H-17).",
                 "summary": "Balance history of one type and year",
                 "tags": [
                     "Leave: balances",
@@ -17261,7 +18012,7 @@
         "/leave-requests/quote": {
             "post": {
                 "operationId": "leave-requests.quote",
-                "description": "Nothing is written. For the logged-in employee, or (employee_id) an employee of their department\nsubtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).\nEvery rule is checked and returns 422 like a submission would: type active and available for the\nemployee (employment type, gender), dates, hourly times inside the shift on 15-minute steps,\nmin/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.\n\nThe balance is always returned (200) per calendar year (per month for hourly leave), as earned at the\nleave's first day of that year (R14): `before`, `after` and `sufficient`. `balances` is null for types\nwithout a balance (unpaid, maternity). Submitting with `sufficient = false` is refused.",
+                "description": "Nothing is written. For the logged-in employee, or (employee_id) an employee of their department\nsubtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).\nEvery rule is checked and returns 422 like a submission would: type active and available for the\nemployee (employment type, gender), dates, hourly times inside the shift on 15-minute steps,\nmin/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.\n\nThe balance is always returned (200) per calendar year (per month for hourly leave), as earned at the\nleave's first day of that year (R14): `before`, `after` and `sufficient`. `balances` is null for types\nwithout a balance (unpaid, maternity), and for a restricted (medical) type quoted by anyone but the employee and\n`leave.view_all` (H-17). Submitting with `sufficient = false` is refused.",
                 "summary": "Quote a leave request (dry run)",
                 "tags": [
                     "Leave: requests",
@@ -17994,7 +18745,7 @@
         "/leave-requests/{leaveRequest}/shorten": {
             "post": {
                 "operationId": "leave-requests.shorten",
-                "description": "HR (`leave.record_any_date`), E11: new end date on or after the start and before the current end, past\ndates included. The days after it are given back; the timeline records it. Extending = a new request.",
+                "description": "HR (`leave.record_any_date`), E11: new end date on or after the start and before the current end. H-21: only\ndays from today on can be given back (new end \u2265 yesterday, else 422 on `ends_on`): refunding past days needs a\nsecond person. The days after it are given back; the timeline records it. Extending = a new request.",
                 "summary": "Shorten approved leave",
                 "tags": [
                     "Leave: requests",
@@ -20489,6 +21240,386 @@
                 }
             }
         },
+        "/password-reset-requests": {
+            "get": {
+                "operationId": "password-reset-requests.index",
+                "description": "The CEO and the Deputy CEO see every request; anyone else only the requests they submitted. Never a request\nabout the viewer's own account.",
+                "summary": "List password-reset requests, newest first",
+                "tags": [
+                    "PasswordResetRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/PasswordResetRequestStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `PasswordResetRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PasswordResetRequestResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/password-reset-requests/{passwordResetRequest}/approve": {
+            "post": {
+                "operationId": "password-reset-requests.approve",
+                "description": "An active CEO or Deputy CEO, never the requester nor the account itself (V7 for sensitive accounts). The\naccount must change it at first login; its sessions are revoked; its holder and the other seat are told.",
+                "summary": "Approve a reset: returns the one-time password ONCE, to the approver only",
+                "tags": [
+                    "PasswordResetRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "passwordResetRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The password reset request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/PasswordResetRequestActionRequest"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "note": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request": {
+                                                    "$ref": "#/components/schemas/PasswordResetRequestResource"
+                                                },
+                                                "temporary_password": {
+                                                    "type": "string",
+                                                    "description": "Shown ONCE: never stored readable, never shown to the requester."
+                                                }
+                                            },
+                                            "required": [
+                                                "request",
+                                                "temporary_password"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/password-reset-requests/{passwordResetRequest}/reject": {
+            "post": {
+                "operationId": "password-reset-requests.reject",
+                "summary": "Reject a reset request (`note` required). Same deciders as approve",
+                "tags": [
+                    "PasswordResetRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "passwordResetRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The password reset request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PasswordResetRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PasswordResetRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/password-reset-requests/{passwordResetRequest}/cancel": {
+            "post": {
+                "operationId": "password-reset-requests.cancel",
+                "summary": "Withdraw a pending reset request: only the requester",
+                "tags": [
+                    "PasswordResetRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "passwordResetRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The password reset request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PasswordResetRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PasswordResetRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/employees/{employee}/request-history": {
             "get": {
                 "operationId": "employees.request-history",
@@ -21837,7 +22968,7 @@
         "/roles/{role}/permissions": {
             "put": {
                 "operationId": "roles.permissions",
-                "description": "`roles.manage` only. The `system_admin` role must keep `roles.manage` (422 on `permissions`).",
+                "description": "`roles.manage` only. The `system_admin` role must keep `roles.manage` (422 on `permissions`). An unknown or\nnon-numeric role id answers 404 (G-25: resolved here, after authorization, never bound into a bigint query).",
                 "summary": "Replace a role's permissions",
                 "tags": [
                     "Roles & permissions",
@@ -21848,9 +22979,8 @@
                         "name": "role",
                         "in": "path",
                         "required": true,
-                        "description": "The role ID",
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],
@@ -21883,11 +23013,11 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -26921,38 +28051,58 @@
                         ]
                     },
                     "steps": {
-                        "type": "array",
-                        "items": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/components/schemas/ApprovalStepResource"
-                                },
-                                {
-                                    "type": "object",
-                                    "required": [
-                                        "assigned_employee",
-                                        "decided_by",
-                                        "on_behalf_of"
+                        "anyOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApprovalStepResource"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "assigned_employee",
+                                                "decided_by",
+                                                "on_behalf_of"
+                                            ]
+                                        }
                                     ]
                                 }
-                            ]
-                        }
+                            }
+                        ]
                     },
                     "timeline": {
-                        "type": "array",
-                        "items": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/components/schemas/ApprovalEventResource"
-                                },
-                                {
-                                    "type": "object",
-                                    "required": [
-                                        "actor"
+                        "anyOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApprovalEventResource"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "actor"
+                                            ]
+                                        }
                                     ]
                                 }
-                            ]
-                        }
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -27322,6 +28472,34 @@
                         ],
                         "description": "Last accepted request from the device (ISO 8601), null = never connected."
                     },
+                    "approval_status": {
+                        "type": "string",
+                        "description": "G-46: pending | approved. While pending (new device, or allowed IPs changed), every punch is quarantined."
+                    },
+                    "approved_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "approved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "registered_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "allowed_ips_changed_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -27343,6 +28521,11 @@
                     "allowed_ips",
                     "is_active",
                     "last_seen_at",
+                    "approval_status",
+                    "approved_by_user_id",
+                    "approved_at",
+                    "registered_by_user_id",
+                    "allowed_ips_changed_by_user_id",
                     "created_at",
                     "updated_at"
                 ],
@@ -27493,6 +28676,61 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "is_quarantined": {
+                        "type": "boolean",
+                        "description": "Security audit G-04: a device punch outside the accepted window waits for HR (not applied while true)."
+                    },
+                    "quarantine_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "backdated | future | own_device (G-45), null when never quarantined."
+                    },
+                    "quarantined_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ISO 8601"
+                    },
+                    "quarantine_released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "quarantine_released_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "device_offline_since": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "H-16: the device's offline period for a quarantined batch: last contact before \u2192 delivered at (ISO 8601)."
+                    },
+                    "delivered_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fingerprint_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "device_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -27506,7 +28744,16 @@
                     "is_voided",
                     "voided_at",
                     "voided_by_user_id",
-                    "void_reason"
+                    "void_reason",
+                    "is_quarantined",
+                    "quarantine_reason",
+                    "quarantined_at",
+                    "quarantine_released_at",
+                    "quarantine_released_by_user_id",
+                    "device_offline_since",
+                    "delivered_at",
+                    "fingerprint_id",
+                    "device_id"
                 ],
                 "title": "AttendancePunchResource"
             },
@@ -27762,6 +29009,78 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "security_notice": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "H-01: after a reset approved for an account without an email, until the password is changed: who asked,\nwho approved and the recent logins (newest first, last 10); null otherwise.",
+                        "properties": {
+                            "reset_requested_by": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "reset_approved_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "reset_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "recent_logins": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "at": {
+                                            "type": "string"
+                                        },
+                                        "ip_address": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "at",
+                                        "ip_address"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "reset_requested_by",
+                            "reset_approved_by",
+                            "reset_at",
+                            "recent_logins"
+                        ]
                     }
                 },
                 "required": [
@@ -27774,7 +29093,8 @@
                     "roles",
                     "permissions",
                     "employee",
-                    "managed_department_ids"
+                    "managed_department_ids",
+                    "security_notice"
                 ],
                 "title": "AuthUserResource"
             },
@@ -27979,6 +29299,7 @@
             },
             "ChangePasswordRequest": {
                 "type": "object",
+                "description": "G-14 (re-verification): a wrong `current_password` counts as a failed guess. After 5 per minute per account the\nendpoint answers 429 until the minute passes, so a stolen access token is not an unlimited password oracle.",
                 "properties": {
                     "current_password": {
                         "type": "string"
@@ -28303,6 +29624,7 @@
                             "access_log_viewed",
                             "listed",
                             "attachments_listed",
+                            "rerouted",
                             "updated"
                         ]
                     },
@@ -28816,7 +30138,7 @@
                             },
                             "number": {
                                 "type": "string",
-                                "description": "CMP-YYYY-NNNN"
+                                "description": "A random reference, CMP-XXXX-XXXX (H-19: no order or volume can be read from it)."
                             },
                             "viewer_role": {
                                 "type": "string",
@@ -28987,7 +30309,7 @@
                             },
                             "number": {
                                 "type": "string",
-                                "description": "CMP-YYYY-NNNN"
+                                "description": "A random reference, CMP-XXXX-XXXX (H-19: no order or volume can be read from it)."
                             },
                             "viewer_role": {
                                 "type": "string",
@@ -29057,7 +30379,7 @@
                             },
                             "number": {
                                 "type": "string",
-                                "description": "CMP-YYYY-NNNN"
+                                "description": "A random reference, CMP-XXXX-XXXX (H-19: no order or volume can be read from it)."
                             },
                             "viewer_role": {
                                 "type": "string",
@@ -29127,6 +30449,22 @@
                     "closed"
                 ],
                 "title": "ComplaintStatus"
+            },
+            "ConfirmEmailChangeRequest": {
+                "type": "object",
+                "description": "Public (the token is the proof): the link the NEW address received.",
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "description": "The `token` query parameter of the emailed link.",
+                        "minLength": 64,
+                        "maxLength": 64
+                    }
+                },
+                "required": [
+                    "token"
+                ],
+                "title": "ConfirmEmailChangeRequest"
             },
             "ContractResource": {
                 "type": "object",
@@ -32206,9 +33544,13 @@
                     },
                     "leave_type": {
                         "type": "object",
+                        "description": "id and code are null, name is \"Leave\", for a restricted type the viewer may not see (H-17).",
                         "properties": {
                             "id": {
-                                "type": "string"
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
                             },
                             "code": {
                                 "type": [
@@ -32307,8 +33649,11 @@
                         "description": "\"Report attached: yes/no\" (E5), visible to everyone who sees the request."
                     },
                     "attachment_required": {
-                        "type": "boolean",
-                        "description": "The type requires a document for this request (final approval waits for it, E5)."
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "The type requires a document for this request (final approval waits for it, E5). Null when the type is hidden (H-17)."
                     },
                     "attachments": {
                         "type": "array",
@@ -33148,6 +34493,128 @@
                 ],
                 "title": "OpeningBalanceRequest"
             },
+            "PasswordResetRequestActionRequest": {
+                "type": "object",
+                "description": "approve | reject | cancel. Invisible (incl. about yourself) \u2192 404; visible but not yours to act on \u2192 403.",
+                "title": "PasswordResetRequestActionRequest"
+            },
+            "PasswordResetRequestResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "user": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "kind": {
+                        "type": "string",
+                        "description": "reset | first_email (G-44)",
+                        "enum": [
+                            "reset",
+                            "first_email"
+                        ]
+                    },
+                    "email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "first_email: the requested address (not live until approved AND confirmed)"
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "pending | approved | rejected | cancelled",
+                        "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "cancelled"
+                        ]
+                    },
+                    "decided_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decided_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decision_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "user",
+                    "requested_by",
+                    "kind",
+                    "email",
+                    "reason",
+                    "status",
+                    "decided_by_user_id",
+                    "decided_at",
+                    "decision_note",
+                    "created_at"
+                ],
+                "title": "PasswordResetRequestResource"
+            },
+            "PasswordResetRequestStatus": {
+                "type": "string",
+                "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                ],
+                "title": "PasswordResetRequestStatus"
+            },
             "PerformanceCycleResource": {
                 "type": "object",
                 "properties": {
@@ -33412,6 +34879,61 @@
                     "keys"
                 ],
                 "title": "PushSubscriptionRequest"
+            },
+            "QuarantineBatchRequest": {
+                "type": "object",
+                "description": "H-16: release a device's quarantined batch. attendance.manage (HR); own punches are skipped by the action.",
+                "properties": {
+                    "device_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The device whose buffered punches are released."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why (e.g. \"device offline 10\u201322 Nov\"); audited.",
+                        "maxLength": 1000
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Optional narrowing by punch day (Y-m-d, inclusive) or explicit punch ids."
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "punch_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "device_id",
+                    "reason"
+                ],
+                "title": "QuarantineBatchRequest"
+            },
+            "QuarantineRequest": {
+                "type": "object",
+                "description": "Quarantined device punches (G-04): the list needs attendance.manage; release / void need it too, never on one's\nown punch (H-04: another HR member, or the CEO / Deputy CEO when no other HR member exists).",
+                "properties": {
+                    "per_page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                    },
+                    "device_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "title": "QuarantineRequest"
             },
             "QuoteLeaveRequest": {
                 "type": "object",
@@ -34809,6 +36331,28 @@
                     "applies_to_everyone": {
                         "type": "boolean"
                     },
+                    "approval_status": {
+                        "type": "string",
+                        "description": "H-31 / H-32: pending (an override covering past dates, waiting for a second person: not applied) | approved."
+                    },
+                    "requested_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "approved_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "approved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "departments": {
                         "type": "array",
                         "description": "Targeted departments (each covers its whole subtree). Empty when applies_to_everyone.",
@@ -34832,7 +36376,11 @@
                     "work_schedule_id",
                     "starts_on",
                     "ends_on",
-                    "applies_to_everyone"
+                    "applies_to_everyone",
+                    "approval_status",
+                    "requested_by_user_id",
+                    "approved_by_user_id",
+                    "approved_at"
                 ],
                 "title": "ScheduleOverrideResource"
             },
@@ -34942,7 +36490,7 @@
                     "ends_on": {
                         "type": "string",
                         "format": "date",
-                        "description": "Y-m-d new last day: on or after the start, before the current end (past dates allowed)."
+                        "description": "Y-m-d new last day: on or after the start, before the current end, and not before yesterday (H-21)."
                     }
                 },
                 "required": [
@@ -35088,7 +36636,7 @@
                     },
                     "allowed_ips": {
                         "type": "array",
-                        "description": "Required: the addresses allowed to push (the office's static public IP), as IPs or CIDR ranges no wider\nthan IPv4 /24 or IPv6 /48 (e.g. 203.0.113.10, 203.0.113.0/24, 2001:db8:1::/48). 1\u201320 entries.",
+                        "description": "Required: the device's own static public address(es), each a SINGLE IP (optionally /32 or /128; ranges are\nrefused, security audit G-04), e.g. 203.0.113.10 or 2001:db8::10. 1\u201320 entries.",
                         "items": {
                             "type": "string",
                             "maxLength": 64
@@ -35349,10 +36897,7 @@
                         "maxLength": 32
                     },
                     "email": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "type": "string",
                         "format": "email",
                         "description": "Also the login email of the employee's account (kept in sync).",
                         "maxLength": 255
@@ -35386,6 +36931,7 @@
                     "employee_number",
                     "full_name_ar",
                     "gender",
+                    "email",
                     "department_id",
                     "job_title_id",
                     "hire_date",
@@ -36472,7 +38018,7 @@
                     },
                     "allowed_ips": {
                         "type": "array",
-                        "description": "Required: the addresses allowed to push (the office's static public IP), as IPs or CIDR ranges no wider\nthan IPv4 /24 or IPv6 /48 (e.g. 203.0.113.10, 203.0.113.0/24, 2001:db8:1::/48). 1\u201320 entries.",
+                        "description": "Required: the device's own static public address(es), each a SINGLE IP (optionally /32 or /128; ranges are\nrefused, security audit G-04), e.g. 203.0.113.10 or 2001:db8::10. 1\u201320 entries.",
                         "items": {
                             "type": "string",
                             "maxLength": 64
@@ -36779,7 +38325,7 @@
                             "null"
                         ],
                         "format": "uuid",
-                        "description": "The HR director who receives overdue normal / confidential complaints: an ACTIVE user\nwith the HR role, or null. The HR role only."
+                        "description": "The HR director who receives overdue normal / confidential complaints: an ACTIVE user with the HR role and\nan employee record, never the one setting it; or null. Set only by the CEO or the Deputy CEO (G-02 / H-14);\ncleared automatically when its holder loses hr."
                     },
                     "performance_deadline_working_days": {
                         "type": "integer",
