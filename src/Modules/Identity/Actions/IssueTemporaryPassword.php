@@ -8,10 +8,14 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
+use Modules\Identity\Enums\PasswordResetRequestKind;
 use Modules\Identity\Events\SensitivePasswordIssued;
+use Modules\Identity\Events\TemporaryPasswordIssued;
+use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\AuthTokens;
+use Modules\Identity\Services\EmailChange;
 use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Identity\Services\TemporaryPasswordGenerator;
 use Modules\Shared\Enums\AuditAction;
@@ -21,9 +25,9 @@ use Modules\Shared\Services\AuditLogger;
  * Replaces a user's password with a generated temporary one (shown once), forces a change at
  * next login and logs out every device. A disabled account stays disabled (Q6).
  *
- * Review fix (two-person rule): a SENSITIVE account (ceo, deputy_ceo, hr, system_admin) never gets a password the
- * issuer can read (the CEO could otherwise log in as the Deputy and decide about himself). Instead the reset link
- * is emailed to the account's OWN address; its password is unchanged until its holder uses the link.
+ * H-01 (G-03): only a brand-new ORDINARY account that has never logged in gets a readable temporary password (shown
+ * once, change forced, the user told). Every other account (any account that has logged in, and every sensitive
+ * one) gets a reset link at its OWN address instead; its password is unchanged until its holder uses the link.
  */
 final readonly class IssueTemporaryPassword
 {
@@ -31,15 +35,16 @@ final readonly class IssueTemporaryPassword
         private TemporaryPasswordGenerator $passwords,
         private AuthTokens $tokens,
         private AuditLogger $audit,
+        private SubmitTwoPersonRequest $twoPerson,
     ) {}
 
     /**
      * V7: re-checked under a row lock on the target (its roles as they are now); sensitive accounts notify the CEO and
      * Deputy CEO (V9). $actor null = a system caller (e.g. account creation), no rule applies.
      *
-     * @return array{user: User, temporary_password: string|null, sent: bool}
+     * @return array{user: User, temporary_password: string|null, sent: bool, request?: PasswordResetRequest}
      *
-     * @throws ValidationException a sensitive account without an email address, or a throttled link
+     * @throws ValidationException a throttled / blocked link, or a reset request already pending
      */
     public function handle(User $user, ?User $actor = null): array
     {
@@ -52,7 +57,23 @@ final readonly class IssueTemporaryPassword
 
             $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($locked->getRoleNames()->all(), is_string(...))))['added'];
 
-            if ($sensitive !== []) {
+            // H-01 (G-03): a readable password only for a BRAND-NEW ordinary account: never logged in and still on the
+            // initial temporary password it was created with. Every other account gets a reset link at its own address.
+            if ($sensitive !== [] || ! self::isBrandNew($locked)) {
+                // H-01 option B: no email → two people: a pending request the CEO / Deputy CEO approves.
+                if ($locked->email === null || $locked->email === '') {
+                    // H-29 (owner): a SENSITIVE account without an email never takes the approval path (the approver
+                    // would read a one-time password of an HR / admin / executive account): it gets an email on the
+                    // server (identity:change-email) and then a reset link.
+                    if ($sensitive !== []) {
+                        throw ValidationException::withMessages(['user' => __('identity.sensitive_needs_email')]);
+                    }
+
+                    if ($actor !== null) {
+                        return $this->requestApproval($locked, $actor);
+                    }
+                }
+
                 return $this->sendLink($locked, $sensitive, $actor);
             }
 
@@ -63,18 +84,39 @@ final readonly class IssueTemporaryPassword
 
             $this->audit->record(AuditAction::TemporaryPasswordIssued, $locked, meta: ['reason' => 'issued_by_admin']);
 
+            // The user is told (in-app + email), so a password issued behind their back never goes unnoticed.
+            TemporaryPasswordIssued::dispatch($locked->id, $actor?->id);
+
             return ['user' => $locked->load(['roles', 'employee']), 'temporary_password' => $temporaryPassword, 'sent' => false];
         });
     }
 
+    /** @return array{user: User, temporary_password: null, sent: false, request: PasswordResetRequest} */
+    private function requestApproval(User $account, User $requester): array
+    {
+        $request = $this->twoPerson->handle($account, $requester, PasswordResetRequestKind::Reset);
+
+        return ['user' => $account->load(['roles', 'employee']), 'temporary_password' => null, 'sent' => false, 'request' => $request];
+    }
+
+    /** Never logged in and still holding the temporary password it was created with (must change it). */
+    public static function isBrandNew(User $account): bool
+    {
+        return $account->last_login_at === null && $account->must_change_password;
+    }
+
     /**
-     * @param  list<string>  $sensitive
+     * @param  list<string>  $sensitive  empty for an ordinary account
      * @return array{user: User, temporary_password: null, sent: true}
      */
     private function sendLink(User $account, array $sensitive, ?User $actor): array
     {
         if ($account->email === null || $account->email === '') {
             throw ValidationException::withMessages(['user' => __('identity.reset_link_needs_email')]);
+        }
+
+        if (EmailChange::resetBlocked($account)) {
+            throw ValidationException::withMessages(['user' => __('identity.reset_blocked_recent_email_change')]);
         }
 
         $status = Password::broker()->sendResetLink(['email' => $account->email, 'is_active' => true]);
@@ -84,7 +126,10 @@ final readonly class IssueTemporaryPassword
         }
 
         $this->audit->record(AuditAction::TemporaryPasswordIssued, $account, meta: ['reason' => 'reset_link_sent']);
-        SensitivePasswordIssued::dispatch($account->id, $sensitive, $actor?->id);
+
+        if ($sensitive !== []) {
+            SensitivePasswordIssued::dispatch($account->id, $sensitive, $actor?->id);
+        }
 
         return ['user' => $account->load(['roles', 'employee']), 'temporary_password' => null, 'sent' => true];
     }

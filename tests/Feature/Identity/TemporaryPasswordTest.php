@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
+use Modules\Notifications\Notifications\InAppNotification;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
-it('lets hr issue a temporary password for an employee account', function () {
+it('lets hr issue a temporary password for a BRAND-NEW employee account (H-01: never logged in)', function () {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('hr'));
-    $target = User::factory()->forEmployee()->create();
+    $target = User::factory()->forEmployee()->mustChangePassword()->create();
     $target->createToken('a');
 
     $response = $this->postJson("/api/v1/users/{$target->id}/temporary-password")
@@ -35,14 +38,14 @@ it('lets hr issue a temporary password for an employee account', function () {
 
 it('lets system_admin issue a temporary password for an account without an employee', function () {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('system_admin'));
-    $target = User::factory()->create();
+    $target = User::factory()->mustChangePassword()->create();
 
     $this->postJson("/api/v1/users/{$target->id}/temporary-password")->assertOk();
 });
 
 it('keeps a disabled account disabled', function () {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('hr'));
-    $target = User::factory()->forEmployee()->inactive()->create();
+    $target = User::factory()->forEmployee()->mustChangePassword()->inactive()->create();
 
     $this->postJson("/api/v1/users/{$target->id}/temporary-password")->assertOk()->assertJsonPath('data.user.is_active', false);
 });
@@ -139,17 +142,94 @@ describe('sensitive accounts never get a readable password (review fix, two-pers
         Notification::assertNotSentTo($ceo, ResetPassword::class);
     });
 
-    it('refuses (422) a sensitive account without an email address; ordinary accounts still get a password', function () {
+    it('turns a no-email account\'s reset into a pending request for the CEO / Deputy (H-01 B); a brand-new account still gets a password', function () {
         Notification::fake();
         $ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
+        $deputy = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'deputy_ceo']);
         $hr = tap(User::factory()->forEmployee()->create(['email' => null]))->assignRole(['employee', 'hr']);
-        $staff = tap(User::factory()->forEmployee()->create())->assignRole('employee');
+        $brandNew = tap(User::factory()->forEmployee()->mustChangePassword()->create())->assignRole('employee');
+        $staff = tap(User::factory()->forEmployee()->create(['email' => null, 'last_login_at' => now()->subDay()]))->assignRole('employee');
+        $staff->createToken('web');
 
+        // H-29: a SENSITIVE account without an email is refused (its email is set on the server), no request row.
         Sanctum::actingAs($ceo);
         $this->postJson("/api/v1/users/{$hr->id}/temporary-password")
-            ->assertUnprocessable()->assertJsonPath('errors.user.0', __('identity.reset_link_needs_email'));
+            ->assertUnprocessable()->assertJsonPath('errors.user.0', __('identity.sensitive_needs_email'));
+        expect(PasswordResetRequest::query()->where('user_id', $hr->id)->exists())->toBeFalse();
 
-        Sanctum::actingAs($hrManager = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']));
-        expect($this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertOk()->json('data.temporary_password'))->toBeString();
+        // An ordinary used account without an email: HR submits; approval revokes its sessions; the holder is told.
+        $hrManager = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+        Sanctum::actingAs($hrManager);
+        $id = $this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertStatus(202)->json('data.id');
+        $this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertUnprocessable(); // one pending per account
+        $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertForbidden(); // HR never approves
+        Sanctum::actingAs($ceo);
+        $approved = $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertOk();
+        expect((string) $approved->headers->get('Cache-Control'))->toContain('no-store');
+        $password = $approved->json('data.temporary_password');
+        expect(Hash::check($password, $staff->fresh()->password))->toBeTrue()
+            ->and($staff->fresh()->must_change_password)->toBeTrue()
+            ->and($staff->tokens()->count())->toBe(0)
+            ->and(json_encode(AuditLog::all()->toArray()))->not->toContain($password)
+            ->and(json_encode(DB::table('notifications')->get()))->not->toContain($password);
+        Notification::assertSentTo($staff, InAppNotification::class,
+            fn ($n): bool => $n->message->kind === 'identity.temporary_password_issued');
+
+        Sanctum::actingAs($hrManager);
+        expect($this->postJson("/api/v1/users/{$brandNew->id}/temporary-password")->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->json('data.temporary_password'))->toBeString();
     });
+
+    it('lets the requester cancel, the CEO / Deputy reject (note required), and lists requests to them only', function () {
+        $ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
+        $hrManager = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+        $staff = tap(User::factory()->forEmployee()->create(['email' => null, 'last_login_at' => now()->subDay()]))->assignRole('employee');
+        $other = tap(User::factory()->forEmployee()->create())->assignRole('employee');
+
+        Sanctum::actingAs($hrManager);
+        $id = $this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertStatus(202)->json('data.id');
+
+        Sanctum::actingAs($other);
+        $this->getJson('/api/v1/password-reset-requests')->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertNotFound();
+        Sanctum::actingAs($staff);
+        $this->postJson("/api/v1/password-reset-requests/{$id}/cancel")->assertNotFound(); // never about yourself
+
+        Sanctum::actingAs($ceo);
+        $this->getJson('/api/v1/password-reset-requests?status=pending')->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson("/api/v1/password-reset-requests/{$id}/reject")->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->postJson("/api/v1/password-reset-requests/{$id}/cancel")->assertForbidden();
+        $this->postJson("/api/v1/password-reset-requests/{$id}/reject", ['note' => 'Ask in person'])->assertOk()->assertJsonPath('data.status', 'rejected');
+        $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertUnprocessable(); // decided
+
+        Sanctum::actingAs($hrManager);
+        $id2 = $this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertStatus(202)->json('data.id');
+        $this->postJson("/api/v1/password-reset-requests/{$id2}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+    });
+});
+
+it('re-checks H-29 at approval: a pending reset is refused once its account became sensitive, and a sensitive grant cancels it', function () {
+    $ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
+    $deputy = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'deputy_ceo']);
+    $hr = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+    $staff = tap(User::factory()->forEmployee()->create(['email' => null, 'last_login_at' => now()->subDay()]))->assignRole('employee');
+
+    Sanctum::actingAs($hr);
+    $id = $this->postJson("/api/v1/users/{$staff->id}/temporary-password")->assertStatus(202)->json('data.id');
+
+    // A role that arrives without the grant code (e.g. a data fix): the approval itself refuses.
+    $staff->assignRole('hr');
+    Sanctum::actingAs($deputy);
+    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")
+        ->assertUnprocessable()->assertJsonPath('errors.request.0', __('identity.sensitive_needs_email'))
+        ->assertJsonMissingPath('data.temporary_password');
+
+    // Through the grant code: the pending request is cancelled outright.
+    $staff->removeRole('hr');
+    $other = tap(User::factory()->forEmployee()->create(['email' => null, 'last_login_at' => now()->subDay()]))->assignRole('employee');
+    Sanctum::actingAs($hr);
+    $id2 = $this->postJson("/api/v1/users/{$other->id}/temporary-password")->assertStatus(202)->json('data.id');
+    Sanctum::actingAs($ceo);
+    $this->putJson("/api/v1/users/{$other->id}/roles", ['roles' => ['employee', 'hr']])->assertOk();
+    expect(PasswordResetRequest::query()->findOrFail($id2)->status->value)->toBe('cancelled');
 });

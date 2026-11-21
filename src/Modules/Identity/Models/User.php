@@ -34,10 +34,15 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $must_change_password
  * @property bool $is_active
  * @property Carbon|null $last_login_at
+ * @property string|null $pending_email G-41: a requested new login email, live only after the new address confirms
+ * @property string|null $pending_email_token_hash sha256 of the one-time confirmation token
+ * @property Carbon|null $pending_email_expires_at
+ * @property Carbon|null $email_changed_at G-41: reset links are blocked for 72 h after a confirmed change
  * @property-read Employee|null $employee
  */
-#[Fillable(['employee_id', 'name', 'email', 'locale', 'password', 'must_change_password', 'is_active', 'last_login_at'])]
-#[Hidden(['password'])]
+#[Fillable(['employee_id', 'name', 'email', 'locale', 'password', 'must_change_password', 'is_active', 'last_login_at',
+    'pending_email', 'pending_email_token_hash', 'pending_email_expires_at', 'email_changed_at'])]
+#[Hidden(['password', 'pending_email_token_hash'])]
 #[UseFactory(UserFactory::class)]
 final class User extends Authenticatable implements HasLocalePreference
 {
@@ -79,7 +84,7 @@ final class User extends Authenticatable implements HasLocalePreference
     /** @return list<string> */
     public function auditExcluded(): array
     {
-        return ['last_login_at'];
+        return ['last_login_at', 'pending_email_token_hash']; // G-41: the confirmation token never reaches the audit log
     }
 
     protected function casts(): array
@@ -89,6 +94,8 @@ final class User extends Authenticatable implements HasLocalePreference
             'must_change_password' => 'boolean',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'pending_email_expires_at' => 'datetime',
+            'email_changed_at' => 'datetime',
         ];
     }
 }

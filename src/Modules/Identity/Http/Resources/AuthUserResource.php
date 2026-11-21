@@ -7,6 +7,7 @@ namespace Modules\Identity\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\SecurityNotice;
 
 /**
  * The logged-in user (login and GET auth/me).
@@ -54,6 +55,11 @@ final class AuthUserResource extends JsonResource
              * @var list<string>
              */
             'managed_department_ids' => $employee?->managedDepartmentSubtreeIds() ?? [],
+            /**
+             * H-01: after a reset approved for an account without an email, until the password is changed: who asked,
+             * who approved and the recent logins (newest first, last 10); null otherwise.
+             */
+            'security_notice' => SecurityNotice::for($this->resource),
         ];
     }
 }

@@ -84,6 +84,10 @@ enum Permission: string
         'memos.view_all', 'circulars.view_all',
         // V21: they reroute or forge decisions and data.
         'approval_chains.manage', 'attendance.manage', 'leave.record_any_date', 'delegations.manage',
+        // H-09 re-verification: the right to grant storekeeper is itself a role-granting power.
+        'roles.grant_storekeeper',
+        // Security audit H-03 (G-05, G-07): register fingerprint devices; create department heads.
+        'attendance.devices', 'organization.manage',
     ];
 
     /**

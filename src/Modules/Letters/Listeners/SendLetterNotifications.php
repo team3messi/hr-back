@@ -73,7 +73,7 @@ final readonly class SendLetterNotifications
         $warning = $this->warning($event->warningId);
 
         // A case about the Deputy CEO is decided by the CEO (owner decision): tell the CEO instead.
-        if ($warning instanceof Warning && app(LetterAccess::class)->subjectIsDeputyCeo($warning)) {
+        if ($warning instanceof Warning && app(LetterAccess::class)->ceoIsDecider($warning)) {
             $ceos = User::role(Role::Ceo->value)->where('is_active', true)->get();
             $this->notifier->send($ceos, $this->message('warning_proposed', 'warning', $warning->id, '/warnings/'.$warning->id, ['employee' => $warning->employee->full_name_ar]));
 

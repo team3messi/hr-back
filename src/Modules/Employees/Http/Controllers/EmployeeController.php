@@ -28,6 +28,7 @@ use Modules\Employees\Http\Resources\JobHistoryResource;
 use Modules\Employees\Http\Resources\TerminationRequestResource;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeTerminationRequest;
+use Modules\Identity\Http\Resources\PasswordResetRequestResource;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -104,7 +105,8 @@ final class EmployeeController extends Controller
                 ],
             ])
             ->response()
-            ->setStatusCode(201);
+            ->setStatusCode(201)
+            ->header('Cache-Control', 'no-store'); // the new account's one-time password (owner (c))
     }
 
     /**
@@ -112,19 +114,26 @@ final class EmployeeController extends Controller
      *
      * Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`
      * of an active employee closes the current job-history period and opens a new one from
-     * `effective_date` (default today). An email change also changes the login email (S2); on a sensitive account
-     * (ceo, deputy_ceo, hr, system_admin) only by the CEO / Deputy CEO per V7 (403 otherwise).
+     * `effective_date` (default today). Email: on a sensitive account (ceo, deputy_ceo, hr, system_admin) never through
+     * the API (403). G-41: for an employee with an account it waits for the new address to confirm. G-44: a FIRST email
+     * for an account that has already logged in → 202 with a pending request (`kind: first_email`) for the CEO / Deputy
+     * CEO; the other fields are saved.
      * A `hire_date` correction moves the start of the first job-history period. Terminated employees can be
      * corrected (including `terminated_at` and `termination_reason`) but not re-activated.
      */
-    public function update(UpdateEmployeeRequest $request, Employee $employee, UpdateEmployee $action): EmployeeResource
+    public function update(UpdateEmployeeRequest $request, Employee $employee, UpdateEmployee $action): EmployeeResource|JsonResponse
     {
         $data = $request->safe()->except('effective_date');
         $effectiveDate = $request->filled('effective_date') ? $request->string('effective_date')->toString() : null;
 
         $user = $request->user();
+        $result = $action->handleWithRequest($employee, $data, $effectiveDate, $user instanceof User ? $user : null);
 
-        return new EmployeeResource($action->handle($employee, $data, $effectiveDate, $user instanceof User ? $user : null)->load(['department', 'jobTitle']));
+        if ($result['first_email_request'] !== null) {
+            return (new PasswordResetRequestResource($result['first_email_request']->load(['user', 'requestedBy'])))->response()->setStatusCode(202);
+        }
+
+        return new EmployeeResource($result['employee']->load(['department', 'jobTitle']));
     }
 
     /**

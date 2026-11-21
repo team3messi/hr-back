@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -361,16 +363,18 @@ it('reset-password kills every session', function () {
     w1Me($session['access'])->assertUnauthorized();
 });
 
-it('issuing a temporary password kills every session', function () {
+it('asking a reset for a used account only emails a link (H-01): its sessions end when the link is used', function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $session = w1Session();
+    Notification::fake();
+    $session = w1Session(); // the account has logged in
     $admin = tap(User::factory()->create())->assignRole('system_admin');
 
     Sanctum::actingAs($admin);
-    $this->postJson("/api/v1/users/{$this->user->id}/temporary-password")->assertOk();
+    $this->postJson("/api/v1/users/{$this->user->id}/temporary-password")->assertOk()->assertExactJson(['data' => ['sent' => true]]);
+    Notification::assertSentTo($this->user, ResetPassword::class);
 
-    w1Refresh($session['refresh'])->assertUnauthorized();
-    expect($this->user->tokens()->count())->toBe(0);
+    app('auth')->forgetGuards();
+    w1Refresh($session['refresh'])->assertOk(); // nobody but the holder can end them (via the link)
 });
 
 it('only accepts SameSite strict or lax for the refresh cookie', function (string $sameSite, ?string $expected) {

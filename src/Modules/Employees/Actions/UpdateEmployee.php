@@ -13,10 +13,13 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Employees\Services\AssignmentRules;
-use Modules\Identity\Events\SensitiveAccountChanged;
+use Modules\Identity\Actions\SubmitTwoPersonRequest;
+use Modules\Identity\Enums\PasswordResetRequestKind;
+use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
-use Modules\Identity\Services\AccountAuthority;
+use Modules\Identity\Services\EmailChange;
 use Modules\Identity\Services\RoleGrantGuard;
+use Modules\Organization\Services\DepartmentRules;
 
 /**
  * Edits an employee. Only the sent fields change.
@@ -29,18 +32,36 @@ use Modules\Identity\Services\RoleGrantGuard;
  * - Hire-date correction moves the start of the first job-history period with it.
  * - Terminated employees can be corrected (S13), including `terminated_at` / `termination_reason` (the last
  *   period's end follows `terminated_at`), but never re-activated; no new job-history period is opened.
- * - Email (and name) changes are copied to the linked login account (S2).
+ * - Name changes are copied to the linked login account (S2); an email change of an employee WITH an account waits
+ *   for confirmation from the new address (G-41, EmailChange); sensitive accounts' email: server command only.
  */
 final readonly class UpdateEmployee
 {
-    public function __construct(private AssignmentRules $rules) {}
+    public function __construct(
+        private AssignmentRules $rules,
+        private EmailChange $emailChange,
+        private SubmitTwoPersonRequest $twoPerson,
+        private DepartmentRules $departments,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data  validated UpdateEmployeeRequest data, without effective_date
      */
     public function handle(Employee $employee, array $data, ?string $effectiveDate = null, ?User $actor = null): Employee
     {
-        return DB::transaction(function () use ($employee, $data, $effectiveDate, $actor): Employee {
+        return $this->handleWithRequest($employee, $data, $effectiveDate, $actor)['employee'];
+    }
+
+    /**
+     * As handle(), and also returns the two-person request opened when a FIRST email is given to an account that has
+     * already logged in (G-44: the CEO / Deputy approves it, then the G-41 confirmation follows).
+     *
+     * @param  array<string, mixed>  $data  validated UpdateEmployeeRequest data, without effective_date
+     * @return array{employee: Employee, first_email_request: PasswordResetRequest|null}
+     */
+    public function handleWithRequest(Employee $employee, array $data, ?string $effectiveDate = null, ?User $actor = null): array
+    {
+        return DB::transaction(function () use ($employee, $data, $effectiveDate, $actor): array {
             // Serialize with concurrent edits / termination of the same employee, then work on fresh data.
             Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
             $employee->refresh();
@@ -51,6 +72,11 @@ final readonly class UpdateEmployee
 
             if ($newDepartmentId !== null) {
                 $this->rules->assertActiveDepartment($newDepartmentId);
+
+                // H-26: nobody moves an employee into a department they head (another HR member may).
+                if ($actor instanceof User) {
+                    $this->departments->assertNoSelfReachOverEmployee($actor, $newDepartmentId, $employee->department_id);
+                }
             }
             if ($newJobTitleId !== null) {
                 $this->rules->assertActiveJobTitle($newJobTitleId);
@@ -58,6 +84,13 @@ final readonly class UpdateEmployee
 
             // Before day one, a department / job-title change is a correction of the first period (not a move).
             $notStartedYet = $employee->hire_date->gt(Carbon::today());
+
+            // G-41: with a login account, the email never changes here; it becomes PENDING until the new address
+            // confirms (the old address is told). Employees without an account change it directly.
+            $pendingEmail = $this->pendingEmail($employee, $data);
+            if ($pendingEmail !== null) {
+                unset($data['email']);
+            }
 
             $employee->fill($data);
 
@@ -83,9 +116,24 @@ final readonly class UpdateEmployee
 
             $employee->save();
 
-            $this->syncAccount($employee, $actor);
+            $this->syncAccount($employee);
 
-            return $employee;
+            $request = null;
+            $user = $employee->user;
+
+            if ($pendingEmail !== null && $user !== null) {
+                if (($user->email === null || $user->email === '') && $user->last_login_at !== null) {
+                    // G-44: a first email for a USED account needs the CEO / Deputy (two people) before anything is mailed.
+                    if (! $actor instanceof User) {
+                        throw new AuthorizationException;
+                    }
+                    $request = $this->twoPerson->handle($user, $actor, PasswordResetRequestKind::FirstEmail, $pendingEmail);
+                } else {
+                    $this->emailChange->request($user, $pendingEmail, 'api');
+                }
+            }
+
+            return ['employee' => $employee, 'first_email_request' => $request];
         });
     }
 
@@ -260,11 +308,43 @@ final readonly class UpdateEmployee
     }
 
     /**
-     * S2: the linked account follows the employee's e-mail and name. V21: the login e-mail of a SENSITIVE account (ceo,
-     * deputy_ceo, hr, system_admin) only changes by someone V7 allows to act on that account (else HR could redirect
-     * the CEO's e-mail and take the account over through a reset link); the CEO and the Deputy CEO are told.
+     * The requested new email when it must go through the G-41 confirmation (the employee has a login account and the
+     * address changes); null otherwise. A sensitive account (ceo, deputy_ceo, hr, system_admin) never changes it here,
+     * whoever asks (decision (e): the server command identity:change-email only).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException removing the email of an account (it would leave the account without a reset path
+     *                             and the two records out of step)
      */
-    private function syncAccount(Employee $employee, ?User $actor): void
+    private function pendingEmail(Employee $employee, array $data): ?string
+    {
+        $user = $employee->user;
+
+        if ($user === null || ! array_key_exists('email', $data)) {
+            return null;
+        }
+
+        $new = $data['email'];
+
+        if (is_string($new) && strcasecmp($new, (string) $employee->email) === 0) {
+            return null;
+        }
+
+        if (RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'] !== []) {
+            throw new AuthorizationException(__('identity.sensitive_email_server_only'));
+        }
+
+        if (! is_string($new) || $new === '') {
+            throw ValidationException::withMessages(['email' => __('identity.account_email_required')]);
+        }
+
+        return $new;
+    }
+
+    /** S2: the linked account keeps the employee's name; its email moves only through EmailChange (G-41). */
+    private function syncAccount(Employee $employee): void
     {
         $user = $employee->user;
 
@@ -272,23 +352,10 @@ final readonly class UpdateEmployee
             return;
         }
 
-        $user->fill(['email' => $employee->email, 'name' => $employee->full_name_ar]);
+        $user->fill(['name' => $employee->full_name_ar]);
 
-        if (! $user->isDirty()) {
-            return;
-        }
-
-        $emailChanged = $user->isDirty('email');
-        $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'];
-
-        if ($emailChanged && $sensitive !== [] && ! ($actor instanceof User && AccountAuthority::may($actor, $user))) {
-            throw new AuthorizationException(__('identity.sensitive_account_rule'));
-        }
-
-        $user->save();
-
-        if ($emailChanged && $sensitive !== []) {
-            SensitiveAccountChanged::dispatch($user->id, SensitiveAccountChanged::EMAIL_CHANGED, $sensitive, $actor?->id);
+        if ($user->isDirty()) {
+            $user->save();
         }
     }
 }

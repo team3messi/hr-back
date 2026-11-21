@@ -150,6 +150,10 @@ it('V20 end to end: the Deputy terminates the CEO → sessions gone → CEO deci
     ProtectedRolesChanged::dispatch($boss->id, ['ceo'], [], null);
     expect($backlog())->toHaveCount(1);
 
+    // G-22: the grant rotated the password; the new CEO sets their own (via the emailed link) before acting.
+    expect($boss->fresh()->must_change_password)->toBeTrue();
+    $boss->refresh()->forceFill(['must_change_password' => false])->save();
+
     Sanctum::actingAs($boss->fresh());
     $this->postJson("/api/v1/termination-requests/{$deputyId}/approve")->assertOk();
 });

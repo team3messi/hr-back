@@ -49,7 +49,8 @@ final class StoreEmployeeRequest extends FormRequest
             'national_id_number' => ['nullable', 'string', 'max:32', Rule::unique('employees', 'national_id_number')],
             'phone' => ['nullable', 'string', 'max:32'],
             /** Also the login email of the employee's account (kept in sync). */
-            'email' => ['nullable', 'email', 'max:255', Rule::unique('employees', 'email'), Rule::unique('users', 'email')],
+            // Owner (H-01): every new employee gets a login account, and every new account needs an email.
+            'email' => ['required', 'email', 'max:255', Rule::unique('employees', 'email'), Rule::unique('users', 'email')],
             'address' => ['nullable', 'string', 'max:2000'],
             /** Must be an active department. */
             'department_id' => ['required', 'bail', 'uuid', Rule::exists('departments', 'id')],

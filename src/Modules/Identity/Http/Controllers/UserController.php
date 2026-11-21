@@ -18,6 +18,7 @@ use Modules\Identity\Http\Requests\CreateUserRequest;
 use Modules\Identity\Http\Requests\ListUsersRequest;
 use Modules\Identity\Http\Requests\SyncUserRolesRequest;
 use Modules\Identity\Http\Resources\IssuedPasswordResource;
+use Modules\Identity\Http\Resources\PasswordResetRequestResource;
 use Modules\Identity\Http\Resources\UserResource;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -109,11 +110,13 @@ final class UserController
      * every device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.
      * A disabled account stays disabled.
      *
-     * Sensitive accounts (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask): NO password is returned. A reset
-     * link is emailed to the account's own address and the answer is `{"data": {"sent": true}}`; 422 when the account
-     * has no email address. The CEO and the Deputy CEO are notified.
+     * H-01: the password is returned ONLY for a brand-new ordinary account that has never logged in (the holder is
+     * told). Every other account, and every sensitive one (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask),
+     * gets a reset link at its own address: the answer is `{"data": {"sent": true}}`, 422 when it has no email
+     * address. Sensitive accounts notify the CEO and the Deputy CEO. An account WITHOUT an email: 202 with a
+     * pending reset request that an active CEO / Deputy CEO approves (`password-reset-requests/{id}/approve`).
      */
-    public function issueTemporaryPassword(Request $request, User $user, IssueTemporaryPassword $issue): IssuedPasswordResource|JsonResponse
+    public function issueTemporaryPassword(Request $request, User $user, IssueTemporaryPassword $issue): JsonResponse
     {
         Gate::authorize('issueTemporaryPassword', $user);
 
@@ -123,7 +126,12 @@ final class UserController
             return response()->json(['data' => ['sent' => true]]);
         }
 
-        return new IssuedPasswordResource($result);
+        if (isset($result['request'])) {
+            return (new PasswordResetRequestResource($result['request']->load(['user', 'requestedBy'])))->response()->setStatusCode(202);
+        }
+
+        // A one-time password: never cached anywhere on the way (owner (c)).
+        return (new IssuedPasswordResource($result))->response()->header('Cache-Control', 'no-store');
     }
 
     /**

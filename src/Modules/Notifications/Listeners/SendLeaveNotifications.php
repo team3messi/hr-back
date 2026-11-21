@@ -101,7 +101,13 @@ final readonly class SendLeaveNotifications
         $step = $this->pendingStep($leave);
 
         if ($step instanceof ApprovalInstanceStep) {
-            $this->notifier->send($this->approvers->of($step), $this->message($leave, 'leave_attachment_missing', 'approver'));
+            // H-17: an approver who may not see the restricted type (a manager) reads "leave".
+            $approvers = $this->approvers->of($step);
+            $seeType = array_values(array_filter($approvers, fn (User $user): bool => $leave->typeVisibleTo($user)));
+            $others = array_values(array_filter($approvers, fn (User $user): bool => ! $leave->typeVisibleTo($user)));
+
+            $this->notifier->send($seeType, $this->message($leave, 'leave_attachment_missing', 'approver'));
+            $this->notifier->send($others, $this->message($leave, 'leave_attachment_missing', 'approver', forManager: true));
         }
     }
 

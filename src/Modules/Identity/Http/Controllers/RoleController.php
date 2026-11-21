@@ -13,6 +13,7 @@ use Modules\Identity\Http\Requests\SyncRolePermissionsRequest;
 use Modules\Identity\Http\Resources\RoleResource;
 use Modules\Identity\Models\User;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Roles & permissions
@@ -34,12 +35,19 @@ final class RoleController
     /**
      * Replace a role's permissions.
      *
-     * `roles.manage` only. The `system_admin` role must keep `roles.manage` (422 on `permissions`).
+     * `roles.manage` only. The `system_admin` role must keep `roles.manage` (422 on `permissions`). An unknown or
+     * non-numeric role id answers 404 (G-25: resolved here, after authorization, never bound into a bigint query).
      */
-    public function syncPermissions(SyncRolePermissionsRequest $request, Role $role, SyncRolePermissions $sync): RoleResource
+    public function syncPermissions(SyncRolePermissionsRequest $request, string $role, SyncRolePermissions $sync): RoleResource
     {
+        $model = ctype_digit($role) && strlen($role) <= 18 ? Role::query()->find($role) : null;
+
+        if (! $model instanceof Role) {
+            throw new NotFoundHttpException;
+        }
+
         $actor = $request->user();
 
-        return new RoleResource($sync->handle($role, $request->permissions(), $actor instanceof User ? $actor : null));
+        return new RoleResource($sync->handle($model, $request->permissions(), $actor instanceof User ? $actor : null));
     }
 }

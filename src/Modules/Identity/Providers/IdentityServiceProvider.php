@@ -9,14 +9,19 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use Modules\Identity\Console\ChangeEmailCommand;
 use Modules\Identity\Console\GrantRoleCommand;
 use Modules\Identity\Console\RevokeRoleCommand;
 use Modules\Identity\Events\AccountStatusChanged;
+use Modules\Identity\Events\PasswordResetDecided;
+use Modules\Identity\Events\PasswordResetRequested;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Events\SensitiveAccountChanged;
 use Modules\Identity\Events\SensitivePasswordIssued;
 use Modules\Identity\Events\SensitivePermissionsChanged;
+use Modules\Identity\Events\TemporaryPasswordIssued;
 use Modules\Identity\Listeners\NotifyAccountStatusChanged;
+use Modules\Identity\Listeners\NotifyPasswordResetRequests;
 use Modules\Identity\Listeners\NotifyProtectedRolesChanged;
 use Modules\Identity\Listeners\NotifySensitiveIdentityChanges;
 use Modules\Identity\Models\User;
@@ -35,9 +40,12 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         Event::listen(SensitivePermissionsChanged::class, [NotifySensitiveIdentityChanges::class, 'permissions']);
         Event::listen(SensitivePasswordIssued::class, [NotifySensitiveIdentityChanges::class, 'password']);
         Event::listen(SensitiveAccountChanged::class, [NotifySensitiveIdentityChanges::class, 'account']);
+        Event::listen(TemporaryPasswordIssued::class, [NotifySensitiveIdentityChanges::class, 'temporaryPassword']);
+        Event::listen(PasswordResetRequested::class, [NotifyPasswordResetRequests::class, 'submitted']);
+        Event::listen(PasswordResetDecided::class, [NotifyPasswordResetRequests::class, 'decided']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class]);
+            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class, ChangeEmailCommand::class]);
         }
 
         Sanctum::authenticateAccessTokensUsing(

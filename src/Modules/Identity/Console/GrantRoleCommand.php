@@ -10,6 +10,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\RoleGrantGuard;
+use Modules\Identity\Services\SensitiveGrant;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
@@ -24,7 +25,7 @@ final class GrantRoleCommand extends Command
 
     protected $description = 'Add a role to an account from the server (e.g. the first CEO); audited';
 
-    public function handle(AuditLogger $audit): int
+    public function handle(AuditLogger $audit, SensitiveGrant $sensitiveGrant): int
     {
         $role = Role::tryFrom((string) $this->argument('role'));
         $user = User::query()->where('email', (string) $this->argument('email'))->first();
@@ -42,7 +43,7 @@ final class GrantRoleCommand extends Command
         }
 
         try {
-            RoleGrantGuard::assign(function () use ($user, $role, $audit): void {
+            RoleGrantGuard::assign(function () use ($user, $role, $audit, $sensitiveGrant): void {
                 $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
                 $old = array_values(array_filter($user->getRoleNames()->all(), is_string(...)));
 
@@ -65,6 +66,7 @@ final class GrantRoleCommand extends Command
 
                 if ($protected['added'] !== []) {
                     ProtectedRolesChanged::dispatch($user->id, $protected['added'], [], null);
+                    $sensitiveGrant->secure($user); // G-22 / G-41: fresh credentials, no pending email change
                 }
             });
         } catch (ValidationException $e) {

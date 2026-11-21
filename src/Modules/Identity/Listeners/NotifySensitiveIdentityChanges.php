@@ -9,6 +9,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\SensitiveAccountChanged;
 use Modules\Identity\Events\SensitivePasswordIssued;
 use Modules\Identity\Events\SensitivePermissionsChanged;
+use Modules\Identity\Events\TemporaryPasswordIssued;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
@@ -75,6 +76,26 @@ final readonly class NotifySensitiveIdentityChanges
             subjectType: 'user',
             subjectId: $user->id,
             urlPath: "/users/{$user->id}",
+        ));
+    }
+
+    /** H-01: the holder of a never-used account hears that a temporary password was issued for it (no password). */
+    public function temporaryPassword(TemporaryPasswordIssued $event): void
+    {
+        $user = User::query()->find($event->userId);
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $this->notifier->send([$user], new NotificationMessage(
+            kind: 'identity.temporary_password_issued',
+            titleKey: 'identity.notifications.temporary_password_issued.title',
+            bodyKey: 'identity.notifications.temporary_password_issued.body',
+            params: ['actor' => $this->name($event->actorUserId)],
+            subjectType: 'user',
+            subjectId: $user->id,
+            urlPath: '/profile',
         ));
     }
 

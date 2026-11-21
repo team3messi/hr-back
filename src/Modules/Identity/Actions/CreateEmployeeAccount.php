@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
+use Modules\Identity\Events\TemporaryPasswordIssued;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\TemporaryPasswordGenerator;
 use Modules\Shared\Enums\AuditAction;
@@ -35,6 +36,11 @@ final readonly class CreateEmployeeAccount
             ]);
         }
 
+        // Owner (H-01): every NEW account has an email address (its reset path); existing ones without stay.
+        if ($employee->email === null || $employee->email === '') {
+            throw ValidationException::withMessages(['email' => __('identity.new_account_needs_email')]);
+        }
+
         $temporaryPassword = $this->passwords->generate();
 
         $user = User::query()->create([
@@ -55,6 +61,9 @@ final readonly class CreateEmployeeAccount
             meta: ['reason' => 'account_created'],
             actorUserId: is_string($actorId) ? $actorId : null,
         );
+
+        // H-01: the readable password of a brand-new account is shown once to its creator; the holder is told.
+        TemporaryPasswordIssued::dispatch($user->id, is_string($actorId) ? $actorId : null);
 
         return ['user' => $user, 'temporary_password' => $temporaryPassword];
     }

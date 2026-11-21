@@ -58,7 +58,9 @@ final class LetterAccess
     /** Owner decision: nobody drafts (or edits, cancels) a thank-you letter for themselves. */
     public function canDraftThankYouFor(User $user, string $employeeId): bool
     {
-        return $user->can(Permission::ThankYouDraft->value) && $user->employee_id !== $employeeId;
+        // Canonical ids: an upper-case UUID must not slip past the self-check (audit §6.5).
+        return $user->can(Permission::ThankYouDraft->value)
+            && ($user->employee_id === null || strtolower($user->employee_id) !== strtolower($employeeId));
     }
 
     public function isRecipient(User $user, ThankYouLetter $letter): bool
@@ -93,8 +95,9 @@ final class LetterAccess
      */
     public function canDecideWarning(User $user, Warning $warning): bool
     {
-        if (! $user->is_active || $this->isSubject($user, $warning) || $user->hasRole(Role::Hr->value)) {
-            return false;
+        if (! $user->is_active || $this->isSubject($user, $warning) || $user->hasRole(Role::Hr->value)
+            || $this->isRecommender($user, $warning)) {
+            return false; // G-42: whoever recommended a warning never decides it (no accuser judges)
         }
 
         // V20 cross-checks: a case about one executive is decided ONLY by the other seat's holder, never by a
@@ -107,12 +110,36 @@ final class LetterAccess
             return $user->hasRole(Role::DeputyCeo->value);
         }
 
+        // G-42: a case the Deputy CEO recommended goes to the CEO (the cross-check), or waits for the seat.
+        if ($this->recommenderIsDeputyCeo($warning)) {
+            return $user->hasRole(Role::Ceo->value);
+        }
+
         return $user->can(Permission::WarningsDecide->value);
     }
 
     public function subjectIsDeputyCeo(Warning $warning): bool
     {
         return $warning->employee->user?->hasRole(Role::DeputyCeo->value) ?? false;
+    }
+
+    /** G-42: the manager who recommended the case (manager-started warnings). */
+    public function isRecommender(User $user, Warning $warning): bool
+    {
+        return $user->employee_id !== null && $user->employee_id === $warning->recommended_by_employee_id;
+    }
+
+    /** G-42: the case was recommended by the Deputy CEO, so the CEO decides it (and is told of the proposal). */
+    public function recommenderIsDeputyCeo(Warning $warning): bool
+    {
+        return $warning->recommended_by_employee_id !== null
+            && ($warning->recommendedBy?->user?->hasRole(Role::DeputyCeo->value) ?? false);
+    }
+
+    /** The cases the CEO decides instead of the Deputy CEO: about the Deputy, or recommended by them (V18, G-42). */
+    public function ceoIsDecider(Warning $warning): bool
+    {
+        return ! $this->subjectIsCeo($warning) && ($this->subjectIsDeputyCeo($warning) || $this->recommenderIsDeputyCeo($warning));
     }
 
     public function subjectIsCeo(Warning $warning): bool
@@ -122,7 +149,7 @@ final class LetterAccess
 
     private function ceoDecidesFor(User $user, Warning $warning): bool
     {
-        return $user->is_active && $user->hasRole(Role::Ceo->value) && $this->subjectIsDeputyCeo($warning);
+        return $user->is_active && $user->hasRole(Role::Ceo->value) && $this->ceoIsDecider($warning);
     }
 
     public function isWarningStaff(User $user): bool

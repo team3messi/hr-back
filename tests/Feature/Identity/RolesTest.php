@@ -30,7 +30,7 @@ it('lists roles with their permissions and translated labels', function () {
     expect($deputy['label'])->toBe('Deputy CEO')
         ->and($deputy['permissions'])->toBe(['attendance.view_all', 'contracts.renewals.decide', 'employees.view_all', 'performance.monitor', 'warnings.decide'])
         ->and($admin['label'])->toBe('System Administrator')
-        ->and($admin['permissions'])->toBe(['attendance.devices', 'audit.view', 'roles.manage', 'settings.manage']);
+        ->and($admin['permissions'])->toBe(['audit.view', 'roles.manage', 'settings.manage'] /* G-05: devices stay with HR */);
 });
 
 it('lists every permission with a translated label', function () {
@@ -131,9 +131,11 @@ it('requires authentication', function () {
     $this->putJson('/api/v1/roles/1/permissions', ['permissions' => []])->assertUnauthorized();
 });
 
-it('keeps the permissions of roles the system admin may grant (storekeeper, employee) to the CEO (V21)', function (string $name) {
-    $role = Role::findByName($name, 'web');
-    $new = [...$role->permissions->pluck('name')->all(), 'attendance.devices'];
+it('keeps the permissions of a role the system admin may grant (employee) to the CEO (V21)', function () {
+    $role = Role::findByName('employee', 'web');
+    $ordinary = collect(Permission::cases())
+        ->first(fn ($p) => ! $p->isSensitive() && ! in_array($p->value, Permission::SEAT_BOUND, true) && ! $role->hasPermissionTo($p->value));
+    $new = [...$role->permissions->pluck('name')->all(), $ordinary->value];
 
     Sanctum::actingAs($this->admin);
     $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $new])
@@ -141,7 +143,16 @@ it('keeps the permissions of roles the system admin may grant (storekeeper, empl
 
     Sanctum::actingAs(tap(User::factory()->forEmployee()->create())->assignRole('ceo'));
     $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $new])->assertOk();
-})->with(['storekeeper', 'employee']);
+});
+
+it('lets the system admin edit ordinary permissions of storekeeper, which it can no longer grant (H-09)', function () {
+    $role = Role::findByName('storekeeper', 'web');
+    $ordinary = collect(Permission::cases())
+        ->first(fn ($p) => ! $p->isSensitive() && ! in_array($p->value, Permission::SEAT_BOUND, true) && ! $role->hasPermissionTo($p->value));
+
+    Sanctum::actingAs($this->admin);
+    $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => [...$role->permissions->pluck('name')->all(), $ordinary->value]])->assertOk();
+});
 
 it('treats the decision-rerouting permissions as sensitive (V21)', function (string $permission) {
     expect(Permission::from($permission)->isSensitive())->toBeTrue();

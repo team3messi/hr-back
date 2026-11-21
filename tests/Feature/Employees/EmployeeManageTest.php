@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
@@ -12,6 +13,8 @@ use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\RefreshToken;
 use Modules\Identity\Models\User;
+use Modules\Identity\Notifications\ConfirmEmailChange;
+use Modules\Identity\Notifications\EmailChangeRequestedNotice;
 use Modules\Identity\Services\AuthTokens;
 use Modules\Organization\Models\Department;
 use Modules\Organization\Models\JobTitle;
@@ -35,6 +38,7 @@ function w2NewEmployeePayload(array $overrides = []): array
         'hire_date' => '2026-11-01',
         'employment_type' => 'permanent',
         'gender' => 'female',
+        'email' => 'new.one@example.com', // owner (H-01): every new account needs an email
         ...$overrides,
     ];
 }
@@ -104,7 +108,7 @@ describe('POST employees', function () {
 
         $this->postJson('/api/v1/employees', [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['employee_number', 'full_name_ar', 'department_id', 'job_title_id', 'hire_date', 'employment_type', 'gender']);
+            ->assertJsonValidationErrors(['employee_number', 'full_name_ar', 'department_id', 'job_title_id', 'hire_date', 'employment_type', 'gender', 'email']);
     });
 
     it('rejects duplicate employee number, fingerprint ID, national ID and email (also an account email)', function () {
@@ -196,16 +200,38 @@ describe('PATCH employees/{id}', function () {
         expect($employee->jobHistory()->count())->toBe(1);
     });
 
-    it('copies email and name changes to the linked account (S2)', function () {
+    it('copies name changes to the linked account; an email change waits for the new address (G-41)', function () {
+        Notification::fake();
         $employee = w2EmployeeWithHistory();
+        $old = $employee->email;
         Sanctum::actingAs(w2User([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['email' => 'changed@example.com', 'full_name_ar' => 'اسم جديد'])->assertOk();
 
-        expect($employee->user()->firstOrFail())->email->toBe('changed@example.com')->name->toBe('اسم جديد');
+        // Nothing changes yet: the employee record and the login keep the old address; the name follows at once.
+        expect($employee->fresh()->email)->toBe($old)
+            ->and($employee->user()->firstOrFail())->email->toBe($old)->name->toBe('اسم جديد')->pending_email->toBe('changed@example.com');
 
-        $this->patchJson("/api/v1/employees/{$employee->id}", ['email' => null])->assertOk();
-        expect($employee->user()->firstOrFail()->email)->toBeNull();
+        $token = null;
+        Notification::assertSentOnDemand(
+            ConfirmEmailChange::class,
+            function ($n, $channels, $notifiable) use (&$token): bool {
+                $token = $n->token;
+
+                return $notifiable->routes['mail'] === 'changed@example.com';
+            },
+        );
+        Notification::assertSentOnDemand(
+            EmailChangeRequestedNotice::class,
+            fn ($n, $channels, $notifiable): bool => $notifiable->routes['mail'] === $old,
+        );
+
+        $this->postJson('/api/v1/auth/confirm-email', ['token' => $token])->assertOk();
+        expect($employee->fresh()->email)->toBe('changed@example.com')
+            ->and($employee->user()->firstOrFail()->email)->toBe('changed@example.com');
+
+        // An account always keeps an email address.
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['email' => null])->assertUnprocessable()->assertJsonValidationErrors('email');
     });
 
     it('keeps its own unique values valid, rejects someone else\'s or another account\'s email', function () {

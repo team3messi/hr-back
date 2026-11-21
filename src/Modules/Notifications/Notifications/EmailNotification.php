@@ -25,7 +25,11 @@ final class EmailNotification extends Notification implements ShouldQueue
     /** @var list<int> seconds before each retry */
     public array $backoff = [60, 300];
 
-    public function __construct(public readonly NotificationMessage $message)
+    /**
+     * @param  bool  $evenIfInactive  G-15: only for telling the person whose account was just disabled why (sent once,
+     *                                by NotifyAccountStatusChanged); every other email skips disabled accounts
+     */
+    public function __construct(public readonly NotificationMessage $message, public readonly bool $evenIfInactive = false)
     {
         // Never email about data that is rolled back afterwards.
         $this->afterCommit();
@@ -34,7 +38,9 @@ final class EmailNotification extends Notification implements ShouldQueue
     /** At queue time: the account may have been disabled since this was queued (Phase 9): then nothing is sent. */
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return ! $notifiable instanceof User || User::query()->whereKey($notifiable->id)->where('is_active', true)->exists();
+        return $this->evenIfInactive
+            || ! $notifiable instanceof User
+            || User::query()->whereKey($notifiable->id)->where('is_active', true)->exists();
     }
 
     /** @return list<string> */

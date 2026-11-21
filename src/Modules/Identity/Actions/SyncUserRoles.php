@@ -10,6 +10,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\RoleGrantGuard;
+use Modules\Identity\Services\SensitiveGrant;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
@@ -22,7 +23,7 @@ use Modules\Shared\Services\AuditLogger;
  */
 final readonly class SyncUserRoles
 {
-    public function __construct(private AuditLogger $audit, private RoleGrantGuard $guard) {}
+    public function __construct(private AuditLogger $audit, private RoleGrantGuard $guard, private SensitiveGrant $sensitiveGrant) {}
 
     /** @param list<string> $roles */
     public function handle(User $user, array $roles, ?User $actor = null): User
@@ -67,6 +68,11 @@ final readonly class SyncUserRoles
 
                 if ($protected['added'] !== [] || $protected['removed'] !== []) {
                     ProtectedRolesChanged::dispatch($user->id, $protected['added'], $protected['removed'], $actor?->id);
+                }
+
+                // G-22 / G-41: a newly granted sensitive role never rides on credentials someone else may hold.
+                if ($protected['added'] !== []) {
+                    $this->sensitiveGrant->secure($user);
                 }
             }
 

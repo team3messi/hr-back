@@ -8,6 +8,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
+use Modules\Notifications\Notifications\EmailNotification;
 use Modules\Notifications\Notifier;
 
 /** V9: same audience as NotifyProtectedRolesChanged: the active CEO and Deputy CEO. */
@@ -31,7 +32,7 @@ final readonly class NotifyAccountStatusChanged
         $recipients = User::role([Role::Ceo->value, Role::DeputyCeo->value])->where('is_active', true)->get();
         $kind = $event->active ? 'account_activated' : 'account_deactivated';
 
-        $this->notifier->send($recipients, new NotificationMessage(
+        $message = new NotificationMessage(
             kind: "identity.{$kind}",
             titleKey: "identity.notifications.{$kind}.title",
             bodyKey: "identity.notifications.{$kind}.body",
@@ -43,6 +44,14 @@ final readonly class NotifyAccountStatusChanged
             subjectType: 'user',
             subjectId: $user->id,
             urlPath: "/users/{$user->id}",
-        ));
+        );
+
+        $this->notifier->send($recipients, $message);
+
+        // G-15: the person whose account changed is told too, by email, even when the account is now disabled (the
+        // Notifier skips inactive users) and even when they are the seat holder the recipients above no longer list.
+        if ($user->email !== null && $user->email !== '' && ! ($user->is_active && $recipients->contains(fn (User $r): bool => $r->is($user)))) {
+            $user->notify(new EmailNotification($message, evenIfInactive: true));
+        }
     }
 }

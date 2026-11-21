@@ -68,7 +68,7 @@ enum Role: string
                 Permission::EvaluationsViewAll,
                 Permission::EvaluationsRespond,
                 Permission::PerformanceManage,
-                Permission::PerformanceMonitor,
+                // Security audit H-10: performance.monitor is the Deputy CEO's (V4), not HR's.
                 Permission::DepartmentReportsViewAll,
                 Permission::LetterTemplatesManage,
                 Permission::ThankYouDraft,
@@ -93,7 +93,7 @@ enum Role: string
                 Permission::PerformanceMonitor,
             ],
             self::SystemAdmin => [
-                Permission::AttendanceDevices,
+                // Security audit G-05: device registration (attendance.devices) stays with HR only.
                 Permission::RolesManage,
                 Permission::SettingsManage,
                 Permission::AuditView,

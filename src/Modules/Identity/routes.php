@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Modules\Identity\Http\Controllers\AuthController;
+use Modules\Identity\Http\Controllers\EmailChangeController;
 use Modules\Identity\Http\Controllers\PasswordResetController;
+use Modules\Identity\Http\Controllers\PasswordResetRequestController;
 use Modules\Identity\Http\Controllers\PermissionController;
 use Modules\Identity\Http\Controllers\RoleController;
 use Modules\Identity\Http\Controllers\UserController;
@@ -18,6 +20,7 @@ Route::prefix('auth')->group(function (): void {
     Route::middleware('throttle:6,1')->group(function (): void {
         Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->name('auth.forgot-password');
         Route::post('reset-password', [PasswordResetController::class, 'reset'])->name('auth.reset-password');
+        Route::post('confirm-email', [EmailChangeController::class, 'confirm'])->name('auth.confirm-email'); // G-41
     });
 
     // Reachable while the temporary password is still unchanged (no account.usable).
@@ -30,6 +33,14 @@ Route::prefix('auth')->group(function (): void {
 });
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
+    // H-01: resets for accounts without an email, approved by the CEO / Deputy CEO.
+    Route::get('password-reset-requests', [PasswordResetRequestController::class, 'index'])->name('password-reset-requests.index');
+    Route::whereUuid('passwordResetRequest')->group(function (): void {
+        Route::post('password-reset-requests/{passwordResetRequest}/approve', [PasswordResetRequestController::class, 'approve'])->name('password-reset-requests.approve');
+        Route::post('password-reset-requests/{passwordResetRequest}/reject', [PasswordResetRequestController::class, 'reject'])->name('password-reset-requests.reject');
+        Route::post('password-reset-requests/{passwordResetRequest}/cancel', [PasswordResetRequestController::class, 'cancel'])->name('password-reset-requests.cancel');
+    });
+
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
     Route::post('users/{user}/temporary-password', [UserController::class, 'issueTemporaryPassword'])

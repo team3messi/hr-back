@@ -17,7 +17,9 @@ use Modules\Identity\Models\User;
  *
  * - SENSITIVE roles (ceo, deputy_ceo, hr, system_admin): granted / removed ONLY by an active CEO, and never on one's
  *   own account (the very first CEO is created on the server with `php artisan identity:grant-role`).
- * - storekeeper: HR (roles.grant_storekeeper), the system admin (roles.manage) or the CEO; employee: roles.manage.
+ * - storekeeper: HR (roles.grant_storekeeper) or the CEO (H-09); employee: roles.manage.
+ * - The executive seats (ceo, deputy_ceo) never change through the API (H-02): server commands only.
+ * - system_admin never together with hr, ceo or deputy_ceo (H-05, H-20).
  * - The system admin can no longer grant any sensitive role.
  * - Combination rule: nobody holds ceo or deputy_ceo together with hr (one account would see every complaint level).
  * - V20 seats: ONE CEO and ONE Deputy CEO, never the same person. The database enforces it (`executive_seats`, a
@@ -64,6 +66,12 @@ final class RoleGrantGuard
             return;
         }
 
+        // H-02 / G-06: the executive seats move only on the server (identity:grant-role / identity:revoke-role), never
+        // through the API, not even by the CEO (who would otherwise pick their own overseer).
+        if (array_intersect($changed, self::SEATS) !== []) {
+            throw ValidationException::withMessages(['roles' => __('identity.seats_server_only')]);
+        }
+
         $sensitive = array_values(array_intersect($changed, self::values(self::PROTECTED)));
 
         if ($sensitive !== []) {
@@ -86,7 +94,8 @@ final class RoleGrantGuard
     {
         $allowed = self::isActiveCeo($actor) ? [...self::values(self::PROTECTED), Role::Storekeeper->value] : [];
 
-        if ($actor->can(Permission::RolesGrantStorekeeper->value) || $actor->can(Permission::RolesManage->value)) {
+        // H-09: storekeeper only by HR (roles.grant_storekeeper) and the CEO; no longer by the system admin.
+        if ($actor->can(Permission::RolesGrantStorekeeper->value)) {
             $allowed[] = Role::Storekeeper->value;
         }
 
@@ -114,6 +123,13 @@ final class RoleGrantGuard
 
         if ($executive !== [] && in_array(Role::Hr->value, $roles, true)) {
             throw ValidationException::withMessages(['roles' => __('identity.roles_combination')]);
+        }
+
+        // H-05 / H-20 (G-08a, G-41 B): the system admin role is never stacked with hr or an executive seat (one account
+        // would hold the platform AND the people / decision powers).
+        if (in_array(Role::SystemAdmin->value, $roles, true)
+            && array_intersect($roles, [Role::Hr->value, ...self::SEATS]) !== []) {
+            throw ValidationException::withMessages(['roles' => __('identity.admin_combination')]);
         }
 
         // Review fix: storekeeper is an operational role, never on a sensitive account.

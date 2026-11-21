@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Actions\CreateEmployeeAccount;
+use Modules\Notifications\Notifications\InAppNotification;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
@@ -27,12 +29,22 @@ it('creates an active account with the employee role, synced name and email, and
         ->and($user->password)->not->toBe($password);
 });
 
-it('works for employees without an email', function () {
+it('refuses a new account for an employee without an email (owner, H-01)', function () {
     $employee = Employee::factory()->minimal()->create();
+
+    expect(fn () => app(CreateEmployeeAccount::class)->handle($employee))
+        ->toThrow(ValidationException::class, __('identity.new_account_needs_email'));
+    expect($employee->user()->exists())->toBeFalse();
+});
+
+it('tells the holder of a new account that a temporary password was issued (H-01)', function () {
+    Notification::fake();
+    $employee = Employee::factory()->create();
 
     ['user' => $user] = app(CreateEmployeeAccount::class)->handle($employee);
 
-    expect($user->email)->toBeNull();
+    Notification::assertSentTo($user, InAppNotification::class,
+        fn ($n): bool => $n->message->kind === 'identity.temporary_password_issued');
 });
 
 it('audit-logs the issued temporary password without storing it', function () {

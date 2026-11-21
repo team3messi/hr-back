@@ -23,11 +23,12 @@ final readonly class DraftThankYouLetter
 
     public function handle(User $drafter, string $employeeId, string $subject, string $reason): ThankYouLetter
     {
-        if ($drafter->employee_id === $employeeId) {
+        $employee = Employee::query()->findOrFail($employeeId);
+
+        // The RESOLVED id (canonical, lower-case): an upper-case UUID passes validation but must not skip this check.
+        if ($drafter->employee_id === $employee->id) {
             throw new AuthorizationException(__('letters.cannot_draft_self'));
         }
-
-        $employee = Employee::query()->findOrFail($employeeId);
 
         $letter = $this->renderer->render(LetterKind::ThankYou, [...$this->values->for($employee), 'reason' => $reason]);
 

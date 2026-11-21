@@ -6,17 +6,24 @@ namespace Modules\Employees\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 final class StoreContractRequest extends FormRequest
 {
     /** Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors. */
     public function authorize(): bool
     {
-        return Gate::allows('create', Contract::class);
+        $employee = $this->route('employee');
+        $user = $this->user();
+
+        // H-04: never one's own contract (another HR member, or the CEO / Deputy when none exists).
+        return $employee instanceof Employee && $user instanceof User && OwnRecordGuard::mayActOn($user, $employee, Permission::ContractsManage);
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

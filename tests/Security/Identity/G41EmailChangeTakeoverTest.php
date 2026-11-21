@@ -62,7 +62,7 @@ it('G-41 A: HR cannot take over a complainant account by changing its email and 
 
     // SAFE: the new address is not live yet (pending confirmation) and/or no reset link within 72 h → login fails.
     expect($status)->not->toBe(200, 'G-41: HR logged in as the complainant after an email change + reset link');
-})->group('security-spec');
+});
 
 it('G-41 A2: an email change notifies the OLD address and does not take effect before the NEW address confirms', function () {
     $victim = $this->w->employee;
@@ -74,7 +74,7 @@ it('G-41 A2: an email change notifies the OLD address and does not take effect b
 
     // SAFE: the login email stays $old until the new address confirms (the fix must also mail a notice to $old).
     expect($victim->fresh()->email)->toBe($old, 'G-41: the login email switched immediately, without confirmation');
-})->group('security-spec');
+});
 
 it('G-41 B: no API path lets the Deputy CEO change the CEO\'s email via role stacking (server command only)', function () {
     $ceo = $this->w->ceo;
@@ -93,7 +93,7 @@ it('G-41 B: no API path lets the Deputy CEO change the CEO\'s email via role sta
 
     expect($ceo->fresh()->email)->not->toBe('deputy-owned@evil.test', 'G-41: the Deputy re-pointed the CEO\'s login email through the API');
     expect(takeOverByReset($this, 'deputy-owned@evil.test', 'Takeover99!'))->not->toBe(200, 'G-41: the Deputy logged in as the CEO');
-})->group('security-spec');
+});
 
 it('G-41 B2 (spec): a sensitive account\'s email never changes through the API, whatever the actor holds', function () {
     $actor = $this->w->ceo;
@@ -102,4 +102,4 @@ it('G-41 B2 (spec): a sensitive account\'s email never changes through the API, 
 
     $this->patchJson("/api/v1/employees/{$this->w->deputy->employee_id}", ['email' => 'x-owned@evil.test'])
         ->assertForbidden();
-})->group('security-spec');
+});

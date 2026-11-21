@@ -7,35 +7,38 @@ namespace Modules\Employees\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\AccountAuthority;
+use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Shared\Support\FingerprintId;
 
 final class UpdateEmployeeRequest extends FormRequest
 {
     /**
      * Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors.
-     * V21: changing the e-mail of an employee whose account is sensitive needs the V7 right on that account.
+     * G-41 / decision (e): the e-mail of an employee whose account is sensitive never changes through the API (403).
      */
     public function authorize(): bool
     {
         $employee = $this->route('employee');
 
-        if (! $employee instanceof Employee || ! Gate::allows('update', $employee)) {
+        $actor = $this->user();
+
+        // H-04 / G-10: never one's own employee record (another HR member, or the CEO / Deputy when none exists).
+        if (! $employee instanceof Employee || ! $actor instanceof User || ! OwnRecordGuard::mayActOn($actor, $employee, Permission::EmployeesManage)) {
             return false;
         }
 
         $account = $employee->user;
-        $actor = $this->user();
 
         if ($account instanceof User && $this->has('email') && $this->input('email') !== $employee->email
             && AccountAuthority::sensitiveRequirement($account) !== null) {
-            return $actor instanceof User && AccountAuthority::may($actor, $account);
+            return false; // G-41 / decision (e): a sensitive account's email changes on the server only, whoever asks
         }
 
         return true;
