@@ -24,9 +24,6 @@ final class AdmsProtocol
     /** Lines handled per push; the device resends what it didn't get acknowledged. */
     public const int MAX_LINES_PER_PUSH = 5000;
 
-    /** Device clock drift accepted for "future" punches. */
-    public const int FUTURE_TOLERANCE_MINUTES = 5;
-
     /** Older punches are implausible (wrong device clock, corrupted memory). */
     public const int MAX_AGE_YEARS = 2;
 
@@ -59,8 +56,9 @@ final class AdmsProtocol
     /**
      * Parses an ATTLOG body, at most $maxLines non-blank lines (the rest is left for the device to resend).
      * A line is invalid (never stored, never fatal for the batch) when it isn't valid UTF-8, contains control
-     * characters other than TAB, has no PIN, or its time is malformed or implausible (more than
-     * FUTURE_TOLERANCE_MINUTES ahead, or older than MAX_AGE_YEARS).
+     * characters other than TAB, has no PIN, or its time is malformed or older than MAX_AGE_YEARS. A time in the
+     * future is NOT dropped: the punch is quarantined for HR (security audit G-04 / H-16, PunchQuarantine), so a device
+     * with a wrong clock loses nothing.
      *
      * @return array{punches: list<array{fingerprint_id: string, punched_at: CarbonImmutable, raw: array<string, string|null>}>, invalid: list<string>, truncated: int}
      */
@@ -70,7 +68,6 @@ final class AdmsProtocol
         $invalid = [];
         $read = 0;
         $truncated = 0;
-        $latest = CarbonImmutable::now(self::TIMEZONE)->addMinutes(self::FUTURE_TOLERANCE_MINUTES);
         $earliest = CarbonImmutable::now(self::TIMEZONE)->subYears(self::MAX_AGE_YEARS);
 
         foreach (preg_split('/\r\n|\r|\n/', $body) ?: [] as $line) {
@@ -96,7 +93,7 @@ final class AdmsProtocol
             $pin = $fields[0];
             $time = $this->parseTime($fields[1] ?? '');
 
-            if ($pin === '' || mb_strlen($pin) > 32 || $time === null || $time->greaterThan($latest) || $time->lessThan($earliest)) {
+            if ($pin === '' || mb_strlen($pin) > 32 || $time === null || $time->lessThan($earliest)) {
                 $invalid[] = $line;
 
                 continue;

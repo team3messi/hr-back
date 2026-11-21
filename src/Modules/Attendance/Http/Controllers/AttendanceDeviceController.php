@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Modules\Attendance\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Modules\Attendance\Actions\ApproveAttendanceDevice;
 use Modules\Attendance\Actions\ListAttendanceDevices;
 use Modules\Attendance\Actions\RegisterAttendanceDevice;
 use Modules\Attendance\Actions\UpdateAttendanceDevice;
@@ -15,6 +17,7 @@ use Modules\Attendance\Http\Requests\StoreAttendanceDeviceRequest;
 use Modules\Attendance\Http\Requests\UpdateAttendanceDeviceRequest;
 use Modules\Attendance\Http\Resources\AttendanceDeviceResource;
 use Modules\Attendance\Models\AttendanceDevice;
+use Modules\Identity\Models\User;
 
 /**
  * @tags Attendance: devices
@@ -53,7 +56,7 @@ final class AttendanceDeviceController extends Controller
      */
     public function store(StoreAttendanceDeviceRequest $request, RegisterAttendanceDevice $action): AttendanceDeviceResource
     {
-        return new AttendanceDeviceResource($action->handle($request->string('serial_number')->toString(), $request->deviceData()));
+        return new AttendanceDeviceResource($action->handle($request->string('serial_number')->toString(), $request->deviceData(), $this->actor($request)));
     }
 
     /**
@@ -64,6 +67,28 @@ final class AttendanceDeviceController extends Controller
      */
     public function update(UpdateAttendanceDeviceRequest $request, AttendanceDevice $device, UpdateAttendanceDevice $action): AttendanceDeviceResource
     {
-        return new AttendanceDeviceResource($action->handle($device, $request->deviceData()));
+        return new AttendanceDeviceResource($action->handle($device, $request->deviceData(), $this->actor($request)));
+    }
+
+    /**
+     * Approve a device (security audit G-46).
+     *
+     * A new device, or any change of its allowed IPs, stays pending until a SECOND person approves it: the CEO, the
+     * Deputy CEO or another HR member, never the person who registered it or made the last IP change (403). While
+     * pending, every punch from it is quarantined. Audited.
+     */
+    public function approve(Request $request, AttendanceDevice $device, ApproveAttendanceDevice $action): AttendanceDeviceResource
+    {
+        $user = $this->actor($request);
+        abort_unless($user instanceof User && ApproveAttendanceDevice::mayApprove($user, $device), 403);
+
+        return new AttendanceDeviceResource($action->handle($device, $user));
+    }
+
+    private function actor(Request $request): ?User
+    {
+        $user = $request->user();
+
+        return $user instanceof User ? $user : null;
     }
 }

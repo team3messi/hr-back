@@ -24,6 +24,12 @@ final class AttendanceDeviceResource extends JsonResource
             'is_active' => $this->is_active,
             /** Last accepted request from the device (ISO 8601), null = never connected. */
             'last_seen_at' => $this->last_seen_at?->toIso8601String(),
+            /** G-46: pending | approved. While pending (new device, or allowed IPs changed), every punch is quarantined. */
+            'approval_status' => $this->approval_status,
+            'approved_by_user_id' => $this->approved_by_user_id,
+            'approved_at' => $this->approved_at?->toIso8601String(),
+            'registered_by_user_id' => $this->registered_by_user_id,
+            'allowed_ips_changed_by_user_id' => $this->allowed_ips_changed_by_user_id,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

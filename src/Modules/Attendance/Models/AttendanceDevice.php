@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Modules\Attendance\Policies\AttendanceDevicePolicy;
+use Modules\Identity\Models\User;
 use Modules\Shared\Concerns\Auditable;
 
 /**
@@ -27,8 +28,13 @@ use Modules\Shared\Concerns\Auditable;
  * @property list<string>|null $allowed_ips
  * @property bool $is_active
  * @property Carbon|null $last_seen_at
+ * @property string|null $registered_by_user_id G-45
+ * @property string|null $allowed_ips_changed_by_user_id G-45: the last allow-list change
+ * @property string $approval_status G-46: pending | approved (a new device or any allow-list change needs a second person)
+ * @property string|null $approved_by_user_id
+ * @property Carbon|null $approved_at
  */
-#[Fillable(['serial_number', 'name', 'location', 'allowed_ips', 'is_active', 'last_seen_at'])]
+#[Fillable(['serial_number', 'name', 'location', 'allowed_ips', 'is_active', 'last_seen_at', 'registered_by_user_id', 'allowed_ips_changed_by_user_id', 'approval_status', 'approved_by_user_id', 'approved_at'])]
 #[UseFactory(AttendanceDeviceFactory::class)]
 #[UsePolicy(AttendanceDevicePolicy::class)]
 final class AttendanceDevice extends Model
@@ -39,6 +45,21 @@ final class AttendanceDevice extends Model
     use HasFactory;
 
     use HasUuids;
+
+    public const string PENDING = 'pending';
+
+    public const string APPROVED = 'approved';
+
+    public function isApproved(): bool
+    {
+        return $this->approval_status === self::APPROVED;
+    }
+
+    /** G-46: the person who registered it or made its last allowed-IP change (never releases / approves its punches). */
+    public function isSetUpBy(User $user): bool
+    {
+        return in_array($user->id, array_filter([$this->registered_by_user_id, $this->allowed_ips_changed_by_user_id]), true);
+    }
 
     /** @return HasMany<AttendancePunch, $this> */
     public function punches(): HasMany
@@ -58,6 +79,7 @@ final class AttendanceDevice extends Model
             'allowed_ips' => 'array',
             'is_active' => 'boolean',
             'last_seen_at' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 }

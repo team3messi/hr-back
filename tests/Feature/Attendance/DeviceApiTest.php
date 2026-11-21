@@ -19,20 +19,23 @@ function deviceUser(string $role): User
     return $user;
 }
 
-it('registers a device (audited) for HR and system_admin', function (string $role) {
-    deviceUser($role);
+it('registers a device (audited) for HR only (security audit G-05: not the system admin)', function () {
+    deviceUser('hr');
 
     $this->postJson('/api/v1/attendance/devices', [
         'serial_number' => 'CQZ7231560001', 'name' => 'Main entrance', 'location' => 'Ground floor',
-        'allowed_ips' => ['203.0.113.10', '203.0.113.0/24', '2001:db8:1::/48'],
+        'allowed_ips' => ['203.0.113.10', '2001:db8:1::10'],
     ])->assertCreated()
         ->assertJsonPath('data.serial_number', 'CQZ7231560001')
         ->assertJsonPath('data.is_active', true)
-        ->assertJsonPath('data.allowed_ips', ['203.0.113.10', '203.0.113.0/24', '2001:db8:1::/48'])
+        ->assertJsonPath('data.allowed_ips', ['203.0.113.10', '2001:db8:1::10'])
         ->assertJsonPath('data.last_seen_at', null);
 
     expect(AuditLog::query()->where('action', AuditAction::Created)->where('subject_type', AttendanceDevice::class)->exists())->toBeTrue();
-})->with(['hr', 'system_admin']);
+
+    deviceUser('system_admin');
+    $this->postJson('/api/v1/attendance/devices', ['serial_number' => 'X2', 'name' => 'X', 'allowed_ips' => ['203.0.113.11']])->assertForbidden();
+});
 
 it('lists and shows devices, filtered by active state', function () {
     deviceUser('hr');
@@ -48,10 +51,10 @@ it('updates name, location, allowed IPs and deactivates; never changes the seria
     deviceUser('hr');
     $device = AttendanceDevice::factory()->create(['serial_number' => 'SN1', 'allowed_ips' => ['203.0.113.10']]);
 
-    $this->patchJson("/api/v1/attendance/devices/{$device->id}", ['name' => 'Back door', 'allowed_ips' => ['198.51.100.0/24'], 'is_active' => false])
+    $this->patchJson("/api/v1/attendance/devices/{$device->id}", ['name' => 'Back door', 'allowed_ips' => ['198.51.100.7'], 'is_active' => false])
         ->assertOk()
         ->assertJsonPath('data.name', 'Back door')
-        ->assertJsonPath('data.allowed_ips', ['198.51.100.0/24'])
+        ->assertJsonPath('data.allowed_ips', ['198.51.100.7'])
         ->assertJsonPath('data.is_active', false);
 
     $this->patchJson("/api/v1/attendance/devices/{$device->id}", ['allowed_ips' => []])
@@ -97,11 +100,18 @@ it('requires an allow-list on create and when changing a device that has none', 
     $this->patchJson("/api/v1/attendance/devices/{$legacy->id}", ['name' => 'Renamed', 'allowed_ips' => ['203.0.113.10']])->assertOk();
 });
 
-it('accepts the narrowest allowed ranges', function (string $entry) {
+it('accepts single addresses only (security audit G-04: one /32 per device)', function (string $entry) {
     deviceUser('hr');
 
     $this->postJson('/api/v1/attendance/devices', ['serial_number' => 'NEW1', 'name' => 'X', 'allowed_ips' => [$entry]])->assertCreated();
-})->with(['203.0.113.0/24', '203.0.113.10/32', '2001:db8:1::/48', '2001:db8::10', '::ffff:203.0.113.0/120']);
+})->with(['203.0.113.10', '203.0.113.10/32', '2001:db8::10', '2001:db8::10/128', '::ffff:203.0.113.10']);
+
+it('refuses any range, however narrow', function (string $entry) {
+    deviceUser('hr');
+
+    $this->postJson('/api/v1/attendance/devices', ['serial_number' => 'NEW1', 'name' => 'X', 'allowed_ips' => [$entry]])
+        ->assertUnprocessable()->assertJsonValidationErrors('allowed_ips.0');
+})->with(['203.0.113.0/24', '203.0.113.8/31', '2001:db8:1::/48', '2001:db8::/127', '::ffff:203.0.113.0/120']);
 
 it('is forbidden without attendance.devices, before validation', function (string $role) {
     deviceUser($role);

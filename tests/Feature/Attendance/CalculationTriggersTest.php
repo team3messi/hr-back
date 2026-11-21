@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Modules\Attendance\Actions\RecalculateAttendance;
 use Modules\Attendance\Contracts\MonthlyTotals;
@@ -74,7 +75,8 @@ describe('recalculation triggers (T9)', function () {
             $punches[] = ['fingerprint_id' => '7001', 'punched_at' => CarbonImmutable::parse(sprintf('2026-11-%02d 08:00', $day))];
         }
 
-        app(PunchRecorder::class)->recordFromMachine($punches, PunchSource::Device);
+        // An import (HR's file): old device pushes would be quarantined (G-04) and never computed.
+        app(PunchRecorder::class)->recordFromMachine($punches, PunchSource::Import);
 
         Queue::assertNotPushed(RecalculateAttendanceJob::class);
         expect(AttendanceDay::query()->where('employee_id', $this->employee->id)->count())->toBe(8); // 31 Oct – 7 Nov
@@ -120,9 +122,10 @@ describe('recalculation triggers (T9)', function () {
         expect(atcStatus($employee, '2026-11-15'))->toBe(DayStatus::OnLeave)
             ->and(atcStatus($employee, '2026-11-16'))->toBe(DayStatus::OnLeave);
 
-        // Shortened to the 15th: the 16th is a working day again.
-        app(ShortenLeaveRequest::class)->handle(LeaveRequest::query()->findOrFail($id), CarbonImmutable::parse('2026-11-15'), $team['hr']);
-        expect(atcStatus($employee, '2026-11-16'))->toBe(DayStatus::Absent);
+        // H-21: shortening into days already past is refused (a second person's decision): the days stay on leave.
+        expect(fn () => app(ShortenLeaveRequest::class)->handle(LeaveRequest::query()->findOrFail($id), CarbonImmutable::parse('2026-11-15'), $team['hr']))
+            ->toThrow(ValidationException::class);
+        expect(atcStatus($employee, '2026-11-16'))->toBe(DayStatus::OnLeave);
 
         // Sick leave approved through the engine (manager → HR).
         Sanctum::actingAs($team['user']);

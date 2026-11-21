@@ -18,5 +18,6 @@ return [
         'encoding' => 'The fingerprint ID or time is not valid text (invalid UTF-8 or control characters).',
         'too_old' => 'The time is more than 2 years ago.',
         'future' => 'The time is in the future.',
+        'own_punch' => 'Your own punch: another HR member must import it.',
     ],
 ];

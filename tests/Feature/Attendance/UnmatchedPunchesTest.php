@@ -288,7 +288,7 @@ describe('POST attendance/unmatched-punches/link', function () {
             PunchSource::Device,
         );
 
-        expect($counts)->toBe(['inserted' => 1, 'duplicate' => 0, 'unmatched' => 0])
+        expect($counts)->toBe(['inserted' => 1, 'duplicate' => 0, 'unmatched' => 0, 'quarantined' => 0])
             ->and(AttendancePunch::query()->unmatched()->count())->toBe(0)
             ->and(AttendancePunch::query()->where('employee_id', $employee->id)->count())->toBe(2);
     });

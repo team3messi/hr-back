@@ -13,6 +13,9 @@ use Modules\Attendance\Services\PunchRecorder;
 use Modules\Employees\Models\Employee;
 use Modules\Shared\Support\FingerprintId;
 
+// Device punches are checked against the correction window (G-04): the clock sits on the punches' day.
+beforeEach(fn () => $this->travelTo('2026-11-22 18:00:00'));
+
 it('stores machine punches, matches employees by fingerprint ID, ignores duplicates and keeps unknown IDs unmatched', function () {
     Event::fake([PunchesRecorded::class]);
     $employee = Employee::factory()->create(['fingerprint_id' => '1001']);
@@ -27,13 +30,13 @@ it('stores machine punches, matches employees by fingerprint ID, ignores duplica
 
     $counts = app(PunchRecorder::class)->recordFromMachine($punches, PunchSource::Device);
 
-    expect($counts)->toBe(['inserted' => 3, 'duplicate' => 1, 'unmatched' => 1])
+    expect($counts)->toBe(['inserted' => 3, 'duplicate' => 1, 'unmatched' => 1, 'quarantined' => 0])
         ->and(AttendancePunch::query()->where('employee_id', $employee->id)->count())->toBe(2)
         ->and(AttendancePunch::query()->unmatched()->sole()->fingerprint_id)->toBe('9999');
 
     // Re-sending the same punches (device retry / re-import) changes nothing.
     expect(app(PunchRecorder::class)->recordFromMachine($punches, PunchSource::Import))
-        ->toBe(['inserted' => 0, 'duplicate' => 4, 'unmatched' => 0]);
+        ->toBe(['inserted' => 0, 'duplicate' => 4, 'unmatched' => 0, 'quarantined' => 0]);
 
     Event::assertDispatched(PunchesRecorded::class, fn (PunchesRecorded $e) => $e->employeeId === $employee->id && $e->dates === ['2026-11-22']);
     Event::assertDispatchedTimes(PunchesRecorded::class, 1);
@@ -48,7 +51,7 @@ it('ignores leading zeros of numeric fingerprint IDs but keeps alphanumeric IDs 
         ['fingerprint_id' => 'A007', 'punched_at' => $at],
     ], PunchSource::Device);
 
-    expect($counts)->toBe(['inserted' => 2, 'duplicate' => 0, 'unmatched' => 1])
+    expect($counts)->toBe(['inserted' => 2, 'duplicate' => 0, 'unmatched' => 1, 'quarantined' => 0])
         ->and(AttendancePunch::query()->where('employee_id', $employee->id)->sole()->fingerprint_id)->toBe('7')
         ->and(FingerprintId::normalize(' 000 '))->toBe('0')
         ->and(FingerprintId::normalize('0A1'))->toBe('0A1');

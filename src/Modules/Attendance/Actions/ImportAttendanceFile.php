@@ -15,6 +15,8 @@ use Modules\Attendance\Services\Import\ImportFormat;
 use Modules\Attendance\Services\Import\InvalidLine;
 use Modules\Attendance\Services\Import\ParsedPunch;
 use Modules\Attendance\Services\PunchRecorder;
+use Modules\Identity\Models\User;
+use Modules\Shared\Support\FingerprintId;
 use SplFileObject;
 
 /**
@@ -54,6 +56,8 @@ final class ImportAttendanceFile
         ]);
 
         $counts = ['total' => 0, 'imported' => 0, 'duplicate' => 0, 'unmatched' => 0, 'invalid' => 0];
+        // G-10 / H-04: the importer's OWN punches are refused (another HR member imports them).
+        $ownPin = $this->ownFingerprint($importedByUserId);
         $invalidLines = [];
         /** @var array<string, array<string, true>> $datesByEmployee employee id => set of Y-m-d dates */
         $datesByEmployee = [];
@@ -61,6 +65,10 @@ final class ImportAttendanceFile
 
         foreach ($parsed->rows as $row) {
             $counts['total']++;
+
+            if (! $row instanceof InvalidLine && $ownPin !== null && FingerprintId::normalize($row->fingerprintId) === $ownPin) {
+                $row = new InvalidLine($row->line, 'own_punch');
+            }
 
             if ($row instanceof InvalidLine) {
                 $counts['invalid']++;
@@ -86,6 +94,14 @@ final class ImportAttendanceFile
         $this->recorder->dispatchRecalculation(array_map(fn (array $dates): array => array_keys($dates), $datesByEmployee));
 
         return $batch;
+    }
+
+    /** The importer's own normalized fingerprint id, if they have an employee record with one. */
+    private function ownFingerprint(?string $userId): ?string
+    {
+        $fingerprint = $userId === null ? null : User::query()->whereKey($userId)->first()?->employee?->fingerprint_id;
+
+        return $fingerprint === null || $fingerprint === '' ? null : FingerprintId::normalize($fingerprint);
     }
 
     /**

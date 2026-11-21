@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Attendance\Actions;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Modules\Attendance\Enums\PunchSource;
 use Modules\Attendance\Models\AttendanceDevice;
@@ -51,7 +52,9 @@ final readonly class ReceiveDevicePush
             ]);
         }
 
-        $counts = $this->recorder->recordFromMachine($parsed['punches'], PunchSource::Device, deviceId: $device->id);
+        // The device row was read before DeviceGate's quiet last_seen_at update: this is when it was last seen BEFORE this push.
+        $offlineSince = $device->last_seen_at === null ? null : CarbonImmutable::instance($device->last_seen_at);
+        $counts = $this->recorder->recordFromMachine($parsed['punches'], PunchSource::Device, deviceId: $device->id, deviceOfflineSince: $offlineSince);
 
         return 'OK: '.($counts['inserted'] + $counts['duplicate']);
     }

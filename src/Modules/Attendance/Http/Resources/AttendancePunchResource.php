@@ -35,6 +35,19 @@ final class AttendancePunchResource extends JsonResource
             'voided_at' => $this->voided_at?->toIso8601String(),
             'voided_by_user_id' => $this->voided_by_user_id,
             'void_reason' => $this->void_reason,
+            /** Security audit G-04: a device punch outside the accepted window waits for HR (not applied while true). */
+            'is_quarantined' => $this->quarantined_at !== null && $this->quarantine_released_at === null && $this->voided_at === null,
+            /** backdated | future | own_device (G-45), null when never quarantined. */
+            'quarantine_reason' => $this->quarantine_reason,
+            /** ISO 8601 */
+            'quarantined_at' => $this->quarantined_at?->toIso8601String(),
+            'quarantine_released_at' => $this->quarantine_released_at?->toIso8601String(),
+            'quarantine_released_by_user_id' => $this->quarantine_released_by_user_id,
+            /** H-16: the device's offline period for a quarantined batch: last contact before → delivered at (ISO 8601). */
+            'device_offline_since' => $this->quarantine_device_offline_since?->toIso8601String(),
+            'delivered_at' => $this->quarantined_at === null ? null : $this->created_at?->toIso8601String(),
+            'fingerprint_id' => $this->fingerprint_id,
+            'device_id' => $this->device_id,
         ];
     }
 }

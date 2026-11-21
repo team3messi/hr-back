@@ -35,10 +35,17 @@ use Modules\Shared\Concerns\Auditable;
  * @property Carbon|null $voided_at
  * @property string|null $voided_by_user_id
  * @property string|null $void_reason
+ * @property Carbon|null $quarantined_at G-04: a device punch outside the accepted window, ignored until released
+ * @property string|null $quarantine_reason backdated | future | own_device
+ * @property Carbon|null $quarantine_released_at
+ * @property string|null $quarantine_released_by_user_id
+ * @property Carbon|null $quarantine_device_offline_since the device's previous contact before the push that delivered it
+ * @property Carbon|null $created_at when it was delivered
  */
 #[Fillable([
     'employee_id', 'fingerprint_id', 'punched_at', 'source', 'device_id', 'import_batch_id', 'fingerprint_correction_id',
     'raw', 'reason', 'created_by_user_id', 'voided_at', 'voided_by_user_id', 'void_reason',
+    'quarantined_at', 'quarantine_reason', 'quarantine_released_at', 'quarantine_released_by_user_id', 'quarantine_device_offline_since',
 ])]
 #[UseFactory(AttendancePunchFactory::class)]
 final class AttendancePunch extends Model
@@ -65,13 +72,29 @@ final class AttendancePunch extends Model
     /** @param  Builder<self>  $query */
     public function scopeValid(Builder $query): void
     {
-        $query->whereNull('voided_at');
+        // Not voided, and not waiting in quarantine (G-04: a quarantined punch counts only once HR released it).
+        $query->whereNull('voided_at')->where(fn (Builder $q) => $q->whereNull('quarantined_at')->orWhereNotNull('quarantine_released_at'));
     }
 
     /** @param  Builder<self>  $query */
     public function scopeUnmatched(Builder $query): void
     {
-        $query->whereNull('employee_id')->whereNull('voided_at');
+        $query->whereNull('employee_id')->valid();
+    }
+
+    /**
+     * Waiting for HR's review (G-04): quarantined, neither released nor voided.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeInQuarantine(Builder $query): void
+    {
+        $query->whereNotNull('quarantined_at')->whereNull('quarantine_released_at')->whereNull('voided_at');
+    }
+
+    public function isInQuarantine(): bool
+    {
+        return $this->quarantined_at !== null && $this->quarantine_released_at === null && $this->voided_at === null;
     }
 
     /** @return list<string> */
@@ -87,6 +110,9 @@ final class AttendancePunch extends Model
             'source' => PunchSource::class,
             'raw' => 'array',
             'voided_at' => 'datetime',
+            'quarantined_at' => 'datetime',
+            'quarantine_released_at' => 'datetime',
+            'quarantine_device_offline_since' => 'datetime',
         ];
     }
 }

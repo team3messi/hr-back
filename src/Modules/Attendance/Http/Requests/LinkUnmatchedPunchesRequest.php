@@ -9,13 +9,23 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Attendance\Services\Import\AttendanceFileParser;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /** Link a fingerprint ID to an employee (T8). Requires `attendance.manage`. */
 final class LinkUnmatchedPunchesRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can(Permission::AttendanceManage->value) ?? false;
+        $user = $this->user();
+        $employeeId = $this->input('employee_id');
+
+        if (! $user instanceof User || ! $user->can(Permission::AttendanceManage->value)) {
+            return false;
+        }
+
+        // G-10 / H-04: an HR member never links punches to their OWN record.
+        return ! (is_string($employeeId) && OwnRecordGuard::isOwn($user, $employeeId));
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

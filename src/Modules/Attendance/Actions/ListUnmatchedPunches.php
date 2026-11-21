@@ -21,6 +21,8 @@ final class ListUnmatchedPunches
         $page = DB::table('attendance_punches')
             ->whereNull('employee_id')
             ->whereNull('voided_at')
+            // Quarantined device punches wait in HR's quarantine list first (G-04).
+            ->where(fn ($q) => $q->whereNull('quarantined_at')->orWhereNotNull('quarantine_released_at'))
             ->whereNotNull('fingerprint_id')
             ->groupBy('fingerprint_id')
             ->select('fingerprint_id')

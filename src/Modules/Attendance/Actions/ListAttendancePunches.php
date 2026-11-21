@@ -23,6 +23,8 @@ final class ListAttendancePunches
     {
         return AttendancePunch::query()
             ->where('employee_id', $employee->id)
+            // Quarantined device punches (G-04) aren't the employee's punches until HR releases them (voided stay listed).
+            ->where(fn ($q) => $q->whereNull('quarantined_at')->orWhereNotNull('quarantine_released_at')->orWhereNotNull('voided_at'))
             ->where('punched_at', '>=', $from->startOfDay())
             ->where('punched_at', '<', $to->addDay()->startOfDay()->addHours(self::NEXT_MORNING_HOURS))
             ->orderBy('punched_at')

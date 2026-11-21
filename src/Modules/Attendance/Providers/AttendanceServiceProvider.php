@@ -6,6 +6,7 @@ namespace Modules\Attendance\Providers;
 
 use Illuminate\Support\Facades\Route;
 use Modules\Attendance\Providers\Registrars\Registrar;
+use Modules\Shared\Http\Middleware\EnsureDevicePushEnabled;
 use Modules\Shared\Providers\ModuleServiceProvider;
 
 /**
@@ -31,7 +32,7 @@ final class AttendanceServiceProvider extends ModuleServiceProvider
         $devicePush = $this->modulePath().'/routes/device-push.php';
 
         if (! $this->app->routesAreCached() && is_file($devicePush)) {
-            Route::middleware('throttle:600,1')->group($devicePush);
+            Route::middleware([EnsureDevicePushEnabled::class, 'throttle:600,1'])->group($devicePush);
         }
 
         foreach ($this->registrars() as $registrar) {
