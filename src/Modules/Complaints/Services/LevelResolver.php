@@ -51,12 +51,14 @@ final readonly class LevelResolver
             return $this->result(ComplaintLevel::CeoAccused, ForcedLevelReason::Ceo);
         }
 
-        if ($this->isAdminHrStaff($party)) {
-            return $this->result($complainantIsCeo ? ComplaintLevel::CeoAccused : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrStaff);
-        }
-
+        // The Deputy CEO seat is tagged as such before any other rule (H-25 / G-17): the frozen reason then says the
+        // complaint is against the Deputy, even if that person later loses the role.
         if ($this->hasRole($user, Role::DeputyCeo)) {
             return $this->result(ComplaintLevel::VeryConfidential, ForcedLevelReason::DeputyCeo);
+        }
+
+        if ($this->isAdminHrStaff($party)) {
+            return $this->result($complainantIsCeo ? ComplaintLevel::CeoAccused : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrStaff);
         }
 
         if ($party->isManagerOf($complainant)) {
@@ -94,7 +96,10 @@ final readonly class LevelResolver
 
         $byManager = $this->forParty($complainant, ComplaintPartyType::Employee, $manager);
 
-        return $byManager['level']->isAbove($own['level']) ? $byManager : $own;
+        // An executive manager's reason wins a tie (H-25: the complaint is against the Deputy / CEO as a person).
+        $executive = in_array($byManager['reason'], [ForcedLevelReason::Ceo, ForcedLevelReason::DeputyCeo], true);
+
+        return $byManager['level']->isAbove($own['level']) || ($executive && ! $own['level']->isAbove($byManager['level'])) ? $byManager : $own;
     }
 
     /** The hr role (Administration & HR), the designated director, or a member of an Admin/HR-flagged department (subtree). */

@@ -24,6 +24,8 @@ enum ComplaintAccessAction: string
     case Listed = 'listed';
     /** I read its attachment list (Phase 9). */
     case AttachmentsListed = 'attachments_listed';
+    /** The system moved it to HR because its frozen department manager no longer handles it (G-07 / G-40). */
+    case Rerouted = 'rerouted';
 
     /** A read (vs a write). The Deputy CEO's oversight shows only `viewed` / `updated`, so no action hints at the level (V15). */
     public function isRead(): bool

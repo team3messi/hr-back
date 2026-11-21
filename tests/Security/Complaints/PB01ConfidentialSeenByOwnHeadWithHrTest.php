@@ -22,4 +22,4 @@ it('P-B01: a confidential complaint is hidden from the complainant\'s own depart
 
     Sanctum::actingAs($w->hr);
     $this->getJson("/api/v1/complaints/{$c->id}")->assertNotFound();
-})->group('security-spec');
+});

@@ -31,7 +31,7 @@ final class ComplaintResource extends JsonResource
 
         $base = [
             'id' => $complaint->id,
-            /** CMP-YYYY-NNNN */
+            /** A random reference, CMP-XXXX-XXXX (H-19: no order or volume can be read from it). */
             'number' => $complaint->number,
             /** complainant | handler | disclosed: what this response contains. */
             'viewer_role' => $role,

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Complaints\Actions\Attachments;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -17,6 +16,7 @@ use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintAttachment;
 use Modules\Complaints\Models\ComplaintMessage;
 use Modules\Complaints\Services\ComplaintAccessLogger;
+use Modules\Complaints\Services\ComplaintCrypt;
 use Modules\Complaints\Services\ComplaintLock;
 use Modules\Identity\Models\User;
 use RuntimeException;
@@ -63,7 +63,7 @@ final readonly class UploadComplaintAttachment
         $path = "complaint-attachments/{$complaint->id}/".Str::uuid7()->toString().'.bin';
         $disk = Storage::disk(self::DISK);
 
-        if (! $disk->put($path, Crypt::encryptString($contents))) {
+        if (! $disk->put($path, app(ComplaintCrypt::class)->encryptString($contents))) { // H-22
             throw new RuntimeException('Could not store the complaint attachment.');
         }
 

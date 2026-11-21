@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Modules\Complaints\Actions\Attachments;
 
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Enums\ComplaintAccessAction;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintAttachment;
 use Modules\Complaints\Services\ComplaintAccessLogger;
+use Modules\Complaints\Services\ComplaintCrypt;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
@@ -52,7 +52,7 @@ final readonly class StreamComplaintAttachment
         }
 
         try {
-            $contents = Crypt::decryptString($stored);
+            $contents = app(ComplaintCrypt::class)->decryptString($stored); // H-22
         } catch (DecryptException) {
             throw new NotFoundHttpException;
         }

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Complaints\Enums\ComplaintAccessAction;
 use Modules\Complaints\Enums\ComplaintChannel;
+use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintStatus;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Events\ComplaintRouted;
@@ -18,13 +19,18 @@ use Modules\Complaints\Services\ComplaintLock;
 use Modules\Complaints\Services\ComplaintRouter;
 use Modules\Identity\Models\User;
 
-/** The department manager forwards an open normal complaint to Administration & HR (they then lose access). */
+/**
+ * The department manager forwards an open normal complaint to Administration & HR (they then lose access). G-09 / H-06:
+ * the forced level is re-checked first (raise only): an accused who has since joined HR, for example, makes it very
+ * confidential, and it goes to the CEO instead.
+ */
 final readonly class ForwardComplaint
 {
     public function __construct(
         private ComplaintLock $locks,
         private ComplaintRouter $router,
         private ComplaintAccessLogger $log,
+        private PreviewComplaintLevel $preview,
     ) {}
 
     public function handle(Complaint $complaint, User $manager): Complaint
@@ -38,13 +44,21 @@ final readonly class ForwardComplaint
                 throw ValidationException::withMessages(['complaint' => __('complaints.not_forwardable')]);
             }
 
-            $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Hr);
+            $from = $complaint->level;
+            $level = $this->preview->liveLevel($complaint);
+            $channel = $level->isAbove(ComplaintLevel::Confidential)
+                ? $this->router->channelFor($complaint, $level)
+                : $this->router->channelFor($complaint, $level, ComplaintChannel::Hr);
 
             ComplaintAssignment::query()->where('complaint_id', $complaint->id)->whereNull('ended_at')->update(['ended_at' => now()]);
-            $complaint->forceFill(['channel' => $channel, 'handler_user_id' => null, 'status' => ComplaintStatus::Open])->save();
+            $complaint->forceFill([
+                'level' => $level,
+                'minimum_level' => ComplaintLevel::strictest($complaint->minimum_level, $level),
+                'channel' => $channel, 'handler_user_id' => null, 'status' => ComplaintStatus::Open,
+            ])->save();
 
             $complaint->levelChanges()->create([
-                'from_level' => $complaint->level, 'to_level' => $complaint->level,
+                'from_level' => $from, 'to_level' => $level,
                 'from_channel' => ComplaintChannel::DepartmentManager, 'to_channel' => $channel,
                 'actor_user_id' => $manager->id, 'reason' => 'forwarded', 'occurred_at' => now(),
             ]);

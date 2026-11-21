@@ -7,6 +7,7 @@ namespace Modules\Complaints\Providers\Registrars;
 use Illuminate\Console\Application as ConsoleApplication;
 use Illuminate\Contracts\Foundation\Application;
 use Modules\Complaints\Console\ProcessOverdueComplaintsCommand;
+use Modules\Complaints\Console\ReencryptComplaintsCommand;
 use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Shared\Providers\Registrars\Registrar;
@@ -23,7 +24,7 @@ final class CoreRegistrar implements Registrar
     {
         if ($app->runningInConsole()) {
             ConsoleApplication::starting(function (ConsoleApplication $artisan): void {
-                $artisan->resolveCommands([ProcessOverdueComplaintsCommand::class]);
+                $artisan->resolveCommands([ProcessOverdueComplaintsCommand::class, ReencryptComplaintsCommand::class]);
             });
         }
     }

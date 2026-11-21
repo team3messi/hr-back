@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Modules\Complaints\Enums\ComplaintEvent;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
+use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
 /**
@@ -55,4 +56,10 @@ interface ComplaintVisibility
      * @return list<string>
      */
     public function partyComplaintIds(User $user): array;
+
+    /**
+     * H-01: whether $user is an accused party (by name, as a member of an accused department, or as a manager in its
+     * subtree; the same rules as everywhere, active or not) of any OPEN complaint filed by $complainant.
+     */
+    public function isPartyToOpenComplaintOf(User $user, Employee $complainant): bool;
 }

@@ -11,7 +11,8 @@ use Modules\Complaints\Enums\ComplaintEvent;
 use Modules\Complaints\Enums\ComplaintStatus;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
-use Modules\Complaints\Services\ComplaintSettings;
+use Modules\Complaints\Services\ComplaintReference;
+use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
@@ -94,33 +95,41 @@ final readonly class ComplaintNotifier
     }
 
     /**
-     * Owner decision #1: an HR-channel complaint has NO eligible handler. The designated director is told, content-free
-     * and without a link, that a complaint is waiting (when they are active and neither the complainant nor a party).
-     * Once per complaint.
+     * Owner decision #1 + G-18 / H-12: an HR-channel complaint has NO eligible handler. Nobody in HR may be told (an
+     * ineligible HR member, e.g. under the accused manager, would tip off the accused's team), so the Deputy CEO gets a
+     * content-free "a complaint is waiting" alert: no subject, no complaint id, no link; only the opaque reference the
+     * oversight uses (to tell repeated alerts apart). Once per complaint; never a Deputy who is the complainant or a party.
      */
     public function alertUnhandled(Complaint $complaint): void
     {
-        $director = app(ComplaintSettings::class)->director();
-
-        if ($complaint->channel !== ComplaintChannel::Hr || $this->visibility->recipients($complaint, ComplaintEvent::NeedsAttention) !== []
-            || ! $director instanceof User || ! $director->is_active
-            || $director->employee_id === $complaint->complainant_employee_id || $this->visibility->isParty($director, $complaint)) {
+        if ($complaint->channel !== ComplaintChannel::Hr || $this->visibility->recipients($complaint, ComplaintEvent::NeedsAttention) !== []) {
             return;
         }
 
         $kind = 'complaint_'.ComplaintEvent::Unhandled->value;
-        $already = DB::table('notifications')->where('notifiable_id', $director->id)->where('type', $kind)
-            ->whereRaw("data->>'subject_id' = ?", [$complaint->id])->exists();
+        $ref = app(ComplaintReference::class)->of($complaint->id);
+        $deputies = User::query()->with('employee')->where('is_active', true)
+            ->whereHas('roles', fn ($roles) => $roles->where('name', Role::DeputyCeo->value))
+            ->get();
 
-        if (! $already) {
-            $this->notifier->send([$director], new NotificationMessage(
-                kind: $kind,
-                titleKey: 'complaints.notifications.unhandled.title',
-                bodyKey: 'complaints.notifications.unhandled.body',
-                subjectType: self::SUBJECT_TYPE,
-                subjectId: $complaint->id,
-                urlPath: null,
-            ));
+        foreach ($deputies as $deputy) {
+            if ($deputy->employee_id === $complaint->complainant_employee_id || $this->visibility->isParty($deputy, $complaint)) {
+                continue;
+            }
+
+            $already = DB::table('notifications')->where('notifiable_id', $deputy->id)->where('type', $kind)
+                ->whereRaw("data->>'subject_id' = ?", [$ref])->exists();
+
+            if (! $already) {
+                $this->notifier->send([$deputy], new NotificationMessage(
+                    kind: $kind,
+                    titleKey: 'complaints.notifications.unhandled.title',
+                    bodyKey: 'complaints.notifications.unhandled.body',
+                    subjectType: 'complaint_ref',
+                    subjectId: $ref,
+                    urlPath: null,
+                ));
+            }
         }
     }
 

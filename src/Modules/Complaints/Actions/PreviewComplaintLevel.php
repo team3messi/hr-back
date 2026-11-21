@@ -8,8 +8,10 @@ use Illuminate\Validation\ValidationException;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintPartyType;
 use Modules\Complaints\Enums\ForcedLevelReason;
+use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Services\LevelResolver;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
 /**
@@ -43,6 +45,7 @@ final readonly class PreviewComplaintLevel
 
         $parties = [];
         $seen = [];
+        $targets = [];
 
         foreach ($accused as $index => $entry) {
             $key = $entry['type']->value.':'.$entry['id'];
@@ -60,6 +63,7 @@ final readonly class PreviewComplaintLevel
                 throw ValidationException::withMessages(["accused.{$index}.id" => __('complaints.accused_unknown')]);
             }
 
+            $targets[] = $target;
             $forced = $this->resolver->forParty($complainant, $entry['type'], $target);
 
             $parties[] = [
@@ -71,9 +75,70 @@ final readonly class PreviewComplaintLevel
             ];
         }
 
+        // G-17 (owner decision (a)): naming both the CEO and the Deputy CEO is refused, whatever the seats' state and
+        // whatever other rule tagged them (e.g. a Deputy inside Admin & HR): the SEATS are recognised directly, by name
+        // or as a manager inside an accused department.
+        if ($this->involvesSeat($targets, Role::Ceo) && $this->involvesSeat($targets, Role::DeputyCeo)) {
+            throw ValidationException::withMessages(['accused' => __('complaints.contact_management')]);
+        }
+
         return [
             'minimum_level' => ComplaintLevel::strictest(...array_map(fn (array $party): ComplaintLevel => $party['forced_level'], $parties)),
             'parties' => $parties,
         ];
+    }
+
+    /**
+     * G-09 / H-06: the level an open complaint must have NOW: the strictest of its level, its frozen minimum and what
+     * each accused forces today (raise only). Party by party: an accused who left (terminated, deleted department)
+     * keeps the level frozen at filing, and never switches the live check off for the other accused.
+     */
+    public function liveLevel(Complaint $complaint): ComplaintLevel
+    {
+        $levels = [$complaint->level, $complaint->minimum_level];
+
+        foreach ($complaint->parties as $party) {
+            $target = $party->party_type === ComplaintPartyType::Employee
+                ? Employee::query()->whereKey($party->employee_id)->where('status', 'active')->first()
+                : Department::query()->whereKey($party->department_id)->first();
+
+            if ($target === null) {
+                $levels[] = $party->forced_level;
+
+                continue;
+            }
+
+            try {
+                $levels[] = $this->resolver->forParty($complaint->complainant, $party->party_type, $target)['level'];
+            } catch (ValidationException) {
+                $levels[] = $party->forced_level;
+            }
+        }
+
+        return ComplaintLevel::strictest(...$levels);
+    }
+
+    /** @param  list<Employee|Department>  $targets  an accused holding $seat (active or not), by name or as a manager in an accused department */
+    private function involvesSeat(array $targets, Role $seat): bool
+    {
+        $holders = Employee::query()->withTrashed()
+            ->whereHas('user', fn ($user) => $user->whereHas('roles', fn ($roles) => $roles->where('name', $seat->value)))
+            ->pluck('id')->all();
+
+        if ($holders === []) {
+            return false;
+        }
+
+        foreach ($targets as $target) {
+            if ($target instanceof Employee && in_array($target->id, $holders, true)) {
+                return true;
+            }
+
+            if ($target instanceof Department && Department::query()->whereIn('id', $target->subtreeIds())->whereIn('manager_employee_id', $holders)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

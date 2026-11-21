@@ -33,6 +33,7 @@ final readonly class ProcessOverdueComplaints
         private ComplaintSettings $settings,
         private ComplaintVisibilityService $visibility,
         private ComplaintAccessLogger $log,
+        private PreviewComplaintLevel $preview,
     ) {}
 
     /** @return array{escalated: int, reminded: int, failed: int} */
@@ -95,11 +96,19 @@ final readonly class ProcessOverdueComplaints
         }
 
         $from = $complaint->channel;
-        $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Hr);
+        $fromLevel = $complaint->level;
+        // G-09 / H-06: re-check the forced level first (raise only): an accused who joined HR, the Deputy or the CEO
+        // since filing takes the complaint out of HR's reach.
+        $level = $this->preview->liveLevel($complaint);
+        $raisedOut = $level->isAbove(ComplaintLevel::Confidential);
+        $channel = $raisedOut
+            ? $this->router->channelFor($complaint, $level)
+            : $this->router->channelFor($complaint, $level, ComplaintChannel::Hr);
         $director = $this->settings->director();
 
         $complaint->channel = $channel;
-        $directorHandles = $director !== null && in_array($director->id, array_map(fn ($user) => $user->id, $this->visibility->handlers($complaint)), true);
+        $complaint->level = $level;
+        $directorHandles = ! $raisedOut && $director !== null && in_array($director->id, array_map(fn ($user) => $user->id, $this->visibility->handlers($complaint)), true);
 
         ComplaintAssignment::query()->where('complaint_id', $complaint->id)->whereNull('ended_at')->update(['ended_at' => now()]);
 
@@ -108,6 +117,8 @@ final readonly class ProcessOverdueComplaints
         }
 
         $complaint->forceFill([
+            'level' => $level,
+            'minimum_level' => ComplaintLevel::strictest($complaint->minimum_level, $level),
             'channel' => $channel,
             'escalated_at' => now(),
             'escalated_to_user_id' => $directorHandles ? $director->id : null,
@@ -116,7 +127,7 @@ final readonly class ProcessOverdueComplaints
         ])->save();
 
         $complaint->levelChanges()->create([
-            'from_level' => $complaint->level, 'to_level' => $complaint->level, 'from_channel' => $from, 'to_channel' => $channel,
+            'from_level' => $fromLevel, 'to_level' => $level, 'from_channel' => $from, 'to_channel' => $channel,
             'actor_user_id' => null, 'reason' => 'escalated', 'occurred_at' => now(),
         ]);
 

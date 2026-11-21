@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Complaints\Casts\ComplaintEncrypted;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintStatus;
@@ -32,6 +33,7 @@ use Modules\Organization\Models\Department;
  * @property string $complainant_employee_id
  * @property string|null $submitted_by_user_id
  * @property string|null $routing_department_id
+ * @property string|null $routing_manager_employee_id the department manager frozen at filing (G-07 / G-40); null = none or legacy
  * @property ComplaintLevel $level
  * @property ComplaintLevel $minimum_level
  * @property ComplaintChannel $channel
@@ -58,7 +60,7 @@ use Modules\Organization\Models\Department;
  * @property-read Collection<int, ComplaintDisclosure> $disclosures
  */
 #[Fillable([
-    'number', 'complainant_employee_id', 'submitted_by_user_id', 'routing_department_id', 'level', 'minimum_level',
+    'number', 'complainant_employee_id', 'submitted_by_user_id', 'routing_department_id', 'routing_manager_employee_id', 'level', 'minimum_level',
     'channel', 'status', 'subject', 'description', 'related_complaint_id', 'handler_user_id', 'submitted_at', 'due_at',
     'escalated_at', 'escalated_to_user_id', 'reminded_at', 'closed_at', 'closed_by_user_id', 'closing_note',
 ])]
@@ -154,9 +156,10 @@ final class Complaint extends Model
             'minimum_level' => ComplaintLevel::class,
             'channel' => ComplaintChannel::class,
             'status' => ComplaintStatus::class,
-            'subject' => 'encrypted',
-            'description' => 'encrypted',
-            'closing_note' => 'encrypted',
+            // H-22: the dedicated complaints key, never APP_KEY.
+            'subject' => ComplaintEncrypted::class,
+            'description' => ComplaintEncrypted::class,
+            'closing_note' => ComplaintEncrypted::class,
             'submitted_at' => 'datetime',
             'due_at' => 'datetime',
             'escalated_at' => 'datetime',

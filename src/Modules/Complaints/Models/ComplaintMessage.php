@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Modules\Complaints\Casts\ComplaintEncrypted;
 use Modules\Complaints\Enums\MessageAudience;
 use Modules\Identity\Models\User;
 
@@ -48,7 +49,7 @@ final class ComplaintMessage extends Model
     {
         return [
             'audience' => MessageAudience::class,
-            'body' => 'encrypted',
+            'body' => ComplaintEncrypted::class, // H-22: the dedicated complaints key
         ];
     }
 }

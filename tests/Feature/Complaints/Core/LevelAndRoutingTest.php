@@ -11,6 +11,7 @@ use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ForcedLevelReason;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
+use Modules\Complaints\Notifications\ComplaintNotifier;
 use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -34,7 +35,7 @@ it('routes a complaint against a colleague as normal to the complainant\'s curre
     expect($c->level)->toBe(ComplaintLevel::Normal)
         ->and($c->minimum_level)->toBe(ComplaintLevel::Normal)
         ->and($c->channel)->toBe(ComplaintChannel::DepartmentManager)
-        ->and($c->number)->toMatch('/^CMP-2026-\d{4}$/')
+        ->and($c->number)->toMatch('/^CMP-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/')
         ->and($c->routing_department_id)->toBe($this->w->it->id)
         ->and(handlerIds($c))->toBe([$this->w->itManager->id])
         ->and($c->due_at?->toDateString())->toBe('2026-12-03'); // 10 working days (Fridays off): Mon 23 … Thu 3
@@ -212,7 +213,7 @@ it('keeps a normal complaint WAITING in the HR channel when no HR member can tak
         ->and($this->vis->viewerRole($this->w->employee, $c))->toBe(ViewerRole::Complainant);
 });
 
-it('keeps a confidential complaint waiting when the only HR members sit under the accused manager, and alerts the director content-free', function () {
+it('keeps a confidential complaint waiting when the only HR members sit under the accused manager, and alerts only the Deputy CEO, content-free (G-18 / H-12)', function () {
     // The only HR members work in IT; the complaint is against the IT manager (subtree exclusion).
     $this->w->hr->employee?->update(['department_id' => $this->w->it->id]);
     $this->w->admin->employee?->update(['department_id' => $this->w->it->id]);
@@ -225,9 +226,16 @@ it('keeps a confidential complaint waiting when the only HR members sit under th
 
     $alerts = DB::table('notifications')->where('type', 'complaint_unhandled')->get();
     expect($alerts)->toHaveCount(1)
-        ->and($alerts->first()->notifiable_id)->toBe($this->w->admin->id) // the designated director
+        ->and($alerts->first()->notifiable_id)->toBe($this->w->deputy->id) // never the ineligible HR director
         ->and($alerts->first()->data)->not->toContain('Subject text')
+        ->and($alerts->first()->data)->not->toContain($c->id)
+        ->and($alerts->first()->data)->not->toContain($c->number)
         ->and(json_decode($alerts->first()->data, true)['url_path'])->toBeNull();
+
+    // Once per complaint, and the Deputy still can't open it.
+    app(ComplaintNotifier::class)->alertUnhandled($c->refresh());
+    expect(DB::table('notifications')->where('type', 'complaint_unhandled')->count())->toBe(1)
+        ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None);
 });
 
 it('lets an HR member who gets the role later pick up a waiting complaint, with one notice', function () {
@@ -292,11 +300,11 @@ it('hides a confidential complaint against a manager from HR staff inside that m
         ->and($this->vis->viewerRole($hrInIt, $c))->toBe(ViewerRole::None);
 });
 
-it('numbers complaints without gaps per year', function () {
-    $a = CoreWorld::file($this->w->employee, [$this->w->colleague]);
-    $b = CoreWorld::file($this->w->colleague, [$this->w->employee]);
+it('numbers complaints with unique random references that reveal no order or volume (H-19)', function () {
+    $numbers = collect(range(1, 6))->map(fn (int $i) => CoreWorld::file($i % 2 ? $this->w->employee : $this->w->colleague, [$i % 2 ? $this->w->colleague : $this->w->employee])->number);
 
-    expect((int) substr($b->number, -4))->toBe((int) substr($a->number, -4) + 1);
+    expect($numbers->unique())->toHaveCount(6)
+        ->and($numbers->every(fn (string $n): bool => preg_match('/^CMP-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/', $n) === 1))->toBeTrue();
 });
 
 describe('an accused department is never lower than naming its current manager (owner decision)', function () {

@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * An OPAQUE per-complaint reference for the Deputy CEO's access-log oversight (V15): stable (entries of one complaint
- * group together) but neither sequential nor time-revealing, unlike the UUID v7 id and the CMP- number. HMAC-SHA256 of
+ * group together) but neither sequential nor time-revealing, unlike the UUID v7 id. HMAC-SHA256 of
  * the complaint id with a key derived from APP_KEY (truncated to 32 hex characters).
  */
 final class ComplaintReference

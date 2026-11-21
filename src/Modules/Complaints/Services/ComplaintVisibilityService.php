@@ -12,6 +12,7 @@ use Modules\Complaints\Enums\ComplaintEvent;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintPartyType;
 use Modules\Complaints\Enums\ComplaintStatus;
+use Modules\Complaints\Enums\ForcedLevelReason;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintDelegation;
@@ -142,7 +143,10 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     public function handlers(Complaint $complaint): array
     {
         $candidates = match ($complaint->channel) {
-            ComplaintChannel::DepartmentManager => array_filter([$this->routingManager($complaint)?->user]),
+            // G-40: a legacy department-manager complaint (no frozen manager) is handled by HR now, never via the walk.
+            ComplaintChannel::DepartmentManager => $complaint->exists && $complaint->routing_manager_employee_id === null
+                ? $this->hrPoolFor($complaint)
+                : array_filter([$this->routingManager($complaint)?->user]),
             ComplaintChannel::Hr => $this->hrPoolFor($complaint),
             ComplaintChannel::Ceo => $this->ceoOrDelegates($complaint),
             ComplaintChannel::DeputyCeo => $this->usersWithRoles([Role::DeputyCeo]),
@@ -165,6 +169,22 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
      * CEO (a normal complaint never goes to them through the manager route): the complaint then goes to HR.
      */
     public function routingManager(Complaint $complaint): ?Employee
+    {
+        $walk = $this->walkRoutingManager($complaint);
+
+        // G-07 / G-40: a filed complaint is handled only by the manager frozen at filing; someone who became the
+        // manager later never gains access (the complaint is rerouted to HR instead, RerouteComplaintsOnManagerChange).
+        if ($complaint->exists) {
+            // A legacy row (NULL: filed before the column) is unfrozen: no department-manager access at all; HR handles
+            // it (handlers()). Owner decision: no backfill.
+            return $complaint->routing_manager_employee_id !== null && $walk?->id === $complaint->routing_manager_employee_id ? $walk : null;
+        }
+
+        return $walk;
+    }
+
+    /** The live walk from the routing department up (see routingManager()). */
+    public function walkRoutingManager(Complaint $complaint): ?Employee
     {
         $department = $complaint->routingDepartment;
         $visited = [];
@@ -255,6 +275,22 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
         return $this->partyIds($user);
     }
 
+    public function isPartyToOpenComplaintOf(User $user, Employee $complainant): bool
+    {
+        $complaints = Complaint::query()->with('parties.department')
+            ->where('complainant_employee_id', $complainant->id)
+            ->where('status', '!=', ComplaintStatus::Closed->value)
+            ->get();
+
+        foreach ($complaints as $complaint) {
+            if ($this->isParty($user, $complaint)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @return list<string> ids of the complaints where $user is an accused party */
     private function partyIds(User $user): array
     {
@@ -308,8 +344,8 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     /** The HR pool needs a linked employee record (closes the "stand-in account" hole, Phase 9). */
     private function inHrPool(User $user): bool
     {
-        return $user->is_active && $user->employee_id !== null
-            && ($user->hasRole(Role::Hr->value) || $user->id === $this->settings->director()?->id);
+        // G-02: the hr role is required, for the director too (director() already demands it).
+        return $user->is_active && $user->employee_id !== null && $user->hasRole(Role::Hr->value);
     }
 
     private function inCeoChannel(User $user): bool
@@ -350,11 +386,50 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
         $pool = array_filter($director === null ? $users : [...$users, $director], fn (User $user): bool => $user->employee_id !== null);
         $excluded = $this->accusedManagersSubtree($complaint);
 
-        if ($excluded === []) {
-            return array_values($pool);
+        if ($excluded !== []) {
+            $pool = array_filter($pool, fn (User $user): bool => ! in_array($user->employee?->department_id, $excluded, true));
         }
 
-        return array_values(array_filter($pool, fn (User $user): bool => ! in_array($user->employee?->department_id, $excluded, true)));
+        // P-B01 / H-18: a confidential complaint is never seen by the complainant's own department head or the managers
+        // above them, even when they hold hr (choosing "confidential" is how one keeps it from them).
+        // G-40: a legacy (unfrozen) department-manager complaint handled by HR: "no department-manager access" covers a
+        // manager who also holds hr, so the complainant's managers are left out there too.
+        $legacy = $complaint->exists && $complaint->channel === ComplaintChannel::DepartmentManager && $complaint->routing_manager_employee_id === null;
+
+        if ($complaint->level === ComplaintLevel::Confidential || $legacy) {
+            // H-27: BOTH the complainant's head at filing (frozen; plus the current managers of the filing department
+            // chain) and their current managers after a transfer are left out.
+            $complainant = $complaint->complainant;
+            $filingChain = $this->filingChainManagerIds($complaint);
+            $pool = array_filter($pool, fn (User $user): bool => ! ($user->employee?->isManagerOf($complainant) ?? false)
+                && ! in_array($user->employee_id, $filingChain, true));
+        }
+
+        return array_values($pool);
+    }
+
+    /**
+     * The head frozen at filing plus the managers of the filing (routing) department and every department above it.
+     *
+     * @return list<string> employee ids
+     */
+    private function filingChainManagerIds(Complaint $complaint): array
+    {
+        $ids = $complaint->routing_manager_employee_id === null ? [] : [$complaint->routing_manager_employee_id];
+        $department = $complaint->routingDepartment;
+        $visited = [];
+
+        while ($department instanceof Department && ! isset($visited[$department->id])) {
+            $visited[$department->id] = true;
+
+            if ($department->manager_employee_id !== null) {
+                $ids[] = $department->manager_employee_id;
+            }
+
+            $department = $department->parent;
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return list<string> the departments (with their subtrees) managed by an employee accused by name */
@@ -399,10 +474,21 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     private function ceoOrDelegates(Complaint $complaint): array
     {
         $ceos = $this->usersWithRoles([Role::Ceo]);
-        $executives = $this->usersWithRoles([Role::Ceo, Role::DeputyCeo]);
+        // G-01: the seat HOLDERS, active or not (a disabled Deputy is still the accused).
+        $executives = User::query()->with('employee')
+            ->whereHas('roles', fn (Builder $roles) => $roles->whereIn('name', [Role::Ceo->value, Role::DeputyCeo->value]))
+            ->get();
 
         foreach ($executives as $executive) {
             if ($this->isParty($executive, $complaint)) {
+                return $ceos;
+            }
+        }
+
+        // H-25: a complaint filed against the Deputy / the CEO (frozen reason) stays a cross-check even after that
+        // person loses the role: never delegated.
+        foreach ($complaint->parties as $party) {
+            if (in_array($party->forced_reason, [ForcedLevelReason::Ceo, ForcedLevelReason::DeputyCeo], true)) {
                 return $ceos;
             }
         }
@@ -420,14 +506,17 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
 
     /**
      * A CEO complaint delegate: an active account WITH an employee record (so the party exclusion applies), never Admin
-     * & HR staff (the hr role, the director, or a member of an is_admin_hr department subtree): very confidential
-     * complaints never go through Administration & HR (PDF §5). A role or move later cuts the access at once.
+     * & HR staff (the hr role, the director, or a member of an is_admin_hr department subtree) and never a system admin
+     * (G-08b): very confidential complaints never go through Administration & HR (PDF §5). A role or move later cuts
+     * the access at once.
      */
     public static function eligibleCeoDelegate(User $delegate): bool
     {
         $employee = $delegate->employee;
 
-        return $delegate->is_active && $employee !== null && ! app(LevelResolver::class)->isAdminHrStaff($employee);
+        return $delegate->is_active && $employee !== null
+            && ! $delegate->hasRole(Role::SystemAdmin->value) // G-08b: a system admin never sees complaint content
+            && ! app(LevelResolver::class)->isAdminHrStaff($employee);
     }
 
     /**
