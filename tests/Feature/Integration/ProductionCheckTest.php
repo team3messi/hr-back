@@ -69,3 +69,20 @@ it('accepts a key file outside the app directory and refuses one inside it, unre
 it('passes a correct configuration', function () {
     $this->artisan('hr:production-check')->expectsOutputToContain('All production checks passed')->assertSuccessful();
 });
+
+it('refuses the public test complaints key from phpunit.xml, in any spelling, and never prints it', function (string $key) {
+    config(['hr.complaints.key' => $key]);
+
+    expect(Artisan::call('hr:production-check'))->toBe(1)
+        ->and(Artisan::output())->toContain('HR_COMPLAINTS_KEY')->toContain('public test key')->not->toContain('Zf+xne50');
+})->with([
+    'as committed' => 'base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=',
+    'without padding' => 'base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ',
+]);
+
+it('refuses the public test complaints key in HR_COMPLAINTS_KEY_FILE too', function () {
+    config(['hr.complaints.key' => null]);
+    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), "base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=\n")]);
+
+    $this->artisan('hr:production-check')->expectsOutputToContain('public test key')->assertFailed();
+});

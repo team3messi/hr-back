@@ -777,6 +777,8 @@ All of these were decided by the owner on 2026-11-21 (Phase 2 approval). **Owner
 | G-46 registrant release | **ACCEPTED** | Punches quarantined while their device is pending can't be released through the review (422), and the registrant or last IP changer can't release any punch of that device. Tag removed. |
 | G-46 | **REJECTED** | New bypass `Workflow/FinalRoundBypassTest.php` G-46 (c). A pending device delivers a **60-day-old** buffered punch, and approving the device **applies it**, skipping the H-16 back-dated review. **Safe behaviour:** a device approval releases only punches inside the accepted time window; back-dated or future ones stay quarantined for an explicit HR review. |
 
+**Spec fix (H-19, flaky; reported by the lead).** The old check compared only the digits of two numbers, so two random references whose single digits were adjacent (7 and 8) failed it in about 2% of runs. The rewrite files 12 complaints and asserts three things: no `CMP-YYYY-<counter>` format, all 12 numbers unique, and filing order differs from sorted order (a chance failure is about 1 in 12!). The intent is unchanged. It passes 3 runs out of 3 on the working tree and still fails on `d2b4500` (`CMP-2026-0001`).
+
 ## 7. Pre-launch checklist
 
 **MANDATORY (owner):** every item below must be done and checked before go-live.
@@ -802,6 +804,7 @@ All of these were decided by the owner on 2026-11-21 (Phase 2 approval). **Owner
 | 16 | **Offline backups of APP_KEY and of the dedicated complaint key** (H-22), kept separately from the data backups. | R-02, H-22 | Manual |
 | 17 | **HTTPS everywhere** (HSTS), except `/iclock` on plain HTTP only if the device can't do HTTPS, then only over the VPN. | §7 | Manual |
 | 18 | Owner decision 2026-11-21: **no account-wide login lockout** across IPs (it would let anyone lock out the CEO); spraying is throttled per IP (G-14). | G-14 | Decided |
+| 19 | **Never use the test complaint key** from `phpunit.xml` (it is public in the repository history): `hr:production-check` refuses it (lead, owner request 2026-11-21). Generate a fresh key for production. | H-22 | `hr:production-check` |
 
 
 ## 8. Final state (Phase 2 close)

@@ -22,6 +22,9 @@ final class ProductionCheckCommand extends Command
 
     protected $signature = 'hr:production-check';
 
+    /** The test-only complaints key committed in phpunit.xml (public; refused in production). */
+    private const string PUBLIC_TEST_COMPLAINTS_KEY = 'base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=';
+
     protected $description = 'Check the production configuration (debug, mail, complaints key, file serving); fails on any problem';
 
     public function handle(): int
@@ -122,6 +125,11 @@ final class ProductionCheckCommand extends Command
 
         if ($raw === null || ! Encrypter::supported($raw, $cipher)) {
             return "the complaints key must be \"base64:\" + a random key for {$cipher} (like APP_KEY).";
+        }
+
+        // The test-only key committed in phpunit.xml is public (it is in the repository history): never in production.
+        if (hash_equals(self::rawKey(self::PUBLIC_TEST_COMPLAINTS_KEY) ?? '', $raw)) {
+            return 'the complaints key is the public test key from phpunit.xml: generate a new random key.';
         }
 
         // Compare the decoded bytes, so another spelling of the same key (no '=' padding) is caught; previous

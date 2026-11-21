@@ -45,13 +45,20 @@ it('G-18: the "unhandled complaint" alert never reaches an ineligible HR member 
  * were filed in between. Safe: the number is a random, non-sequential reference that reveals neither order nor volume.
  */
 it('H-19: complaint numbers are random references, not a sequential counter', function () {
-    $a = CoreWorld::file($this->w->employee, [$this->w->colleague]);
-    $b = CoreWorld::file($this->w->colleague, [$this->w->opsWorker]);
+    // Robust form (a digits-only heuristic was flaky, ~2% of runs): 12 filings; no year/counter format; all unique; and
+    // the filing order is not the sorted order of the numbers (a random reference is sorted by chance with p = 1/12!).
+    $pairs = [[$this->w->employee, $this->w->colleague], [$this->w->colleague, $this->w->opsWorker], [$this->w->opsWorker, $this->w->colleague]];
+    $numbers = [];
+    for ($i = 0; $i < 12; $i++) {
+        [$complainant, $accused] = $pairs[$i % 3];
+        $numbers[] = CoreWorld::file($complainant, [$accused])->number;
+    }
 
-    expect($a->number)->not->toMatch('/^CMP-\d{4}-\d+$/', 'H-19: the number is CMP-YYYY-<counter>')
-        ->and($a->number)->not->toBe($b->number);
-
-    // Whatever the format: two consecutive filings must not carry consecutive numeric parts.
-    $digits = fn (string $n): int => (int) preg_replace('/\D/', '', $n);
-    expect(abs($digits($b->number) - $digits($a->number)))->not->toBe(1, 'H-19: consecutive filings get consecutive numbers');
+    foreach ($numbers as $number) {
+        expect($number)->not->toMatch('/^CMP-\d{4}-\d+$/', 'H-19: the number is CMP-YYYY-<counter>');
+    }
+    $sorted = $numbers;
+    sort($sorted, SORT_STRING);
+    expect(array_unique($numbers))->toHaveCount(12, 'H-19: duplicate complaint numbers')
+        ->and($numbers)->not->toBe($sorted, 'H-19: numbers follow the filing order (a counter)');
 });
