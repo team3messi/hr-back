@@ -117,10 +117,10 @@ From `GET auth/me`:
 | Role | Default permissions |
 |---|---|
 | employee | none (self-service only) |
-| hr (Administration & HR) | employees.view_all, employees.manage, employees.view_financial, accounts.manage, organization.manage, contracts.view_all, contracts.manage, documents.view_all, documents.manage, document_types.manage, schedules.view_all, schedules.manage, settings.manage, audit.view, leave_types.manage, leave.view_all, leave_balances.manage, leave.record_any_date, approval_chains.manage, delegations.manage, requests.view_all, fault_reports.manage, attendance.view_all, attendance.manage, attendance.devices, store.manage_catalog, store.adjust_stock, store.view_all, custody.view_all, custody.write_off, inventory.manage, roles.grant_storekeeper, evaluations.view_all, evaluations.respond, performance.manage, performance.monitor, department_reports.view_all, letters.templates.manage, thank_you.draft, warnings.manage, contracts.renewals.manage, circulars.publish_org, circulars.view_all, memos.view_all, issues.manage |
+| hr (Administration & HR) | employees.view_all, employees.manage, employees.view_financial, accounts.manage, organization.manage, contracts.view_all, contracts.manage, documents.view_all, documents.manage, document_types.manage, schedules.view_all, schedules.manage, settings.manage, audit.view, leave_types.manage, leave.view_all, leave_balances.manage, leave.record_any_date, approval_chains.manage, delegations.manage, requests.view_all, fault_reports.manage, attendance.view_all, attendance.manage, attendance.devices, store.manage_catalog, store.adjust_stock, store.view_all, custody.view_all, custody.write_off, inventory.manage, roles.grant_storekeeper, evaluations.view_all, evaluations.respond, performance.manage, department_reports.view_all, letters.templates.manage, thank_you.draft, warnings.manage, contracts.renewals.manage, circulars.publish_org, circulars.view_all, memos.view_all, issues.manage |
 | ceo | employees.view_all, attendance.view_all, thank_you.draft, thank_you.approve (+ complaint channel `ceo`, complaint delegations, role grants of the protected roles, V7 account actions) |
 | deputy_ceo | employees.view_all, attendance.view_all, warnings.decide, contracts.renewals.decide, performance.monitor (+ complaint channel `deputy_ceo`, the access-log oversight, the monthly complaint counts, V7 account actions, approving letters to the CEO) |
-| system_admin | attendance.devices, roles.manage (ordinary permissions only, V8), settings.manage, audit.view (values hidden, V11) |
+| system_admin | roles.manage (ordinary permissions only, V8), settings.manage, audit.view (values hidden, V11). Device registration is HR only (security audit G-05). |
 | storekeeper | store.manage_catalog, store.receive_stock, store.handover, store.view_all, custody.view_all, custody.manage |
 
 ### 2.3 Menu per role (default permissions)
@@ -139,10 +139,10 @@ From `GET auth/me`:
 | Termination requests (protected accounts, V19) | – | – | ✔ (submit) | ✔ (decide) | ✔ (decide) | – | – |
 | Organization (departments, job titles) | view | view | ✔ | view | view | view | view |
 | Schedules, holidays, leave types, approval chains | – | – | ✔ | – | – | – | – |
-| Attendance admin (imports, unmatched, punches, devices) | – | – | ✔ | – | – | devices | – |
+| Attendance admin (imports, unmatched, punches, devices, quarantine) | – | – | ✔ | – | – | – | – |
 | Store & custody | catalog + my requests | + team requests, follow-up, counts | ✔ (catalog, stock, write-offs, counts, close) | – | – | – | ✔ (catalog, receipts, handovers, custody) |
 | Complaints | ✔ (file, mine) | + handling | + handling (HR channel) | + very confidential, delegations | + against the CEO, monthly counts, access-log oversight | – | ✔ |
-| Evaluations | mine | + to evaluate, department reports | all, criteria, reopen / reassign, HR responses, monitor | – | monitor (consistency, cycles) | – | mine |
+| Evaluations | mine | + to evaluate, department reports | all, criteria, reopen / reassign, HR responses | – | monitor (consistency, cycles) | – | mine |
 | Letters: thank-you | mine | team (title + date) | all, draft | draft + approve | approve (letters to the CEO) | – | mine |
 | Letters: warnings & templates | mine | recommend (team) | manage, templates | decide (cases about the Deputy) | decide | – | mine |
 | Contract renewals | – | – | ✔ (recommend, inform) | decide (cases about the Deputy) | decide | – | – |
@@ -246,7 +246,7 @@ through the **same two endpoints**.
 | Manual punches (HR) | `attendance.manage` | `POST attendance/punches`, `PATCH attendance/punches/{id}` (change time = void + new punch, 201), `POST attendance/punches/{id}/void` | Voided punches stay visible (`is_voided`, who/when/why). Sources: device, import, manual, correction. |
 | Imports (HR) | `attendance.manage` | `POST attendance/imports` (multipart, ZKTeco attlog or CSV `fingerprint_id,punched_at`), `GET attendance/imports`, `GET attendance/imports/{id}` | The upload response is the only place with invalid-line details. |
 | Unmatched punches (HR) | `attendance.manage` | `GET attendance/unmatched-punches`, `POST attendance/unmatched-punches/link` | Links a fingerprint ID to an employee and recalculates. |
-| Devices | `attendance.devices` (system_admin, hr) | `GET/POST attendance/devices`, `GET/PATCH attendance/devices/{id}` | Never deleted: `is_active: false`. Serial can't change. |
+| Devices | `attendance.devices` (hr) | `GET/POST attendance/devices`, `GET/PATCH attendance/devices/{id}`, `POST attendance/devices/{id}/approve` | Never deleted: `is_active: false`. Serial can't change. A new device or an IP change is `approval_status: pending` until **another** person approves it (not its registrant / last IP changer); its punches stay quarantined meanwhile (G-46). |
 
 ### 3.9 Store, item requests, handovers, custody, inventory
 
@@ -309,7 +309,7 @@ Admin/HR. Anyone else (including the CEO and the Deputy CEO) gets **404**. Nobod
 | Criteria | read: everyone; write: `performance.manage` | `GET evaluation-criteria?include_inactive=1`, `POST evaluation-criteria`, `PATCH evaluation-criteria/{id}` | Apply from the next cycle. |
 | Department reports | `department_reports.view_all` or the department's managers | `GET department-reports`, `GET department-reports/{id}`, manager: `PATCH …/{id}` (notes, draft), `POST …/{id}/refresh`, `POST …/{id}/submit` | Sections are a compiled snapshot; frozen at submit. A department's cycle is complete when its evaluations are done **and** the report is submitted. |
 | Cycles (monitor) | `performance.monitor` | `GET performance/cycles`, `GET performance/cycles/{id}` | Per department: evaluations done/total, report status, complete, **Late** flag. |
-| Consistency report | `performance.monitor` | `GET performance/consistency?year=&month=` | Completion per department/evaluator, `grade_distribution` (null under 3 graded forms), `uniform_months`. Never individual grades. |
+| Consistency report | `performance.monitor` | `GET performance/consistency?year=&month=` | Per evaluator: `{evaluator, forms, done, completion_rate, uniform_grades}` (`uniform_grades`: a flag instead of a grade distribution, security audit). Never individual grades. |
 
 ### 3.12 Letters: templates, thank-you letters, warnings
 
