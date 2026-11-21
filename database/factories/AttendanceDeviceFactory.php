@@ -21,6 +21,13 @@ class AttendanceDeviceFactory extends Factory
             'allowed_ips' => null,
             'is_active' => true,
             'last_seen_at' => null,
+            // G-46: factory devices are APPROVED (as existing rows); pending() for tests that need an unapproved one.
+            'approval_status' => 'approved',
         ];
+    }
+
+    public function pending(): static
+    {
+        return $this->state(['approval_status' => 'pending', 'approved_by_user_id' => null, 'approved_at' => null]);
     }
 }

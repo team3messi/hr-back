@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Shared\Console;
+
+use Illuminate\Console\Command;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Str;
+
+/**
+ * Security audit H-22 / P-B07 / G-20: checks a production configuration before traffic is switched to it. Exits
+ * non-zero and names every failed check by the environment variable to fix. It never prints a secret.
+ */
+final class ProductionCheckCommand extends Command
+{
+    /** Mail transports that never deliver (P-B07: reset links would land in the logs). */
+    private const array UNDELIVERED_TRANSPORTS = ['log', 'array'];
+
+    /** Transports that hand a message to a list of other mailers. */
+    private const array CHAIN_TRANSPORTS = ['failover', 'roundrobin'];
+
+    protected $signature = 'hr:production-check';
+
+    protected $description = 'Check the production configuration (debug, mail, complaints key, file serving); fails on any problem';
+
+    public function handle(): int
+    {
+        $failures = array_filter([
+            'APP_DEBUG' => config()->boolean('app.debug') ? 'debug mode is on: errors would show code, SQL and settings.' : null,
+            'MAIL_MAILER' => $this->mailProblem(),
+            'HR_COMPLAINTS_KEY' => $this->complaintsKeyProblem(),
+            'FILESYSTEM (config/filesystems.php)' => $this->filesProblem(),
+        ]);
+
+        foreach ($failures as $name => $problem) {
+            $this->error("FAIL {$name}: {$problem}");
+        }
+
+        if ($failures !== []) {
+            $this->line(count($failures).' check(s) failed.');
+
+            return self::FAILURE;
+        }
+
+        $this->info('All production checks passed.');
+
+        return self::SUCCESS;
+    }
+
+    /** The default mailer, followed through failover / round-robin chains, must only use delivering transports. */
+    private function mailProblem(): ?string
+    {
+        $default = config('mail.default');
+        $bad = $this->undeliveredMailers(is_string($default) ? $default : '', []);
+
+        return $bad === [] ? null : 'mail is not delivered by '.implode(', ', $bad).' (log/array): password-reset links would land in the logs.';
+    }
+
+    /**
+     * @param  list<string>  $seen
+     * @return list<string> the mailers in the chain that do not deliver (or do not exist)
+     */
+    private function undeliveredMailers(string $name, array $seen): array
+    {
+        if (in_array($name, $seen, true)) {
+            return [];
+        }
+
+        $mailer = config("mail.mailers.{$name}");
+
+        if (! is_array($mailer)) {
+            return ["{$name} (not configured)"];
+        }
+
+        $transport = $mailer['transport'] ?? null;
+
+        if (in_array($transport, self::UNDELIVERED_TRANSPORTS, true)) {
+            return [$name];
+        }
+
+        if (! in_array($transport, self::CHAIN_TRANSPORTS, true)) {
+            return [];
+        }
+
+        $bad = [];
+
+        foreach (is_array($mailer['mailers'] ?? null) ? $mailer['mailers'] : [] as $next) {
+            $bad = [...$bad, ...(is_string($next) ? $this->undeliveredMailers($next, [...$seen, $name]) : [])];
+        }
+
+        return $bad;
+    }
+
+    /** Why the dedicated complaints key (HR_COMPLAINTS_KEY, or the file in HR_COMPLAINTS_KEY_FILE) is not usable, or null. */
+    private function complaintsKeyProblem(): ?string
+    {
+        $key = config('hr.complaints.key');
+        $file = config('hr.complaints.key_file');
+
+        if (! is_string($key) || $key === '') {
+            if (! is_string($file) || $file === '') {
+                return 'no dedicated complaints key (set HR_COMPLAINTS_KEY or HR_COMPLAINTS_KEY_FILE).';
+            }
+
+            $real = realpath($file);
+
+            if ($real === false || ! is_file($real) || ! is_readable($real)) {
+                return 'HR_COMPLAINTS_KEY_FILE does not point to a readable file.';
+            }
+
+            if ($this->isWithin($real, base_path())) {
+                return 'HR_COMPLAINTS_KEY_FILE must be outside the application directory.';
+            }
+
+            $contents = file_get_contents($real);
+            $key = $contents === false ? '' : trim($contents);
+        }
+
+        $raw = self::rawKey($key);
+        $cipher = config()->string('app.cipher');
+
+        if ($raw === null || ! Encrypter::supported($raw, $cipher)) {
+            return "the complaints key must be \"base64:\" + a random key for {$cipher} (like APP_KEY).";
+        }
+
+        // Compare the decoded bytes, so another spelling of the same key (no '=' padding) is caught; previous
+        // APP_KEYs (key rotation) count too.
+        $previous = config('app.previous_keys');
+        $appKeys = [config('app.key'), ...(is_array($previous) ? $previous : [])];
+
+        foreach ($appKeys as $appKey) {
+            if (is_string($appKey) && hash_equals(self::rawKey($appKey) ?? $appKey, $raw)) {
+                return 'the complaints key must differ from APP_KEY (and its previous keys).';
+            }
+        }
+
+        return null;
+    }
+
+    /** The raw bytes of a "base64:…" key (null when it is not one). */
+    private static function rawKey(string $key): ?string
+    {
+        if (! Str::startsWith($key, 'base64:')) {
+            return null;
+        }
+
+        $raw = base64_decode(Str::after($key, 'base64:'), true);
+
+        return $raw === false ? null : $raw;
+    }
+
+    /**
+     * G-20: no disk is served over HTTP, and no public link or public-URL disk reaches the private files
+     * (storage/app/private: complaint files, documents, attachments).
+     */
+    private function filesProblem(): ?string
+    {
+        $private = storage_path('app/private');
+        $problems = [];
+        $disks = config('filesystems.disks');
+
+        foreach (is_array($disks) ? $disks : [] as $name => $disk) {
+            if (! is_array($disk)) {
+                continue;
+            }
+
+            if (($disk['serve'] ?? false) === true) {
+                $problems[] = "disk {$name} is served over HTTP (serve must be false)";
+            }
+
+            $root = $disk['root'] ?? null;
+
+            if ($name !== 'local' && is_string($root) && $this->isWithin($root, $private) && (($disk['url'] ?? null) !== null || ($disk['visibility'] ?? null) === 'public')) {
+                $problems[] = "disk {$name} publishes the private files";
+            }
+        }
+
+        $links = config('filesystems.links');
+
+        foreach (is_array($links) ? $links : [] as $link => $target) {
+            if (is_string($target) && ($this->isWithin($target, $private) || $this->isWithin($private, $target))) {
+                $problems[] = "the public link {$link} reaches the private files";
+            }
+        }
+
+        return $problems === [] ? null : implode('; ', $problems).'.';
+    }
+
+    /** True when $path is $dir or inside it (symlinks resolved when the paths exist). */
+    private function isWithin(string $path, string $dir): bool
+    {
+        $path = rtrim(realpath($path) ?: $path, DIRECTORY_SEPARATOR);
+        $dir = rtrim(realpath($dir) ?: $dir, DIRECTORY_SEPARATOR);
+
+        return $path === $dir || str_starts_with($path, $dir.DIRECTORY_SEPARATOR);
+    }
+}

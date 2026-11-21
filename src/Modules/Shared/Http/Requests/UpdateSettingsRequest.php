@@ -37,8 +37,8 @@ final class UpdateSettingsRequest extends FormRequest
     private const array TIME_KEYS = ['performance_alert_time', 'performance_reminder_time', 'performance_escalation_time'];
 
     /**
-     * Complaint settings: hard-coded to the HR ROLE (Phase 9: Administration = HR) (Phase 5, A23), not a permission, so a system admin
-     * can't appoint itself as the escalation director and read escalated complaints.
+     * Complaint settings: hard-coded to ROLES, not permissions (Phase 5, A23), so a system admin can't appoint itself as
+     * the escalation director. The director: only an active CEO or Deputy CEO (G-02 / H-14); the overdue days: the hr role.
      */
     public const array ADMINISTRATION_ONLY_KEYS = ['complaints_escalation_user_id', 'complaints_overdue_working_days'];
 
@@ -64,8 +64,13 @@ final class UpdateSettingsRequest extends FormRequest
             return false;
         }
 
-        if (array_intersect(self::ADMINISTRATION_ONLY_KEYS, array_keys($this->all())) !== []
-            && ! $user->hasRole(Role::Hr->value)) {
+        // G-02 / H-14: the HR director (complaint escalation target) is set only by an active CEO or Deputy CEO.
+        if (array_key_exists('complaints_escalation_user_id', $this->all())
+            && ! ($user->is_active && $user->hasRole([Role::Ceo->value, Role::DeputyCeo->value]))) {
+            return false;
+        }
+
+        if (array_key_exists('complaints_overdue_working_days', $this->all()) && ! $user->hasRole(Role::Hr->value)) {
             return false;
         }
 
@@ -109,14 +114,15 @@ final class UpdateSettingsRequest extends FormRequest
             /** Minutes after the shift end before time counts as overtime, 0–240. */
             'attendance_overtime_threshold_minutes' => ['sometimes', 'integer', 'between:0,240'],
             /**
-             * The HR director who receives overdue normal / confidential complaints: an ACTIVE user
-             * with the HR role, or null. The HR role only.
+             * The HR director who receives overdue normal / confidential complaints: an ACTIVE user with the HR role and
+             * an employee record, never the one setting it; or null. Set only by the CEO or the Deputy CEO (G-02 / H-14);
+             * cleared automatically when its holder loses hr.
              */
             'complaints_escalation_user_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('users', 'id')->where('is_active', true),
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $user = is_string($value) ? User::query()->find($value) : null;
 
-                    if ($user instanceof User && ! $user->hasRole(Role::Hr->value)) {
+                    if ($user instanceof User && (! $user->hasRole(Role::Hr->value) || $user->employee_id === null || $user->is($this->user()))) {
                         $fail(__('identity.complaints_escalation_user_role'));
                     }
                 }],

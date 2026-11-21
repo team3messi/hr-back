@@ -32,6 +32,8 @@ class ComplaintFactory extends Factory
             'level' => ComplaintLevel::Normal,
             'minimum_level' => ComplaintLevel::Normal,
             'channel' => ComplaintChannel::DepartmentManager,
+            // H-30: a department_manager-channel complaint always has its frozen routing manager.
+            'routing_manager_employee_id' => fn (): string => Employee::factory()->create()->id,
             'status' => ComplaintStatus::Open,
             'subject' => fake()->sentence(4),
             'description' => fake()->paragraph(),

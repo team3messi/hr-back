@@ -7,6 +7,7 @@ namespace Modules\Shared\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
+use Modules\Employees\Models\EmployeeTerminationRequest;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Shared\Models\AuditLog;
@@ -57,8 +58,8 @@ final class AuditLogResource extends JsonResource
             'subject_type' => $this->subject_type,
             'subject_id' => $this->subject_id,
             /** Values of personal / free-text / financial fields are "[hidden]" unless you are HR (V11). */
-            'old_values' => $full ? $this->old_values : $this->redact($this->old_values),
-            'new_values' => $full ? $this->new_values : $this->redact($this->new_values),
+            'old_values' => $full ? $this->old_values : $this->redact($this->old_values, $this->subjectKeys()),
+            'new_values' => $full ? $this->new_values : $this->redact($this->new_values, $this->subjectKeys()),
             'meta' => $full ? $this->meta : $this->redact($this->meta),
             'ip_address' => $this->ip_address,
             'user_agent' => $this->user_agent,
@@ -67,9 +68,10 @@ final class AuditLogResource extends JsonResource
 
     /**
      * @param  array<string, mixed>|null  $values
+     * @param  list<string>  $subjectKeys  keys private for this subject type only
      * @return array<string, mixed>|null
      */
-    private function redact(?array $values): ?array
+    private function redact(?array $values, array $subjectKeys = []): ?array
     {
         if ($values === null) {
             return null;
@@ -83,7 +85,7 @@ final class AuditLogResource extends JsonResource
                 continue;
             }
 
-            if ($value !== null && ($this->isPrivate($key) || $this->isMedicalType($key, $value))) {
+            if ($value !== null && ($this->isPrivate($key) || $this->isMedicalType($key, $value) || in_array($key, $subjectKeys, true))) {
                 $values[$key] = self::HIDDEN;
             }
         }
@@ -91,25 +93,47 @@ final class AuditLogResource extends JsonResource
         return $values;
     }
 
-    /** Review fix: a document's type reveals a medical report (the types restricted leave types file under). */
+    /** A document's type reveals a medical report (restricted leave types) or a letter (system types, P-B11). */
     private function isMedicalType(string|int $key, mixed $value): bool
     {
         if ($key !== 'document_type_id' || ! is_string($value)) {
             return false;
         }
 
+        // P-B11: the SYSTEM types too (a code: warning, thank-you and contract letters, …): "employee X got a warning".
         // Loaded once per request (kept on the request, so a long-running worker never serves a stale list).
         $attributes = app('request')->attributes;
 
         if (! $attributes->has('audit.medical_types')) {
-            $attributes->set('audit.medical_types', DB::table('leave_types')->where('attachment_restricted', true)
-                ->whereNotNull('attachment_document_type_id')->pluck('attachment_document_type_id')
-                ->map(fn (mixed $id): string => is_scalar($id) ? (string) $id : '')->values()->all());
+            $medical = DB::table('leave_types')->where('attachment_restricted', true)
+                ->whereNotNull('attachment_document_type_id')->pluck('attachment_document_type_id');
+            $system = DB::table('document_types')->whereNotNull('code')->pluck('id');
+
+            $attributes->set('audit.medical_types', $medical->merge($system)
+                ->map(fn (mixed $id): string => is_scalar($id) ? (string) $id : '')->unique()->values()->all());
         }
 
         $types = $attributes->get('audit.medical_types');
 
         return is_array($types) && in_array($value, $types, true);
+    }
+
+    /**
+     * P-B11: on a termination request, a warning or a thank-you letter, the employee and the outcome tell who is being
+     * let go, warned or praised; non-HR readers keep only the fact that a case record changed.
+     *
+     * @return list<string>
+     */
+    private function subjectKeys(): array
+    {
+        $type = (string) $this->subject_type;
+
+        // P-B11 (re-verification): who the case is about and how it ended, for the people-sensitive case records.
+        return match (true) {
+            in_array($type, ['employee_termination_request', EmployeeTerminationRequest::class], true) => ['employee_id', 'status', 'terminated_at', 'decided_at'],
+            in_array($type, ['warning', 'thank_you_letter'], true) => ['employee_id', 'recommended_by_employee_id', 'status', 'number', 'issued_at', 'informed_at'],
+            default => [],
+        };
     }
 
     private function isPrivate(string|int $key): bool

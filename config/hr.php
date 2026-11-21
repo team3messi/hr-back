@@ -92,6 +92,23 @@ return [
             'same_site' => 'strict',
         ],
     ],
+    // Owner decision (2026-11-21): the fingerprint device connection is decided before go-live; until then /iclock is
+    // OFF (404). Security audit G-46 governs devices once it's on.
+    'attendance' => [
+        'device_push_enabled' => (bool) env('HR_DEVICE_PUSH_ENABLED', false),
+    ],
+
+    // Security audit H-22: complaints are encrypted with a DEDICATED key, never APP_KEY. Provide it at deploy, outside
+    // .env and outside the app directory: either the env var HR_COMPLAINTS_KEY ("base64:" + 32 random bytes, cipher
+    // app.cipher) injected by the host, or a file path in HR_COMPLAINTS_KEY_FILE. Read lazily at first use. Required in
+    // production (php artisan hr:production-check). Back it up OFFLINE; rotation: see docs/DEPLOYMENT.md.
+    'complaints' => [
+        'key' => env('HR_COMPLAINTS_KEY'),
+        'key_file' => env('HR_COMPLAINTS_KEY_FILE'),
+    ],
+
+    // Security audit G-41: the frontend page that confirms a new email address (token in the query string).
+    'confirm_email_path' => env('HR_CONFIRM_EMAIL_PATH', '/auth/confirm-email'),
     'password_reset_path' => env('FRONTEND_PASSWORD_RESET_PATH', '/reset-password'),
 
 ];

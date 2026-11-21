@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Security audit G-20: never served over HTTP; the app streams files through its own authorized endpoints.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

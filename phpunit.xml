@@ -32,6 +32,8 @@
         <!-- The full suite (900+ tests incl. Scramble's OpenAPI generation) needs more than PHP's default 128M. -->
         <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
+        <!-- Security audit H-22: a dedicated test-only complaint key (never APP_KEY). -->
+        <env name="HR_COMPLAINTS_KEY" value="base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ="/>
         <env name="APP_LOCALE" value="ar"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

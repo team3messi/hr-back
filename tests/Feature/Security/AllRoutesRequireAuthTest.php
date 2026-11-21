@@ -17,6 +17,7 @@ const PUBLIC_API_ROUTES = [
     'POST api/v1/auth/logout',           // works with the refresh cookie alone
     'POST api/v1/auth/forgot-password',
     'POST api/v1/auth/reset-password',
+    'POST api/v1/auth/confirm-email',    // G-41: the one-time token from the link sent to the new address (throttled)
 ];
 
 const SIGNED_API_ROUTES = [
@@ -154,7 +155,10 @@ it('keeps the signature check on the signed routes and nothing else public', fun
     }
 });
 
-it('refuses device push from an unknown serial number', function () {
+it('keeps device push off by default (404) and, once enabled, refuses an unknown serial number', function () {
+    $this->get('/iclock/cdata?SN=UNKNOWN0001&options=all')->assertNotFound();
+
+    config(['hr.attendance.device_push_enabled' => true]);
     $this->get('/iclock/cdata?SN=UNKNOWN0001&options=all')->assertForbidden();
     $this->get('/iclock/getrequest?SN=UNKNOWN0001')->assertForbidden();
 });

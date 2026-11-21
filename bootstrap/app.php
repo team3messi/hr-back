@@ -4,8 +4,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Identity\Http\Middleware\EnsureAccountIsUsable;
+use Modules\Shared\Http\Middleware\CanonicalizeUuids;
 use Modules\Shared\Http\Middleware\SetLocaleFromHeader;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -17,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->api(append: [SetLocaleFromHeader::class]);
+        $middleware->api(prepend: [CanonicalizeUuids::class], append: [SetLocaleFromHeader::class]);
+        // G-47: UUIDs are canonicalized before route-model binding (and so before authorization and validation).
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: CanonicalizeUuids::class);
         $middleware->alias(['account.usable' => EnsureAccountIsUsable::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
