@@ -96,6 +96,12 @@ describe('termination edge cases', function () {
         expect(fn () => agTerminate($this->hr, $this->hr))->toThrow(AuthorizationException::class);
         expect($this->hr->refresh()->is_active)->toBeTrue()
             ->and($this->hr->employee()->firstOrFail()->status)->toBe(EmployeeStatus::Active);
+
+        // Through the API: 403 before validation (an empty payload is not even validated).
+        Sanctum::actingAs($this->hr);
+        $this->postJson("/api/v1/employees/{$this->hr->employee_id}/terminate", [])->assertForbidden();
+        $this->postJson("/api/v1/employees/{$this->hr->employee_id}/terminate", ['terminated_at' => '2026-11-20', 'termination_reason' => 'x'])->assertForbidden();
+        expect($this->hr->refresh()->is_active)->toBeTrue();
     });
 
     it('still revokes every token when the account was already disabled', function () {
