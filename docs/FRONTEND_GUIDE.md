@@ -1,7 +1,8 @@
 # hr-front Developer Guide
 
-What to build and how the flows connect. **Field-level detail lives in Swagger** (`/docs/swagger`, raw OpenAPI at
-`/docs/api.json`; not available in production). Every endpoint below is real (taken from
+What to build and how the flows connect. **Field-level detail lives in Swagger**: open `docs/openapi.json` (in this repo;
+no backend needed) in [Swagger Editor](https://editor.swagger.io) or Postman, or use the live page `/docs/swagger` on a
+local backend (not available in production). You can also generate a typed API client from `docs/openapi.json`. Every endpoint below is real (taken from
 `php artisan route:list --path=api/v1`); paths are relative to `/api/v1`. Recent contract changes:
 `docs/API_CHANGELOG.md`.
 

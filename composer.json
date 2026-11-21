@@ -90,6 +90,9 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "docs:openapi": [
+            "@php -d memory_limit=2G artisan scramble:export --path=docs/openapi.json"
         ]
     },
     "extra": {
@@ -112,6 +115,7 @@
         "lint": "Check code style (Pint) without changing files.",
         "analyse": "Static analysis (Larastan, level 8).",
         "fix": "Fix code style (Pint).",
-        "check": "Quality gate before every push: style + static analysis + all tests (parallel)."
+        "check": "Quality gate before every push: style + static analysis + all tests (parallel).",
+        "docs:openapi": "Export the OpenAPI (Swagger) document to docs/openapi.json for the frontend"
     }
 }
