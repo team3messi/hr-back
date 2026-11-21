@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Modules\Identity\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Modules\Identity\Actions\CreateUserAccount;
 use Modules\Identity\Actions\IssueTemporaryPassword;
 use Modules\Identity\Actions\ListUsers;
+use Modules\Identity\Actions\SetAccountActive;
 use Modules\Identity\Actions\SyncUserRoles;
 use Modules\Identity\Http\Requests\CreateUserRequest;
 use Modules\Identity\Http\Requests\ListUsersRequest;
@@ -18,6 +20,7 @@ use Modules\Identity\Http\Requests\SyncUserRolesRequest;
 use Modules\Identity\Http\Resources\IssuedPasswordResource;
 use Modules\Identity\Http\Resources\UserResource;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * @tags Accounts
@@ -38,6 +41,44 @@ final class UserController
         $search = $request->filled('search') ? $request->string('search')->toString() : null;
 
         return UserResource::collection($listUsers->handle($search, $role, $isActive, $request->perPage()));
+    }
+
+    /**
+     * Show an account.
+     *
+     * Same audience as the list: `roles.manage` (system admin) or `accounts.manage` (HR).
+     */
+    public function show(User $user): UserResource
+    {
+        Gate::authorize('view', $user);
+
+        return new UserResource($user->load(['roles', 'employee']));
+    }
+
+    /**
+     * Deactivate an account.
+     *
+     * Logs it out everywhere. Employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage`;
+     * accounts holding `ceo` / `owner`: only the owner. Never your own account (403). The last active system admin
+     * cannot be deactivated (422). Protected-role accounts notify the owners and the CEO. Already inactive: no change.
+     */
+    public function deactivate(Request $request, User $user, SetAccountActive $action): UserResource
+    {
+        Gate::authorize('changeStatus', $user);
+
+        return new UserResource($action->handle($user, false, $this->actor($request)));
+    }
+
+    /**
+     * Activate an account.
+     *
+     * Same rights as deactivating. The account of a terminated employee cannot be activated (422).
+     */
+    public function activate(Request $request, User $user, SetAccountActive $action): UserResource
+    {
+        Gate::authorize('changeStatus', $user);
+
+        return new UserResource($action->handle($user, true, $this->actor($request)));
     }
 
     /**
@@ -87,5 +128,16 @@ final class UserController
     public function syncRoles(SyncUserRolesRequest $request, User $user, SyncUserRoles $syncRoles): UserResource
     {
         return new UserResource($syncRoles->handle($user, $request->roles(), $request->user()));
+    }
+
+    private function actor(Request $request): User
+    {
+        $actor = $request->user();
+
+        if (! $actor instanceof User) {
+            throw new AccessDeniedHttpException;
+        }
+
+        return $actor;
     }
 }

@@ -34,5 +34,8 @@ final class CustodyRegistrar implements Registrar
         Gate::define(CustodyPolicy::VIEW_COUNT, [CustodyPolicy::class, 'viewCount']);
         Gate::define(CustodyPolicy::FILL_COUNT, [CustodyPolicy::class, 'fillCount']);
         Gate::define(CustodyPolicy::TERMINATION_CHECKS, [CustodyPolicy::class, 'terminationChecks']);
+        Gate::define(CustodyPolicy::VIEW_RECORD, [CustodyPolicy::class, 'viewRecord']);
+        Gate::define(CustodyPolicy::LIST_ALL, [CustodyPolicy::class, 'listAll']);
+        Gate::define(CustodyPolicy::LIST_RETURNS, [CustodyPolicy::class, 'listReturns']);
     }
 }

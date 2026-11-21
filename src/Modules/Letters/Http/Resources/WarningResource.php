@@ -47,14 +47,15 @@ final class WarningResource extends JsonResource
             'view' => $view,
             'employee_id' => $this->employee_id,
             'employee_name' => $this->employee->full_name_ar,
-            /** recommended | recorded | awaiting_proposal | proposed | approved | rejected | informed; outside the full view, proposed / approved / rejected show as `under_review` until the employee is informed. */
+            /** recommended | recorded | awaiting_proposal | proposed | approved | rejected | informed | dismissed; outside the full view, proposed / approved / rejected show as `under_review` until the employee is informed. */
             'status' => $status,
             /** The approved level (note | warning | final_warning); outside the full view only once informed. */
             'final_level' => $final ? $this->proposed_level?->value : null,
         ];
 
         if ($view === 'recommender') {
-            return $base;
+            // A dismissed recommendation: the manager learns why.
+            return $this->status === WarningStatus::Dismissed ? [...$base, 'dismiss_reason' => $this->dismiss_reason] : $base;
         }
 
         $employeeView = [
@@ -85,6 +86,9 @@ final class WarningResource extends JsonResource
             'proposed_at' => $this->proposed_at?->toIso8601String(),
             'decision_note' => $this->decision_note,
             'decided_at' => $this->decided_at?->toIso8601String(),
+            'dismissed_by_user_id' => $this->dismissed_by_user_id,
+            'dismissed_at' => $this->dismissed_at?->toIso8601String(),
+            'dismiss_reason' => $this->dismiss_reason,
             'employee_document_id' => $this->employee_document_id,
             /** @var list<array{id: string, purpose: string|null}> Download via attachments/{id}/download (HR / Administration). */
             'attachments' => $this->attachments->sortBy('created_at')->values()->map(fn ($a) => ['id' => $a->id, 'purpose' => $a->getAttribute('purpose')])->all(),

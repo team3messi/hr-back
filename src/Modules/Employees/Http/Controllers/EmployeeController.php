@@ -135,6 +135,7 @@ final class EmployeeController extends Controller
             $employee,
             $request->string('terminated_at')->toString(),
             $request->string('termination_reason')->toString(),
+            $request->user(),
         )->load(['department', 'jobTitle']));
     }
 

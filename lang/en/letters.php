@@ -29,6 +29,7 @@ return [
         'warning_proposed' => ['title' => 'Warning proposal to decide', 'body' => 'HR proposed a level for :employee\'s case.'],
         'warning_decided' => ['title' => 'Warning case decided', 'body' => 'Administration decided on :employee\'s case: please inform the employee.'],
         'warning_informed' => ['title' => 'Decision on your case', 'body' => 'A decision was made on the case recorded about you. Open it for the details.'],
+        'warning_dismissed' => ['title' => 'Recommendation dismissed', 'body' => 'HR dismissed your warning recommendation for :employee. Open it for the reason.'],
         'warning_closed_for_recommender' => ['title' => 'Recommended case closed', 'body' => 'The case you recommended for :employee is closed.'],
     ],
 ];

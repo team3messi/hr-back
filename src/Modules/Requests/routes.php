@@ -25,3 +25,5 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 Route::get('attachments/{attachment}/file', [AttachmentController::class, 'file'])
     ->middleware('signed')
     ->name('attachments.file');
+
+require __DIR__.'/routes/request-history.php';

@@ -35,13 +35,15 @@ final class MemoController
 {
     public function __construct(private MemoPolicy $policy) {}
 
-    /** List memos: own, submitted, managed subtree; `memos.view_all` sees all. */
+    /** List memos: own, submitted, managed subtree; `memos.view_all` sees all. Filters: status, type, mine, employee_id. */
     public function index(Request $request, ListMemos $action): AnonymousResourceCollection
     {
         $request->validate([
             'status' => ['sometimes', Rule::enum(MemoStatus::class)],
             'type' => ['sometimes', Rule::enum(MemoType::class)],
             'mine' => ['sometimes', 'boolean'],
+            /** One employee's memos (within what I may see). */
+            'employee_id' => ['sometimes', 'uuid'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -50,6 +52,7 @@ final class MemoController
             $request->enum('status', MemoStatus::class),
             $request->enum('type', MemoType::class),
             $request->boolean('mine'),
+            $request->filled('employee_id') ? $request->string('employee_id')->toString() : null,
             $request->integer('per_page', 15),
         ));
     }

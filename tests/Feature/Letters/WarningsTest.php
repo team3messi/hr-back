@@ -14,6 +14,7 @@ use Modules\Letters\Actions\Warnings\CloseWarningResponseWindows;
 use Modules\Letters\Models\Warning;
 use Modules\Letters\Services\LetterDocuments;
 use Modules\Organization\Models\Department;
+use Modules\Shared\Models\AuditLog;
 
 require_once __DIR__.'/LetterHelpers.php';
 
@@ -271,4 +272,80 @@ it('removes an archived PDF when the surrounding transaction rolls back', functi
     }
 
     expect(Storage::disk('local')->allFiles('employee-documents'))->toBe([]);
+});
+
+it('lets HR dismiss a manager\'s recommendation with a reason; only the manager is told, the employee never sees it', function () {
+    $id = ltrRecommend($this->u);
+    DB::table('notifications')->delete();
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/dismiss", [])->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+    $this->postJson("/api/v1/warnings/{$id}/dismiss", ['reason' => 'الأدلة غير كافية'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'dismissed')
+        ->assertJsonPath('data.dismiss_reason', 'الأدلة غير كافية')
+        ->assertJsonPath('data.dismissed_by_user_id', $this->u['H']->id);
+
+    // The manager is notified and sees the status + reason only.
+    expect(ltrNotified($this->u['M'], 'warning_dismissed'))->toBeTrue();
+    ltrAs($this->u['M']);
+    $data = $this->getJson("/api/v1/warnings/{$id}")->assertOk()->json('data');
+    expect($data['status'])->toBe('dismissed')->and($data['dismiss_reason'])->toBe('الأدلة غير كافية')->and($data)->not->toHaveKey('description');
+
+    // The employee: no notification, no case.
+    expect(DB::table('notifications')->where('notifiable_id', $this->u['E']->id)->count())->toBe(0);
+    ltrAs($this->u['E']);
+    $this->getJson("/api/v1/warnings/{$id}")->assertNotFound();
+    $this->getJson('/api/v1/warnings')->assertJsonCount(0, 'data');
+
+    // Closed for good.
+    ltrAs($this->u['H']);
+    foreach (['record', 'dismiss'] as $step) {
+        $this->postJson("/api/v1/warnings/{$id}/{$step}", ['reason' => 'x'])->assertUnprocessable();
+    }
+});
+
+it('only dismisses a manager recommendation that is not recorded yet, never an HR case or one about oneself', function () {
+    // Already recorded.
+    $recorded = ltrRecommend($this->u);
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$recorded}/record")->assertOk();
+    $this->postJson("/api/v1/warnings/{$recorded}/dismiss", ['reason' => 'x'])->assertUnprocessable();
+
+    // HR-started (recorded at once, and not a recommendation anyway).
+    $hrCase = $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['Q']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->json('data.id');
+    $this->postJson("/api/v1/warnings/{$hrCase}/dismiss", ['reason' => 'x'])->assertUnprocessable();
+
+    // Not HR: forbidden (the recommender), hidden (others).
+    $fresh = ltrRecommend($this->u);
+    ltrAs($this->u['M']);
+    $this->postJson("/api/v1/warnings/{$fresh}/dismiss", ['reason' => 'x'])->assertForbidden();
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$fresh}/dismiss", ['reason' => 'x'])->assertForbidden();
+});
+
+it('never lets HR dismiss a recommendation about themselves', function () {
+    $office = Department::query()->findOrFail($this->u['H']->employee->department_id);
+    $officeManager = ltrUser($office);
+    $office->update(['manager_employee_id' => $officeManager->employee_id]);
+
+    ltrAs($officeManager);
+    $id = $this->postJson('/api/v1/warnings', ['employee_id' => $this->u['H']->employee_id, 'incident_date' => '2026-11-20', 'description' => 'x'])->json('data.id');
+
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/dismiss", ['reason' => 'x'])->assertNotFound(); // the subject doesn't even see it yet
+});
+
+it('refuses every later step on a dismissed case and keeps the reason out of the audit log', function () {
+    $id = ltrRecommend($this->u);
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/warnings/{$id}/dismiss", ['reason' => 'سبب سري'])->assertOk();
+
+    $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertUnprocessable();
+    $this->postJson("/api/v1/warnings/{$id}/inform")->assertUnprocessable();
+    ltrAs($this->u['A']);
+    $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertUnprocessable();
+    $this->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.view', 'full')->assertJsonPath('data.status', 'dismissed');
+
+    expect(json_encode(AuditLog::query()->where('subject_id', $id)->pluck('new_values')))->not->toContain('سبب سري');
 });

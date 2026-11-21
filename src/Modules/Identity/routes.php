@@ -35,6 +35,9 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('users/{user}/temporary-password', [UserController::class, 'issueTemporaryPassword'])
         ->name('users.temporary-password');
     Route::put('users/{user}/roles', [UserController::class, 'syncRoles'])->name('users.roles');
+    Route::get('users/{user}', [UserController::class, 'show'])->whereUuid('user')->name('users.show');
+    Route::post('users/{user}/deactivate', [UserController::class, 'deactivate'])->whereUuid('user')->name('users.deactivate');
+    Route::post('users/{user}/activate', [UserController::class, 'activate'])->whereUuid('user')->name('users.activate');
 
     Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
     Route::put('roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->name('roles.permissions');

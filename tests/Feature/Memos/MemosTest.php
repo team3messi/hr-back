@@ -154,3 +154,20 @@ it('validates leave memos and scopes the memo list', function (): void {
         $this->getJson("/api/v1/memos/{$id}")->assertOk();
     }
 });
+
+it('filters memos by employee within what the viewer may see', function (): void {
+    w3ActingAs($this->w->employee);
+    w3SubmitMemo(['type' => 'problem'])->assertCreated();
+    w3ActingAs($this->w->colleague);
+    w3SubmitMemo(['type' => 'problem'])->assertCreated();
+
+    foreach ([$this->w->hr, $this->w->manager] as $viewer) {
+        w3ActingAs($viewer);
+        $this->getJson('/api/v1/memos?employee_id='.$this->w->employee->employee_id)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.employee.id', $this->w->employee->employee_id);
+    }
+
+    w3ActingAs($this->w->colleague); // the filter never widens visibility
+    $this->getJson('/api/v1/memos?employee_id='.$this->w->employee->employee_id)->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/memos?employee_id=nope')->assertUnprocessable();
+});

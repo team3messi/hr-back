@@ -3,6 +3,19 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-21: Endpoint gaps closed (PDF §1 files, accounts, custody, warnings)
+
+New endpoints only (nothing changed or removed). Details in `docs/FRONTEND_GUIDE.md` and Swagger.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET approvals/decisions` (`request_type`, `decision`, `from`, `to`, `user_id` \| `employee_id`) | Own; others for `requests.view_all` or a manager above that person | The approvals / rejections a user made (incl. as delegate). Notes only for the decider and `requests.view_all`. |
+| `GET employees/{id}/request-history` (`type[]`, `status`, `from`, `to`, `per_page`, `cursor`) | The employee, their managers, `requests.view_all`; per-type viewers see only their types; others 404 | One cursor-paginated timeline of 7 request types (never complaints, reasons or attachments). |
+| `GET memos?employee_id=` | Within what you already see | New filter. |
+| `GET users/{id}` · `POST users/{id}/deactivate` · `POST users/{id}/activate` | HR (employee accounts), system admin (others), **only the owner** for ceo/owner accounts; never yourself | Disabling logs out everywhere; never the last active system admin / owner; a terminated employee's account can't be re-enabled. |
+| `GET custody` · `GET custody/{id}` · `GET custody-returns` (`status=pending_decision\|decided`) | `custody.view_all`; detail also for the holder and their managers; returns also `custody.write_off` | The damaged-returns queue for Administration (oldest first). |
+| `POST warnings/{id}/dismiss` `{reason}` | HR (`warnings.manage`) | Only a manager's recommendation still `recommended`; new status `dismissed`; the manager is notified, the employee never sees it. |
+
 ## 2026-11-20: Phase 7 (new endpoints)
 
 All under `/api/v1`, Bearer token. Full shapes in Swagger. Numbers are per year: `TL-` thank-you, `WR-` warnings,

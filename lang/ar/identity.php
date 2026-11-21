@@ -22,7 +22,20 @@ return [
     'roles_outside_your_right' => 'يمكنك تعديل الأدوار التي تشملها صلاحيتك فقط.',
     'complaints_escalation_user_role' => 'يجب أن يكون مسؤول التصعيد مستخدماً فعّالاً بدور الموارد البشرية أو الإدارة.',
 
+    'account_employee_terminated' => 'هذا الحساب يعود لموظف منتهية خدمته ولا يمكن تفعيله.',
+    'cannot_change_own_status' => 'لا يمكنك إغلاق حسابك أو تغيير حالته (بما في ذلك إنهاء خدمتك بنفسك).',
+    'last_owner_deactivate' => 'لا يمكن تعطيل آخر مالك فعّال.',
+    'protected_account_owner_only' => 'لا يغلق حساب المدير التنفيذي أو المالك إلا مالك فعّال.',
+    'last_system_admin_deactivate' => 'لا يمكن تعطيل آخر مدير نظام فعّال.',
     'notifications' => [
+        'account_deactivated' => [
+            'title' => 'تعطيل حساب حساس',
+            'body' => 'قام :actor بتعطيل حساب :user (الأدوار: :roles).',
+        ],
+        'account_activated' => [
+            'title' => 'تفعيل حساب حساس',
+            'body' => 'قام :actor بتفعيل حساب :user (الأدوار: :roles).',
+        ],
         'protected_roles_changed' => [
             'title' => 'تغيير على دور حساس',
             'body' => 'قام :actor بتعديل أدوار :user. أُضيف: :added. سُحب: :removed.',

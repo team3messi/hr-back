@@ -12,6 +12,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::whereUuid('warning')->group(function (): void {
         Route::get('warnings/{warning}', [WarningController::class, 'show'])->name('warnings.show');
         Route::post('warnings/{warning}/record', [WarningController::class, 'record'])->name('warnings.record');
+        Route::post('warnings/{warning}/dismiss', [WarningController::class, 'dismiss'])->name('warnings.dismiss');
         Route::post('warnings/{warning}/respond', [WarningController::class, 'respond'])->name('warnings.respond');
         Route::post('warnings/{warning}/propose', [WarningController::class, 'propose'])->name('warnings.propose');
         Route::post('warnings/{warning}/decide', [WarningController::class, 'decide'])->name('warnings.decide');

@@ -11,33 +11,39 @@ use Illuminate\Validation\ValidationException;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Employees\Models\Employee;
-use Modules\Identity\Services\AuthTokens;
+use Modules\Identity\Actions\SetAccountActive;
+use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
  * Terminates an employee: status terminated, job history closed on the termination date, login
- * account disabled and every session revoked (access tokens and refresh families). All data is kept.
+ * account disabled through SetAccountActive's rules and every session revoked (access tokens and refresh families).
+ * All data is kept.
  * EmployeeTerminated is dispatched after commit (E6).
  *
  * Blocked while the employee manages any department (P4): HR must assign a new manager first.
  */
 final readonly class TerminateEmployee
 {
-    public function __construct(private AuthTokens $tokens) {}
+    public function __construct(private SetAccountActive $accounts) {}
 
-    public function handle(Employee $employee, string $terminatedAt, string $reason): Employee
+    /**
+     * $actor: who terminates (pass the signed-in user from the API). Null = a system / console caller: an ordinary
+     * account is closed, a ceo / owner account is refused.
+     */
+    public function handle(Employee $employee, string $terminatedAt, string $reason, ?User $actor = null): Employee
     {
-        return DB::transaction(function () use ($employee, $terminatedAt, $reason): Employee {
+        return DB::transaction(function () use ($employee, $terminatedAt, $reason, $actor): Employee {
             // Locks the employee row: serialized with concurrent edits and with a department getting this
             // employee as manager (which locks the same row), so the P4 check below is reliable.
             Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
             $employee->refresh();
 
-            return $this->terminate($employee, $terminatedAt, $reason);
+            return $this->terminate($employee, $terminatedAt, $reason, $actor);
         });
     }
 
-    private function terminate(Employee $employee, string $terminatedAt, string $reason): Employee
+    private function terminate(Employee $employee, string $terminatedAt, string $reason, ?User $actor): Employee
     {
         if (! $employee->isActive()) {
             throw ValidationException::withMessages(['employee' => __('employees.already_terminated')]);
@@ -71,9 +77,10 @@ final readonly class TerminateEmployee
 
         $user = $employee->user;
         if ($user !== null) {
-            $user->update(['is_active' => false]);
-            // Every session: access tokens AND refresh-token families (not only the access tokens).
-            $this->tokens->revokeAll($user);
+            // Through the account rules (rolls the whole termination back when refused): a ceo / owner account only by
+            // an active owner (403), never the last active system admin / owner (422); every session revoked
+            // (access tokens AND refresh-token families); the protected-role notice.
+            $this->accounts->deactivateForTermination($user, $actor);
         }
 
         // E6: other modules react once the termination is committed (Leave cancels pending / future leave).

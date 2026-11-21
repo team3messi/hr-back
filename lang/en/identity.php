@@ -22,7 +22,20 @@ return [
     'roles_outside_your_right' => 'You may only change the roles your right covers.',
     'complaints_escalation_user_role' => 'The escalation director must be an active user with the HR or administration role.',
 
+    'account_employee_terminated' => 'This account belongs to a terminated employee and cannot be activated.',
+    'cannot_change_own_status' => 'You cannot close or change your own account (including by terminating your own employee record).',
+    'last_owner_deactivate' => 'The last active owner cannot be deactivated.',
+    'protected_account_owner_only' => 'Only an active owner can close the account of the CEO or an owner.',
+    'last_system_admin_deactivate' => 'The last active system administrator cannot be deactivated.',
     'notifications' => [
+        'account_deactivated' => [
+            'title' => 'Sensitive account deactivated',
+            'body' => ':actor deactivated the account of :user (roles: :roles).',
+        ],
+        'account_activated' => [
+            'title' => 'Sensitive account activated',
+            'body' => ':actor activated the account of :user (roles: :roles).',
+        ],
         'protected_roles_changed' => [
             'title' => 'Sensitive role change',
             'body' => ':actor changed the roles of :user. Added: :added. Removed: :removed.',

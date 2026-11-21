@@ -1,0 +1,496 @@
+# hr-front Developer Guide
+
+What to build and how the flows connect. **Field-level detail lives in Swagger** (`/docs/swagger`, raw OpenAPI at
+`/docs/api.json`; not available in production). Every endpoint below is real (taken from
+`php artisan route:list --path=api/v1`); paths are relative to `/api/v1`. Recent contract changes:
+`docs/API_CHANGELOG.md`.
+
+---
+
+## 1. Getting started
+
+### 1.1 Base URL and headers
+
+| Item | Value |
+|---|---|
+| Base URL | `{API_HOST}/api/v1` |
+| Auth header | `Authorization: Bearer <access token>` |
+| Language | `Accept-Language: ar` or `en` (default **ar**). Messages, validation errors, labels and notification texts follow it. |
+| Body | JSON, except uploads (`multipart/form-data`, see 1.7) |
+| Credentials | Send cookies on **every** `auth/*` call: `fetch(..., { credentials: 'include' })` / axios `withCredentials: true` |
+| Same site | Frontend and API must be on the same site (e.g. `hr.company.com` + `api.company.com`; dev: `localhost:5173` + `localhost:8000`) because the refresh cookie is `SameSite=Strict`. |
+
+### 1.2 Authentication (access token + rotating refresh cookie)
+
+| Step | Endpoint | Notes |
+|---|---|---|
+| Log in | `POST auth/login` `{login, password}` | `login` = email **or** employee number. `200 {data: {token, token_type: "Bearer", expires_in: 900, user}}` + sets cookie `hr_refresh_token` (HttpOnly, Secure, SameSite=Strict, Path=`/api/v1/auth`, 30 days). Keep the token **in memory** (JS never sees the cookie). Any failure → the same generic `422`; 5 failures/min → `429`. |
+| Who am I | `GET auth/me` | `{id, name, email, locale, must_change_password, last_login_at, roles[], permissions[], employee: {id, employee_number, full_name_ar, full_name_en, department{id,name}, job_title{id,name}} \| null, managed_department_ids[]}`. Call after login/refresh and drive the menu from it (section 2). |
+| Refresh | `POST auth/refresh` (no body, **no Bearer**, credentials included) | Same body as login + a **new** cookie (rotation; the old value is dead). `401` (cookie cleared) → go to login. Keep **one refresh in flight** (queue other calls). A second tab refreshing within 30 s gets `401` without logout: just retry. `429` after 30/min. |
+| Expiry handling | — | The access token lives `expires_in` s (15 min). Refresh shortly before expiry, or on the first `401`, then **retry the failed call once**. |
+| Log out | `POST auth/logout` (Bearer optional, credentials included) | Works even with an expired token (cookie only). `401` = already logged out. Also call `DELETE push-subscriptions` first if push is on. |
+| Log out everywhere | `POST auth/logout-all` | |
+| Change password | `POST auth/change-password` `{current_password, password, password_confirmation}` | Returns a **login-shaped body + new cookie**: replace the stored token. All other devices are logged out. Password: min 8, letters + numbers. |
+| Temporary password | `user.must_change_password = true` | Only `auth/me`, `auth/change-password`, `auth/logout`, `auth/logout-all`, `auth/refresh` work; everything else → `403 {code: "password_change_required"}`. Show a forced "change password" screen. |
+| Forgot password | `POST auth/forgot-password` `{email}` | Always the same `200` (no account enumeration). Users without email ask HR (`POST users/{id}/temporary-password`). |
+| Reset link | Email links to `{FRONTEND_URL}/reset-password?token=…&email=…` | The page calls `POST auth/reset-password` `{token, email, password, password_confirmation}`; bad/expired token → `422` on `email`. Logs out every device. |
+| Language | `PATCH auth/me/locale` `{locale: ar\|en}` | Language of emails / notifications for this user (login also saves it from `Accept-Language`). |
+| Disabled account | any call | `403 {code: "account_disabled"}` → log out. |
+
+### 1.3 Errors
+
+All API errors are JSON.
+
+| Status | Body | Frontend action |
+|---|---|---|
+| `401` | `{message}` | Refresh once and retry; if refresh fails → login. |
+| `403` | `{message}` (+ `code` for `password_change_required` / `account_disabled`) | "Not allowed" toast; hide the button next time. |
+| `404` | `{message}` | Not found **or not visible to you** (see 5.2). |
+| `422` | `{message, errors: {field: [msg, …]}}` | Show `errors` next to fields. Business-rule failures also use `422` with a pseudo-field (e.g. `balance`, `request`, `evaluation`, `case`, `roles`, `scope`, `status`). Show unknown keys as a general alert. A misconfigured calendar returns `422 {code: "no_working_day"}`. |
+| `429` | `{message}` | Throttled (login, refresh, logout, forgot/reset password). |
+
+### 1.4 Pagination
+
+Most lists: `?page=&per_page=` (default 15, max 100) and the standard Laravel shape:
+`{data: [...], links: {first, last, prev, next}, meta: {current_page, from, last_page, links, path, per_page, to, total}}`.
+
+Exceptions:
+- `GET employees/{id}/request-history` uses **cursor** pagination: follow `links.next` / `meta.next_cursor` (no `total`).
+- Not paginated (bounded): `departments/tree`, `calendar/working-days` (max 366 days), `employees/{id}/attendance`
+  (max 93 days), `leave-calendar` (max 93 days), `employees/{id}/attendance/punches`, `evaluation-criteria`.
+
+### 1.5 Dates, times, timezone
+
+- The company timezone is **Asia/Baghdad**; all business dates are local.
+- Dates: `Y-m-d`. Times of day: `H:i`. Timestamps: ISO 8601 with offset (e.g. `2026-11-20T09:15:00+03:00`).
+- Weekend (default Friday) and holidays come from settings. Never hardcode them: use `GET calendar/working-days?from=&to=`.
+
+### 1.6 File downloads (signed links)
+
+Files are never served with the Bearer token. Ask for a link, then open it:
+
+| File | Ask for the link | Notes |
+|---|---|---|
+| Request attachment (leave, needs, …) | `GET attachments/{id}/download` | Restricted (medical) files appear to managers as `{id, restricted: true}` only. |
+| Employee document | `GET documents/{id}/download` | |
+| Contract file | `GET contracts/{id}/file` | `404` when the contract has no file. |
+| Employee photo | `GET employees/{id}/photo` | Usable in `<img src>`; `404` = no photo. |
+| Complaint attachment | `GET complaints/{id}/attachments/{attachmentId}/download` | Access re-checked and logged at download. |
+| Thank-you letter PDF | `GET thank-you-letters/{id}/pdf-link` | Drafts are watermarked. |
+| Warning PDF | `GET warnings/{id}/pdf-link` | |
+
+Response: `{"data": {"url", "expires_at"}}`; the URL is valid **5 minutes** and needs no token. Fetch it right before
+opening (don't cache it). Never build `files/...`, `*/file` or `letters/{type}/{id}/pdf` URLs yourself.
+Handover print view: `GET handovers/{id}/print` returns an Arabic HTML page (authenticated: fetch it with the Bearer
+token and show it in a print window/iframe).
+
+### 1.7 Uploads
+
+`multipart/form-data`. Usual limits: PDF/JPG/PNG up to 10 MB (photos JPG/PNG ≤ 2 MB; attendance import ≤ 5 MB).
+Multiple files: `attachments[]`. Endpoints that take files: leave requests (+ `leave-requests/{id}/attachments`),
+administrative needs, fault reports (photo), employee photo, employee documents, contracts (`file`; to replace on update
+send `POST contracts/{id}` with `_method=PATCH`), complaints attachments, handover scans, circulars, memos, warnings
+(evidence, response file, signed copy), thank-you signed copy, attendance import.
+
+---
+
+## 2. Roles → menu
+
+### 2.1 Detecting the user
+
+From `GET auth/me`:
+- `roles[]`: `employee`, `hr`, `administration`, `ceo`, `deputy_ceo`, `auditor`, `system_admin`, `owner`, `storekeeper`.
+  Roles stack (e.g. `employee` + `hr`); every account with an employee record has `employee`.
+- **Department manager is not a role**: `managed_department_ids` is non-empty (all managed departments **and their
+  subtrees**). Many "my team" screens depend on it.
+- `permissions[]`: effective permissions. **Prefer permissions over role names** to show buttons. System admins can
+  change role permissions, so the defaults below can differ per installation.
+- `employee` is `null` for accounts without an employee record (e.g. system admin, owner): hide the "my …" screens.
+- Some rights belong to a **role, not a permission**: the complaint channels (`ceo`, `owner`), complaint access logs
+  (`owner`), auditor stats (`auditor`), complaint settings (`administration`).
+
+### 2.2 Default permissions per role
+
+| Role | Default permissions |
+|---|---|
+| employee | none (self-service only) |
+| hr | employees.view_all, employees.manage, employees.view_financial, accounts.manage, organization.manage, contracts.view_all, contracts.manage, documents.view_all, documents.manage, document_types.manage, schedules.view_all, schedules.manage, leave_types.manage, leave.view_all, leave_balances.manage, leave.record_any_date, delegations.manage, requests.view_all, attendance.view_all, attendance.manage, attendance.devices, store.view_all, custody.view_all, evaluations.view_all, evaluations.respond, performance.monitor, department_reports.view_all, letters.templates.manage, warnings.manage, contracts.renewals.manage, circulars.view_all, memos.view_all |
+| administration | employees.view_all, employees.view_financial, organization.manage, contracts.view_all, documents.view_all, schedules.view_all, settings.manage, audit.view, leave.view_all, approval_chains.manage, requests.view_all, fault_reports.manage, attendance.view_all, store.manage_catalog, store.adjust_stock, store.view_all, custody.view_all, custody.write_off, inventory.manage, roles.grant_storekeeper, evaluations.view_all, performance.manage, performance.monitor, department_reports.view_all, thank_you.draft, warnings.decide, contracts.renewals.decide, circulars.publish_org, circulars.view_all, memos.view_all, issues.manage |
+| ceo | employees.view_all, attendance.view_all, thank_you.draft, thank_you.approve (+ complaint channel `ceo`) |
+| deputy_ceo | employees.view_all, attendance.view_all |
+| auditor | performance.monitor (+ complaint auditor stats) |
+| system_admin | attendance.devices, roles.manage, settings.manage, audit.view |
+| owner | none (+ complaint channel `owner`, complaint access logs, grants `ceo`/`owner`, approves thank-you letters addressed to the CEO) |
+| storekeeper | store.manage_catalog, store.receive_stock, store.handover, store.view_all, custody.view_all, custody.manage |
+
+### 2.3 Menu per role (default permissions)
+
+✔ = show the section. Department manager = `managed_department_ids` non-empty (any role).
+
+| Menu section | employee | dept. manager | hr | administration | ceo | deputy_ceo | auditor | system_admin | owner | storekeeper |
+|---|---|---|---|---|---|---|---|---|---|---|
+| My profile, documents, contracts, custody, request history | ✔ | ✔ | ✔ | ✔ | ✔¹ | ✔¹ | ✔¹ | –¹ | –¹ | ✔¹ |
+| My requests (leave, needs, corrections, items, memos, fault reports) | ✔ | ✔ | ✔ | ✔ | ✔¹ | ✔¹ | ✔¹ | – | – | ✔¹ |
+| My attendance | ✔ | ✔ | ✔ | ✔ | ✔¹ | ✔¹ | ✔¹ | – | – | ✔¹ |
+| Approvals inbox + my decisions | ✔² | ✔ | ✔ | ✔ | ✔² | ✔² | – | – | – | – |
+| Delegations | – | ✔ | ✔ (all) | – | – | – | – | – | – | – |
+| Team (employees, attendance, leave calendar, balances) | – | ✔ (subtree) | ✔ (all) | ✔ (all) | employees + attendance | employees + attendance | – | – | – | – |
+| Employees admin (create/edit/terminate, contracts, documents) | – | – | ✔ | view | view | view | – | – | – | – |
+| Organization (departments, job titles) | view | view | ✔ | ✔ | view | view | view | view | view | view |
+| Schedules, holidays, leave types | – | – | ✔ | view schedules | – | – | – | – | – | – |
+| Attendance admin (imports, unmatched, punches, devices) | – | – | ✔ | – | – | – | – | devices | – | – |
+| Store & custody | catalog + my requests | + team requests, follow-up, counts | view all | ✔ (catalog, stock, write-offs, counts, close) | – | – | – | – | – | ✔ (catalog, receipts, handovers, custody) |
+| Complaints | ✔ (file, mine) | + handling | + handling | + handling, settings | + ceo channel, delegations | ✔ | + auditor stats | – | + owner channel, access logs, delegations | ✔ |
+| Evaluations | mine | + to evaluate, department reports | all, HR responses, monitor | all, criteria, reopen/reassign, monitor | – | – | monitor (consistency, cycles) | – | – | – |
+| Letters: thank-you | mine | team (title + date) | all | draft | draft + approve | – | – | – | approve (letters to the CEO) | – |
+| Letters: warnings & templates | mine | recommend (team) | ✔ manage, templates | decide | – | – | – | – | – | – |
+| Contract renewals | – | – | ✔ | ✔ | – | – | – | – | – | – |
+| Circulars | received | + publish to my department | all | publish org-wide, all | received | received | received | – | – | received |
+| Memos & issues | ✔ | + team | all | all, manage issues | ✔¹ | ✔¹ | ✔¹ | – | – | ✔¹ |
+| Fault reports | ✔ (report, mine) | + my departments | ✔¹ | manage all | ✔¹ | ✔¹ | ✔¹ | – | – | ✔¹ |
+| Settings | – | – | attendance settings | ✔ (+ complaint settings) | – | – | – | ✔ | – | – |
+| Audit log | – | – | – | ✔ | – | – | – | ✔ | – | – |
+| Users & roles | – | – | employee accounts (temp. passwords, disable/enable) | grant storekeeper | – | – | – | ✔ | ceo/owner roles + accounts | – |
+
+¹ Only when the account has an employee record (`employee !== null`). ² Approval steps can target any role configured in
+`approval-chains` (default chains: department manager → hr / administration), so show the inbox to everyone and let it
+be empty.
+
+---
+
+## 3. Screens by module
+
+Conventions in the tables: **Who** = who may call it (else 403/404). Button rules = when to enable a button; the API
+re-checks everything, so a disabled button is only a convenience.
+
+### 3.1 Profile & employee file
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| My profile | users with an employee record | `GET me/profile` (404 without one), `GET employees/{id}/photo` | |
+| Employee file (tabs) | the employee, their managers (subtree), `employees.view_all` | `GET employees/{id}`, `GET employees/{id}/job-history`, `GET employees/{id}/documents`, `GET employees/{id}/contracts`, `GET employees/{id}/custody`, `GET employees/{id}/leave-balances`, `GET employees/{id}/schedule?date=`, `GET employees/{id}/attendance…`, `GET employees/{id}/evaluations/summary?year=` | Financial fields only for `employees.view_financial` (and oneself). Contracts tab: the employee + `contracts.view_all` only (managers get 403: hide the tab). Documents tab: managers only see types `visible_to_manager` (never financial ones; warnings and contract letters are hidden from managers). |
+| Request history (tab) | the employee, their managers, `requests.view_all` (all types); holders of one per-type right (`leave.view_all`, `store.view_all`, `attendance.view_all`, `memos.view_all`, `fault_reports.manage`) see only those types; others 404 | `GET employees/{id}/request-history` (cursor pagination) | One timeline of leave, hourly leave, administrative needs, item requests, fingerprint corrections, memos and fault reports (never complaints). Status, pending step, submitter, final decision, outcome; no reasons or attachments. Click → the request's own screen. |
+| Decisions log | own; another user via `?user_id=` / `?employee_id=` for `requests.view_all` or a manager above that person | `GET approvals/decisions?request_type=&decision=approved\|rejected&from=&to=` | The approvals/rejections the user made (incl. as delegate: `on_behalf_of`). Newest first. Open the request with `request.request_type` + `request.subject_id`. |
+
+### 3.2 Organization
+
+| Screen | Who | Endpoints | Buttons |
+|---|---|---|---|
+| Department tree | everyone | `GET departments/tree`, `GET departments/{id}` | |
+| Departments admin | `organization.manage` | `GET departments`, `POST departments`, `PATCH departments/{id}` (`manager_employee_id: null` removes the manager), `POST departments/{id}/activate`, `POST departments/{id}/deactivate` | Deactivate fails (422) while it has active employees/sub-departments (the error lists them). Activate fails while the parent is inactive. |
+| Job titles | read: everyone; write: `organization.manage` | `GET/POST job-titles`, `PATCH job-titles/{id}`, `DELETE job-titles/{id}` | Delete only while unused (else 422 → offer `is_active: false`). |
+
+### 3.3 Employees, documents, contracts
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Employee list | `employees.view_all` (all) or a manager (subtree); others 403 | `GET employees` | |
+| Create employee | `employees.manage` | `POST employees` | Also creates the login account: show `account.temporary_password` **once** to HR. |
+| Edit employee | `employees.manage` | `PATCH employees/{id}`, `POST employees/{id}/photo` | Changing department/job title opens a new job-history period from `effective_date`. |
+| Terminate | `employees.manage` | `GET employees/{id}/termination-checks` (open custody warning), then `POST employees/{id}/terminate` | Blocked (422) while the employee manages a department. Disables the login. |
+| Documents | view: see 3.1; upload/delete/restore: `documents.manage` | `POST employees/{id}/documents`, `DELETE documents/{id}`, `POST documents/{id}/restore`, `GET documents/{id}/download` | `expires_on` only for types with an expiry. |
+| Document types | read: everyone; write: `document_types.manage` | `GET/POST document-types`, `PATCH document-types/{id}` | Never deleted: `is_active: false`. |
+| Contracts | view: the employee + `contracts.view_all`; write: `contracts.manage` | `GET/POST employees/{id}/contracts`, `PATCH contracts/{id}`, `DELETE contracts/{id}` (soft), `GET contracts/{id}/file` | `ends_on` required for `fixed_term` and `trainee`; no overlaps. Employment types: permanent, fixed_term, part_time, trainee. |
+
+### 3.4 Work calendar, schedules, holidays
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Company calendar | everyone | `GET calendar/working-days?from=&to=` | Per date: weekend / holiday / working day. |
+| Holidays | read: everyone; write: `schedules.manage` | `GET holidays?year=`, `POST holidays`, `PUT/PATCH holidays/{id}`, `DELETE holidays/{id}` | Yearly-repeating holidays ≤ 31 days. |
+| Work schedules | `schedules.view_all`; write `schedules.manage` | `GET/POST schedules`, `GET schedules/{id}`, `PUT/PATCH schedules/{id}`, `DELETE schedules/{id}` | Hours are **versioned**: `current_version` + `versions[]`; sending `days` requires `effective_from`. Night shifts: `crosses_midnight`. Delete blocked while in use. |
+| Assignments | same | `GET/POST schedule-assignments`, `PUT/PATCH/DELETE schedule-assignments/{id}` | Scope company / department / employee; precedence employee > department (nearest) > company. |
+| Overrides (e.g. Ramadan) | same | `GET/POST schedule-overrides`, `PUT/PATCH/DELETE schedule-overrides/{id}` | Everyone or targeted departments/employees; most specific wins. |
+| Employee schedule | the employee, managers, `schedules.view_all` | `GET employees/{id}/schedule?date=` | `hours` null on weekends/holidays. |
+
+### 3.5 Approval inbox & delegations (generic for all request types)
+
+All approval-based requests (leave, administrative needs, fingerprint corrections, item requests, memos) are decided
+through the **same two endpoints**.
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Inbox | everyone (usually managers, hr, administration) | `GET approvals/inbox` | Oldest first. Each row: `step`, `acting_as` (`assignee` \| `delegate` \| `role`), `request` {id, request_type, subject_id, status, requester (with department), submitted_by, submitted_at}. Never your own requests. |
+| Approve / reject | the step's approver | `POST approval-steps/{stepId}/approve` `{note?}`, `POST approval-steps/{stepId}/reject` `{reason}` (required) | Returns the approval with its steps. Show "on behalf of …" when `acting_as = delegate`. Item requests: the final approver may lower quantities first (`PATCH item-requests/{id}/lines`). |
+| Request detail (any type) | see each module | the module's `GET …/{id}` | Every detail has the approval steps + timeline. Step statuses: `waiting`, `pending` (current), `approved`, `rejected`, `skipped`. Instance statuses: `pending`, `approved`, `rejected`, `cancelled`, `completed`. |
+| Delegations | managers (own); `delegations.manage` (any manager) | `GET delegations?include_revoked=1`, `POST delegations`, `POST delegations/{id}/revoke` | A manager lets one active employee approve their steps between two dates (from today). One per manager at a time. |
+| Approval chains | `approval_chains.manage` | `GET approval-chains`, `GET/PATCH approval-chains/{id}`, `PUT approval-chains/{id}/steps` | Steps: `department_manager` or `role`. Changes apply to new requests only. An inactive chain blocks submissions of its type (422). |
+
+### 3.6 Leave
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| New leave request | oneself; a manager for staff (on behalf, `employee_id`); HR records for anyone | `GET employees/{id}/leave-types/available?date=`, `POST leave-requests/quote` (dry run, call on every form change), `POST leave-requests` (multipart) | Body: `leave_type_id, starts_on, ends_on?, day_part (full\|hours), starts_at?, ends_at?` (hourly: same day, `H:i`, 15-min steps), `reason`, `attachments[]`. Quote returns days, `balances[]` (before/after/sufficient) and `attachment_required`. Disable submit when `sufficient = false`. HR (`leave.record_any_date`) for another employee: recorded and **approved immediately**. |
+| My / team leave list | own, on-behalf, subtree; `leave.view_all` all | `GET leave-requests` (filters employee, department, status, type, from/to) | Statuses: pending, approved, rejected, cancelled, completed. Managers don't see restricted-type reasons. |
+| Leave detail | employee, submitter, managers, `leave.view_all`, step approvers | `GET leave-requests/{id}` | Buttons: **Withdraw** (pending; employee/submitter) `POST …/withdraw`; **Cancel** (approved, before the first day; employee or HR) `POST …/cancel`; **Shorten** (approved; HR) `POST …/shorten` `{ends_on}`; **Add attachment** (pending: employee/submitter; HR also when approved, e.g. medical report) `POST …/attachments`. |
+| Leave calendar | managers (subtree, without themselves), `leave.view_all` | `GET leave-calendar?from=&to=` (≤ 93 days) | Restricted types (sick, maternity) appear to managers as "on leave" with `leave_type: null`. |
+| Balances | the employee, managers, `leave.view_all` | `GET employees/{id}/leave-balances?date=`, `GET employees/{id}/leave-balances/history?…`, team: `GET leave-balances` | Pending requests are `reserved` (already deducted from `available`). |
+| Balance admin | `leave_balances.manage` | `POST employees/{id}/leave-balances/opening`, `POST employees/{id}/leave-balances/adjustments` (reason), `GET/POST employees/{id}/leave-entitlements`, `DELETE leave-entitlements/{id}` | |
+| Leave types | read: everyone; write: `leave_types.manage` | `GET/POST leave-types`, `PATCH leave-types/{id}`, `GET/PUT leave-types/{id}/entitlements` | Never deleted (`is_active: false`). |
+
+### 3.7 Administrative needs & fault reports
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Administrative needs | own / on behalf; list: own, submitted, subtree; `requests.view_all` all | `GET/POST administrative-needs`, `GET administrative-needs/{id}`, `POST …/{id}/withdraw` | Chain: manager → Administration (approve = completed with optional note; reject needs a reason). Statuses: pending, rejected, cancelled, completed. |
+| Fault reports | report: any employee; list: own + departments I manage; `fault_reports.manage` all | `GET/POST fault-reports` (optional photo, optional `custody_record_id`), `GET fault-reports/{id}`, `POST fault-reports/{id}/status` `{status, note?}` | No approval chain: goes straight to Administration. Statuses: open → in_progress → resolved \| closed_not_fault (note required); final states can't change. |
+
+### 3.8 Attendance
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| My attendance | the employee (and managers / `attendance.view_all` for others) | `GET employees/{id}/attendance?from=&to=` (≤ 93 days), `GET employees/{id}/attendance/monthly?year=&month=`, `GET employees/{id}/attendance/punches?from=&to=` | Day statuses: present, absent, incomplete, on_leave, holiday, weekend, not_scheduled. Days not computed yet are absent from the list. |
+| Team day | managers (subtree), `attendance.view_all` | `GET attendance/department?department_id=&date=` | |
+| Team month | same | `GET attendance/monthly?department_id=&year=&month=` | Per employee + department total. |
+| Fingerprint corrections | own / on behalf; list: own, submitted, subtree; `attendance.view_all` all | `GET/POST attendance/corrections`, `GET attendance/corrections/{id}`, `POST …/{id}/withdraw` | Approval-based. One per day, from the day up to N working days after it (setting). Reason required. Statuses: pending, approved, rejected, cancelled. |
+| Manual punches (HR) | `attendance.manage` | `POST attendance/punches`, `PATCH attendance/punches/{id}` (change time = void + new punch, 201), `POST attendance/punches/{id}/void` | Voided punches stay visible (`is_voided`, who/when/why). Sources: device, import, manual, correction. |
+| Imports (HR) | `attendance.manage` | `POST attendance/imports` (multipart, ZKTeco attlog or CSV `fingerprint_id,punched_at`), `GET attendance/imports`, `GET attendance/imports/{id}` | The upload response is the only place with invalid-line details. |
+| Unmatched punches (HR) | `attendance.manage` | `GET attendance/unmatched-punches`, `POST attendance/unmatched-punches/link` | Links a fingerprint ID to an employee and recalculates. |
+| Devices | `attendance.devices` (system_admin, hr) | `GET/POST attendance/devices`, `GET/PATCH attendance/devices/{id}` | Never deleted: `is_active: false`. Serial can't change. |
+
+### 3.9 Store, item requests, handovers, custody, inventory
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| Catalog | everyone (quantities only for `store.view_all`) | `GET store/categories`, `GET store/items`, `GET store/items/{id}`; write: `POST store/categories`, `PATCH store/categories/{id}`, `POST store/items`, `PATCH store/items/{id}` (`store.manage_catalog`); `GET store/items/{id}/units`, `GET store/items/{id}/movements` (`store.view_all`) | Employees see `availability` (available / out_of_stock). Kinds: consumable, returnable. Never deleted. |
+| Stock (storekeeper / administration) | `store.receive_stock` / `store.adjust_stock` / `custody.write_off` | `POST store/receipts`, `POST store/adjustments` (reason), `POST store/write-offs` (reason) | Never below zero (422). |
+| Item requests | request: oneself, a manager on behalf, or shared custody (`for_department_id`: the department's manager / follow-up person) | `GET/POST item-requests`, `GET item-requests/{id}`, `POST …/{id}/withdraw` | Approval: manager → Administration. Final approver: **Lower quantities** `PATCH …/{id}/lines` before approving. Statuses: pending, approved, rejected, cancelled, partially_handed_over, handed_over, closed. |
+| Storekeeper queue | `store.handover` | `GET item-requests?ready=1`, `POST item-requests/{id}/handovers` (partial allowed) | Administration: **Close the rest** `POST item-requests/{id}/close` (`store.adjust_stock`). |
+| Handovers | list: see docblock; direct: `store.handover` | `GET/POST handovers`, `GET handovers/{id}`, `GET handovers/{id}/print`, `POST handovers/{id}/acknowledge` (receiving employee, once), `POST handovers/{id}/attachments` (signed scan) | Numbered `HO-YYYY-NNNN`. Until acknowledged the custody is not the employee's responsibility: show an **Acknowledge** button to the receiver. |
+| Custody | the holder, their managers, `custody.view_all` | `GET employees/{id}/custody?status=all`, `GET departments/{id}/custody` | Buttons: **Return** `POST custody/{id}/return` (`custody.manage`; good → stock, damaged → Administration decides), **Transfer** `POST custody/{id}/transfer` (`custody.manage`), **Write off** `POST custody/{id}/write-off` (`custody.write_off`, reason), **Decide damaged return** `POST custody-returns/{id}/decision` (`custody.write_off`: repaired / written_off). Statuses: open, returned, written_off, transferred. |
+| All custody (admin) | `custody.view_all` (administration, hr, storekeeper) | `GET custody?status=open\|returned\|written_off\|transferred&holder_type=&employee_id=&department_id=&item_id=` | Default status = all. Rows include the holder and `open_quantity`. |
+| Custody record detail | personal: the holder, their managers; shared: the department's managers / follow-up person; `custody.view_all` | `GET custody/{id}` | The handover (number, acknowledged), returns, write-offs and inventory-count history. |
+| Damaged returns queue (Administration) | `custody.write_off` or `custody.view_all` | `GET custody-returns?status=pending_decision\|decided&condition=&employee_id=` | `pending_decision` = damaged, not yet decided, **oldest first** (the work queue). Each row embeds the custody record. Decide with `POST custody-returns/{id}/decision`. |
+| Custody follow-up person | the department manager or `inventory.manage` | `PUT departments/{id}/custody-follower` | |
+| Inventory counts | schedules + review: `inventory.manage`; fill/submit: the department's follow-up person or managers | `GET/POST inventory-schedules`, `PATCH inventory-schedules/{id}`, `GET inventory-counts`, `GET inventory-counts/{id}`, `PUT inventory-counts/{id}/lines`, `POST …/{id}/submit`, `POST …/{id}/review` | Statuses: open → submitted → reviewed. |
+
+### 3.10 Complaints (most sensitive)
+
+Rules for the whole module:
+- **A complaint you may not see is always `404`**, never 403. Lists and counters only include what you may see.
+- **Never show a handler's name to the complainant**: the API returns a role label only ("Department manager",
+  "Administration & HR", "CEO", "Owner").
+- The response shape depends on `viewer_role`: `complainant`, `handler`, `disclosed`. Render accordingly.
+- Notifications about complaints are content-free (no subject, no names).
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| File a complaint | any employee, for themselves (no anonymity, no on-behalf) | `GET complaints/accused-options?search=`, `POST complaints/level-preview`, `POST complaints` | 1–5 accused (employees and/or departments). Call the preview whenever the accused change: show the **minimum level** they force (e.g. the complainant's manager → confidential; Administration/HR staff → very_confidential; the CEO → owner channel). The complaint can't be filed lower; filing raises it automatically. Numbered `CMP-YYYY-NNNN`. |
+| My complaints / handling | everyone | `GET complaints?scope=mine\|handling\|all`, `GET complaints/dashboard` | Statuses: open, in_progress, closed. Levels: normal, confidential, very_confidential, owner. |
+| Complaint detail | complainant, current handlers, disclosed people | `GET complaints/{id}` (every read is logged) | Handler buttons: **Take** `POST …/take` (become the assigned handler → in_progress), **Assign** `POST …/assign` (to another current handler), **Forward to Admin & HR** `POST …/forward` (a department manager, normal level only; loses access), **Raise level** `POST …/raise` (complainant while open, or a handler; never lower; owner channel only when the CEO is accused; earlier handlers lose access), **Close** `POST …/close` (closing note the complainant reads; final; optionally disclose), **Disclose** `POST …/disclose` (after closing: chosen accused people or the accused's manager see status + closing note). |
+| Messages | complainant: `shared` only; handlers: `shared` or `internal` | `GET/POST complaints/{id}/messages` | Read-only after closing. Mark internal messages clearly in the handler view. |
+| Attachments | same audiences | `GET/POST complaints/{id}/attachments`, `GET complaints/{id}/attachments/{attachmentId}/download` | PDF/JPG/PNG ≤ 10 MB, encrypted at rest. |
+| Access log | current handlers (one complaint); owner (all) | `GET complaints/{id}/access-log`, `GET complaint-access-logs` | Metadata only. For the owner on complaints they don't handle, the complainant / disclosed people appear only as `actor: complainant \| disclosed`. |
+| Complaint delegations | the CEO (channel ceo) / the owner (channel owner), personally | `GET/POST complaint-delegations`, `POST complaint-delegations/{id}/revoke` | Nobody else ever sees them. |
+| Auditor stats | `auditor` role | `GET complaints/stats/auditor` | Monthly counts only; 1–2 shown as `"<3"`. |
+| Complaint settings | `administration` role | `PATCH settings` (`complaints_escalation_user_id`, `complaints_overdue_working_days`) | |
+
+### 3.11 Evaluations, department reports, cycles
+
+Privacy: an evaluation is visible **only** to the employee (once submitted), their evaluator and managers above, and
+Admin/HR. Anyone else (including the CEO and the auditor) gets **404**. Nobody acts on their own form.
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| Evaluations list | everyone (filtered) | `GET evaluations?scope=mine\|to_evaluate\|all&cycle_id=&department_id=&employee_id=&status=&year=&month=` | Statuses: draft, submitted, acknowledged, excluded. `to_evaluate` = the evaluator's forms (Administration fills top-level managers' forms). |
+| Evaluation form | viewers above | `GET evaluations/{id}` | Criteria (frozen per cycle) with `grade` 1–5 + `grade_label` (Weak, Acceptable, Good, Very good, Excellent / ضعيف … ممتاز); `attendance` (live on drafts, frozen at submission); comment, HR response; `comment_history` = **earlier** comments/responses from before a reopen (label them as earlier). |
+| Evaluator actions | the evaluator (draft) | `PUT evaluations/{id}/scores` (partial saves OK), `POST …/submit` (all criteria graded), `POST …/exclude` `{reason}` | Excluded counts as done. |
+| Employee actions | the employee | `POST …/acknowledge` (submitted), `POST …/comment` `{comment, is_objection}` | Comment once, within 5 working days of the (re)submission. |
+| HR response | `evaluations.respond` | `POST …/hr-response` `{response}` | Once, after a comment. |
+| Administration | `performance.manage` | `POST …/reopen` `{reason}` (submitted/excluded, until acknowledged, never in a frozen year → 422), `POST …/reassign` `{evaluator_employee_id}` (draft) | |
+| Year summary | the employee, managers, Admin/HR (others 404) | `GET employees/{id}/evaluations/summary?year=` | `data: null` until generated. Averages per criterion + overall (number + word). Frozen when December is complete (31 Jan at the latest). |
+| Criteria | read: everyone; write: `performance.manage` | `GET evaluation-criteria?include_inactive=1`, `POST evaluation-criteria`, `PATCH evaluation-criteria/{id}` | Apply from the next cycle. |
+| Department reports | `department_reports.view_all` or the department's managers | `GET department-reports`, `GET department-reports/{id}`, manager: `PATCH …/{id}` (notes, draft), `POST …/{id}/refresh`, `POST …/{id}/submit` | Sections are a compiled snapshot; frozen at submit. A department's cycle is complete when its evaluations are done **and** the report is submitted. |
+| Cycles (monitor) | `performance.monitor` | `GET performance/cycles`, `GET performance/cycles/{id}` | Per department: evaluations done/total, report status, complete, **Late** flag. |
+| Consistency report | `performance.monitor` | `GET performance/consistency?year=&month=` | Completion per department/evaluator, `grade_distribution` (null under 3 graded forms), `uniform_months`. Never individual grades. |
+
+### 3.12 Letters: templates, thank-you letters, warnings
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| Letter templates | `letters.templates.manage` (hr) | `GET/POST letter-templates?kind=&is_active=`, `PATCH letter-templates/{id}` | Plain text with `{{placeholders}}`. Kinds: thank_you, warning_note, warning, final_warning, contract_renewal, contract_non_renewal. A new template deactivates the previous active one of its kind. |
+| Thank-you letters | drafters (administration, ceo) + HR: all; the employee: own issued; managers: staff's issued as title + date only | `GET/POST thank-you-letters`, `GET/PATCH thank-you-letters/{id}`, `POST …/cancel`, `POST …/approve`, `POST …/acknowledge`, `POST …/signed-copy`, `GET …/pdf-link` | Statuses: draft, issued, cancelled. **Edit / Cancel**: `thank_you.draft`, draft only. **Approve (= issue)**: `thank_you.approve` (CEO; a letter to the CEO is approved by the owner); numbers it `TL-YYYY-NNNN`. Nobody drafts or approves their own letter (403). **Acknowledge**: the employee once issued. **Signed copy**: drafters, CEO or HR once issued. |
+| Warnings | start: HR (recorded at once) or a manager (recommendation for staff); see per-view rules | `GET/POST warnings`, `GET warnings/{id}`, `POST …/record`, `POST …/dismiss` `{reason}`, `POST …/respond`, `POST …/propose`, `POST …/decide`, `POST …/inform`, `POST …/signed-copy`, `GET …/pdf-link` | The response has a `view`: **`full`** (HR, Administration: everything), **`employee`** (the employee: incident, response window, their response; decision/level/number only once informed), **`recommender`** (the manager: status + final level only). Outside `full`, proposed/approved/rejected show as **`under_review`** until HR informs. Flow: recommended → (HR `record`) → recorded → employee `respond` (3 working days, text + file) → awaiting_proposal → HR `propose` (note \| warning \| final_warning) → proposed → Administration `decide` (approved \| rejected; approval numbers `WR-YYYY-NNNN`) → HR `inform` → informed (+ `signed-copy`). **Dismiss** (HR; only a manager's recommendation still `recommended`; reason required) → `dismissed`: the recommending manager is notified with the reason, the employee never sees the case. Nobody acts on their own case (403). The archived copy is hidden from managers. |
+
+### 3.13 Contract renewals
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| Renewal cases | `contracts.renewals.manage` (hr) or `contracts.renewals.decide` (administration); managers 403 | `GET contract-renewals?status=`, `GET contract-renewals/{id}` | Opened by a daily job 30 days before a contract ends. Statuses: awaiting_recommendation → awaiting_decision → decided → informed (or cancelled). Show `decision_due_on` (alert + 5 working days). Never on one's own case (403). |
+| Buttons | | **Recommend** (hr; until decided, revisable) `POST …/recommend` `{recommendation: renew\|not_renew, notes?}` · **Decide** (administration; awaiting_decision) `POST …/decide` `{decision, note?}` · **Inform** (hr; decided) `POST …/inform` `{note?, new_contract_id?, generate_letter?}` | For "renew", record the new contract first (`POST employees/{id}/contracts`), then pass its id. `generate_letter` archives a numbered `CL-YYYY-NNNN` PDF (`letter_document_id`). |
+
+### 3.14 Circulars
+
+| Screen | Who | Endpoints | Notes / buttons |
+|---|---|---|---|
+| Inbox / sent / all | recipients; authors (`box=sent`); `circulars.view_all` (`box=all`) | `GET circulars?box=received\|sent\|all&pending_acknowledgment=1` | Withdrawn circulars stay listed (`withdrawn_at`, `withdraw_reason`). |
+| Detail | recipients, the author, `circulars.view_all` | `GET circulars/{id}` (records my first read) | `my_receipt: {read_at, acknowledged_at}`. **Acknowledge** `POST …/acknowledge` when `requires_acknowledgment` and not withdrawn. |
+| Publish | a manager: `scope=department` + `department_id`; `circulars.publish_org`: `department_heads`, `all_employees`, `departments` + `department_ids[]` | `POST circulars` (multipart with `attachments[]`) | Numbered `CR-YYYY-NNNN`. Recipients frozen at publishing; `department_heads` always requires acknowledgment. No editing. |
+| Recipients | the author, `circulars.view_all` | `GET circulars/{id}/recipients?acknowledged=0\|1` | Read / acknowledgment state. |
+| Withdraw | the author or `circulars.publish_org` | `POST circulars/{id}/withdraw` `{reason}` | Recipients are notified. |
+
+### 3.15 Memos & issues
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Memos | submit: oneself or a manager for staff (`employee_id`); view: employee, submitter, managers, `memos.view_all`, approvers | `GET memos?status=&type=&mine=1`, `POST memos`, `GET memos/{id}`, `POST memos/{id}/withdraw` | Types: `leave` (needs `leave_type_id`, `starts_on`, `ends_on?` or hourly `starts_at`/`ends_at`) and `problem`. Approval: manager → Administration via `approval-steps`. At final approval a leave memo becomes an **approved leave request** (`converted_leave_request_id`); if the leave can't be recorded the approval fails (422) and the memo stays pending. A problem memo becomes an issue (`converted_issue_id`). Statuses: pending, converted, rejected, cancelled. Numbered `MM-YYYY-NNNN`. |
+| Issues | the reporter, their managers, `issues.manage` / `memos.view_all` | `GET issues?status=`, `GET issues/{id}` (with history), `POST issues/{id}/status` `{status, note?}` (`issues.manage`) | open → in_progress → resolved \| closed (open may go straight to resolved/closed); note required to close; final states can't change. Numbered `IS-YYYY-NNNN`. |
+
+### 3.16 Settings, audit log, users & roles
+
+| Screen | Who | Endpoints | Notes |
+|---|---|---|---|
+| Settings | view: `settings.manage` or `attendance.manage` | `GET settings`, `PATCH settings` (only the keys to change) | Per-key rights: `weekend_days` → `settings.manage`; attendance keys (`attendance_grace_minutes`, `attendance_lateness_warning_minutes`, `attendance_correction_window_working_days`, `attendance_overtime_threshold_minutes`) → `attendance.manage` or `settings.manage`; performance keys (`performance_deadline_working_days`, `performance_alert_time`) → `performance.manage` or `settings.manage`; complaint keys → the `administration` role. A body with any key you may not change → 403. Adding a weekend day that schedules still use → 422 listing them. |
+| Audit log | `audit.view` (system_admin, administration) | `GET audit-logs` | Read-only. |
+| Users | `roles.manage` or `accounts.manage` | `GET users`, `GET users/{id}`, `POST users` (accounts without an employee, `roles.manage`; shows the temporary password once), `POST users/{id}/temporary-password` (employee accounts: `accounts.manage`; others: `roles.manage`; shown once) | Employee accounts are created with the employee. |
+| Disable / enable account | employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage` (system admin); accounts holding `ceo` / `owner`: **only an active owner** | `POST users/{id}/deactivate`, `POST users/{id}/activate` (no body) | Never your own account (403); the last active system admin / owner can't be disabled (422); a terminated employee's account can't be re-enabled (422). Disabling logs the user out everywhere. Repeating the current state is a no-op. Changes to accounts with the 5 protected roles notify the owners and the CEO. |
+| User roles | `roles.manage`, or narrow rights | `PUT users/{id}/roles` | Lock-down rules (422 on `roles` when broken): Administration may change only `storekeeper`; the owner only `ceo` / `owner`; **only the owner may grant or remove `ceo` / `owner`**; nobody may give themselves hr, administration, ceo, deputy_ceo or owner; accounts with an employee must keep `employee`, accounts without one can't get it; the last active `system_admin` keeps that role. Changes of the 5 protected roles notify the owners and the CEO. |
+| Roles & permissions | `roles.manage` | `GET roles`, `GET permissions`, `PUT roles/{role}/permissions` | `system_admin` must keep `roles.manage`. |
+
+---
+
+## 4. Notifications
+
+### 4.1 In-app
+
+| Endpoint | Use |
+|---|---|
+| `GET notifications?unread=1` | List (newest first, paginated). Item: `{id, kind, title, body, subject_type, subject_id, url_path, read_at, created_at}`; texts are already in the user's language. |
+| `GET notifications/unread-count` | Badge (poll, or refresh on push). |
+| `POST notifications/{id}/read` | When opened (404 if not mine). |
+| `POST notifications/read-all` | "Mark all as read". |
+
+Notifications are also emailed with a button to `{FRONTEND_URL}{url_path}`, so every `url_path` below must be a
+working route in hr-front.
+
+### 4.2 Deep links (`url_path` → screen)
+
+| `url_path` | Screen |
+|---|---|
+| `/requests/leave_request/{id}` | Leave request detail |
+| `/requests/administrative_need/{id}` | Administrative need detail |
+| `/requests/fingerprint_correction/{id}` | Fingerprint correction detail |
+| `/requests/item_request/{id}` | Item request detail (generic approval notifications) |
+| `/requests/memo/{id}` | Memo detail |
+| `/fault-reports/{id}` | Fault report detail |
+| `/attendance/{employeeId}?date=Y-m-d` | The employee's attendance on that day (e.g. lateness warning) |
+| `/store/requests/{id}` | Item request detail (store notifications; same screen as `/requests/item_request/{id}`) |
+| `/store/handovers/{id}` | Handover record |
+| `/store/items/{id}` | Store item (e.g. stock below minimum) |
+| `/custody/employees/{employeeId}` | An employee's custody |
+| `/custody/departments/{departmentId}` | A department's custody |
+| `/custody/counts/{id}` | Inventory count |
+| `/complaints/{id}` | Complaint detail |
+| `/evaluations/{id}` | Evaluation form |
+| `/performance` | Evaluations home (month-end alert / reminders) |
+| `/performance/cycles/{id}` | Cycle monitor |
+| `/department-reports?cycle_id={id}` | Department reports of that cycle |
+| `/thank-you-letters/{id}` | Thank-you letter |
+| `/warnings/{id}` | Warning case |
+| `/circulars/{id}` | Circular |
+| `/contract-renewals/{id}` | Renewal case (HR / Administration) |
+| `/profile/contracts` | My contracts (renewal outcome for the employee) |
+| `/issues/{id}` | Issue |
+| `/users/{id}` | User account (protected role changed) |
+
+`subject_type` uses the same names: leave_request, administrative_need, fingerprint_correction, item_request, memo,
+fault_report, handover, store_item, custody_record, inventory_count, complaint, employee_evaluation, performance_cycle,
+department_report, thank_you_letter, warning, circular, contract_renewal_case, issue.
+
+### 4.3 Web Push
+
+1. `GET push/vapid-public-key` → `{enabled, public_key}`. If `enabled` is false (`public_key` null), hide the push toggle.
+2. Register a service worker; `registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: public_key})`
+   (convert the base64url key to a `Uint8Array`).
+3. `POST push-subscriptions` with `subscription.toJSON()`. Idempotent; an endpoint already registered moves to the
+   current user.
+4. On logout or when the user turns push off: `DELETE push-subscriptions` (removes only this user's subscription), then
+   `subscription.unsubscribe()`.
+
+Push payload (JSON): `{id, kind, title, body, url_path}`. In the service worker show `title`/`body` and on click open
+`{FRONTEND_URL}{url_path}`. Complaint, warning and evaluation notifications arrive with **`kind: "confidential"`** and a
+generic title/body (nothing private on a lock screen): show them as they are, the app shows the details after login.
+
+---
+
+## 5. Gotchas
+
+### 5.1 Almost nothing is deleted
+
+Records are deactivated (`is_active: false`), withdrawn, cancelled, revoked, voided or closed instead. Complaints can
+never be deleted. The only `DELETE` endpoints:
+
+| `DELETE` | Note |
+|---|---|
+| `contracts/{id}` | Soft delete (`contracts.manage`) |
+| `documents/{id}` | Soft delete; `POST documents/{id}/restore` |
+| `holidays/{id}` | |
+| `job-titles/{id}` | Only while unused (else 422 → deactivate) |
+| `leave-entitlements/{id}` | Entitlement override |
+| `push-subscriptions` | This browser's subscription |
+| `schedule-assignments/{id}` | |
+| `schedule-overrides/{id}` | |
+| `schedules/{id}` | Blocked while used |
+
+### 5.2 404 vs 403
+
+- **404** = doesn't exist **or you may not know it exists**. Always for complaints, evaluations, year summaries,
+  request history and complaint access logs. Show "not found", never "forbidden".
+- **403** = you can see it (or the screen) but may not do this action, or you lack the permission for a whole area.
+  Other modules (leave, memos, circulars, issues, renewals, …) answer 403 for records you can't see.
+- Authorization is checked **before** validation: a user who may not act gets 403/404 even for an invalid body.
+
+### 5.3 Status labels
+
+| Area | Values |
+|---|---|
+| Approval instance | pending, approved, rejected, cancelled, completed |
+| Approval step | waiting, pending (current), approved, rejected, skipped |
+| Leave request | pending, approved, rejected, cancelled, completed |
+| Administrative need | pending, rejected, cancelled, completed |
+| Fingerprint correction | pending, approved, rejected, cancelled |
+| Item request | pending, approved, rejected, cancelled, partially_handed_over, handed_over, closed |
+| Fault report | open, in_progress, resolved, closed_not_fault |
+| Custody | open, returned, written_off, transferred |
+| Inventory count | open, submitted, reviewed |
+| Complaint | open, in_progress, closed (levels: normal, confidential, very_confidential, owner) |
+| Evaluation | draft, submitted, acknowledged, excluded |
+| Thank-you letter | draft, issued, cancelled |
+| Warning | recommended, recorded, awaiting_proposal, proposed, approved, rejected, informed, dismissed (`under_review` outside the full view) |
+| Contract renewal | awaiting_recommendation, awaiting_decision, decided, informed, cancelled |
+| Memo / issue | pending, converted, rejected, cancelled / open, in_progress, resolved, closed |
+| Attendance day | present, absent, incomplete, on_leave, holiday, weekend, not_scheduled |
+
+The API returns these codes, not translated labels (except where a `*_label` / `name` field exists): keep an
+ar/en label map in the frontend.
+
+### 5.4 Numbering formats
+
+`PREFIX-YYYY-NNNN`, restarting each year (e.g. `CMP-2026-0001`):
+
+| Prefix | Document |
+|---|---|
+| `HO` | Handover record |
+| `CMP` | Complaint |
+| `TL` | Thank-you letter |
+| `WR` | Warning |
+| `CR` | Circular |
+| `MM` | Memo |
+| `IS` | Issue |
+| `CL` | Contract renewal / non-renewal letter |
+
+### 5.5 Arabic / RTL
+
+- Arabic is the default language: build the layout RTL-first (`dir="rtl"`), switch to LTR for `en`.
+- Send `Accept-Language` on every call so `message`, `errors` and labels match the UI language.
+- Names: employees have `full_name_ar` / `full_name_en` (English may be null → fall back to Arabic); many resources
+  already return a `name` in the request language.
+- Numbers, dates and times: format in the UI's locale; send dates as `Y-m-d` and times as `H:i` (Western digits).
+
+### 5.6 Other tips
+
+- Re-fetch `auth/me` after role changes and on app start; managed departments can change at any time.
+- "On behalf" submissions (leave, needs, corrections, item requests, memos) skip the manager step: show the
+  `employee_id` picker only to managers (`managed_department_ids`), listing their subtree's employees.
+- Leave: always call `POST leave-requests/quote` before submitting; it returns the exact 422 the submission would.
+- Lists are scoped server-side: never filter for security on the client, only for convenience.

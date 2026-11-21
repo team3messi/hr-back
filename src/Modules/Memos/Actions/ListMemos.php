@@ -17,7 +17,7 @@ use Modules\Memos\Models\Memo;
 final class ListMemos
 {
     /** @return LengthAwarePaginator<int, Memo> */
-    public function handle(User $user, ?MemoStatus $status, ?MemoType $type, bool $mineOnly, int $perPage): LengthAwarePaginator
+    public function handle(User $user, ?MemoStatus $status, ?MemoType $type, bool $mineOnly, ?string $employeeId, int $perPage): LengthAwarePaginator
     {
         $query = Memo::query()->with(['employee', 'leaveType', 'approvalInstance.steps']);
 
@@ -34,6 +34,7 @@ final class ListMemos
         return $query
             ->when($status !== null, fn (Builder $q) => $q->where('status', $status))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
+            ->when($employeeId !== null, fn (Builder $q) => $q->where('employee_id', $employeeId))
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($perPage);
     }

@@ -31,13 +31,13 @@ final readonly class ListWarnings
             if ($own !== null) {
                 $query->where(fn (Builder $visible) => $visible
                     ->where('employee_id', '!=', $own)
-                    ->orWhere('status', '!=', WarningStatus::Recommended));
+                    ->orWhereNotIn('status', [WarningStatus::Recommended, WarningStatus::Dismissed]));
             }
         } else {
             // The status filter would reveal the decision before the employee is informed: staff only.
             $status = null;
             $query->where(fn (Builder $visible) => $visible
-                ->where(fn (Builder $own) => $own->where('employee_id', $user->employee_id)->where('status', '!=', WarningStatus::Recommended))
+                ->where(fn (Builder $own) => $own->where('employee_id', $user->employee_id)->whereNotIn('status', [WarningStatus::Recommended, WarningStatus::Dismissed]))
                 ->orWhere(fn (Builder $mine) => $mine->whereNotNull('recommended_by_employee_id')->where('recommended_by_employee_id', $user->employee_id)));
         }
 

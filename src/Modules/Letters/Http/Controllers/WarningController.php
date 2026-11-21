@@ -11,6 +11,7 @@ use Modules\Letters\Actions\CreateLetterPdfLink;
 use Modules\Letters\Actions\UploadLetterSignedCopy;
 use Modules\Letters\Actions\Warnings\CreateWarning;
 use Modules\Letters\Actions\Warnings\DecideWarning;
+use Modules\Letters\Actions\Warnings\DismissWarningRecommendation;
 use Modules\Letters\Actions\Warnings\InformWarning;
 use Modules\Letters\Actions\Warnings\ListWarnings;
 use Modules\Letters\Actions\Warnings\ProposeWarningLevel;
@@ -76,6 +77,17 @@ final class WarningController
     public function record(WarningRequest $request, RecordWarning $action): WarningResource
     {
         return new WarningResource($action->handle($request->warning(), $request->viewer())->load('employee'));
+    }
+
+    /**
+     * Dismiss a manager's recommendation.
+     *
+     * Requires `warnings.manage` (HR), while the case is only a manager's recommendation (not recorded), with a
+     * reason. The recommending manager is notified; the employee is never told and never sees the case.
+     */
+    public function dismiss(WarningRequest $request, DismissWarningRecommendation $action): WarningResource
+    {
+        return new WarningResource($action->handle($request->warning(), $request->viewer(), $request->string('reason')->toString())->load('employee'));
     }
 
     /**

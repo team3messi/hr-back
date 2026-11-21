@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Custody\Policies;
 
+use Modules\Custody\Enums\HolderType;
+use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Employees\Models\Employee;
@@ -33,6 +35,12 @@ final class CustodyPolicy
 
     public const string TERMINATION_CHECKS = 'custody.termination-checks';
 
+    public const string VIEW_RECORD = 'custody.view-record';
+
+    public const string LIST_ALL = 'custody.list-all';
+
+    public const string LIST_RETURNS = 'custody.list-returns';
+
     public function viewEmployee(User $user, Employee $employee): bool
     {
         return $user->employee_id === $employee->id
@@ -44,6 +52,30 @@ final class CustodyPolicy
     {
         return $user->can(Permission::CustodyViewAll->value)
             || $this->managesOrFollows($user, $department->id);
+    }
+
+    /** One custody record: its holder's custody visibility (personal → viewEmployee, shared → viewDepartment). */
+    public function viewRecord(User $user, CustodyRecord $record): bool
+    {
+        if ($user->can(Permission::CustodyViewAll->value)) {
+            return true;
+        }
+
+        return $record->holder_type === HolderType::Employee
+            ? $record->holderEmployee instanceof Employee && $this->viewEmployee($user, $record->holderEmployee)
+            : $record->holder_department_id !== null && $this->managesOrFollows($user, $record->holder_department_id);
+    }
+
+    /** Every custody record (custody.view_all: administration, hr, storekeeper). */
+    public function listAll(User $user): bool
+    {
+        return $user->can(Permission::CustodyViewAll->value);
+    }
+
+    /** Custody returns, e.g. damaged returns awaiting a decision (custody.write_off or custody.view_all). */
+    public function listReturns(User $user): bool
+    {
+        return $user->can(Permission::CustodyWriteOff->value) || $user->can(Permission::CustodyViewAll->value);
     }
 
     public function appointFollower(User $user, Department $department): bool

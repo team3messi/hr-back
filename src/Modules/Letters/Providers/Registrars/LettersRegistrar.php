@@ -11,6 +11,7 @@ use Modules\Letters\Contracts\LetterRenderer;
 use Modules\Letters\Events\ThankYouLetterIssued;
 use Modules\Letters\Events\WarningAwaitingProposal;
 use Modules\Letters\Events\WarningDecided;
+use Modules\Letters\Events\WarningDismissed;
 use Modules\Letters\Events\WarningInformed;
 use Modules\Letters\Events\WarningProposed;
 use Modules\Letters\Events\WarningRecommended;
@@ -44,5 +45,6 @@ final class LettersRegistrar implements Registrar
         Event::listen(WarningProposed::class, [SendLetterNotifications::class, 'proposed']);
         Event::listen(WarningDecided::class, [SendLetterNotifications::class, 'decided']);
         Event::listen(WarningInformed::class, [SendLetterNotifications::class, 'informed']);
+        Event::listen(WarningDismissed::class, [SendLetterNotifications::class, 'dismissed']);
     }
 }

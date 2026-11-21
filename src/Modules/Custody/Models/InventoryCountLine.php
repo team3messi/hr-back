@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $condition good | damaged
  * @property string|null $note
  * @property-read CustodyRecord $record
+ * @property-read InventoryCount $count
  */
 #[Fillable(['inventory_count_id', 'custody_record_id', 'expected_quantity', 'counted_quantity', 'condition', 'note'])]
 #[UseFactory(InventoryCountLineFactory::class)]

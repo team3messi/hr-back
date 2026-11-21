@@ -52,6 +52,9 @@ use Modules\Shared\Concerns\Auditable;
  * @property Carbon|null $informed_at
  * @property string|null $informed_by_user_id
  * @property string|null $employee_document_id
+ * @property string|null $dismissed_by_user_id
+ * @property Carbon|null $dismissed_at
+ * @property string|null $dismiss_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Employee $employee
@@ -61,6 +64,7 @@ use Modules\Shared\Concerns\Auditable;
     'status', 'recorded_by_user_id', 'recorded_at', 'response_due_on', 'employee_response', 'responded_at',
     'proposed_level', 'proposal_text', 'proposed_by_user_id', 'proposed_at', 'decision', 'decision_note',
     'decided_by_user_id', 'decided_at', 'body', 'informed_at', 'informed_by_user_id', 'employee_document_id',
+    'dismissed_by_user_id', 'dismissed_at', 'dismiss_reason',
 ])]
 final class Warning extends Model implements HasAttachments
 {
@@ -99,7 +103,7 @@ final class Warning extends Model implements HasAttachments
     /** @return list<string> */
     public function auditExcluded(): array
     {
-        return ['description', 'employee_response', 'proposal_text', 'decision_note', 'body'];
+        return ['description', 'employee_response', 'proposal_text', 'decision_note', 'body', 'dismiss_reason'];
     }
 
     protected function casts(): array
@@ -116,6 +120,7 @@ final class Warning extends Model implements HasAttachments
             'proposed_at' => 'datetime',
             'decided_at' => 'datetime',
             'informed_at' => 'datetime',
+            'dismissed_at' => 'datetime',
         ];
     }
 }

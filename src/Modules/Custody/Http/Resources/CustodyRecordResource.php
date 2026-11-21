@@ -7,6 +7,8 @@ namespace Modules\Custody\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\CustodyRecord;
+use Modules\Custody\Models\CustodyWriteOff;
+use Modules\Custody\Models\InventoryCountLine;
 use Modules\Custody\Services\CustodyRecords;
 use Modules\Store\Services\Decimal;
 
@@ -40,6 +42,8 @@ final class CustodyRecordResource extends JsonResource
             'holder_type' => $this->holder_type,
             'holder_employee_id' => $this->holder_employee_id,
             'holder_department_id' => $this->holder_department_id,
+            'holder_employee' => $this->whenLoaded('holderEmployee', fn (): ?array => $this->holderEmployee === null ? null : ['id' => $this->holderEmployee->id, 'employee_number' => $this->holderEmployee->employee_number, 'name' => $this->holderEmployee->translatedName()]),
+            'holder_department' => $this->whenLoaded('holderDepartment', fn (): ?array => $this->holderDepartment === null ? null : ['id' => $this->holderDepartment->id, 'name' => $this->holderDepartment->name]),
             /** open | returned | written_off | transferred */
             'status' => $this->status,
             'handover' => $this->whenLoaded('handoverLine', fn (): array => [
@@ -51,6 +55,27 @@ final class CustodyRecordResource extends JsonResource
             'opened_at' => $this->opened_at->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),
             'close_reason' => $this->close_reason,
+            /** Detail only: returns, oldest first. */
+            'returns' => CustodyReturnResource::collection($this->whenLoaded('returns')),
+            /** Detail only: write-offs (incl. damaged returns written off). */
+            'write_offs' => $this->whenLoaded('writeOffs', fn (): array => $this->writeOffs->map(fn (CustodyWriteOff $w): array => [
+                'id' => $w->id,
+                'quantity' => $w->quantity,
+                'reason' => $w->reason,
+                'custody_return_id' => $w->custody_return_id,
+                'approved_by_user_id' => $w->approved_by_user_id,
+                'occurred_at' => $w->occurred_at->toIso8601String(),
+            ])->all()),
+            /** Detail only: inventory counts that included this record, newest first. */
+            'counts' => $this->whenLoaded('countLines', fn (): array => $this->countLines->map(fn (InventoryCountLine $line): array => [
+                'inventory_count_id' => $line->inventory_count_id,
+                'due_on' => $line->count->due_on->toDateString(),
+                'count_status' => $line->count->status,
+                'expected_quantity' => $line->expected_quantity,
+                'counted_quantity' => $line->counted_quantity,
+                'condition' => $line->condition,
+                'note' => $line->note,
+            ])->all()),
         ];
     }
 }

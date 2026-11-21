@@ -21,4 +21,8 @@ return [
     'not_pending' => 'هذا الطلب لم يعد قيد الانتظار.',
     'invalid_status_change' => 'لا يمكن نقل بلاغ العطل من ":from" إلى ":to".',
     'note_required_not_fault' => 'وضّح سبب اعتبار البلاغ ليس عطلاً.',
+    'history' => [
+        'item_request_title' => '{0} لا مواد|{1} مادة واحدة|[2,*] :count مواد',
+        'fingerprint_title' => 'تصحيح بصمة ليوم :date',
+    ],
 ];

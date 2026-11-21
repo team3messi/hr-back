@@ -101,6 +101,12 @@ final class CustodyRecord extends Model
         return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
+    /** @return HasMany<InventoryCountLine, $this> */
+    public function countLines(): HasMany
+    {
+        return $this->hasMany(InventoryCountLine::class);
+    }
+
     /** @return HasMany<CustodyReturn, $this> */
     public function returns(): HasMany
     {

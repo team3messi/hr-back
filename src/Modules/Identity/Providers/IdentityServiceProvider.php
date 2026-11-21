@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Console\GrantRoleCommand;
+use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Identity\Events\ProtectedRolesChanged;
+use Modules\Identity\Listeners\NotifyAccountStatusChanged;
 use Modules\Identity\Listeners\NotifyProtectedRolesChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Policies\UserPolicy;
@@ -24,6 +26,7 @@ final class IdentityServiceProvider extends ModuleServiceProvider
 
         Gate::policy(User::class, UserPolicy::class);
         Event::listen(ProtectedRolesChanged::class, NotifyProtectedRolesChanged::class);
+        Event::listen(AccountStatusChanged::class, NotifyAccountStatusChanged::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([GrantRoleCommand::class]);

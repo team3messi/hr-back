@@ -29,6 +29,8 @@ final class CustodyReturnResource extends JsonResource
             'decided_by_user_id' => $this->decided_by_user_id,
             'decided_at' => $this->decided_at?->toIso8601String(),
             'notes' => $this->notes,
+            /** Lists: the custody record (item, serial, holder). */
+            'custody' => $this->whenLoaded('record', fn (): CustodyRecordResource => new CustodyRecordResource($this->record)),
         ];
     }
 }

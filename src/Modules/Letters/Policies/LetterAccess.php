@@ -100,7 +100,7 @@ final class LetterAccess
 
     public function warningAsEmployee(User $user, Warning $warning): bool
     {
-        return $this->isSubject($user, $warning) && $warning->status !== WarningStatus::Recommended;
+        return $this->isSubject($user, $warning) && ! in_array($warning->status, [WarningStatus::Recommended, WarningStatus::Dismissed], true);
     }
 
     public function warningAsRecommender(User $user, Warning $warning): bool

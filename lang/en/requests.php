@@ -21,4 +21,8 @@ return [
     'not_pending' => 'This request is no longer pending.',
     'invalid_status_change' => 'A fault report cannot move from ":from" to ":to".',
     'note_required_not_fault' => 'Explain why this is not a fault.',
+    'history' => [
+        'item_request_title' => '{0} No items|{1} 1 item|[2,*] :count items',
+        'fingerprint_title' => 'Fingerprint correction for :date',
+    ],
 ];

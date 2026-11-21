@@ -9,6 +9,7 @@ use Modules\Identity\Models\User;
 use Modules\Letters\Events\ThankYouLetterIssued;
 use Modules\Letters\Events\WarningAwaitingProposal;
 use Modules\Letters\Events\WarningDecided;
+use Modules\Letters\Events\WarningDismissed;
 use Modules\Letters\Events\WarningInformed;
 use Modules\Letters\Events\WarningProposed;
 use Modules\Letters\Events\WarningRecommended;
@@ -93,6 +94,17 @@ final readonly class SendLetterNotifications
 
         if ($recommender instanceof User) {
             $this->notifier->send([$recommender], $this->message('warning_closed_for_recommender', 'warning', $warning->id, '/warnings/'.$warning->id, ['employee' => $warning->employee->full_name_ar]));
+        }
+    }
+
+    /** Only the recommending manager is told (with the reason); never the employee. */
+    public function dismissed(WarningDismissed $event): void
+    {
+        $warning = $this->warning($event->warningId);
+        $recommender = $warning?->recommendedBy?->user;
+
+        if ($warning instanceof Warning && $recommender instanceof User) {
+            $this->notifier->send([$recommender], $this->message('warning_dismissed', 'warning', $warning->id, '/warnings/'.$warning->id, ['employee' => $warning->employee->full_name_ar]));
         }
     }
 
