@@ -3,14 +3,22 @@
 declare(strict_types=1);
 
 use Database\Seeders\HrContentSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Storage;
+use Modules\Contracts\Actions\DecideRenewal;
 use Modules\Contracts\Actions\ProcessContractRenewals;
 use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Documents\Actions\UploadEmployeeDocument;
 use Modules\Documents\Models\EmployeeDocument;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Contract;
+use Modules\Identity\Enums\Role;
+use Modules\Identity\Events\ProtectedRolesChanged;
+use Modules\Shared\Models\AuditLog;
+use Modules\Shared\Services\Settings;
+use Modules\Workflow\Models\Delegation;
+use Spatie\Permission\PermissionRegistrar;
 
 require_once __DIR__.'/../Requests/w3_needs_helpers.php';
 
@@ -41,7 +49,7 @@ describe('the daily job', function (): void {
         $case = ContractRenewalCase::query()->sole();
         expect($case->status->value)->toBe('awaiting_recommendation')
             ->and($case->decision_due_on->toDateString())->toBe('2026-12-07') // Wed, Thu, Sat, Sun, Mon (Friday off)
-            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.opened')->whereIn('notifiable_id', [$this->w->hr->id, $this->w->admin->id])->count())->toBe(2)
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.opened')->whereIn('notifiable_id', [$this->w->hr->id, $this->w->admin->id, $this->w->deputy->id])->count())->toBe(3) // HR (both) + the Deputy CEO
             ->and(DatabaseNotification::query()->where('type', 'contract_renewal.opened')->where('notifiable_id', $this->w->manager->id)->exists())->toBeFalse();
     });
 
@@ -57,7 +65,7 @@ describe('the daily job', function (): void {
             ->and($old->exists)->toBeTrue();
     });
 
-    it('reminds HR daily from 2 working days until it recommends (also when overdue), then Administration once overdue', function (): void {
+    it('reminds HR daily from 2 working days until it recommends (also when overdue), then the Deputy CEO once overdue', function (): void {
         $case = w3OpenCase();
         $job = app(ProcessContractRenewals::class);
 
@@ -76,7 +84,7 @@ describe('the daily job', function (): void {
         $job->handle();
 
         expect(DatabaseNotification::query()->where('type', 'contract_renewal.remind_hr')->where('notifiable_id', $this->w->hr->id)->count())->toBe(2)
-            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.remind_administration')->where('notifiable_id', $this->w->admin->id)->count())->toBe(2);
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.remind_administration')->where('notifiable_id', $this->w->deputy->id)->count())->toBe(2);
     });
 
     it('cancels open cases that no longer need a decision, and stops reminding', function (string $why): void {
@@ -113,17 +121,18 @@ describe('the decision flow', function (): void {
         foreach ([$this->w->manager, $this->w->employee] as $user) {
             w3ActingAs($user);
             $this->getJson('/api/v1/contract-renewals')->assertForbidden();
-            $this->getJson($this->url)->assertForbidden();
-            $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew'])->assertForbidden();
+            $this->getJson($this->url)->assertNotFound(); // a case you may not see doesn't exist for you
+            $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew'])->assertNotFound();
         }
-        w3ActingAs($this->w->admin);
+        w3ActingAs($this->w->deputy); // decides, never prepares
         $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew'])->assertForbidden();
-        w3ActingAs($this->w->hr);
+        $this->postJson("{$this->url}/inform")->assertForbidden();
+        w3ActingAs($this->w->hr); // prepares, never decides (V3)
         $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertForbidden();
     });
 
     it('runs recommend → decide → inform, linking the new contract and notifying the employee', function (): void {
-        w3ActingAs($this->w->admin);
+        w3ActingAs($this->w->deputy);
         $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertUnprocessable(); // no recommendation yet
 
         w3ActingAs($this->w->hr);
@@ -132,8 +141,11 @@ describe('the decision flow', function (): void {
         $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew', 'notes' => 'أداء جيد'])->assertOk()->assertJsonPath('data.status', 'awaiting_decision');
         $this->postJson("{$this->url}/inform")->assertUnprocessable(); // not decided
 
-        w3ActingAs($this->w->admin);
-        $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertOk()->assertJsonPath('data.status', 'decided');
+        expect(DatabaseNotification::query()->where('type', 'contract_renewal.recommended')->where('notifiable_id', $this->w->deputy->id)->exists())->toBeTrue();
+
+        w3ActingAs($this->w->deputy);
+        $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertOk()->assertJsonPath('data.status', 'decided')
+            ->assertJsonPath('data.inform_due_on', '2026-12-03'); // decision + 2 working days (V13)
         $this->postJson("{$this->url}/decide", ['decision' => 'not_renew'])->assertUnprocessable();
         expect(DatabaseNotification::query()->where('type', 'contract_renewal.decided')->where('notifiable_id', $this->w->hr->id)->exists())->toBeTrue();
 
@@ -156,14 +168,13 @@ describe('the decision flow', function (): void {
         $adminCase = ContractRenewalCase::query()->where('contract_id', $adminContract->id)->sole();
 
         w3ActingAs($this->w->hr);
-        $this->postJson("/api/v1/contract-renewals/{$hrCase->id}/recommend", [])->assertForbidden(); // 403 before validation
+        $this->postJson("/api/v1/contract-renewals/{$hrCase->id}/recommend", [])->assertNotFound(); // before validation; the subject can't even learn it exists
         $this->postJson("/api/v1/contract-renewals/{$adminCase->id}/recommend", ['recommendation' => 'renew'])->assertOk();
-        w3ActingAs($this->w->admin);
-        $this->postJson("/api/v1/contract-renewals/{$adminCase->id}/decide", ['decision' => 'renew'])->assertForbidden();
+        $this->getJson("/api/v1/contract-renewals/{$hrCase->id}")->assertNotFound(); // never sees their own case
 
         $hrCase->update(['status' => 'decided', 'decision' => 'renew']);
         w3ActingAs($this->w->hr);
-        $this->postJson("/api/v1/contract-renewals/{$hrCase->id}/inform")->assertForbidden();
+        $this->postJson("/api/v1/contract-renewals/{$hrCase->id}/inform")->assertNotFound();
     });
 
     it('generates and archives a numbered non-renewal letter into the employee file', function (): void {
@@ -171,7 +182,7 @@ describe('the decision flow', function (): void {
         $this->seed(HrContentSeeder::class);
         w3ActingAs($this->w->hr);
         $this->postJson("{$this->url}/recommend", ['recommendation' => 'not_renew'])->assertOk();
-        w3ActingAs($this->w->admin);
+        w3ActingAs($this->w->deputy);
         $this->postJson("{$this->url}/decide", ['decision' => 'not_renew', 'note' => 'انتهاء المشروع'])->assertOk();
         w3ActingAs($this->w->hr);
         $documentId = $this->postJson("{$this->url}/inform", ['generate_letter' => true])->assertOk()->json('data.letter_document_id');
@@ -180,5 +191,173 @@ describe('the decision flow', function (): void {
         expect($document->employee_id)->toBe($this->w->employee->employee_id)
             ->and($document->title)->toContain('CL-2026-0001')
             ->and(Storage::disk(UploadEmployeeDocument::DISK)->get($document->file_path))->toStartWith('%PDF');
+    });
+
+    it('never lets the decider be the subject: the CEO decides the Deputy CEO\'s case, the Deputy CEO the CEO\'s', function (): void {
+        $ceo = w3InDepartment(w3User(Role::Ceo), $this->w->ops);
+        $ceoContract = Contract::factory()->create(['employee_id' => $ceo->employee_id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-20']);
+        $deputyContract = Contract::factory()->create(['employee_id' => $this->w->deputy->employee_id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-20']);
+        app(ProcessContractRenewals::class)->handle();
+        $ceoCase = ContractRenewalCase::query()->where('contract_id', $ceoContract->id)->sole();
+        $deputyCase = ContractRenewalCase::query()->where('contract_id', $deputyContract->id)->sole();
+        $ceoCase->update(['status' => 'awaiting_decision', 'hr_recommendation' => 'renew']);
+        $deputyCase->update(['status' => 'awaiting_decision', 'hr_recommendation' => 'renew']);
+
+        // The deputy's case: only the CEO (the deputy is the subject; HR never decides).
+        w3ActingAs($this->w->deputy); // the subject: the case doesn't exist for them
+        $this->postJson("/api/v1/contract-renewals/{$deputyCase->id}/decide", [])->assertNotFound(); // before validation
+        $this->getJson("/api/v1/contract-renewals/{$deputyCase->id}")->assertNotFound();
+        w3ActingAs($this->w->hr); // sees it, never decides
+        $this->postJson("/api/v1/contract-renewals/{$deputyCase->id}/decide", [])->assertForbidden();
+        w3ActingAs($this->w->deputy);
+        expect(collect($this->getJson('/api/v1/contract-renewals')->assertOk()->json('data.*.id')))->not->toContain($deputyCase->id)->toContain($ceoCase->id);
+
+        w3ActingAs($ceo);
+        expect($this->getJson('/api/v1/contract-renewals')->assertOk()->json('data.*.id'))->toBe([$deputyCase->id]); // only what the CEO decides
+        $this->postJson("/api/v1/contract-renewals/{$deputyCase->id}/decide", ['decision' => 'renew'])->assertOk();
+
+        // The CEO's case: the CEO is the subject → 403; the Deputy CEO decides.
+        $this->postJson("/api/v1/contract-renewals/{$ceoCase->id}/decide", ['decision' => 'renew'])->assertNotFound();
+        $this->getJson("/api/v1/contract-renewals/{$ceoCase->id}")->assertNotFound();
+        w3ActingAs($this->w->deputy);
+        $this->postJson("/api/v1/contract-renewals/{$ceoCase->id}/decide", ['decision' => 'not_renew'])->assertOk();
+
+        // Notifications follow the same rule: the deputy's case went to the CEO, never to the deputy.
+        expect(DatabaseNotification::query()->where('type', 'contract_renewal.opened')->where('data->subject_id', $deputyCase->id)->pluck('notifiable_id')->all())
+            ->toContain($ceo->id)->not->toContain($this->w->deputy->id)
+            ->and(DatabaseNotification::query()->where('data->subject_id', $ceoCase->id)->pluck('notifiable_id')->all())->not->toContain($ceo->id);
+    });
+
+    it('re-checks the decider on the locked case (the action refuses the subject too)', function (): void {
+        $this->case->update(['status' => 'awaiting_decision', 'hr_recommendation' => 'renew', 'employee_id' => $this->w->deputy->employee_id]);
+
+        expect(fn () => app(DecideRenewal::class)->handle($this->case, $this->w->deputy, 'renew', null))->toThrow(AuthorizationException::class)
+            ->and(fn () => app(DecideRenewal::class)->handle($this->case, $this->w->hr, 'renew', null))->toThrow(AuthorizationException::class)
+            ->and($this->case->refresh()->status->value)->toBe('awaiting_decision');
+    });
+
+    it('audits every decision with actor, case and decision, never the note text', function (): void {
+        w3ActingAs($this->w->hr);
+        $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew', 'notes' => 'سري: وضع صحي'])->assertOk();
+        w3ActingAs($this->w->deputy);
+        $this->postJson("{$this->url}/decide", ['decision' => 'not_renew', 'note' => 'سري: سبب خاص'])->assertOk();
+
+        $entry = AuditLog::query()->where('subject_type', 'contract_renewal_case')->where('subject_id', $this->case->id)
+            ->where('actor_user_id', $this->w->deputy->id)->orderByDesc('occurred_at')->orderByDesc('id')->firstOrFail();
+
+        expect($entry->new_values)->toMatchArray(['decision' => 'not_renew', 'status' => 'decided', 'decided_by_user_id' => $this->w->deputy->id])
+            ->and(json_encode(AuditLog::query()->where('subject_id', $this->case->id)->get()->toArray(), JSON_UNESCAPED_UNICODE))->not->toContain('سري');
+    });
+
+    it('reminds HR daily once informing is late (V13) and tells the Deputy CEO once', function (): void {
+        $this->case->update(['status' => 'decided', 'decision' => 'renew', 'decided_at' => '2026-12-01 10:00:00', 'decided_by_user_id' => $this->w->deputy->id]);
+        $job = app(ProcessContractRenewals::class);
+
+        $this->travelTo('2026-12-03 06:00:00'); // = due date (Wed + Thu)
+        expect($job->handle()['reminded'])->toBe(0);
+        foreach (['2026-12-05', '2026-12-06'] as $day) { // Saturday, Sunday (Friday off)
+            $this->travelTo("{$day} 06:00:00");
+            expect($job->handle()['reminded'])->toBe(1);
+        }
+
+        expect(DatabaseNotification::query()->where('type', 'contract_renewal.remind_inform')->where('notifiable_id', $this->w->hr->id)->count())->toBe(2)
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.inform_overdue')->where('notifiable_id', $this->w->deputy->id)->count())->toBe(1)
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.remind_inform')->where('notifiable_id', $this->w->deputy->id)->exists())->toBeFalse();
+
+        app(Settings::class)->set('contract_renewal_inform_working_days', 5);
+        expect(app(ProcessContractRenewals::class)->informDueOn($this->case->refresh())->toDateString())->toBe('2026-12-07');
+    });
+});
+
+describe('V20: a vacant decision seat', function (): void {
+    beforeEach(function (): void {
+        $this->case = w3OpenCase();
+        $this->case->update(['status' => 'awaiting_decision', 'hr_recommendation' => 'renew']);
+        $this->ceo = w3InDepartment(w3User(Role::Ceo), $this->w->ops);
+    });
+
+    it('keeps an ordinary case pending when no Deputy CEO is active: the CEO can\'t take it, HR is told the seat is vacant', function (): void {
+        $this->w->deputy->forceFill(['is_active' => false])->save();
+
+        w3ActingAs($this->ceo); // not their seat: the case doesn't exist for them
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertNotFound();
+        $this->getJson("/api/v1/contract-renewals/{$this->case->id}")->assertNotFound();
+
+        foreach (['2026-12-08', '2026-12-09'] as $day) {
+            $this->travelTo("{$day} 06:00:00");
+            app(ProcessContractRenewals::class)->handle();
+        }
+
+        expect($this->case->refresh()->status->value)->toBe('awaiting_decision')
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.decision_seat_vacant')->where('notifiable_id', $this->w->hr->id)->count())->toBe(2)
+            ->and(DatabaseNotification::query()->where('notifiable_id', $this->ceo->id)->where('data->subject_id', $this->case->id)->exists())->toBeFalse();
+    });
+
+    it('keeps a Deputy CEO\'s case pending when no CEO is active: the deputy (subject) can never take it', function (): void {
+        $this->case->update(['employee_id' => $this->w->deputy->employee_id]);
+        $this->ceo->forceFill(['is_active' => false])->save();
+
+        w3ActingAs($this->w->deputy);
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertNotFound();
+        $this->travelTo('2026-12-08 06:00:00');
+        app(ProcessContractRenewals::class)->handle();
+
+        expect($this->case->refresh()->status->value)->toBe('awaiting_decision')
+            ->and(DatabaseNotification::query()->where('type', 'contract_renewal.decision_seat_vacant')->where('notifiable_id', $this->w->hr->id)->exists())->toBeTrue();
+    });
+
+    it('never lets a delegate decide a renewal', function (): void {
+        Delegation::factory()->create([
+            'delegator_employee_id' => $this->w->deputy->employee_id,
+            'delegate_employee_id' => $this->w->colleague->employee_id,
+            'starts_on' => '2026-11-01', 'ends_on' => '2026-12-31',
+        ]);
+
+        w3ActingAs($this->w->colleague);
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertNotFound();
+        expect($this->case->refresh()->status->value)->toBe('awaiting_decision');
+    });
+
+    it('tells the new holder once, content-free, about the cases waiting when the seat is filled', function (): void {
+        $this->w->deputy->removeRole('deputy_ceo'); // the seat becomes vacant
+        $newDeputy = w3InDepartment(w3User(Role::DeputyCeo), $this->w->ops);
+
+        event(new ProtectedRolesChanged($newDeputy->id, ['deputy_ceo'], [], null));
+        event(new ProtectedRolesChanged($newDeputy->id, ['deputy_ceo'], [], null)); // idempotent
+
+        $told = DatabaseNotification::query()->where('notifiable_id', $newDeputy->id)->where('type', 'contract_renewal.seat_waiting')->get();
+        expect($told)->toHaveCount(1)
+            ->and($told[0]->data['body'])->not->toContain($this->w->employee->employee->full_name_ar)
+            ->and($told[0]->data['url_path'])->toBe('/contract-renewals?status=awaiting_decision');
+
+        // A CEO filled while a Deputy CEO's case waits; a role that decides nothing gets nothing.
+        $this->case->update(['employee_id' => $newDeputy->employee_id]);
+        event(new ProtectedRolesChanged($this->ceo->id, ['ceo'], [], null));
+        event(new ProtectedRolesChanged($this->w->hr->id, ['hr'], [], null));
+
+        expect(DatabaseNotification::query()->where('notifiable_id', $this->ceo->id)->where('type', 'contract_renewal.seat_waiting')->count())->toBe(1)
+            ->and(DatabaseNotification::query()->where('notifiable_id', $this->w->hr->id)->where('type', 'contract_renewal.seat_waiting')->exists())->toBeFalse();
+    });
+
+    it('never lets HR decide, even if the hr role were given contracts.renewals.decide (V18)', function (): void {
+        Spatie\Permission\Models\Role::findByName('hr')->givePermissionTo('contracts.renewals.decide');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        w3ActingAs($this->w->hr);
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertForbidden();
+        expect($this->case->refresh()->status->value)->toBe('awaiting_decision');
+    });
+
+    it('lets only the Deputy CEO seat holder decide a case about the CEO, not another decide-permission holder', function (): void {
+        $this->case->update(['employee_id' => $this->ceo->employee_id]);
+        $other = w3InDepartment(w3User(), $this->w->ops);
+        $other->givePermissionTo('contracts.renewals.decide');
+
+        w3ActingAs($other);
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertNotFound();
+        expect($this->getJson('/api/v1/contract-renewals')->assertOk()->json('data'))->toBe([]);
+
+        w3ActingAs($this->w->deputy);
+        $this->postJson("/api/v1/contract-renewals/{$this->case->id}/decide", ['decision' => 'renew'])->assertOk();
     });
 });

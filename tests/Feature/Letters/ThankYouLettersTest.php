@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Documents\Models\DocumentType;
 use Modules\Documents\Models\EmployeeDocument;
-use Modules\Identity\Enums\Role;
 use Modules\Letters\Actions\IssueThankYouLetter;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Organization\Models\Department;
@@ -21,7 +20,7 @@ beforeEach(function () {
     $this->u = ltrOrg();
 });
 
-function ltrDraft(array $u, string $by = 'A'): string
+function ltrDraft(array $u, string $by = 'H'): string
 {
     ltrAs($u[$by]);
 
@@ -40,18 +39,18 @@ it('lets Administration or the CEO draft from the active template', function (st
         ->and($letter->number)->toBeNull()
         ->and($letter->body)->toContain('إنجاز مشروع التحول الرقمي')
         ->and($letter->body)->toContain(e($this->u['E']->employee->full_name_ar));
-})->with(['administration' => ['A'], 'ceo' => ['C']]);
+})->with(['hr' => ['H'], 'ceo' => ['C']]);
 
-it('never lets HR, a manager or an employee draft', function (string $key) {
+it('never lets the Deputy CEO, a manager or an employee draft (V10: HR or the CEO)', function (string $key) {
     ltrAs($this->u[$key]);
     $this->postJson('/api/v1/thank-you-letters', [])->assertForbidden();
-})->with(['hr' => ['H'], 'manager' => ['M'], 'employee' => ['E']]);
+})->with(['deputy_ceo' => ['A'], 'manager' => ['M'], 'employee' => ['E']]);
 
 it('issues on the CEO approval: TL number, frozen text, archived PDF visible to managers, employee notified', function () {
     $id = ltrDraft($this->u);
 
-    ltrAs($this->u['A']);
-    $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertForbidden();
+    ltrAs($this->u['H']);
+    $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertForbidden(); // HR drafts, the CEO approves
     $this->patchJson("/api/v1/thank-you-letters/{$id}", ['body' => "نص معدل\nسطر ثانٍ"])->assertOk()->assertJsonPath('data.body', "نص معدل<br>\nسطر ثانٍ");
 
     ltrAs($this->u['C']);
@@ -69,7 +68,7 @@ it('issues on the CEO approval: TL number, frozen text, archived PDF visible to 
         ->and(DB::table('notifications')->where('notifiable_id', $this->u['E']->id)->where('type', 'thank_you_issued')->exists())->toBeTrue();
 
     // Frozen: no edit, no second issue.
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $this->patchJson("/api/v1/thank-you-letters/{$id}", ['subject' => 'x'])->assertUnprocessable();
     ltrAs($this->u['C']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertUnprocessable();
@@ -135,13 +134,13 @@ it('stores a signed copy once issued and files it in the employee documents', fu
     $id = ltrDraft($this->u);
     $file = UploadedFile::fake()->createWithContent('signed.pdf', "%PDF-1.4\nsigned\n%%EOF");
 
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $this->post("/api/v1/thank-you-letters/{$id}/signed-copy", ['file' => $file], ['Accept' => 'application/json'])->assertUnprocessable();
 
     ltrAs($this->u['C']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertOk();
 
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $data = $this->post("/api/v1/thank-you-letters/{$id}/signed-copy", ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->json('data');
 
     expect(DB::table('request_attachments')->where('id', $data['attachment_id'])->value('purpose'))->toBe('signed_copy')
@@ -154,12 +153,12 @@ it('stores a signed copy once issued and files it in the employee documents', fu
 
 it('cancels a draft, and validates input', function () {
     $id = ltrDraft($this->u);
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
     ltrAs($this->u['C']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertUnprocessable();
 
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $this->postJson('/api/v1/thank-you-letters', ['employee_id' => 'nope'])->assertUnprocessable()->assertJsonValidationErrors(['employee_id', 'subject', 'reason']);
     $this->getJson('/api/v1/thank-you-letters/'.Str::uuid7())->assertNotFound();
 });
@@ -173,12 +172,12 @@ it('never lets anyone draft (or edit) a thank-you letter for themselves', functi
 
     $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u[$by]->employee_id, 'subject' => 'x', 'reason' => 'x'])->assertForbidden();
     $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u[$by]->employee_id])->assertForbidden(); // before validation
-})->with(['administration' => ['A'], 'ceo' => ['C']]);
+})->with(['hr' => ['H'], 'ceo' => ['C']]);
 
-it('sends a letter TO the CEO to the owner for approval; the CEO never approves or sees their own draft', function () {
-    $owner = ltrUser(Department::factory()->create(), Role::Owner);
+it('sends a letter TO the CEO to the Deputy CEO for approval (V10); the CEO never approves or sees their own draft', function () {
+    $owner = $this->u['A']; // the Deputy CEO
 
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $id = $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u['C']->employee_id, 'subject' => 'شكر', 'reason' => 'قيادة متميزة'])
         ->assertCreated()->json('data.id');
 
@@ -190,7 +189,7 @@ it('sends a letter TO the CEO to the owner for approval; the CEO never approves 
     expect(fn () => app(IssueThankYouLetter::class)->handle(ThankYouLetter::query()->findOrFail($id), $this->u['C']))
         ->toThrow(AuthorizationException::class);
 
-    // The owner sees the draft and issues it.
+    // The Deputy CEO sees the draft and issues it.
     ltrAs($owner);
     $this->getJson('/api/v1/thank-you-letters')->assertOk()->assertJsonPath('data.0.id', $id);
     $this->getJson("/api/v1/thank-you-letters/{$id}")->assertOk()->assertJsonPath('data.status', 'draft');
@@ -201,8 +200,8 @@ it('sends a letter TO the CEO to the owner for approval; the CEO never approves 
     $this->postJson("/api/v1/thank-you-letters/{$id}/acknowledge")->assertOk();
 });
 
-it('keeps the owner out of letters to anyone but the CEO', function () {
-    $owner = ltrUser(Department::factory()->create(), Role::Owner);
+it('keeps the Deputy CEO out of letters to anyone but the CEO', function () {
+    $owner = $this->u['A'];
     $id = ltrDraft($this->u);
 
     ltrAs($owner);

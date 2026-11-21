@@ -11,8 +11,8 @@ use Modules\Shared\Services\Settings;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
-it('shows the settings to system_admin and administration', function (string $role) {
-    Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
+it('shows the settings to system_admin and HR', function (string $role) {
+    Sanctum::actingAs(tap($role === 'system_admin' ? User::factory()->create() : User::factory()->forEmployee()->create())->assignRole(array_unique([$role, ...($role === 'system_admin' ? [] : ['employee'])])));
 
     $this->getJson('/api/v1/settings')->assertOk()->assertExactJson(['data' => [
         'weekend_days' => [5],
@@ -24,11 +24,17 @@ it('shows the settings to system_admin and administration', function (string $ro
         'complaints_overdue_working_days' => 10,
         'performance_deadline_working_days' => 3,
         'performance_alert_time' => '10:00',
+        'performance_reminder_time' => '09:00',
+        'performance_escalation_time' => '09:30',
+        'performance_comment_window_working_days' => 5,
+        'performance_acknowledgment_reminder_working_days' => 2,
+        'circular_reminder_interval_working_days' => 2,
+        'contract_renewal_inform_working_days' => 2,
     ]]);
-})->with(['system_admin', 'administration']);
+})->with(['system_admin', 'hr']);
 
 it('updates the weekend days (sorted) and audit-logs the change', function (string $role) {
-    $actor = tap(User::factory()->create())->assignRole($role);
+    $actor = tap($role === 'system_admin' ? User::factory()->create() : User::factory()->forEmployee()->create())->assignRole(array_unique([$role, ...($role === 'system_admin' ? [] : ['employee'])]));
     Sanctum::actingAs($actor);
 
     $this->patchJson('/api/v1/settings', ['weekend_days' => [6, 5]])
@@ -39,7 +45,7 @@ it('updates the weekend days (sorted) and audit-logs the change', function (stri
     expect(app(Settings::class)->weekendDays())->toBe([5, 6])
         ->and($entry->new_values)->toBe(['weekend_days' => [5, 6]])
         ->and($entry->actor_user_id)->toBe($actor->id);
-})->with(['system_admin', 'administration']);
+})->with(['system_admin', 'hr']);
 
 it('accepts an empty patch without changes', function () {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('system_admin'));
@@ -75,11 +81,11 @@ it('validates each weekend day', function (array $days) {
 ]);
 
 it('is forbidden for other roles', function (string $role) {
-    Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
+    Sanctum::actingAs(tap($role === 'system_admin' ? User::factory()->create() : User::factory()->forEmployee()->create())->assignRole(array_unique([$role, ...($role === 'system_admin' ? [] : ['employee'])])));
 
     $this->getJson('/api/v1/settings')->assertForbidden();
     $this->patchJson('/api/v1/settings', ['weekend_days' => [5]])->assertForbidden();
-})->with(['employee', 'ceo', 'deputy_ceo', 'auditor', 'owner']);
+})->with(['employee', 'ceo', 'deputy_ceo', 'storekeeper']);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/settings')->assertUnauthorized();

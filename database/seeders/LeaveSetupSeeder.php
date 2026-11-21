@@ -101,21 +101,21 @@ class LeaveSetupSeeder extends Seeder
                 'name_ar' => 'مسار طلبات المخزن', 'name_en' => 'Store item request approval',
                 'steps' => [
                     ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
-                    ['role', 'administration', 'بانتظار الإدارة', 'Awaiting Administration', 2, null],
+                    ['role', 'hr', 'بانتظار الإدارة والموارد البشرية', 'Awaiting Administration & HR', 2, null],
                 ],
             ],
             'memo' => [
                 'name_ar' => 'مسار المطالعات', 'name_en' => 'Memo approval',
                 'steps' => [
                     ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
-                    ['role', 'administration', 'بانتظار الإدارة', 'Awaiting Administration', 2, null],
+                    ['role', 'hr', 'بانتظار الإدارة والموارد البشرية', 'Awaiting Administration & HR', 2, null],
                 ],
             ],
             'administrative_need' => [
                 'name_ar' => 'مسار طلبات الاحتياج الإداري', 'name_en' => 'Administrative need approval',
                 'steps' => [
                     ['department_manager', null, 'بانتظار رئيس القسم', 'Awaiting department manager', 2, 3],
-                    ['role', 'administration', 'بانتظار الإدارة', 'Awaiting Administration', 2, null],
+                    ['role', 'hr', 'بانتظار الإدارة والموارد البشرية', 'Awaiting Administration & HR', 2, null],
                 ],
             ],
         ];

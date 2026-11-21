@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Serves a letter PDF from its FROZEN text (signed link): re-checks the signed user's access at download time.
- * Thank-you: full viewers (a draft carries the DRAFT watermark). Warning: HR / Administration once a letter text
+ * Thank-you: full viewers (a draft carries the DRAFT watermark). Warning: HR / the Deputy CEO once a letter text
  * exists, the employee once informed of an approved warning.
  */
 final readonly class StreamLetterPdf

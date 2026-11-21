@@ -47,7 +47,7 @@ final class ComplaintResource extends JsonResource
 
         $shared = [
             ...$base,
-            /** normal | confidential | very_confidential | owner */
+            /** normal | confidential | very_confidential | ceo_accused */
             'level' => $complaint->level,
             /** Who handles it, as a role label only ("Department manager", "Administration & HR", "CEO", "Owner"). */
             'handled_by' => __('complaints.channels.'.$complaint->channel->value),
@@ -67,7 +67,7 @@ final class ComplaintResource extends JsonResource
         return [
             ...$shared,
             'minimum_level' => $complaint->minimum_level,
-            /** department_manager | administration | ceo | owner */
+            /** department_manager | hr | ceo | deputy_ceo */
             'channel' => $complaint->channel,
             'complainant' => [
                 'id' => $complainant->id,

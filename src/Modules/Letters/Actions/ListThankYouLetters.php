@@ -14,7 +14,7 @@ use Modules\Letters\Policies\LetterAccess;
 
 /**
  * Thank-you letters, newest first. Staff (drafters, the CEO, HR): all, filterable (never their own unissued ones).
- * The owner: letters to the CEO (they approve those). Everyone else: their own issued letters plus (as a department
+ * The Deputy CEO: letters to the CEO (they approve those, V10). Everyone else: their own issued letters plus (as a department
  * manager) the issued letters of their subtree, the latter shown as title + date only.
  */
 final readonly class ListThankYouLetters
@@ -35,14 +35,14 @@ final readonly class ListThankYouLetters
             }
         } else {
             $subtree = $user->employee?->managedDepartmentSubtreeIds() ?? [];
-            $ownerSeesCeoLetters = $user->hasRole(Role::Owner->value);
+            $deputySeesCeoLetters = $user->is_active && $user->hasRole(Role::DeputyCeo->value);
 
             $query->where(fn (Builder $visible) => $visible
                 ->where(fn (Builder $issued) => $issued->where('status', ThankYouStatus::Issued)->where(fn (Builder $mine) => $mine
                     ->where('employee_id', $own)
                     ->orWhereHas('employee', fn (Builder $employee) => $employee->whereIn('department_id', $subtree))))
-                // The owner approves letters to the CEO: every status of those.
-                ->when($ownerSeesCeoLetters, fn (Builder $q) => $q->orWhereHas('employee.user.roles', fn (Builder $roles) => $roles->where('name', Role::Ceo->value))));
+                // The Deputy CEO approves letters to the CEO (V10): every status of those.
+                ->when($deputySeesCeoLetters, fn (Builder $q) => $q->orWhereHas('employee.user.roles', fn (Builder $roles) => $roles->where('name', Role::Ceo->value))));
         }
 
         return $query

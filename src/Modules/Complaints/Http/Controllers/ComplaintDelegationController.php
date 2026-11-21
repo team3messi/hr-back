@@ -18,8 +18,8 @@ use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Recorded delegations of the CEO channel (very confidential complaints, §13.2-4) and of the owner channel
- * (complaints against the CEO, §13.2-8). Created and revoked only by the CEO / owner personally.
+ * Recorded delegations of the CEO channel (very confidential complaints, §13.2-4). Created and revoked only by the
+ * CEO personally. (Complaints against the CEO go to the Deputy CEO alone and can't be delegated, Phase 9.)
  *
  * @tags Complaints: delegations
  */
@@ -28,7 +28,7 @@ final class ComplaintDelegationController extends Controller
     /**
      * List my complaint delegations.
      *
-     * Those I gave (as CEO or owner) or received. Nobody else ever sees them.
+     * Those I gave (as CEO) or received. Nobody else ever sees them.
      */
     public function index(ListComplaintDelegationsRequest $request, ListComplaintDelegations $action): AnonymousResourceCollection
     {
@@ -38,7 +38,7 @@ final class ComplaintDelegationController extends Controller
     /**
      * Record a complaint delegation.
      *
-     * A CEO (channel `ceo`) or an owner (channel `owner`) lets one active user handle that channel's complaints
+     * The CEO (channel `ceo`, the only delegable one) lets one active user handle very confidential complaints
      * between two dates (from today). The delegate never sees complaints where they are a party. One at a time.
      *
      * @status 201
@@ -58,7 +58,7 @@ final class ComplaintDelegationController extends Controller
     /**
      * Revoke a complaint delegation.
      *
-     * Only by the CEO / owner who recorded it. The delegate loses access at once.
+     * Only by the CEO who recorded it. The delegate loses access at once.
      */
     public function revoke(Request $request, string $delegation, RevokeComplaintDelegation $action): ComplaintDelegationResource
     {

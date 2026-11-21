@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * The auditor's monthly counts. `count` is null and `display` is "<3" when the number is 1 or 2.
+ * The Deputy CEO's monthly counts. `count` is null and `display` is "<3" when the number is 1 or 2.
  *
  * @property array{year: int, month: int, confidential: array{count: int|null, display: string}, overdue: array{count: int|null, display: string}} $resource
  */
@@ -22,7 +22,7 @@ final class ComplaintStatsResource extends JsonResource
             'month' => $this->resource['month'],
             /** Confidential + very confidential complaints filed in the month (combined). */
             'confidential' => $this->resource['confidential'],
-            /** Complaints (every level but the owner channel) whose deadline passed in the month without closing. */
+            /** Complaints (every level but complaints against the CEO) whose deadline passed in the month without closing. */
             'overdue' => $this->resource['overdue'],
         ];
     }

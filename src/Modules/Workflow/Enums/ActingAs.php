@@ -13,6 +13,6 @@ enum ActingAs: string
     /** The assigned manager's active delegate today (acts on behalf of the manager, R18). */
     case Delegate = 'delegate';
 
-    /** A user holding the step's role (e.g. hr, administration). */
+    /** A user holding the step's role (e.g. hr, ceo). */
     case Role = 'role';
 }

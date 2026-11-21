@@ -65,6 +65,17 @@ final class ContractRenewalCase extends Model
         return $this->belongsTo(Employee::class)->withTrashed();
     }
 
+    /**
+     * The audit log keeps who decided what and when (status, recommendation, decision, ids, dates), never the
+     * free-text notes, which may be private.
+     *
+     * @return list<string>
+     */
+    public function auditExcluded(): array
+    {
+        return ['hr_notes', 'decision_note', 'informed_note'];
+    }
+
     protected function casts(): array
     {
         return [

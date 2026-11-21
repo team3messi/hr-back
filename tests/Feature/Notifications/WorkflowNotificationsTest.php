@@ -76,8 +76,8 @@ it('also tells the manager\'s active delegate', function () {
 });
 
 it('tells every eligible user of a role step, but not the requester or an earlier approver', function () {
-    $secondAdmin = w3InDepartment(w3User(Role::Administration), $this->w->ops);
-    $managerAndAdmin = $this->w->manager->assignRole('administration');
+    $secondAdmin = w3InDepartment(w3User(Role::Hr), $this->w->ops);
+    $managerAndAdmin = $this->w->manager->assignRole('hr');
     $need = w3SubmitNeed($this->w->employee);
 
     w3Decide($managerAndAdmin, $need, 'approve');
@@ -86,7 +86,8 @@ it('tells every eligible user of a role step, but not the requester or an earlie
         ->and(w3Kinds($secondAdmin))->toBe(['approval.step_activated'])
         ->and(w3Kinds($managerAndAdmin))->toBe(['approval.step_activated']) // only their own (manager) step, not the Administration step (E1)
         ->and(w3Kinds($this->w->employee))->toBe([])
-        ->and(w3Kinds($this->w->hr))->toBe([]);
+        ->and(w3Kinds($this->w->hr))->toBe(['approval.step_activated']) // Phase 9: every HR holder is eligible
+        ->and(w3Kinds($this->w->deputy))->toBe([]);
 });
 
 it('tells the requester when the need is completed, with Administration\'s note', function () {
@@ -107,7 +108,7 @@ it('tells the requester and the manager who submitted on behalf about a rejectio
 
     w3Decide($this->w->admin, $need, 'reject', ['reason' => 'Not in budget']);
 
-    expect(w3Kinds($this->w->employee))->toBe(['approval.rejected'])
+    expect(w3Kinds($this->w->employee))->toBe(['approval.submitted_on_behalf', 'approval.rejected']) // PDF §7-6
         ->and(collect(w3Inbox($this->w->manager))->last())->toMatchArray([
             'kind' => 'approval.rejected',
             'body' => 'The administrative need request of Sara Ali was rejected. Reason: Not in budget',
@@ -125,7 +126,7 @@ it('tells the submitter and the waiting approvers, but not the requester who wit
     w3ActingAs($this->w->employee);
     $this->postJson("/api/v1/administrative-needs/{$onBehalf->id}/withdraw", ['reason' => 'لم يعد مطلوباً'])->assertOk();
 
-    expect(w3Kinds($this->w->employee))->toBe([])
+    expect(w3Kinds($this->w->employee))->toBe(['approval.submitted_on_behalf']) // told at submission, not about their own withdrawal
         ->and(collect(w3Inbox($this->w->manager))->last())->toMatchArray([
             'kind' => 'approval.withdrawn',
             'body' => 'تم سحب طلب الاحتياج الإداري الخاص بـ سارة علي. السبب: لم يعد مطلوباً',
@@ -196,5 +197,5 @@ it('tells the last-resort approver (E15): one Administration user, no CEO, a dep
     w3Decide($this->w->admin, $need, 'approve');
 
     expect(w3Kinds($this->w->admin))->toBe(['approval.step_activated', 'approval.step_activated'])
-        ->and(w3PendingStep($need)->assigned_role)->toBe('administration');
+        ->and(w3PendingStep($need)->assigned_role)->toBe('hr');
 });

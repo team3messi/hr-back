@@ -38,7 +38,7 @@ final class PerformanceController extends Controller
     /**
      * Create an evaluation criterion.
      *
-     * `performance.manage` (Administration). Used from the next cycle on (open cycles keep their criteria).
+     * `performance.manage` (HR). Used from the next cycle on (open cycles keep their criteria).
      *
      * @status 201
      */
@@ -75,7 +75,7 @@ final class PerformanceController extends Controller
     /**
      * Consistency report.
      *
-     * `performance.monitor` (Administration, HR, the auditor): completion per department and per evaluator, the grade
+     * `performance.monitor` (HR and the Deputy CEO): completion per department and per evaluator, the grade
      * distribution per evaluator, and the months where an evaluator gave 3+ employees identical grades on every criterion.
      * Never anyone's individual grades.
      *

@@ -71,7 +71,7 @@ it('is available to every logged-in role', function (Role $role) {
     w3ActingAs(w3User($role));
 
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-15&to=2026-11-21')->assertOk();
-})->with([...w3PlainRoles(), 'hr' => [Role::Hr], 'administration' => [Role::Administration]]);
+})->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-15&to=2026-11-21')->assertUnauthorized();

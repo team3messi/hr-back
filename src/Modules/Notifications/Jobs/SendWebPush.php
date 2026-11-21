@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Modules\Identity\Models\User;
 use Modules\Notifications\Models\PushSubscription;
 use Modules\Notifications\Push\PushSender;
 
@@ -33,6 +34,11 @@ final class SendWebPush implements ShouldQueue
 
     public function handle(PushSender $sender): void
     {
+        // The account may have been disabled since this job was queued: nothing goes out (Phase 9).
+        if (User::query()->whereKey($this->userId)->where('is_active', true)->doesntExist()) {
+            return;
+        }
+
         $subscriptions = PushSubscription::query()->where('user_id', $this->userId)->get();
 
         if ($subscriptions->isEmpty() || ! $sender->isConfigured()) {

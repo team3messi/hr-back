@@ -45,7 +45,7 @@ final class StockController
     /**
      * Adjust stock (count correction).
      *
-     * `store.adjust_stock` (administration), reason required. `in` adds (new serials for tracked items), `out`
+     * `store.adjust_stock` (hr), reason required. `in` adds (new serials for tracked items), `out`
      * removes (the missing units become written_off); never below zero.
      */
     public function adjustment(AdjustmentRequest $request, ReceiveStock $receive, RemoveStock $remove): JsonResponse
@@ -64,7 +64,7 @@ final class StockController
     /**
      * Write off from stock.
      *
-     * `custody.write_off` (administration), reason required (K8). Recorded in the stock ledger and the write-off
+     * `custody.write_off` (hr), reason required (K8). Recorded in the stock ledger and the write-off
      * register; never below zero.
      */
     public function writeOff(WriteOffRequest $request, RemoveStock $action): JsonResponse

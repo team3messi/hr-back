@@ -27,11 +27,6 @@ class ComplaintDelegationFactory extends Factory
         ];
     }
 
-    public function ownerChannel(): static
-    {
-        return $this->state(['channel' => ComplaintChannel::Owner]);
-    }
-
     public function revoked(): static
     {
         return $this->state(fn (array $attributes): array => ['revoked_at' => now(), 'revoked_by_user_id' => $attributes['delegator_user_id']]);

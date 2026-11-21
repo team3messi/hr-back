@@ -33,7 +33,7 @@ final class DepartmentReportController
     /**
      * List department reports.
      *
-     * `department_reports.view_all` (administration, hr) sees all; managers their departments (subtree). Filters:
+     * `department_reports.view_all` (hr) sees all; managers their departments (subtree). Filters:
      * cycle, department, status. Newest cycle first.
      */
     public function index(ListReportsRequest $request, ListDepartmentReports $action): AnonymousResourceCollection
@@ -82,7 +82,7 @@ final class DepartmentReportController
     /**
      * Submit the report.
      *
-     * The department's manager: compiled one last time, then frozen and sent to Administration. The department's
+     * The department's manager: compiled one last time, then frozen and sent to HR. The department's
      * cycle is complete once its evaluations are done too (M1).
      */
     public function submit(UpdateReportRequest $request, DepartmentReport $report, SubmitDepartmentReport $action): DepartmentReportResource
@@ -93,7 +93,7 @@ final class DepartmentReportController
     /**
      * List performance cycles.
      *
-     * `performance.monitor` (administration, hr, auditor). Newest first.
+     * `performance.monitor` (hr, deputy_ceo). Newest first.
      */
     public function cycles(MonitorRequest $request, ListPerformanceCycles $action): AnonymousResourceCollection
     {

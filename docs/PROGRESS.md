@@ -33,6 +33,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](PHASE_6_PLAN.md)) |
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](PHASE_7_PLAN.md)) |
 | 8 | Payroll | ❌ Out of scope: not in the requirements document (owner decision, 2026-11-20) |
+| 9 | Final review: role model v2 (CEO → Deputy CEO → HR → department head → employee) and review fixes | ✅ Built and cross-reviewed ([plan](PHASE_9_PLAN.md)); independent security audit next |
 
 ---
 
@@ -219,6 +220,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-20 | Phase 7 decisions G1–G7 (letters, renewals, circulars, memos, numbering) ([plan](PHASE_7_PLAN.md)); owner: nobody acts on their own renewal case |
 | 2026-11-20 | Owner: role-grant lock-down (only the owner grants ceo/owner; no self-promotion); an accused department also counts its manager; thank-you letters to the CEO approved by the owner; warning evidence hidden from the employee; evaluation reopen history and year-end freeze rule |
 | 2026-11-20 | Payroll is out of scope: the requirements document doesn't include it (the only financial rules, hiding financial data from managers and no personal liability for shared custody, are built). v1 = Phases 0–7. |
+| 2026-11-21 | Role model v2 (V1–V23): Administration merged into HR; no owner or auditor role; the Deputy CEO decides warnings and renewals, handles complaints against the CEO and gets the auditor's counts; one CEO and one Deputy CEO, enforced by the database; the decider is never the subject ([plan](PHASE_9_PLAN.md)) |
 
 ---
 

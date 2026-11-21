@@ -16,7 +16,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * M2: Administration reassigns a draft form to another evaluator (e.g. the manager is absent). The new evaluator is an
+ * M2: HR (performance.manage) reassigns a draft form to another evaluator (e.g. the manager is absent). The new evaluator is an
  * active employee other than the evaluated one. Audited (ids only).
  */
 final readonly class ReassignEvaluator

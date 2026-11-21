@@ -23,7 +23,7 @@ use Modules\Shared\Concerns\Auditable;
 
 /**
  * One warning case (G4, L2): a manager's documented recommendation or HR's own record → the employee may respond
- * within 3 working days → HR proposes a level → Administration approves or rejects → HR informs the employee and
+ * within 3 working days → HR proposes a level → the Deputy CEO approves or rejects → HR informs the employee and
  * archives the letter (a document type hidden from managers). Never issued on a manager's proposal alone.
  *
  * @property string $id
@@ -94,7 +94,7 @@ final class Warning extends Model implements HasAttachments
         return $this->employee;
     }
 
-    /** Attachments (evidence, the response, the signed copy) are for HR and Administration only, never the subject. */
+    /** Attachments (evidence, the response, the signed copy) are for HR and the Deputy CEO only, never the subject. */
     public function attachmentsVisibleTo(User $user): bool
     {
         return app(LetterAccess::class)->warningFull($user, $this);

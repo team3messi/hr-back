@@ -54,7 +54,7 @@ final class ItemRequestController
      *
      * Personal: for oneself, or by a manager for staff of their subtree (on behalf: the manager step is skipped).
      * Shared custody (`for_department_id`): only the department's manager or its follow-up person (K1). Goes to the
-     * department manager, then Administration. Nothing leaves the stock until a handover.
+     * department manager, then HR. Nothing leaves the stock until a handover.
      */
     public function store(SubmitItemRequestRequest $request, SubmitItemRequest $action): ItemRequestResource
     {
@@ -93,7 +93,7 @@ final class ItemRequestController
     /**
      * Lower line quantities.
      *
-     * Only whoever may decide the pending FINAL (Administration) step, before approving it (K5): 0 ≤ quantity ≤
+     * Only whoever may decide the pending FINAL (HR) step, before approving it (K5): 0 ≤ quantity ≤
      * requested, with an optional note per line. Quantities are never raised.
      */
     public function lower(LowerLinesRequest $request, ItemRequest $itemRequest, LowerItemRequestLines $action): ItemRequestResource
@@ -104,7 +104,7 @@ final class ItemRequestController
     /**
      * Close the rest.
      *
-     * Administration (`store.adjust_stock`): an approved or partially handed-over request is closed with a note;
+     * HR (`store.adjust_stock`): an approved or partially handed-over request is closed with a note;
      * what remains will not be handed over (K5).
      */
     public function close(CloseItemRequestRequest $request, ItemRequest $itemRequest, HandoverService $service, ShowItemRequest $show): ItemRequestResource

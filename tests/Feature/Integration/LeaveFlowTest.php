@@ -27,7 +27,7 @@ beforeEach(function () {
     Storage::fake('local');
 
     User::factory()->create(['email' => 'hr@company.test'])->assignRole('hr');
-    User::factory()->create(['email' => 'admin@company.test'])->assignRole('administration');
+    User::factory()->create(['email' => 'admin@company.test'])->assignRole('hr');
 });
 
 /** One API request with the given Bearer token (or none); resets the cached auth user between requests. */
@@ -182,7 +182,7 @@ it('runs the Phase 2 flow end to end through the API', function () {
     $managerView = lf('GET', $sickUri, $manager['token'])->assertOk();
     expect($managerView->json('data.reason'))->toBeNull()
         ->and($managerView->json('data.attachments.0'))->toBe(['id' => $attachmentId, 'restricted' => true]);
-    lf('GET', "attachments/{$attachmentId}/download", $manager['token'])->assertForbidden();
+    lf('GET', "attachments/{$attachmentId}/download", $manager['token'])->assertNotFound(); // Phase 9: forbidden = unknown
     lf('GET', "attachments/{$attachmentId}/download", $employee['token'])->assertOk();
 
     $ownDocs = collect(lf('GET', "employees/{$employee['id']}/documents", $employee['token'])->assertOk()->json('data'));

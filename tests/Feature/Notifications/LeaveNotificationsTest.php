@@ -143,7 +143,7 @@ describe('LeaveAttachmentMissing', function () {
         ])
             ->and(w3LeaveInbox($this->w->hr))->toHaveCount(1)
             ->and(w3LeaveInbox($this->w->hr)[0]['body'])->toBe('طلب إجازة صحية الخاص بـ سارة علي (من 2026-11-22 إلى 2026-11-24) لم يُرفق به المستند المطلوب بعد. الموافقة النهائية متوقفة حتى إرفاقه.')
-            ->and(array_column(w3LeaveInbox($this->w->admin), 'kind'))->not->toContain('leave_attachment_missing')
+            ->and(array_column(w3LeaveInbox($this->w->deputy), 'kind'))->not->toContain('leave_attachment_missing')
             ->and(array_column(w3LeaveInbox($this->w->manager), 'kind'))->not->toContain('leave_attachment_missing');
     });
 

@@ -18,7 +18,7 @@ final class ComplaintDelegationResource extends JsonResource
 
         return [
             'id' => $this->id,
-            /** ceo | owner */
+            /** ceo */
             'channel' => $this->channel,
             'delegator' => ['id' => $this->delegator->id, 'name' => $this->delegator->name],
             'delegate' => ['id' => $this->delegate->id, 'name' => $this->delegate->name],

@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 use Modules\Identity\Enums\Permission;
 use Modules\Performance\Models\EvaluationCriterion;
 
-/** Create (POST) or edit (PATCH) a criterion. performance.manage (Administration). Applies to future cycles only. */
+/** Create (POST) or edit (PATCH) a criterion. performance.manage (HR). Applies to future cycles only. */
 final class SaveCriterionRequest extends FormRequest
 {
     public function authorize(): bool

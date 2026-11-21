@@ -10,7 +10,7 @@ return [
 
     /*
     | Default values for system settings (editable at runtime by system_admin and
-    | administration via the settings API). The database value wins when present.
+    | HR via the settings API). The database value wins when present.
     */
     'settings' => [
         // Carbon day numbers: 0 = Sunday ... 5 = Friday, 6 = Saturday.
@@ -28,6 +28,13 @@ return [
         // Phase 6 (M9): working days 1–N of the next month to submit evaluations + the report; month-end alert time.
         'performance_deadline_working_days' => 3,
         'performance_alert_time' => '10:00',
+        // Phase 9 (V14): the remaining timings, editable.
+        'performance_reminder_time' => '09:00',            // daily reminders to incomplete departments (working days)
+        'performance_escalation_time' => '09:30',          // the escalation on day N+1
+        'performance_comment_window_working_days' => 5,    // the employee may comment / object (M3)
+        'performance_acknowledgment_reminder_working_days' => 2, // one acknowledgment reminder after (M3)
+        'circular_reminder_interval_working_days' => 2,    // circular acknowledgment reminders, every N working days
+        'contract_renewal_inform_working_days' => 2,       // HR marks a renewal decision "informed" within (V13)
     ],
 
     /*

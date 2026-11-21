@@ -7,7 +7,7 @@ namespace Modules\Workflow\Policies;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 
-/** Approval chains are read and edited by Administration (approval_chains.manage, D1). */
+/** Approval chains are read and edited by HR (approval_chains.manage, D1). */
 final class ApprovalChainPolicy
 {
     public function viewAny(User $user): bool

@@ -20,4 +20,20 @@ enum ComplaintAccessAction: string
     case Closed = 'closed';
     case Disclosed = 'disclosed';
     case AccessLogViewed = 'access_log_viewed';
+    /** The complaint appeared in a list I read (Phase 9). */
+    case Listed = 'listed';
+    /** I read its attachment list (Phase 9). */
+    case AttachmentsListed = 'attachments_listed';
+
+    /** A read (vs a write). The Deputy CEO's oversight shows only `viewed` / `updated`, so no action hints at the level (V15). */
+    public function isRead(): bool
+    {
+        return in_array($this, [self::Viewed, self::Listed, self::AttachmentDownloaded, self::AttachmentsListed, self::AccessLogViewed], true);
+    }
+
+    /** The generic category shown to oversight readers. */
+    public function oversightCategory(): string
+    {
+        return $this->isRead() ? 'viewed' : 'updated';
+    }
 }

@@ -47,10 +47,12 @@ function stApprovedRequest(array $lines, ?string $forDepartmentId = null): ItemR
     Sanctum::actingAs($forDepartmentId === null ? $s['user'] : $s['managerUser']);
     $id = test()->postJson('/api/v1/item-requests', array_filter(['for_department_id' => $forDepartmentId, 'lines' => $lines]))->assertCreated()->json('data.id');
     $request = ItemRequest::query()->findOrFail($id);
-    stApprove($request, $s['managerUser']->employee_id === $request->employee_id ? $s['admin'] : $s['managerUser']);
+    // A manager's own (shared) request goes up to HR for step 1; then the final HR step needs ANOTHER HR user (E1).
+    $ownRequest = $s['managerUser']->employee_id === $request->employee_id;
+    stApprove($request, $ownRequest ? $s['admin'] : $s['managerUser']);
 
     if ($request->fresh()?->status === ItemRequestStatus::Pending) {
-        stApprove($request, $s['admin']);
+        stApprove($request, $ownRequest ? $s['hr'] : $s['admin']);
     }
 
     return $request->fresh() ?? $request;

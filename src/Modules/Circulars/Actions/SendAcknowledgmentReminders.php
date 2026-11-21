@@ -11,21 +11,26 @@ use Modules\Circulars\Events\CircularAckReminder;
 use Modules\Circulars\Models\CircularRecipient;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
+use Modules\Shared\Services\Settings;
 
 /**
- * Daily (decision #14): a recipient who has not acknowledged a mandatory, non-withdrawn circular is reminded
- * 2 working days after publication, then every 2 working days while pending.
+ * Daily (decision #14, V14): a recipient who has not acknowledged a mandatory, non-withdrawn circular is reminded
+ * N working days after publication, then every N working days while pending (setting
+ * circular_reminder_interval_working_days, default 2).
  */
 final readonly class SendAcknowledgmentReminders
 {
-    public const int EVERY_WORKING_DAYS = 2;
-
-    public function __construct(private WorkCalendar $calendar) {}
+    public function __construct(
+        private WorkCalendar $calendar,
+        private Settings $settings,
+    ) {}
 
     public function handle(?CarbonImmutable $today = null): int
     {
         $today ??= CarbonImmutable::today();
         $sent = 0;
+        $interval = $this->settings->get('circular_reminder_interval_working_days');
+        $every = is_int($interval) ? $interval : 2;
 
         // Terminated recipients are never reminded (they stay recorded as not acknowledged).
         CircularRecipient::query()
@@ -33,12 +38,12 @@ final readonly class SendAcknowledgmentReminders
             ->whereHas('circular', fn ($c) => $c->where('requires_acknowledgment', true)->whereNull('withdrawn_at'))
             ->whereIn('employee_id', Employee::query()->select('id')->where('status', EmployeeStatus::Active))
             ->with('circular')
-            ->chunkById(200, function ($recipients) use ($today, &$sent): void {
+            ->chunkById(200, function ($recipients) use ($today, $every, &$sent): void {
                 foreach ($recipients as $recipient) {
                     $since = CarbonImmutable::parse(($recipient->last_reminded_at ?? $recipient->circular->published_at)->toDateString());
 
                     try {
-                        $due = $this->calendar->addWorkingDays($since, self::EVERY_WORKING_DAYS);
+                        $due = $this->calendar->addWorkingDays($since, $every);
                     } catch (NoWorkingDayFound) {
                         continue;
                     }

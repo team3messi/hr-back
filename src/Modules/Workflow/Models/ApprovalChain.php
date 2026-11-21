@@ -17,7 +17,7 @@ use Modules\Shared\Concerns\Auditable;
 use Modules\Workflow\Enums\RequestType;
 
 /**
- * Approval chain template for one request type, edited by Administration (D1). In-progress requests keep
+ * Approval chain template for one request type, edited by HR (D1). In-progress requests keep
  * the steps they were submitted with (snapshot in approval_instance_steps).
  *
  * @property string $id

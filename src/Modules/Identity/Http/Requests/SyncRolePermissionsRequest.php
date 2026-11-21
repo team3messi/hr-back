@@ -7,12 +7,17 @@ namespace Modules\Identity\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Identity\Services\RoleGrantGuard;
 
 final class SyncRolePermissionsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can(Permission::RolesManage->value) ?? false;
+        $user = $this->user();
+
+        // V8: the system admin (ordinary permissions) or an active CEO (also sensitive ones; checked by the action).
+        return $user instanceof User && ($user->can(Permission::RolesManage->value) || RoleGrantGuard::isActiveCeo($user));
     }
 
     /** @return array<string, list<mixed>> */

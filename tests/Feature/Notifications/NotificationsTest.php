@@ -216,7 +216,7 @@ describe('fault report notifications end to end', function () {
         $reporter = w3User();
         $reporter->employee->update(['department_id' => $department->id]);
         $reporter->update(['locale' => 'en']);
-        $admin = w3User(Role::Administration);
+        $admin = w3User(Role::Hr);
 
         w3ActingAs($reporter);
         $id = $this->postJson('/api/v1/fault-reports', ['item_text' => 'مكيف', 'description' => 'لا يبرد'], ['Accept-Language' => 'ar'])

@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Modules\Memos\Actions;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
+use Modules\Leave\Actions\QuoteLeave;
 use Modules\Leave\Models\LeaveType;
+use Modules\Leave\Services\LeaveSpec;
 use Modules\Memos\Enums\MemoStatus;
 use Modules\Memos\Enums\MemoType;
 use Modules\Memos\Models\Memo;
@@ -29,6 +32,7 @@ final readonly class SubmitMemo
         private DocumentNumber $numbers,
         private ApprovalEngine $engine,
         private AttachmentStore $attachments,
+        private QuoteLeave $quotes,
     ) {}
 
     /**
@@ -41,8 +45,25 @@ final readonly class SubmitMemo
             throw ValidationException::withMessages(['employee_id' => __('memos.employee_inactive')]);
         }
 
-        if ($type === MemoType::Leave && ! LeaveType::query()->whereKey($leave['leave_type_id'])->where('is_active', true)->exists()) {
-            throw ValidationException::withMessages(['leave_type_id' => __('memos.leave_type_inactive')]);
+        if ($type === MemoType::Leave) {
+            $leaveType = LeaveType::query()->whereKey($leave['leave_type_id'])->where('is_active', true)->first();
+
+            if (! $leaveType instanceof LeaveType) {
+                throw ValidationException::withMessages(['leave_type_id' => __('memos.leave_type_inactive')]);
+            }
+
+            // E5: no medical leave (restricted type, any length) and no document-required leave through a memo: memo
+            // text and files are visible to the managers who approve it.
+            $spec = new LeaveSpec(
+                CarbonImmutable::parse($leave['starts_on'] ?? 'today'),
+                $leave['ends_on'] === null ? null : CarbonImmutable::parse($leave['ends_on']),
+                $leave['starts_at'],
+                $leave['ends_at'],
+            );
+
+            if ($leaveType->attachment_restricted || $this->quotes->handle($employee, $leaveType, $spec, anyDate: true)->attachmentRequired) {
+                throw ValidationException::withMessages(['leave_type_id' => __('memos.leave_document_required')]);
+            }
         }
 
         $stored = [];

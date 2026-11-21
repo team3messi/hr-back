@@ -54,9 +54,34 @@ final readonly class CycleCalendar
     /** "HH:MM" from which the month-end alert is sent (performance_alert_time, default 10:00). */
     public function alertTime(): string
     {
-        $time = $this->setting('performance_alert_time');
+        return $this->time('performance_alert_time', '10:00');
+    }
 
-        return is_string($time) && preg_match('/^\d{2}:\d{2}$/', $time) === 1 ? $time : '10:00';
+    /** "HH:MM" of the daily reminders (performance_reminder_time, default 09:00, V14). */
+    public function reminderTime(): string
+    {
+        return $this->time('performance_reminder_time', '09:00');
+    }
+
+    /** "HH:MM" of the escalation on the escalation day (performance_escalation_time, default 09:30, V14). */
+    public function escalationTime(): string
+    {
+        return $this->time('performance_escalation_time', '09:30');
+    }
+
+    /** Working days after submission before the acknowledgment reminder (default 2, V14). */
+    public function acknowledgmentReminderDays(): int
+    {
+        $days = $this->setting('performance_acknowledgment_reminder_working_days');
+
+        return is_int($days) && $days > 0 ? $days : 2;
+    }
+
+    private function time(string $key, string $default): string
+    {
+        $time = $this->setting($key);
+
+        return is_string($time) && preg_match('/^\d{2}:\d{2}$/', $time) === 1 ? $time : $default;
     }
 
     public function deadlineDays(): int

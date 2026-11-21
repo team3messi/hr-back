@@ -7,7 +7,7 @@ namespace Modules\Identity\Events;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** An account holding a protected role (RoleGrantGuard::PROTECTED) was activated or deactivated: owners + CEO are told. */
+/** An account was activated or deactivated (every change; protectedRoles = its RoleGrantGuard::PROTECTED roles, maybe []). The CEO + Deputy CEO are told only when protectedRoles is not empty (V9). */
 final readonly class AccountStatusChanged implements ShouldDispatchAfterCommit
 {
     use Dispatchable;

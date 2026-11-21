@@ -23,7 +23,7 @@ final class RaiseComplaintRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** A higher level: confidential | very_confidential (owner only when the CEO is accused). Never lower. */
+            /** A higher level: confidential | very_confidential (ceo_accused only when the CEO is accused). Never lower. */
             'level' => ['required', Rule::enum(ComplaintLevel::class)->except([ComplaintLevel::Normal])],
         ];
     }

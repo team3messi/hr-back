@@ -16,11 +16,12 @@ use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 
 /**
- * performance:remind (daily 09:00, working days only):
+ * performance:remind (every 15 minutes; acts on working days from performance_reminder_time, V14):
  *  - every incomplete department of an opened cycle: its DRAFT report is recompiled (attendance of the month's last
  *    day, incl. night shifts, is final only after the cycle opened) and its manager gets one reminder per day, from
  *    working day 1 and after the escalation too, until complete (M1, M8);
- *  - evaluations submitted 2+ working days ago and not acknowledged: ONE reminder to the employee (M3).
+ *  - evaluations submitted N+ working days ago (performance_acknowledgment_reminder_working_days, default 2) and
+ *    not acknowledged: ONE reminder to the employee (M3).
  */
 final readonly class SendCycleReminders
 {
@@ -31,11 +32,11 @@ final readonly class SendCycleReminders
     ) {}
 
     /** @return array{departments: int, acknowledgments: int} departments reminded (grouped per manager), acknowledgment reminders */
-    public function handle(CarbonImmutable $today): array
+    public function handle(CarbonImmutable $now): array
     {
-        $today = $today->startOfDay();
+        $today = $now->startOfDay();
 
-        if (! $this->calendar->isWorkingDay($today)) {
+        if (! $this->calendar->isWorkingDay($today) || $now->format('H:i') < $this->calendar->reminderTime()) {
             return ['departments' => 0, 'acknowledgments' => 0];
         }
 
@@ -95,7 +96,7 @@ final readonly class SendCycleReminders
         foreach ($evaluations as $evaluation) {
             $submitted = CarbonImmutable::parse($evaluation->submitted_at?->toDateString() ?? $today->toDateString());
 
-            if ($this->calendar->deadlineAfter($submitted, 2)->gt($today)) {
+            if ($this->calendar->deadlineAfter($submitted, $this->calendar->acknowledgmentReminderDays())->gt($today)) {
                 continue;
             }
 

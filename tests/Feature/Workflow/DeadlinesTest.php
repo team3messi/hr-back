@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Modules\Calendar\Models\Holiday;
+use Modules\Workflow\Actions\RerouteIneligibleApprovers;
 use Modules\Workflow\Events\StepActivated;
 use Modules\Workflow\Events\StepEscalated;
 use Modules\Workflow\Events\StepReminded;
@@ -86,7 +88,7 @@ it('escalates an overdue manager step to the next manager up and restarts the cl
 
     $step = managerStep($instance);
     expect($step->assigned_employee_id)->toBeNull()
-        ->and($step->assigned_role)->toBe('administration')
+        ->and($step->assigned_role)->toBe('hr')
         ->and($step->escalation_level)->toBe(2)
         ->and($step->escalate_at)->toBeNull();
 
@@ -117,22 +119,14 @@ it('does not touch decided steps', function () {
     $this->artisan('workflow:process-deadlines')->expectsOutput('Reminded: 0, escalated: 0.');
 });
 
-it('reroutes pending steps of a manager absent today without a delegate (R19)', function () {
-    Event::fake([StepActivated::class]);
+it('never reroutes the steps of a manager who is on leave (V12; the workflow:reroute-absent job is gone)', function () {
     $instance = World::submit($this->w->employee);
-    $absence = FakeAbsence::install();
-
-    $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 0.');
-
-    $absence->absent = [$this->w->manager->id];
+    FakeAbsence::install()->absent = [$this->w->manager->id];
     $this->travelTo('2026-11-20 00:05:00');
-    $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 1.');
 
-    $step = managerStep($instance);
-    expect($step->assigned_employee_id)->toBe($this->w->topManager->id)
-        ->and($step->escalation_level)->toBe(0)
-        ->and($instance->events()->where('type', 'rerouted')->sole()->from_employee_id)->toBe($this->w->manager->id);
-    Event::assertDispatched(StepActivated::class, fn (StepActivated $e) => $e->stepId === $step->id);
+    expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(0)
+        ->and(managerStep($instance)->assigned_employee_id)->toBe($this->w->manager->id)
+        ->and(Artisan::all())->not->toHaveKey('workflow:reroute-absent');
 });
 
 it('keeps the step with an absent manager who has a delegate', function () {
@@ -143,6 +137,6 @@ it('keeps the step with an absent manager who has a delegate', function () {
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-30',
     ]);
 
-    $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 0.');
+    expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(0);
     expect(managerStep($instance)->assigned_employee_id)->toBe($this->w->manager->id);
 });

@@ -21,9 +21,9 @@ use Throwable;
 
 /**
  * CP2 (scheduled hourly, complaints:process-overdue): open complaints past due_at.
- *  - normal / confidential → escalated ONCE inside Administration: the channel becomes Administration (a normal
+ *  - normal / confidential → escalated ONCE inside HR: the channel becomes HR (a normal
  *    complaint leaves the department manager) and the designated Admin & HR director becomes the handler. NEVER the CEO.
- *  - very confidential / owner → a single reminder to their handlers (never escalated).
+ *  - very confidential / against the CEO → a single reminder to their handlers (never escalated).
  * One complaint per transaction (SKIP LOCKED); a failing complaint is reported without stopping the others.
  */
 final readonly class ProcessOverdueComplaints
@@ -45,7 +45,7 @@ final readonly class ProcessOverdueComplaints
             ->where('due_at', '<=', now())
             ->where(fn ($query) => $query
                 ->where(fn ($escalate) => $escalate->whereIn('level', [ComplaintLevel::Normal->value, ComplaintLevel::Confidential->value])->whereNull('escalated_at'))
-                ->orWhere(fn ($remind) => $remind->whereIn('level', [ComplaintLevel::VeryConfidential->value, ComplaintLevel::Owner->value])->whereNull('reminded_at')))
+                ->orWhere(fn ($remind) => $remind->whereIn('level', [ComplaintLevel::VeryConfidential->value, ComplaintLevel::CeoAccused->value])->whereNull('reminded_at')))
             ->orderBy('due_at')
             ->pluck('id');
 
@@ -79,7 +79,7 @@ final readonly class ProcessOverdueComplaints
             return null;
         }
 
-        if (in_array($complaint->level, [ComplaintLevel::VeryConfidential, ComplaintLevel::Owner], true)) {
+        if (in_array($complaint->level, [ComplaintLevel::VeryConfidential, ComplaintLevel::CeoAccused], true)) {
             if ($complaint->reminded_at !== null) {
                 return null;
             }
@@ -95,7 +95,7 @@ final readonly class ProcessOverdueComplaints
         }
 
         $from = $complaint->channel;
-        $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Administration);
+        $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Hr);
         $director = $this->settings->director();
 
         $complaint->channel = $channel;

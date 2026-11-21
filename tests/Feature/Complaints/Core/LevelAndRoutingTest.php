@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ComplaintLevel;
@@ -10,6 +12,7 @@ use Modules\Complaints\Enums\ForcedLevelReason;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Services\ComplaintVisibilityService;
+use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
@@ -41,7 +44,7 @@ it('forces confidential for a manager with rights over the complainant (direct o
     $c = CoreWorld::file($this->w->employee, [$this->w->{$accused}]);
 
     expect($c->level)->toBe(ComplaintLevel::Confidential)
-        ->and($c->channel)->toBe(ComplaintChannel::Administration)
+        ->and($c->channel)->toBe(ComplaintChannel::Hr)
         ->and($c->parties->first()?->forced_reason)->toBe(ForcedLevelReason::ComplainantsManager);
 })->with([
     'direct manager' => ['itManager'],
@@ -64,21 +67,40 @@ it('forces very confidential for Admin/HR staff and the deputy CEO', function (s
         ->and(handlerIds($c))->toBe([$this->w->ceo->id]);
 })->with([
     'hr role' => ['hr', ForcedLevelReason::AdministrationHrStaff],
-    'administration role (also the director)' => ['admin', ForcedLevelReason::AdministrationHrStaff],
+    'a second hr member (also the director)' => ['admin', ForcedLevelReason::AdministrationHrStaff],
     'member of an Admin/HR department' => ['hrStaff', ForcedLevelReason::AdministrationHrStaff],
     'deputy CEO' => ['deputy', ForcedLevelReason::DeputyCeo],
 ]);
 
-it('sends a complaint against the CEO to the owner channel', function () {
+it('sends a complaint against the CEO to the Deputy CEO alone (V2)', function () {
     $c = CoreWorld::file($this->w->employee, [$this->w->ceo]);
 
-    expect($c->level)->toBe(ComplaintLevel::Owner)
-        ->and($c->channel)->toBe(ComplaintChannel::Owner)
-        ->and(handlerIds($c))->toBe([$this->w->owner->id]);
+    expect($c->level)->toBe(ComplaintLevel::CeoAccused)
+        ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)
+        ->and(handlerIds($c))->toBe([$this->w->deputy->id])
+        ->and($this->vis->viewerRole($this->w->ceo, $c))->toBe(ViewerRole::None)
+        ->and($this->vis->viewerRole($this->w->hr, $c))->toBe(ViewerRole::None);
 });
 
-it('sends the CEO\'s own complaint against Admin/HR to the owner channel', function () {
-    expect(CoreWorld::file($this->w->ceo, [$this->w->hr])->level)->toBe(ComplaintLevel::Owner);
+it('sends the CEO\'s own complaint against Admin/HR to the Deputy CEO', function () {
+    $c = CoreWorld::file($this->w->ceo, [$this->w->hr]);
+
+    expect($c->level)->toBe(ComplaintLevel::CeoAccused)->and(handlerIds($c))->toBe([$this->w->deputy->id]);
+});
+
+it('sends a complaint against the Deputy CEO to the CEO; the deputy never sees it', function () {
+    $c = CoreWorld::file($this->w->employee, [$this->w->deputy]);
+
+    expect($c->level)->toBe(ComplaintLevel::VeryConfidential)
+        ->and($c->channel)->toBe(ComplaintChannel::Ceo)
+        ->and(handlerIds($c))->toBe([$this->w->ceo->id])
+        ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None);
+});
+
+it('refuses a complaint naming both the CEO and the Deputy CEO (contact management directly)', function () {
+    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo, $this->w->deputy]))
+        ->toThrow(ValidationException::class, __('complaints.contact_management'));
+    expect(Complaint::query()->count())->toBe(0);
 });
 
 it('forces levels for departments as entities', function (string $department, ComplaintLevel $level) {
@@ -100,7 +122,6 @@ it('refuses invalid accused lists', function (string $case, string $key) {
     $w = $this->w;
     $accused = match ($case) {
         'self' => [$w->employee],
-        'owner' => [CoreWorld::user($w->ops, ['owner'])],
         'six' => [$w->colleague, $w->gmManager, $w->opsWorker, $w->hrStaff, $w->deputy, $w->hr],
         'duplicate' => [$w->colleague, $w->colleague],
     };
@@ -108,19 +129,18 @@ it('refuses invalid accused lists', function (string $case, string $key) {
     expect(fn () => CoreWorld::file($w->employee, $accused))->toThrow(ValidationException::class, __($key, ['max' => 5]));
 })->with([
     'self' => ['self', 'complaints.cannot_accuse_self'],
-    'the owner' => ['owner', 'complaints.cannot_accuse_owner'],
     'more than 5' => ['six', 'complaints.accused_count'],
     'duplicate' => ['duplicate', 'complaints.accused_duplicate'],
 ]);
 
-it('sends a manager\'s own normal complaint to Administration', function () {
+it('sends a manager\'s own normal complaint to HR', function () {
     $c = CoreWorld::file($this->w->itManager, [$this->w->employee]);
 
-    expect($c->channel)->toBe(ComplaintChannel::Administration)
+    expect($c->channel)->toBe(ComplaintChannel::Hr)
         ->and(handlerIds($c))->toEqualCanonicalizing([$this->w->hr->id, $this->w->admin->id]);
 });
 
-it('walks up the tree when the department has no usable manager, and goes to Administration at the top', function () {
+it('walks up the tree when the department has no usable manager, and goes to HR at the top', function () {
     $this->w->it->update(['manager_employee_id' => null]);
     expect(handlerIds(CoreWorld::file($this->w->employee, [$this->w->colleague])))->toBe([$this->w->gmManager->id]);
 
@@ -128,20 +148,148 @@ it('walks up the tree when the department has no usable manager, and goes to Adm
     expect($c->channel)->toBe(ComplaintChannel::Ceo); // deputy forces VC
 
     $c = CoreWorld::file($this->w->opsWorker, [CoreWorld::user($this->w->ops)]);
-    expect($c->channel)->toBe(ComplaintChannel::Administration); // OPS has no manager at all
+    expect($c->channel)->toBe(ComplaintChannel::Hr); // OPS has no manager at all
 });
 
-it('routes a very confidential complaint with no possible CEO handler to the owner channel', function () {
-    $this->w->ceo->update(['is_active' => false]);
+it('keeps a very confidential complaint WAITING in the CEO channel while the CEO seat is vacant, then the new CEO picks it up (V20)', function (string $vacancy) {
+    $vacancy === 'deactivated' ? $this->w->ceo->update(['is_active' => false]) : $this->w->ceo->removeRole('ceo');
 
-    expect(CoreWorld::file($this->w->employee, [$this->w->hr])->channel)->toBe(ComplaintChannel::Owner);
+    $c = CoreWorld::file($this->w->employee, [$this->w->hr]);
+
+    expect($c->level)->toBe(ComplaintLevel::VeryConfidential)
+        ->and($c->channel)->toBe(ComplaintChannel::Ceo)       // never handed to the Deputy CEO
+        ->and(handlerIds($c))->toBe([])
+        ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None)
+        ->and($this->vis->viewerRole($this->w->employee, $c))->toBe(ViewerRole::Complainant);
+
+    $this->w->ceo->removeRole('ceo'); // the seat is released (one CEO at a time)
+    $newCeo = CoreWorld::user($this->w->gm, ['ceo']);
+
+    expect(handlerIds($c))->toBe([$newCeo->id])
+        ->and($this->vis->viewerRole($newCeo, $c->refresh()))->toBe(ViewerRole::Handler);
+
+    Sanctum::actingAs($newCeo);
+    expect(collect($this->getJson('/api/v1/complaints?scope=handling')->assertOk()->json('data'))->pluck('id')->all())->toBe([$c->id]);
+})->with(['deactivated', 'role removed']);
+
+it('keeps a complaint against the CEO WAITING for a Deputy CEO while that seat is vacant (V20)', function () {
+    $this->w->deputy->removeRole('deputy_ceo');
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->ceo]);
+
+    expect($c->level)->toBe(ComplaintLevel::CeoAccused)
+        ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)
+        ->and(handlerIds($c))->toBe([])
+        ->and($this->vis->viewerRole($this->w->ceo, $c))->toBe(ViewerRole::None);
+
+    $newDeputy = CoreWorld::user($this->w->ops, ['deputy_ceo']);
+    expect(handlerIds($c))->toBe([$newDeputy->id]);
 });
 
-it('refuses to file when not even the owner channel has a handler', function () {
-    $this->w->owner->update(['is_active' => false]);
-
-    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo]))->toThrow(ValidationException::class, __('complaints.no_handler'));
+it('still refuses a complaint against the CEO when the (active) Deputy CEO is accused too, or is the complainant', function () {
+    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo, $this->w->deputy]))->toThrow(ValidationException::class, __('complaints.contact_management'))
+        ->and(fn () => CoreWorld::file($this->w->deputy, [$this->w->ceo]))->toThrow(ValidationException::class, __('complaints.contact_management'));
     expect(Complaint::query()->count())->toBe(0);
+});
+
+it('refuses a very confidential complaint the existing CEO can\'t handle (the CEO complains), never handing it to the Deputy', function () {
+    expect(fn () => CoreWorld::file($this->w->ceo, [$this->w->deputy]))->toThrow(ValidationException::class, __('complaints.no_handler'));
+});
+
+it('keeps a normal complaint WAITING in the HR channel when no HR member can take it, never giving it to an executive (owner #1)', function () {
+    foreach ([$this->w->hr, $this->w->admin] as $user) {
+        $user->update(['is_active' => false]);
+    }
+    $this->w->it->update(['manager_employee_id' => null]);
+    $this->w->gm->update(['manager_employee_id' => null]);
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->colleague]);
+
+    expect($c->channel)->toBe(ComplaintChannel::Hr)
+        ->and(handlerIds($c))->toBe([])
+        ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None)
+        ->and($this->vis->viewerRole($this->w->ceo, $c))->toBe(ViewerRole::None)
+        ->and($this->vis->viewerRole($this->w->employee, $c))->toBe(ViewerRole::Complainant);
+});
+
+it('keeps a confidential complaint waiting when the only HR members sit under the accused manager, and alerts the director content-free', function () {
+    // The only HR members work in IT; the complaint is against the IT manager (subtree exclusion).
+    $this->w->hr->employee?->update(['department_id' => $this->w->it->id]);
+    $this->w->admin->employee?->update(['department_id' => $this->w->it->id]);
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->itManager]);
+
+    expect($c->level)->toBe(ComplaintLevel::Confidential)
+        ->and($c->channel)->toBe(ComplaintChannel::Hr)
+        ->and(handlerIds($c))->toBe([]);
+
+    $alerts = DB::table('notifications')->where('type', 'complaint_unhandled')->get();
+    expect($alerts)->toHaveCount(1)
+        ->and($alerts->first()->notifiable_id)->toBe($this->w->admin->id) // the designated director
+        ->and($alerts->first()->data)->not->toContain('Subject text')
+        ->and(json_decode($alerts->first()->data, true)['url_path'])->toBeNull();
+});
+
+it('lets an HR member who gets the role later pick up a waiting complaint, with one notice', function () {
+    foreach ([$this->w->hr, $this->w->admin] as $user) {
+        $user->update(['is_active' => false]);
+    }
+    $c = CoreWorld::file($this->w->employee, [$this->w->itManager]);
+    expect(handlerIds($c))->toBe([]);
+
+    $newHr = CoreWorld::user($this->w->ops);
+    $this->artisan('identity:grant-role', ['email' => $newHr->email, 'role' => 'hr'])->assertSuccessful();
+
+    expect(handlerIds($c))->toBe([$newHr->id])
+        ->and(DB::table('notifications')->where('notifiable_id', $newHr->id)->where('type', 'complaint_needs_attention')->count())->toBe(1);
+});
+
+it('escalates an overdue complaint into a WAITING HR channel when no HR member is eligible', function () {
+    $c = CoreWorld::file($this->w->employee, [$this->w->colleague]); // with the IT manager
+    foreach ([$this->w->hr, $this->w->admin] as $user) {
+        $user->update(['is_active' => false]);
+    }
+
+    $this->travelTo('2026-12-03 10:00:00');
+    $this->artisan('complaints:process-overdue')->assertSuccessful();
+
+    $c->refresh();
+    expect($c->channel)->toBe(ComplaintChannel::Hr)
+        ->and($c->escalated_at)->not->toBeNull()
+        ->and($c->handler_user_id)->toBeNull()
+        ->and(handlerIds($c))->toBe([])
+        ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None);
+});
+
+it('never routes a normal complaint to the CEO or the Deputy CEO through the manager chain (HR instead)', function (string $top) {
+    $this->w->it->update(['manager_employee_id' => null]);
+    $this->w->gm->update(['manager_employee_id' => $this->w->{$top}->employee_id]);
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->colleague]);
+
+    expect($c->level)->toBe(ComplaintLevel::Normal)
+        ->and($c->channel)->toBe(ComplaintChannel::Hr)
+        ->and(handlerIds($c))->toEqualCanonicalizing([$this->w->hr->id, $this->w->admin->id]);
+})->with(['ceo', 'deputy']);
+
+it('keeps hr-role accounts without an employee record out of the HR pool', function () {
+    $standIn = tap(User::factory()->create())->assignRole('hr');
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->itManager]); // confidential → HR
+
+    expect(handlerIds($c))->not->toContain($standIn->id)
+        ->and($this->vis->viewerRole($standIn, $c))->toBe(ViewerRole::None);
+});
+
+it('hides a confidential complaint against a manager from HR staff inside that manager\'s subtree', function () {
+    $hrInIt = CoreWorld::user($this->w->it, ['hr']);
+
+    $c = CoreWorld::file($this->w->employee, [$this->w->gmManager]); // the GM manager runs GM → IT
+
+    expect($c->level)->toBe(ComplaintLevel::Confidential)
+        ->and(handlerIds($c))->not->toContain($hrInIt->id)
+        ->and(handlerIds($c))->toContain($this->w->hr->id)
+        ->and($this->vis->viewerRole($hrInIt, $c))->toBe(ViewerRole::None);
 });
 
 it('numbers complaints without gaps per year', function () {
@@ -152,13 +300,13 @@ it('numbers complaints without gaps per year', function () {
 });
 
 describe('an accused department is never lower than naming its current manager (owner decision)', function () {
-    it('sends a complaint against the Executive office (run by the CEO) to the owner channel', function () {
+    it('sends a complaint against the Executive office (run by the CEO) to the Deputy CEO', function () {
         $executive = Department::factory()->create(['code' => 'EXEC', 'manager_employee_id' => $this->w->ceo->employee_id]);
 
         $c = CoreWorld::file($this->w->employee, [$executive]);
 
-        expect($c->level)->toBe(ComplaintLevel::Owner)
-            ->and($c->channel)->toBe(ComplaintChannel::Owner)
+        expect($c->level)->toBe(ComplaintLevel::CeoAccused)
+            ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)
             ->and($c->parties->first()?->forced_reason)->toBe(ForcedLevelReason::Ceo)
             ->and(app(ComplaintVisibility::class)->viewerRole($this->w->ceo, $c))->toBe(ViewerRole::None);
     });

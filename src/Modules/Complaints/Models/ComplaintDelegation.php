@@ -18,11 +18,11 @@ use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Identity\Models\User;
 
 /**
- * A recorded delegation of the CEO channel (by a CEO) or the owner channel (by an owner, R8): the delegate handles
+ * A recorded delegation of the CEO channel (by a CEO; owner delegations were removed in Phase 9): the delegate handles
  * that channel's complaints while active. Created and revoked only by the delegator; HR's delegations never apply.
  *
  * @property string $id
- * @property ComplaintChannel $channel ceo | owner
+ * @property ComplaintChannel $channel ceo (legacy revoked rows may hold 'owner': never loaded, see the global scope)
  * @property string $delegator_user_id
  * @property string $delegate_user_id
  * @property Carbon $starts_on
@@ -43,6 +43,12 @@ final class ComplaintDelegation extends Model
     use HasFactory;
 
     use HasUuids;
+
+    /** Legacy owner-channel rows (all revoked by the Phase 9 migration) have no enum case: they are never loaded. */
+    protected static function booted(): void
+    {
+        self::addGlobalScope('ceo_channel', fn (Builder $query) => $query->where('channel', ComplaintChannel::Ceo->value));
+    }
 
     /** @return BelongsTo<User, $this> */
     public function delegator(): BelongsTo

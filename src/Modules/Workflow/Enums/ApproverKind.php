@@ -9,6 +9,6 @@ enum ApproverKind: string
     /** The manager of the requester's department (walking up the tree when needed). */
     case DepartmentManager = 'department_manager';
 
-    /** Any active user holding approver_role (e.g. hr, administration). */
+    /** Any active user holding approver_role (e.g. hr, ceo). */
     case Role = 'role';
 }

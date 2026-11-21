@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Letters\Listeners;
 
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Letters\Events\ThankYouLetterIssued;
 use Modules\Letters\Events\WarningAwaitingProposal;
@@ -17,6 +18,7 @@ use Modules\Letters\Events\WarningRecorded;
 use Modules\Letters\Events\WarningResponded;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Letters\Models\Warning;
+use Modules\Letters\Policies\LetterAccess;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 
@@ -25,7 +27,7 @@ use Modules\Notifications\Notifier;
  * only the employee's name for staff, the due date for the employee, and a link.
  *  - thank-you issued → the employee (acknowledge);
  *  - warning recommended → HR; recorded → the employee (respond by …); responded / window closed → HR;
- *    proposed → Administration; decided → HR; informed → the employee (+ the recommending manager: status only).
+ *    proposed → the Deputy CEO (warnings.decide); decided → HR; informed → the employee (+ the recommending manager: status only).
  */
 final readonly class SendLetterNotifications
 {
@@ -68,6 +70,16 @@ final readonly class SendLetterNotifications
 
     public function proposed(WarningProposed $event): void
     {
+        $warning = $this->warning($event->warningId);
+
+        // A case about the Deputy CEO is decided by the CEO (owner decision): tell the CEO instead.
+        if ($warning instanceof Warning && app(LetterAccess::class)->subjectIsDeputyCeo($warning)) {
+            $ceos = User::role(Role::Ceo->value)->where('is_active', true)->get();
+            $this->notifier->send($ceos, $this->message('warning_proposed', 'warning', $warning->id, '/warnings/'.$warning->id, ['employee' => $warning->employee->full_name_ar]));
+
+            return;
+        }
+
         $this->toStaff($event->warningId, Permission::WarningsDecide, 'warning_proposed');
     }
 

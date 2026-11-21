@@ -24,4 +24,6 @@ enum ComplaintEvent: string
 
     /** Disclosed after closing: → the disclosed people. */
     case Disclosed = 'disclosed';
+    /** An HR-channel complaint with no eligible handler: the director is told content-free (owner decision #1). */
+    case Unhandled = 'unhandled';
 }

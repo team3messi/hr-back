@@ -12,7 +12,7 @@ use Modules\Organization\Models\Department;
 
 /*
 | Letters tests (worker 4). Prefixed `ltr`.
-|   D (manager M) · employee E · colleague Q      HR: H (hr) · Administration: A · CEO: C · other department's manager: OM
+|   D (manager M) · employee E · colleague Q      HR: H (hr) · Deputy CEO: A · CEO: C · other department's manager: OM
 */
 
 if (! function_exists('ltrOrg')) {
@@ -32,7 +32,7 @@ if (! function_exists('ltrOrg')) {
             'Q' => ltrUser($d),
             'OM' => ltrUser($other),
             'H' => ltrUser($office, Role::Hr),
-            'A' => ltrUser($office, Role::Administration),
+            'A' => ltrUser($office, Role::DeputyCeo), // the Deputy CEO: decides warnings (V3)
             'C' => ltrUser($office, Role::Ceo),
         ];
 

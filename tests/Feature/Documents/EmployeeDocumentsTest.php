@@ -82,7 +82,7 @@ describe('GET employees/{id}/documents', function () {
             ->assertJsonStructure(['data' => [['id', 'employee_id', 'document_type_id', 'document_type' => ['id', 'name'], 'title', 'original_name', 'mime_type', 'size_bytes', 'expires_on', 'uploaded_by_user_id', 'created_at', 'deleted_at']]]);
 
         expect($response->json('data.0'))->not->toHaveKey('file_path');
-    })->with([[Role::Hr], [Role::Administration]]);
+    })->with([[Role::Hr]]);
 
     it('shows a department manager (whole subtree) only types visible to managers, never financial', function () {
         w3ActingAs(w3ManagerOf($this->parent));
@@ -130,7 +130,7 @@ describe('GET employees/{id}/documents', function () {
     });
 
     it('refuses the trashed filter without documents.manage', function () {
-        w3ActingAs(w3User(Role::Administration));
+        w3ActingAs(w3ManagerOf($this->employee->department)); // may list, may not see deleted documents
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=only")->assertForbidden();
 
         w3ActingAs(w3OwnUser($this->employee));
@@ -265,7 +265,7 @@ describe('POST employees/{id}/documents', function () {
             'document_type_id' => $this->visibleType->id,
             'file' => UploadedFile::fake()->create('a.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('is forbidden for the employee and their manager', function () {
         $payload = fn () => ['document_type_id' => $this->visibleType->id, 'file' => UploadedFile::fake()->create('a.pdf', 100, 'application/pdf')];
@@ -301,22 +301,22 @@ describe('GET documents/{id}/download', function () {
         w3ActingAs(w3OwnUser($this->employee));
         $this->getJson("/api/v1/documents/{$this->financialDoc->id}/download")->assertOk();
 
-        w3ActingAs(w3User(Role::Administration));
+        w3ActingAs(w3User(Role::Hr));
         $this->getJson("/api/v1/documents/{$this->hiddenDoc->id}/download")->assertOk();
 
         w3ActingAs(w3ManagerOf($this->parent));
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertOk();
-        $this->getJson("/api/v1/documents/{$this->hiddenDoc->id}/download")->assertForbidden();
-        $this->getJson("/api/v1/documents/{$this->financialDoc->id}/download")->assertForbidden();
+        $this->getJson("/api/v1/documents/{$this->hiddenDoc->id}/download")->assertNotFound();
+        $this->getJson("/api/v1/documents/{$this->financialDoc->id}/download")->assertNotFound();
 
         w3ActingAs(w3ManagerOf(Department::factory()->create()));
-        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertForbidden();
+        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     });
 
     it('refuses other roles', function (Role $role) {
         w3ActingAs(w3User($role));
 
-        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertForbidden();
+        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     })->with(w3PlainRoles());
 
     it('returns 404 for a deleted document', function () {
@@ -330,7 +330,7 @@ describe('GET documents/{id}/download', function () {
         $this->employee->delete();
         w3ActingAs($who === 'hr' ? w3User(Role::Hr) : w3ManagerOf($this->parent));
 
-        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertForbidden();
+        $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     })->with(['hr', 'manager']);
 
     it('requires authentication', function () {
@@ -411,7 +411,7 @@ describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
 
         $this->deleteJson("/api/v1/documents/{$this->visibleDoc->id}")->assertForbidden();
         $this->postJson("/api/v1/documents/{$deleted->id}/restore")->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('refuses delete and restore for the employee and their manager', function () {
         foreach ([w3OwnUser($this->employee), w3ManagerOf($this->parent)] as $user) {
@@ -425,5 +425,25 @@ describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
     it('requires authentication', function () {
         $this->deleteJson("/api/v1/documents/{$this->visibleDoc->id}")->assertUnauthorized();
         $this->postJson("/api/v1/documents/{$this->visibleDoc->id}/restore")->assertUnauthorized();
+    });
+});
+
+describe('Phase 9: document signed links re-check access at download', function () {
+    it('refuses a valid signed URL once the signer was disabled', function () {
+        $hr = w3User(Role::Hr);
+        w3ActingAs($hr);
+        $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertOk()->json('data.url');
+        $this->get($url)->assertOk();
+
+        $hr->forceFill(['is_active' => false])->save();
+        $this->get($url)->assertNotFound();
+    });
+
+    it('answers a bad signature alike for a real and an unknown id', function () {
+        $this->get("/api/v1/documents/{$this->visibleDoc->id}/file?signature=bad")->assertForbidden();
+        $this->get('/api/v1/documents/'.fake()->uuid().'/file?signature=bad')->assertForbidden();
+        $this->get("/api/v1/files/contracts/{$this->visibleDoc->id}?signature=bad")->assertForbidden();
+        $this->get('/api/v1/files/employee-photos/'.$this->employee->id.'?signature=bad')->assertForbidden();
+        $this->get('/api/v1/files/employee-photos/'.fake()->uuid().'?signature=bad')->assertForbidden();
     });
 });

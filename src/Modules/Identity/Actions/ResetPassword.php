@@ -6,8 +6,10 @@ namespace Modules\Identity\Actions;
 
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
+use Modules\Identity\Events\SensitiveAccountChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\AuthTokens;
+use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
@@ -31,6 +33,12 @@ final readonly class ResetPassword
                 $this->tokens->revokeAll($user);
 
                 $this->audit->record(AuditAction::PasswordReset, $user, actorUserId: $user->id);
+
+                $protected = RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'];
+
+                if ($protected !== []) {
+                    SensitiveAccountChanged::dispatch($user->id, SensitiveAccountChanged::PASSWORD_RESET, $protected, $user->id);
+                }
             },
         );
 

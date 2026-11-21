@@ -9,6 +9,7 @@ use Modules\Circulars\Contracts\AcknowledgmentStats;
 use Modules\Circulars\Models\Circular;
 use Modules\Circulars\Models\CircularRecipient;
 use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Shared\Services\Settings;
 
 require_once __DIR__.'/../Requests/w3_needs_helpers.php';
 
@@ -148,6 +149,16 @@ describe('reading and acknowledging', function (): void {
         $this->travelTo('2026-12-06 09:00:00'); // Sunday = Thursday + 2 WD
         expect($action->handle())->toBe(2)
             ->and(DatabaseNotification::query()->where('type', 'circular.ack_reminder')->where('notifiable_id', $this->w->colleague->id)->count())->toBe(2);
+    });
+
+    it('uses the circular_reminder_interval_working_days setting (V14)', function (): void {
+        app(Settings::class)->set('circular_reminder_interval_working_days', 3);
+        $action = app(SendAcknowledgmentReminders::class);
+
+        $this->travelTo('2026-12-03 09:00:00'); // published + 2 WD
+        expect($action->handle())->toBe(0);
+        $this->travelTo('2026-12-05 09:00:00'); // + 3 WD (Friday off)
+        expect($action->handle())->toBe(3);
     });
 
     it('neither reminds nor counts as pending a recipient terminated without acknowledging', function (): void {

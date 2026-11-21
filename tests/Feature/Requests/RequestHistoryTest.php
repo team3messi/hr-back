@@ -75,9 +75,9 @@ it('lists all 7 types newest first, for the employee, their managers and Adminis
 });
 
 it('returns 404 to anyone else, and for an unknown employee', function (): void {
-    $auditor = w3InDepartment(w3User(Role::Auditor), $this->w->ops);
+    $plain = w3InDepartment(w3User(), $this->w->ops);
     $systemAdmin = w3InDepartment(w3User(Role::SystemAdmin), $this->w->ops);
-    foreach ([$this->w->colleague, $auditor, $systemAdmin] as $viewer) {
+    foreach ([$this->w->colleague, $plain, $systemAdmin] as $viewer) {
         w3ActingAs($viewer);
         $this->getJson($this->url)->assertNotFound();
     }
@@ -87,9 +87,9 @@ it('returns 404 to anyone else, and for an unknown employee', function (): void 
     $this->getJson("{$this->url}?type[]=nope")->assertNotFound(); // authorized before validation
 });
 
-it('keeps each type\'s own visibility: HR sees no fault reports, managers only those filed in their departments', function (): void {
+it('keeps each type\'s own visibility: HR sees everything (incl. fault reports since Phase 9), managers only fault reports filed in their departments', function (): void {
     w3ActingAs($this->w->hr);
-    expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(array_values(array_diff(W3_ALL_TYPES, ['fault_report'])));
+    expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(W3_ALL_TYPES);
 
     FaultReport::factory()->create(['reporter_employee_id' => $this->w->employee->employee_id, 'department_id' => $this->w->ops->id]);
     w3ActingAs($this->w->manager);

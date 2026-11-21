@@ -25,10 +25,19 @@ final class UpdateSettingsRequest extends FormRequest
         'attendance_overtime_threshold_minutes' => [Permission::SettingsManage, Permission::AttendanceManage],
         'performance_deadline_working_days' => [Permission::SettingsManage, Permission::PerformanceManage],
         'performance_alert_time' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'performance_reminder_time' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'performance_escalation_time' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'performance_comment_window_working_days' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'performance_acknowledgment_reminder_working_days' => [Permission::SettingsManage, Permission::PerformanceManage],
+        'circular_reminder_interval_working_days' => [Permission::SettingsManage, Permission::CircularsPublishOrg],
+        'contract_renewal_inform_working_days' => [Permission::SettingsManage, Permission::ContractRenewalsManage],
     ];
 
+    /** Time-of-day settings (HH:MM, 24h). */
+    private const array TIME_KEYS = ['performance_alert_time', 'performance_reminder_time', 'performance_escalation_time'];
+
     /**
-     * Complaint settings: hard-coded to the administration ROLE (Phase 5, A23), not a permission, so a system admin
+     * Complaint settings: hard-coded to the HR ROLE (Phase 9: Administration = HR) (Phase 5, A23), not a permission, so a system admin
      * can't appoint itself as the escalation director and read escalated complaints.
      */
     public const array ADMINISTRATION_ONLY_KEYS = ['complaints_escalation_user_id', 'complaints_overdue_working_days'];
@@ -41,6 +50,10 @@ final class UpdateSettingsRequest extends FormRequest
         'attendance_overtime_threshold_minutes' => [0, 240],
         'complaints_overdue_working_days' => [1, 60],
         'performance_deadline_working_days' => [1, 10],
+        'performance_comment_window_working_days' => [1, 30],
+        'performance_acknowledgment_reminder_working_days' => [1, 30],
+        'circular_reminder_interval_working_days' => [1, 30],
+        'contract_renewal_inform_working_days' => [1, 30],
     ];
 
     public function authorize(): bool
@@ -52,7 +65,7 @@ final class UpdateSettingsRequest extends FormRequest
         }
 
         if (array_intersect(self::ADMINISTRATION_ONLY_KEYS, array_keys($this->all())) !== []
-            && ! $user->hasRole(Role::Administration->value)) {
+            && ! $user->hasRole(Role::Hr->value)) {
             return false;
         }
 
@@ -96,14 +109,14 @@ final class UpdateSettingsRequest extends FormRequest
             /** Minutes after the shift end before time counts as overtime, 0–240. */
             'attendance_overtime_threshold_minutes' => ['sometimes', 'integer', 'between:0,240'],
             /**
-             * The Administration & HR director who receives overdue normal / confidential complaints: an ACTIVE user
-             * with the hr or administration role, or null. The administration role only.
+             * The HR director who receives overdue normal / confidential complaints: an ACTIVE user
+             * with the HR role, or null. The HR role only.
              */
             'complaints_escalation_user_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('users', 'id')->where('is_active', true),
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $user = is_string($value) ? User::query()->find($value) : null;
 
-                    if ($user instanceof User && ! $user->hasAnyRole([Role::Hr->value, Role::Administration->value])) {
+                    if ($user instanceof User && ! $user->hasRole(Role::Hr->value)) {
                         $fail(__('identity.complaints_escalation_user_role'));
                     }
                 }],
@@ -111,7 +124,19 @@ final class UpdateSettingsRequest extends FormRequest
             'performance_deadline_working_days' => ['sometimes', 'integer', 'between:1,10'],
             /** Time of the month-end alert on the last working day (HH:MM, 24h). */
             'performance_alert_time' => ['sometimes', 'string', 'date_format:H:i'],
-            /** Working days before an open complaint is overdue, 1–60. The administration role only. */
+            /** Time of the daily reminders to incomplete departments (working days, HH:MM). */
+            'performance_reminder_time' => ['sometimes', 'string', 'date_format:H:i'],
+            /** Time of the escalation to HR on the escalation day (HH:MM). */
+            'performance_escalation_time' => ['sometimes', 'string', 'date_format:H:i'],
+            /** Working days the employee has to comment on / object to an evaluation (M3), 1–30. */
+            'performance_comment_window_working_days' => ['sometimes', 'integer', 'between:1,30'],
+            /** Working days after submission before the one acknowledgment reminder (M3), 1–30. */
+            'performance_acknowledgment_reminder_working_days' => ['sometimes', 'integer', 'between:1,30'],
+            /** Working days between circular acknowledgment reminders, 1–30. `circulars.publish_org` or `settings.manage`. */
+            'circular_reminder_interval_working_days' => ['sometimes', 'integer', 'between:1,30'],
+            /** Working days HR has to mark a renewal decision as informed (V13), 1–30. `contracts.renewals.manage` or `settings.manage`. */
+            'contract_renewal_inform_working_days' => ['sometimes', 'integer', 'between:1,30'],
+            /** Working days before an open complaint is overdue, 1–60. The HR role only. */
             'complaints_overdue_working_days' => ['sometimes', 'integer', 'between:1,60'],
         ];
     }
@@ -132,8 +157,10 @@ final class UpdateSettingsRequest extends FormRequest
             $changes['complaints_escalation_user_id'] = is_string($value) ? $value : null;
         }
 
-        if ($this->has('performance_alert_time')) {
-            $changes['performance_alert_time'] = $this->string('performance_alert_time')->toString();
+        foreach (self::TIME_KEYS as $key) {
+            if ($this->has($key)) {
+                $changes[$key] = $this->string($key)->toString();
+            }
         }
 
         foreach (array_keys(self::INTEGER_RANGES) as $key) {

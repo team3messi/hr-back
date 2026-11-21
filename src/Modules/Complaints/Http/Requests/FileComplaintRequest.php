@@ -23,8 +23,8 @@ final class FileComplaintRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** normal | confidential | very_confidential. Raised automatically to what the accused require; the owner channel is chosen automatically when the CEO is accused. */
-            'level' => ['required', Rule::enum(ComplaintLevel::class)->except([ComplaintLevel::Owner])],
+            /** normal | confidential | very_confidential. Raised automatically to what the accused require; ceo_accused (the Deputy CEO alone) is chosen automatically when the CEO is accused. */
+            'level' => ['required', Rule::enum(ComplaintLevel::class)->except([ComplaintLevel::CeoAccused])],
             ...$this->accusedRules(),
             'subject' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:10000'],

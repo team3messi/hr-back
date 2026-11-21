@@ -44,7 +44,7 @@ describe('GET approvals/inbox', function () {
     });
 
     it('shows role steps to every user with the role, but never their own requests nor ones they approved earlier', function () {
-        World::user($this->w->manager)->assignRole('administration');
+        World::user($this->w->manager)->assignRole('hr');
         $after = World::engine()->approve($this->instance->steps[0], World::user($this->w->manager));
 
         Sanctum::actingAs($this->w->admin);
@@ -55,13 +55,13 @@ describe('GET approvals/inbox', function () {
         Sanctum::actingAs(World::user($this->w->manager)); // E1: approved step 1
         $this->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonCount(0, 'data');
 
-        World::user($this->w->employee)->assignRole('administration'); // D3: own request
+        World::user($this->w->employee)->assignRole('hr'); // D3: own request
         Sanctum::actingAs(World::user($this->w->employee));
         $this->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonCount(0, 'data');
     });
 
     it('hides the role step from the manager who submitted on behalf (manager step skipped)', function () {
-        World::user($this->w->topManager)->assignRole('administration');
+        World::user($this->w->topManager)->assignRole('hr');
         World::submit($this->w->employee, World::user($this->w->topManager));
 
         Sanctum::actingAs(World::user($this->w->topManager));
@@ -109,7 +109,7 @@ describe('POST approval-steps/{id}/approve and reject', function () {
             ->assertJsonPath('data.steps.0.note', 'Fine')
             ->assertJsonPath('data.steps.0.decided_by.id', World::user($this->w->manager)->id)
             ->assertJsonPath('data.steps.1.status', 'pending')
-            ->assertJsonPath('data.steps.1.assigned_role', 'administration')
+            ->assertJsonPath('data.steps.1.assigned_role', 'hr')
             ->assertJsonPath('data.timeline.2.type', 'approved');
     });
 

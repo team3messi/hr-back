@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Modules\Documents\Models\DocumentType;
 use Modules\Identity\Enums\Role;
+use Modules\Leave\Models\LeaveType;
 use Modules\Organization\Models\Department;
 
 require_once __DIR__.'/../Calendar/w3_helpers.php';
@@ -23,7 +24,7 @@ describe('GET document-types', function () {
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', 3)
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'visible_to_manager', 'is_financial', 'has_expiry', 'is_active']]]);
-    })->with([...w3PlainRoles(), 'hr' => [Role::Hr], 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
 
     it('filters by is_active', function () {
         DocumentType::factory()->create(['is_active' => false]);
@@ -74,7 +75,7 @@ describe('POST document-types', function () {
         w3ActingAs(w3User($role));
 
         $this->postJson('/api/v1/document-types', ['name_ar' => 'جديد'])->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('is forbidden for a department manager', function () {
         w3ActingAs(w3ManagerOf(Department::factory()->create()));
@@ -110,11 +111,48 @@ describe('PATCH document-types/{id}', function () {
         w3ActingAs(w3User($role));
 
         $this->patchJson('/api/v1/document-types/'.DocumentType::factory()->create()->id, ['is_active' => false])->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('has no delete endpoint', function () {
         w3ActingAs(w3User(Role::Hr));
 
         $this->deleteJson('/api/v1/document-types/'.DocumentType::factory()->create()->id)->assertStatus(405);
+    });
+});
+
+describe('system document types (Phase 9)', function () {
+    it('keeps the manager-visibility and financial flags of a coded type; names stay editable', function () {
+        $warning = DocumentType::factory()->create(['visible_to_manager' => false, 'is_financial' => false]);
+        $warning->forceFill(['code' => 'warning'])->save();
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->patchJson("/api/v1/document-types/{$warning->id}", ['visible_to_manager' => true])
+            ->assertUnprocessable()->assertJsonPath('errors.visible_to_manager.0', __('documents.system_type_flags_locked'));
+        $this->patchJson("/api/v1/document-types/{$warning->id}", ['is_financial' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_financial');
+        $this->patchJson("/api/v1/document-types/{$warning->id}", ['name_en' => 'Warning letter', 'visible_to_manager' => false])
+            ->assertOk()->assertJsonPath('data.name_en', 'Warning letter');
+
+        expect($warning->fresh()->visible_to_manager)->toBeFalse();
+
+        // An HR-created type (no code) can still be changed.
+        $own = DocumentType::factory()->create(['visible_to_manager' => false]);
+        $this->patchJson("/api/v1/document-types/{$own->id}", ['visible_to_manager' => true])->assertOk();
+    });
+});
+
+describe('medical document type (V21)', function () {
+    it('locks the flags of a type that a RESTRICTED leave type files its attachments under; unrestricted ones stay editable', function () {
+        $medical = DocumentType::factory()->create(['visible_to_manager' => false, 'is_financial' => false]);
+        $other = DocumentType::factory()->create(['visible_to_manager' => false]);
+        LeaveType::factory()->create(['attachment_document_type_id' => $medical->id, 'attachment_restricted' => true]);
+        LeaveType::factory()->create(['attachment_document_type_id' => $other->id, 'attachment_restricted' => false]);
+        w3ActingAs(w3User(Role::Hr));
+
+        $this->patchJson("/api/v1/document-types/{$medical->id}", ['visible_to_manager' => true])
+            ->assertUnprocessable()->assertJsonPath('errors.visible_to_manager.0', __('documents.system_type_flags_locked'));
+        expect($medical->fresh()->visible_to_manager)->toBeFalse();
+
+        $this->patchJson("/api/v1/document-types/{$other->id}", ['visible_to_manager' => true])->assertOk();
     });
 });

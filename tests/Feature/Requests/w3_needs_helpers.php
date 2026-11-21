@@ -8,9 +8,9 @@ declare(strict_types=1);
 |   GM (top, manager: topManager)
 |   └── IT (manager: manager)
 |        └── employee, colleague
-|   OPS (top, no manager): admin (administration role), hr (hr role)
+|   OPS (top, no manager): admin + hr (both hr role since Phase 9), deputy (deputy_ceo)
 |
-| Seeds roles and the default chains (administrative_need: manager → administration).
+| Seeds roles and the default chains (administrative_need: manager → hr).
 */
 
 use Database\Seeders\LeaveSetupSeeder;
@@ -40,8 +40,9 @@ if (! function_exists('w3NeedsWorld')) {
         $w->manager->employee->update(['department_id' => $w->it->id]);
         $w->employee = w3InDepartment(w3User(), $w->it);
         $w->colleague = w3InDepartment(w3User(), $w->it);
-        $w->admin = w3InDepartment(w3User(Role::Administration), $w->ops);
+        $w->admin = w3InDepartment(w3User(Role::Hr), $w->ops);
         $w->hr = w3InDepartment(w3User(Role::Hr), $w->ops);
+        $w->deputy = w3InDepartment(w3User(Role::DeputyCeo), $w->ops);
 
         return $w;
     }

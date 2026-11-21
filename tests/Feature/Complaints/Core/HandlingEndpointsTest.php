@@ -37,7 +37,7 @@ describe('assign', function () {
 
         $this->postJson($this->uri, [])->assertNotFound();
         $this->postJson("/api/v1/complaints/{$this->unknown}/assign", [])->assertNotFound();
-    })->with(['opsWorker', 'colleague', 'itManager', 'ceo', 'auditor', 'sysadmin']);
+    })->with(['opsWorker', 'colleague', 'itManager', 'ceo', 'deputy', 'sysadmin']);
 
     it('answers 403 to the complainant (visible, not a handler)', function () {
         Sanctum::actingAs($this->w->employee);
@@ -76,7 +76,7 @@ describe('disclose', function () {
 
         $this->postJson($this->uri, [])->assertNotFound();
         $this->postJson("/api/v1/complaints/{$this->unknown}/disclose", [])->assertNotFound();
-    })->with(['colleague', 'opsWorker', 'hr', 'admin', 'ceo', 'auditor']);
+    })->with(['colleague', 'opsWorker', 'hr', 'admin', 'ceo', 'deputy']);
 
     it('answers 403 to the complainant', function () {
         app(CloseComplaint::class)->handle($this->c, $this->w->itManager, 'Settled');
@@ -103,7 +103,7 @@ describe('forward and take', function () {
     });
 
     it('answers 404 to non-handlers and 403 to the complainant', function (string $action) {
-        foreach (['colleague', 'opsWorker', 'hr', 'admin', 'ceo', 'auditor'] as $who) {
+        foreach (['colleague', 'opsWorker', 'hr', 'admin', 'ceo', 'deputy'] as $who) {
             Sanctum::actingAs($this->w->{$who});
             $this->postJson("/api/v1/complaints/{$this->c->id}/{$action}")->assertNotFound();
         }

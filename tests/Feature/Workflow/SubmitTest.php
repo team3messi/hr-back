@@ -45,7 +45,7 @@ it('snapshots the active chain and assigns the first step to the department mana
         ->and($first->assigned_department_id)->toBe($this->w->it->id)
         ->and($first->label_en)->toBe('Awaiting department manager')
         ->and($second->status)->toBe(StepStatus::Waiting)
-        ->and($second->approver_role)->toBe('administration')
+        ->and($second->approver_role)->toBe('hr')
         ->and(eventTypes($instance))->toBe(['submitted', 'assigned']);
 
     Event::assertDispatched(StepActivated::class, fn (StepActivated $e) => $e->stepId === $first->id);
@@ -57,7 +57,7 @@ it('keeps the submitted steps when the chain is edited later (D1)', function () 
 
     $chain->steps()->where('position', 2)->update(['approver_role' => 'ceo', 'label_ar' => 'تغيير']);
 
-    expect($instance->steps()->where('position', 2)->sole()->approver_role)->toBe('administration');
+    expect($instance->steps()->where('position', 2)->sole()->approver_role)->toBe('hr');
 });
 
 it('refuses a request type without an active chain', function (bool $deleteSteps) {
@@ -97,34 +97,22 @@ it('sends the manager step of a top-level manager to Administration', function (
     $instance = World::submit($this->w->topManager);
 
     expect($instance->steps[0]->assigned_employee_id)->toBeNull()
-        ->and($instance->steps[0]->assigned_role)->toBe('administration')
+        ->and($instance->steps[0]->assigned_role)->toBe('hr')
         ->and($instance->steps[0]->escalate_at)->toBeNull()
         ->and($instance->steps[0]->remind_at)->not->toBeNull();
 });
 
-it('skips a manager absent today without a delegate, but keeps one who has a delegate (R19)', function () {
-    $absence = FakeAbsence::install();
-    $absence->absent = [$this->w->manager->id];
-
-    expect(World::submit($this->w->employee)->steps[0]->assigned_employee_id)->toBe($this->w->topManager->id);
-
-    $delegate = World::employee($this->w->it);
-    Delegation::query()->create([
-        'delegator_employee_id' => $this->w->manager->id, 'delegate_employee_id' => $delegate->id,
-        'starts_on' => '2026-11-19', 'ends_on' => '2026-11-25',
-    ]);
+it('keeps the step with a manager who is on leave today (V12 reverses R19): they decide from anywhere', function () {
+    FakeAbsence::install()->absent = [$this->w->manager->id];
 
     expect(World::submit($this->w->employee)->steps[0]->assigned_employee_id)->toBe($this->w->manager->id);
-});
 
-it('ignores a delegate who is the requester when the manager is absent', function () {
-    FakeAbsence::install()->absent = [$this->w->manager->id];
+    // With or without a delegate, and even when the delegate is the requester.
     Delegation::query()->create([
         'delegator_employee_id' => $this->w->manager->id, 'delegate_employee_id' => $this->w->employee->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-25',
     ]);
-
-    expect(World::submit($this->w->employee)->steps[0]->assigned_employee_id)->toBe($this->w->topManager->id);
+    expect(World::submit($this->w->employee)->steps[0]->assigned_employee_id)->toBe($this->w->manager->id);
 });
 
 it('skips the manager step when a manager submits on behalf of their employee (D4, E9)', function () {
@@ -133,7 +121,7 @@ it('skips the manager step when a manager submits on behalf of their employee (D
     expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
         ->and($instance->steps[0]->skip_reason)->toBe('submitted_on_behalf')
         ->and($instance->steps[1]->status)->toBe(StepStatus::Pending)
-        ->and($instance->steps[1]->assigned_role)->toBe('administration')
+        ->and($instance->steps[1]->assigned_role)->toBe('hr')
         ->and($instance->submitted_by_user_id)->toBe(World::user($this->w->topManager)->id)
         ->and(eventTypes($instance))->toBe(['submitted_on_behalf', 'skipped', 'assigned']);
 });
@@ -154,7 +142,7 @@ it('sends a role step to Administration when the requester is the only user with
 
     // HRD has no manager and is top-level → Administration for step 1; HR step → Administration (requester excluded),
     // but the administration user approves step 1 first, so at activation step 2 must go to the CEO (E1, E2).
-    expect($instance->steps[0]->assigned_role)->toBe('administration');
+    expect($instance->steps[0]->assigned_role)->toBe('hr');
 
     $after = World::engine()->approve($instance->steps[0], $this->w->admin);
     $hrStep = $after->steps[1];
@@ -165,6 +153,7 @@ it('sends a role step to Administration when the requester is the only user with
 
 it('refuses the submission when nobody but the requester could approve a step (E2)', function () {
     $this->w->admin->delete();
+    $this->w->hr->update(['is_active' => false]); // no other HR user (Administration = HR now)
     $this->w->ceo->delete();
 
     // The top manager is the only possible approver of their own request.
@@ -175,13 +164,13 @@ it('refuses the submission when nobody but the requester could approve a step (E
 });
 
 it('assigns a later step only to people who did not approve an earlier one (E1)', function () {
-    // The IT manager also holds the administration role; another administration user exists.
-    World::user($this->w->manager)->assignRole('administration');
+    // The IT manager also holds the HR role; another HR user exists.
+    World::user($this->w->manager)->assignRole('hr');
 
     $instance = World::submit($this->w->employee);
     $after = World::engine()->approve($instance->steps[0], World::user($this->w->manager));
 
-    expect($after->steps[1]->assigned_role)->toBe('administration');
+    expect($after->steps[1]->assigned_role)->toBe('hr');
 
     expect(fn () => World::engine()->approve($after->steps[1], World::user($this->w->manager)))
         ->toThrow(AuthorizationException::class);

@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Whose decisions (authorized before validation): by default the caller's own. Another user's (`user_id` or
- * `employee_id`): requests.view_all holders (HR, Administration), or a department manager for someone in their
+ * `employee_id`): requests.view_all holders (HR), or a department manager for someone in their
  * subtree. Unknown person → 404; not allowed → 403.
  */
 final class ListApprovalDecisionsRequest extends FormRequest

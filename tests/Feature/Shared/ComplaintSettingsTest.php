@@ -9,7 +9,7 @@ use Modules\Shared\Services\Settings;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $this->administration = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'administration']);
+    $this->administration = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
     $this->director = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
 });
 

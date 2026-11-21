@@ -21,11 +21,11 @@ use Modules\Shared\Services\Settings;
 /*
 | Organisation for the Phase 5 visibility matrix (worker 4). Prefixed `cmx`.
 |
-|   D0 (root, manager M0) · owner · owner delegate
+|   D0 (root, manager M0)
 |   ├── D1  manager M1 · complainant P · colleague Q
 |   ├── D2  manager M2 · colleague X (the accused for N / C / VC)
-|   ├── DH  is_admin_hr · manager MH · hr H1 · hr Y (the accused for VF) · administration A1 · director DIR (setting)
-|   └── DE  manager = the CEO · deputy_ceo · CEO delegate · auditor · system_admin
+|   ├── DH  is_admin_hr · manager MH · hr H1 · hr Y (the accused for VF) · hr A1 · director DIR (hr, setting)
+|   └── DE  manager = the CEO · deputy_ceo (the accused for DF, the handler for CA) · CEO delegate · system_admin
 |
 | Every person is a user with an employee record and the `employee` role plus their own role(s).
 */
@@ -55,18 +55,13 @@ if (! function_exists('cmxOrg')) {
             'MH' => cmxUser($departments['DH']),
             'H1' => cmxUser($departments['DH'], Role::Hr),
             'Y' => cmxUser($departments['DH'], Role::Hr),
-            'A1' => cmxUser($departments['DH'], Role::Administration),
-            // The Admin & HR director (setting complaints_escalation_user_id): must be an hr / administration user.
-            'DIR' => cmxUser($departments['DH'], Role::Administration),
+            'A1' => cmxUser($departments['DH'], Role::Hr),
+            // The Admin & HR director (setting complaints_escalation_user_id): an hr user.
+            'DIR' => cmxUser($departments['DH'], Role::Hr),
             'CEO' => cmxUser($departments['DE'], Role::Ceo),
             'DEP' => cmxUser($departments['DE'], Role::DeputyCeo),
             'CD' => cmxUser($departments['DE']),
-            'AU' => cmxUser($departments['DE'], Role::Auditor),
             'SA' => cmxUser($departments['DE'], Role::SystemAdmin),
-            // The owner and their delegate sit at the root, outside the Executive office (so accusing it doesn't make
-            // the owner a party).
-            'OWN' => cmxUser($departments['D0'], Role::Owner),
-            'OD' => cmxUser($departments['D0']),
         ];
 
         foreach (['D0' => 'M0', 'D1' => 'M1', 'D2' => 'M2', 'DH' => 'MH', 'DE' => 'CEO'] as $department => $manager) {
@@ -75,9 +70,8 @@ if (! function_exists('cmxOrg')) {
 
         app(Settings::class)->set('complaints_escalation_user_id', $users['DIR']->id);
 
-        // Recorded delegations, active today: the CEO → CD (very confidential channel), the owner → OD (owner channel).
+        // Recorded delegation, active today: the CEO → CD (very confidential channel; the only delegable one).
         app(CreateComplaintDelegation::class)->handle($users['CEO'], ComplaintChannel::Ceo, $users['CD'], now()->startOfDay(), now()->addMonths(3), 'Matrix');
-        app(CreateComplaintDelegation::class)->handle($users['OWN'], ComplaintChannel::Owner, $users['OD'], now()->startOfDay(), now()->addMonths(3), 'Matrix');
 
         return ['departments' => $departments, 'users' => $users];
     }
@@ -106,21 +100,19 @@ if (! function_exists('cmxOrg')) {
             'accused' => cmxAccusedKey($level),
             'complainant_manager' => $level === 'CF' ? null : 'M1',
             'accused_manager' => match ($level) {
-                'CF', 'OW' => 'M0',
+                'CF', 'CA' => 'M0',
                 'VF' => 'MH',
+                'DF' => null, // the CEO (the Executive office's manager): the ceo row
                 default => 'M2',
             },
             'colleague' => 'Q',
             'hr' => 'H1',
-            'administration' => 'A1',
+            'hr2' => 'A1',
             'director' => 'DIR',
-            'ceo' => $level === 'OW' ? null : 'CEO',
-            'deputy_ceo' => 'DEP',
+            'ceo' => $level === 'CA' ? null : 'CEO',
+            'deputy_ceo' => $level === 'DF' ? null : 'DEP',
             'ceo_delegate' => 'CD',
-            'auditor' => 'AU',
             'system_admin' => 'SA',
-            'owner' => 'OWN',
-            'owner_delegate' => 'OD',
         };
 
         return $key === null ? null : $u[$key];
@@ -132,7 +124,8 @@ if (! function_exists('cmxOrg')) {
         return match ($level) {
             'CF' => 'M1',   // the complainant's manager → forced confidential
             'VF' => 'Y',    // an HR staff member → forced very confidential
-            'OW' => 'CEO',  // the CEO → owner channel
+            'DF' => 'DEP',  // the Deputy CEO → forced very confidential (the CEO handles it)
+            'CA' => 'CEO',  // the CEO → ceo_accused (the Deputy CEO alone)
             default => 'X', // a colleague in another department; the level is the complainant's choice
         };
     }
@@ -153,8 +146,8 @@ if (! function_exists('cmxOrg')) {
         return match ($level) {
             'N' => ComplaintLevel::Normal,
             'C', 'CF' => ComplaintLevel::Confidential,
-            'VC', 'VF' => ComplaintLevel::VeryConfidential,
-            'OW' => ComplaintLevel::Owner,
+            'VC', 'VF', 'DF' => ComplaintLevel::VeryConfidential,
+            'CA' => ComplaintLevel::CeoAccused,
         };
     }
 
@@ -164,8 +157,8 @@ if (! function_exists('cmxOrg')) {
         return match ($level) {
             'N' => in_array($state, ['forwarded', 'escalated'], true) ? 'H1' : 'M1',
             'C', 'CF' => 'H1',
-            'VC', 'VF' => 'CEO',
-            'OW' => 'OWN',
+            'VC', 'VF', 'DF' => 'CEO',
+            'CA' => 'DEP',
         };
     }
 

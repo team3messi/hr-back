@@ -23,7 +23,8 @@ use Modules\Performance\Models\PerformanceCycle;
  *   GM (top, manager $gmManager)
  *   └── IT (manager $itManager): $alice, $bob
  *   OPS (top, no manager): $carol
- *   $hr (hr, in OPS), $admin (administration, no employee), $ceo (ceo, in GM), $auditor
+ *   $hr (hr, in OPS), $admin (hr role without an employee record: Administration & HR, Phase 9), $ceo (ceo, in GM),
+ *   $auditor (deputy_ceo, in OPS, hired 20 Nov 2026 so it has no evaluation forms: performance.monitor only)
  */
 final class PerfWorld
 {
@@ -71,8 +72,9 @@ final class PerfWorld
         $w->gm->update(['manager_employee_id' => $w->gmManager->employee_id]);
         $w->it->update(['manager_employee_id' => $w->itManager->employee_id]);
 
-        $w->admin = tap(User::factory()->create(['name' => 'Admin']))->assignRole('administration');
-        $w->auditor = tap(User::factory()->create(['name' => 'Auditor']))->assignRole('auditor');
+        $w->admin = tap(User::factory()->create(['name' => 'Admin']))->assignRole('hr');
+        // The Deputy CEO seat needs an employee record (V20); hired after the 15th of every evaluated month: no forms.
+        $w->auditor = self::user($w->ops, ['deputy_ceo'], ['hire_date' => '2026-11-20']);
 
         return $w;
     }

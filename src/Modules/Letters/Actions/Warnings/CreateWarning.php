@@ -20,7 +20,7 @@ use Modules\Requests\Services\AttachmentStore;
 /**
  * G4 #9: a case starts from a manager's documented recommendation (any employee of their subtree; HR is notified)
  * or from HR directly (recorded at once: the employee is notified and the response window opens). Evidence files are
- * stored with purpose `evidence` (HR / Administration only). A manager can never issue a warning.
+ * stored with purpose `evidence` (HR / the Deputy CEO only). A manager can never issue a warning.
  */
 final readonly class CreateWarning
 {

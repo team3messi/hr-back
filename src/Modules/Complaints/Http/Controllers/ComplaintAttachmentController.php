@@ -34,7 +34,7 @@ final class ComplaintAttachmentController
     {
         $this->share($request);
 
-        return ComplaintAttachmentResource::collection($action->handle($request->complaint(), $request->viewerRole()));
+        return ComplaintAttachmentResource::collection($action->handle($request->complaint(), $request->viewer(), $request->viewerRole()));
     }
 
     /**

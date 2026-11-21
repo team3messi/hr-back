@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class SettingsResource extends JsonResource
 {
-    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed} */
+    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed, performance_reminder_time: mixed, performance_escalation_time: mixed, performance_comment_window_working_days: mixed, performance_acknowledgment_reminder_working_days: mixed, circular_reminder_interval_working_days: mixed, contract_renewal_inform_working_days: mixed} */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;
@@ -51,7 +51,7 @@ final class SettingsResource extends JsonResource
              */
             'attendance_overtime_threshold_minutes' => $settings['attendance_overtime_threshold_minutes'] ?? null,
             /**
-             * The Administration & HR director who receives overdue normal / confidential complaints (null = none).
+             * The HR director who receives overdue normal / confidential complaints (null = none).
              *
              * @var string|null
              */
@@ -74,6 +74,42 @@ final class SettingsResource extends JsonResource
              * @var string
              */
             'performance_alert_time' => $settings['performance_alert_time'] ?? null,
+            /**
+             * Time (HH:MM) of the daily reminders to incomplete departments (working days).
+             *
+             * @var string
+             */
+            'performance_reminder_time' => $settings['performance_reminder_time'] ?? null,
+            /**
+             * Time (HH:MM) of the escalation to HR on the escalation day.
+             *
+             * @var string
+             */
+            'performance_escalation_time' => $settings['performance_escalation_time'] ?? null,
+            /**
+             * Working days the employee has to comment on / object to a submitted evaluation.
+             *
+             * @var int
+             */
+            'performance_comment_window_working_days' => $settings['performance_comment_window_working_days'] ?? null,
+            /**
+             * Working days after an evaluation's submission before the one acknowledgment reminder.
+             *
+             * @var int
+             */
+            'performance_acknowledgment_reminder_working_days' => $settings['performance_acknowledgment_reminder_working_days'] ?? null,
+            /**
+             * Working days between circular acknowledgment reminders.
+             *
+             * @var int
+             */
+            'circular_reminder_interval_working_days' => $settings['circular_reminder_interval_working_days'] ?? null,
+            /**
+             * Working days HR has to mark a contract-renewal decision as informed.
+             *
+             * @var int
+             */
+            'contract_renewal_inform_working_days' => $settings['contract_renewal_inform_working_days'] ?? null,
         ];
     }
 }

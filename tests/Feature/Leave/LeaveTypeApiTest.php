@@ -104,7 +104,7 @@ describe('POST / PATCH leave-types', function () {
     });
 
     it('is forbidden without leave_types.manage', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson('/api/v1/leave-types', lvCustomType())->assertForbidden();
         $this->patchJson('/api/v1/leave-types/'.lvType('annual')->id, ['name_en' => 'x'])->assertForbidden();
@@ -157,7 +157,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('is forbidden without leave_types.manage', function () {
-        Sanctum::actingAs(w2User([Role::Administration]));
+        Sanctum::actingAs(w2User([Role::DeputyCeo]));
 
         $this->putJson('/api/v1/leave-types/'.lvType('annual')->id.'/entitlements', ['entitlements' => ['trainee' => ['is_eligible' => true]]])
             ->assertForbidden();

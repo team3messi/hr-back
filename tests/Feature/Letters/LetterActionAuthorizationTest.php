@@ -14,7 +14,7 @@ require_once __DIR__.'/LetterHelpers.php';
 /*
 | Letter actions: anyone who may not see the letter / case → 404 (also an unknown id), a viewer who may not do the
 | action → 403, both before validation; nothing changes. Users (LetterHelpers::ltrOrg): M manager of E and Q,
-| OM another department's manager, H hr, A administration, C ceo.
+| OM another department's manager, H hr, A deputy CEO, C ceo.
 */
 
 beforeEach(function () {
@@ -119,31 +119,28 @@ describe('warnings', function () {
 
 describe('thank-you letters', function () {
     beforeEach(function () {
-        ltrAs($this->u['A']);
+        ltrAs($this->u['H']);
         $this->letter = $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u['E']->employee_id, 'subject' => 'شكر', 'reason' => 'إنجاز'])
             ->assertCreated()->json('data.id');
     });
 
-    it('lets only a drafter edit or cancel a draft (403 for HR; 404 for those who may not see it)', function (string $action) {
+    it('lets only a drafter edit or cancel a draft (404 for those who may not see it)', function (string $action) {
         $call = fn () => $action === 'update'
             ? $this->patchJson("/api/v1/thank-you-letters/{$this->letter}", ['subject' => ''])
             : $this->postJson("/api/v1/thank-you-letters/{$this->letter}/cancel");
 
-        ltrAs($this->u['H']);
-        $call()->assertForbidden();
-
-        foreach (['E', 'M', 'Q', 'OM'] as $who) { // a draft is invisible to the employee and their manager
+        foreach (['E', 'M', 'Q', 'OM', 'A'] as $who) { // a draft is invisible to the employee, their manager, the Deputy CEO
             ltrAs($this->u[$who]);
             $call()->assertNotFound();
         }
 
-        ltrAs($this->u['A']);
+        ltrAs($this->u['H']);
         $this->patchJson("/api/v1/thank-you-letters/{$this->unknown}", [])->assertNotFound();
         expect(ThankYouLetter::query()->findOrFail($this->letter)->status->value)->toBe('draft');
     })->with(['update', 'cancel']);
 
     it('validates the edit and refuses to edit or cancel once cancelled', function () {
-        ltrAs($this->u['A']);
+        ltrAs($this->u['H']);
         $this->patchJson("/api/v1/thank-you-letters/{$this->letter}", ['subject' => str_repeat('x', 300)])->assertUnprocessable()->assertJsonValidationErrors('subject');
         $this->patchJson("/api/v1/thank-you-letters/{$this->letter}", ['subject' => 'شكر وتقدير'])->assertOk()->assertJsonPath('data.subject', 'شكر وتقدير');
 

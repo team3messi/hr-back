@@ -22,7 +22,7 @@ describe('GET holidays', function () {
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'starts_on', 'ends_on', 'repeats_yearly']], 'meta' => ['total', 'per_page']]);
-    })->with([...w3PlainRoles(), 'hr' => [Role::Hr], 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
 
     it('is readable by a department manager', function () {
         w3ActingAs(w3ManagerOf(Department::factory()->create()));
@@ -130,7 +130,7 @@ describe('POST holidays', function () {
         w3ActingAs(w3User($role));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد', 'starts_on' => '2027-03-21'])->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('is forbidden for a department manager', function () {
         w3ActingAs(w3ManagerOf(Department::factory()->create()));
@@ -202,8 +202,8 @@ describe('PATCH holidays/{id}', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
     });
 
-    it('is forbidden for administration', function () {
-        w3ActingAs(w3User(Role::Administration));
+    it('is forbidden for a role without calendar rights (storekeeper)', function () {
+        w3ActingAs(w3User(Role::Storekeeper));
 
         $this->patchJson('/api/v1/holidays/'.Holiday::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -223,7 +223,7 @@ describe('DELETE holidays/{id}', function () {
         w3ActingAs(w3User($role));
 
         $this->deleteJson('/api/v1/holidays/'.Holiday::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/holidays/'.Holiday::factory()->create()->id)->assertUnauthorized();

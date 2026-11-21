@@ -24,7 +24,7 @@ beforeEach(function () {
 /** Roles without attendance.manage. @return array<string, array{Role}> */
 function w4UnmatchedNonManagers(): array
 {
-    return [...w3PlainRoles(), 'administration' => [Role::Administration], 'deputy_ceo' => [Role::DeputyCeo]];
+    return [...w3PlainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
 }
 
 describe('GET attendance/unmatched-punches', function () {

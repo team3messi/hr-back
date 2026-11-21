@@ -42,7 +42,7 @@ describe('catalog (K4, K11)', function () {
                 ->assertCreated()->assertJsonPath('data.track_serials', true)->assertJsonPath('data.min_stock', '2');
         }
 
-        foreach ([$this->s['hr'], $this->s['user'], $this->s['managerUser']] as $user) {
+        foreach ([$this->s['user'], $this->s['managerUser']] as $user) {
             Sanctum::actingAs($user);
             $this->postJson('/api/v1/store/categories', ['name_ar' => 'x'])->assertForbidden();
             $this->patchJson('/api/v1/store/items/'.StoreItem::factory()->create()->id, ['name_ar' => 'x'])->assertForbidden();

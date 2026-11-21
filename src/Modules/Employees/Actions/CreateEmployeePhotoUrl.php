@@ -6,6 +6,7 @@ namespace Modules\Employees\Actions;
 
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Services\PrivateFiles;
+use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -16,12 +17,13 @@ final readonly class CreateEmployeePhotoUrl
     public function __construct(private PrivateFiles $files) {}
 
     /** @return array{url: string, expires_at: string} */
-    public function handle(Employee $employee): array
+    public function handle(Employee $employee, User $requester): array
     {
         if ($employee->photo_path === null) {
             throw new NotFoundHttpException(__('employees.no_photo'));
         }
 
-        return $this->files->temporaryUrl('employees.photo.download', ['employee' => $employee->id]);
+        // The signer is re-checked at download (Phase 9).
+        return $this->files->temporaryUrl('employees.photo.download', ['employee' => $employee->id, 'by' => $requester->id]);
     }
 }

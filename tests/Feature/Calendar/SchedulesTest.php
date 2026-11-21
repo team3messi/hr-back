@@ -49,7 +49,7 @@ describe('GET schedules', function () {
                 'current_version' => ['id', 'effective_from', 'days' => [['weekday', 'starts_at', 'ends_at', 'crosses_midnight']]],
                 'versions' => [['id', 'effective_from', 'days']],
             ]]]);
-    })->with([[Role::Hr], [Role::Administration]]);
+    })->with([[Role::Hr]]);
 
     it('filters by is_active', function () {
         WorkSchedule::factory()->create(['is_active' => false]);
@@ -85,7 +85,7 @@ describe('GET schedules', function () {
 describe('GET schedules/{id}', function () {
     it('shows a schedule', function () {
         $schedule = WorkSchedule::factory()->withHours('09:00', '17:00', [0])->create();
-        w3ActingAs(w3User(Role::Administration));
+        w3ActingAs(w3User(Role::Hr));
 
         $this->getJson("/api/v1/schedules/{$schedule->id}")
             ->assertOk()
@@ -247,7 +247,7 @@ describe('POST schedules', function () {
         w3ActingAs(w3User($role));
 
         $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertUnauthorized();
@@ -406,8 +406,8 @@ describe('PATCH schedules/{id}', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('days.0.weekday');
     });
 
-    it('is forbidden for administration', function () {
-        w3ActingAs(w3User(Role::Administration));
+    it('is forbidden for a role without calendar rights (storekeeper)', function () {
+        w3ActingAs(w3User(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -441,7 +441,7 @@ describe('DELETE schedules/{id}', function () {
         w3ActingAs(w3User($role));
 
         $this->deleteJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id)->assertUnauthorized();

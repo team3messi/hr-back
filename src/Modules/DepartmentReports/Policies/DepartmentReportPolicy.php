@@ -10,7 +10,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * - view: department_reports.view_all (administration, hr), or a manager of the department or of an ancestor
+ * - view: department_reports.view_all (hr), or a manager of the department or of an ancestor
  *   (a parent manager sees the sub-departments' reports, M7);
  * - work on it (refresh / notes / submit): the department's CURRENT manager only;
  * - cycles overview (completion, Late flags, the review report): performance.monitor.

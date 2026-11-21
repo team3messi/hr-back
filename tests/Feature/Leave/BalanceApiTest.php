@@ -49,7 +49,7 @@ describe('GET employees/{id}/leave-balances', function () {
         w2MakeManager($manager, $this->department);
         $url = "/api/v1/employees/{$this->employee->id}/leave-balances";
 
-        foreach ([w2User(employee: $this->employee), w2User(employee: $manager), w2User([Role::Hr]), w2User([Role::Administration])] as $user) {
+        foreach ([w2User(employee: $this->employee), w2User(employee: $manager), w2User([Role::Hr]), w2User([Role::Hr])] as $user) {
             Sanctum::actingAs($user);
             $this->getJson($url)->assertOk();
             $this->getJson("{$url}/history?leave_type_id=".lvType('annual')->id)->assertOk();
@@ -57,7 +57,7 @@ describe('GET employees/{id}/leave-balances', function () {
             $this->getJson("/api/v1/employees/{$this->employee->id}/leave-types/available")->assertOk();
         }
 
-        foreach ([w2User(), w2User([Role::Ceo]), w2User([Role::Auditor]), w2User([Role::SystemAdmin], withEmployee: false)] as $user) {
+        foreach ([w2User(), w2User([Role::Ceo]), w2User([Role::Storekeeper]), w2User([Role::SystemAdmin], withEmployee: false)] as $user) {
             Sanctum::actingAs($user);
             $this->getJson($url)->assertForbidden();
             $this->getJson("/api/v1/employees/{$this->employee->id}/leave-entitlements")->assertForbidden();
@@ -163,7 +163,7 @@ describe('POST employees/{id}/leave-balances/adjustments', function () {
         $this->postJson("/api/v1/employees/{$this->employee->id}/leave-balances/adjustments", ['leave_type_id' => lvType('annual')->id, 'amount' => 1, 'reason' => 'x'])->assertForbidden();
         $this->postJson("/api/v1/employees/{$this->employee->id}/leave-balances/opening", ['leave_type_id' => lvType('annual')->id, 'amount' => 1])->assertForbidden();
         $this->postJson("/api/v1/employees/{$this->employee->id}/leave-entitlements", ['leave_type_id' => lvType('annual')->id, 'amount' => 1, 'effective_from' => '2026-01-01'])->assertForbidden();
-    })->with([Role::Employee, Role::Administration, Role::Ceo]);
+    })->with([Role::Employee, Role::DeputyCeo, Role::Ceo]);
 });
 
 describe('employee leave-entitlement overrides', function () {
@@ -211,7 +211,7 @@ describe('GET leave-balances (team, D4)', function () {
         $ids = collect($this->getJson('/api/v1/leave-balances')->assertOk()->json('data'))->pluck('employee.id')->sort()->values()->all();
         expect($ids)->toBe(collect([$this->employee->id, $inChild->id])->sort()->values()->all());
 
-        Sanctum::actingAs(w2User([Role::Administration]));
+        Sanctum::actingAs(w2User([Role::Hr]));
         $this->getJson('/api/v1/leave-balances?per_page=100')->assertOk()->assertJsonFragment(['id' => $outside->id]);
         $this->getJson("/api/v1/leave-balances?department_id={$child->id}")
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.employee.id', $inChild->id)

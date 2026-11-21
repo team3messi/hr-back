@@ -23,6 +23,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Documents
@@ -73,7 +74,8 @@ final class EmployeeDocumentController
      */
     public function downloadLink(Request $request, EmployeeDocument $document, CreateDocumentDownloadLink $action): DownloadLinkResource
     {
-        Gate::authorize('view', $document);
+        // Unknown and forbidden answer the same (Phase 9).
+        abort_unless(Gate::allows('view', $document), 404);
 
         return new DownloadLinkResource($action->handle($document, $this->user($request)));
     }
@@ -85,11 +87,23 @@ final class EmployeeDocumentController
      *
      * @unauthenticated
      */
-    public function file(Request $request, EmployeeDocument $document, StreamEmployeeDocument $action): StreamedResponse
+    public function file(Request $request, string $document, StreamEmployeeDocument $action): StreamedResponse
     {
+        // Resolved only now, after the `signed` middleware: a bad signature answers alike for known and unknown ids.
+        $document = EmployeeDocument::query()->find($document) ?? throw new NotFoundHttpException;
         $by = $request->query('by');
+        $by = is_string($by) ? $by : null;
+        abort_unless($this->signerMay($by, 'view', $document), 404);
 
-        return $action->handle($document, is_string($by) ? $by : null);
+        return $action->handle($document, $by);
+    }
+
+    /** Phase 9: the signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */
+    private function signerMay(?string $userId, string $ability, object $subject): bool
+    {
+        $user = $userId === null ? null : User::query()->find($userId);
+
+        return $user instanceof User && $user->is_active && Gate::forUser($user)->allows($ability, $subject);
     }
 
     /**

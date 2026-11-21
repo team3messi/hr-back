@@ -18,7 +18,7 @@ final class ApprovalDecisionController
      * Decisions log.
      *
      * The approvals and rejections a user made (including as a delegate), newest first. Default: my own. Another
-     * user's (`user_id` or `employee_id`): `requests.view_all` (HR, Administration), or a department manager for
+     * user's (`user_id` or `employee_id`): `requests.view_all` (HR), or a department manager for
      * someone in their subtree. Filters: request type, decision, date range (decision date, inclusive).
      */
     public function index(ListApprovalDecisionsRequest $request, ListApprovalDecisions $action): AnonymousResourceCollection

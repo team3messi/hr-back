@@ -13,7 +13,7 @@ use Modules\Store\Services\Decimal;
 use Modules\Store\Services\Quantity;
 
 /**
- * K5: before approving, the Administration (final step) decider may LOWER line quantities (0 ≤ approved ≤
+ * K5: before approving, the HR (final step) decider may LOWER line quantities (0 ≤ approved ≤
  * requested), each with an optional note; nobody raises them. Who may do it is checked by the policy.
  */
 final class LowerItemRequestLines

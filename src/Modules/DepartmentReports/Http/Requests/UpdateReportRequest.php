@@ -23,7 +23,7 @@ final class UpdateReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** The manager's notes for Administration. */
+            /** The manager's notes for HR. */
             'manager_notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ];
     }

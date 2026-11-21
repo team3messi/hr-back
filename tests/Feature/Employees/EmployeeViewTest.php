@@ -28,7 +28,7 @@ describe('GET employees', function () {
             ->assertJsonPath('meta.total', 5) // 4 + the viewer
             ->assertJsonPath('meta.per_page', 15)
             ->assertJsonStructure(['data' => [['id', 'employee_number', 'name', 'full_name_ar', 'department' => ['id', 'code', 'name'], 'job_title' => ['id', 'name'], 'status']], 'links', 'meta']);
-    })->with([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]);
+    })->with([Role::Hr, Role::Ceo, Role::DeputyCeo]);
 
     it('filters by department, status, employment type and search', function () {
         $department = Department::factory()->create();
@@ -74,10 +74,10 @@ describe('GET employees', function () {
     });
 
     it('forbids users who neither have employees.view_all nor manage a department', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson('/api/v1/employees')->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]));
+    })->with(w2RolesExcept([Role::Hr, Role::Ceo, Role::DeputyCeo]));
 
     it('requires authentication', function () {
         $this->getJson('/api/v1/employees')->assertUnauthorized();
@@ -100,7 +100,7 @@ describe('GET employees/{id}', function () {
             ->assertOk()
             ->assertJsonPath('data.employee_number', $other->employee_number)
             ->assertJsonPath('data.hire_date', $other->hire_date->toDateString());
-    })->with([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]);
+    })->with([Role::Hr, Role::Ceo, Role::DeputyCeo]);
 
     it('lets a department manager see their subtree but not other departments', function () {
         $it = Department::factory()->create();
@@ -118,10 +118,10 @@ describe('GET employees/{id}', function () {
 
     it('forbids other roles from seeing someone else', function (Role $role) {
         $other = Employee::factory()->create();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson("/api/v1/employees/{$other->id}")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo]));
+    })->with(w2RolesExcept([Role::Hr, Role::Ceo, Role::DeputyCeo]));
 
     it('returns 404 for unknown, malformed or deleted employees and 401 when logged out', function () {
         $deleted = Employee::factory()->create();
@@ -181,7 +181,7 @@ describe('GET employees/{id}/job-history', function () {
 
     it('forbids users who cannot view the profile', function () {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([Role::Auditor]));
+        Sanctum::actingAs(w2User([Role::Employee]));
 
         $this->getJson("/api/v1/employees/{$employee->id}/job-history")->assertForbidden();
     });
@@ -203,7 +203,6 @@ describe('financial-field hiding (Q26)', function () {
         expect($filtered)->toBe($sees ? $data : ['id' => 'x', 'phone' => '07']);
     })->with([
         'hr' => [Role::Hr, true],
-        'administration' => [Role::Administration, true],
         'ceo' => [Role::Ceo, false],
         'employee' => [Role::Employee, false],
     ]);

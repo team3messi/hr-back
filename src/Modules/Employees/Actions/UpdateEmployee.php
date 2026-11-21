@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Employees\Actions;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,10 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Employees\Services\AssignmentRules;
+use Modules\Identity\Events\SensitiveAccountChanged;
+use Modules\Identity\Models\User;
+use Modules\Identity\Services\AccountAuthority;
+use Modules\Identity\Services\RoleGrantGuard;
 
 /**
  * Edits an employee. Only the sent fields change.
@@ -33,9 +38,9 @@ final readonly class UpdateEmployee
     /**
      * @param  array<string, mixed>  $data  validated UpdateEmployeeRequest data, without effective_date
      */
-    public function handle(Employee $employee, array $data, ?string $effectiveDate = null): Employee
+    public function handle(Employee $employee, array $data, ?string $effectiveDate = null, ?User $actor = null): Employee
     {
-        return DB::transaction(function () use ($employee, $data, $effectiveDate): Employee {
+        return DB::transaction(function () use ($employee, $data, $effectiveDate, $actor): Employee {
             // Serialize with concurrent edits / termination of the same employee, then work on fresh data.
             Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
             $employee->refresh();
@@ -78,7 +83,7 @@ final readonly class UpdateEmployee
 
             $employee->save();
 
-            $this->syncAccount($employee);
+            $this->syncAccount($employee, $actor);
 
             return $employee;
         });
@@ -254,7 +259,12 @@ final readonly class UpdateEmployee
         ]);
     }
 
-    private function syncAccount(Employee $employee): void
+    /**
+     * S2: the linked account follows the employee's e-mail and name. V21: the login e-mail of a SENSITIVE account (ceo,
+     * deputy_ceo, hr, system_admin) only changes by someone V7 allows to act on that account (else HR could redirect
+     * the CEO's e-mail and take the account over through a reset link); the CEO and the Deputy CEO are told.
+     */
+    private function syncAccount(Employee $employee, ?User $actor): void
     {
         $user = $employee->user;
 
@@ -264,8 +274,21 @@ final readonly class UpdateEmployee
 
         $user->fill(['email' => $employee->email, 'name' => $employee->full_name_ar]);
 
-        if ($user->isDirty()) {
-            $user->save();
+        if (! $user->isDirty()) {
+            return;
+        }
+
+        $emailChanged = $user->isDirty('email');
+        $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'];
+
+        if ($emailChanged && $sensitive !== [] && ! ($actor instanceof User && AccountAuthority::may($actor, $user))) {
+            throw new AuthorizationException(__('identity.sensitive_account_rule'));
+        }
+
+        $user->save();
+
+        if ($emailChanged && $sensitive !== []) {
+            SensitiveAccountChanged::dispatch($user->id, SensitiveAccountChanged::EMAIL_CHANGED, $sensitive, $actor?->id);
         }
     }
 }

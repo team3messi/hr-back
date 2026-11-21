@@ -10,7 +10,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
-it('creates the 7 agreed roles and all permissions', function () {
+it('creates the 6 roles (Phase 9) and all permissions', function () {
     expect(RoleModel::query()->pluck('name')->sort()->values()->all())
         ->toBe(collect(Role::cases())->map->value->sort()->values()->all())
         ->and(Spatie\Permission\Models\Permission::query()->count())->toBe(count(Permission::cases()));
@@ -23,21 +23,19 @@ it('gives each role exactly its approved default permissions', function (Role $r
     expect($actual)->toBe($expected);
 })->with(Role::cases());
 
-it('never gives department-level or financial powers to employee, auditor or owner', function () {
-    foreach ([Role::Employee, Role::Owner] as $role) {
-        expect(RoleModel::findByName($role->value)->permissions)->toBeEmpty();
-    }
-
-    // The auditor only monitors evaluation completion / consistency (Phase 6, PDF "تقرير المراجعة"): counts, no files.
-    expect(RoleModel::findByName(Role::Auditor->value)->permissions->pluck('name')->all())->toBe(['performance.monitor']);
+it('never gives department-level or financial powers to the employee role; the Deputy CEO decides and monitors (V3, V4)', function () {
+    expect(RoleModel::findByName(Role::Employee->value)->permissions)->toBeEmpty()
+        ->and(RoleModel::findByName(Role::DeputyCeo->value)->hasPermissionTo(Permission::WarningsDecide->value))->toBeTrue()
+        ->and(RoleModel::findByName(Role::DeputyCeo->value)->hasPermissionTo(Permission::PerformanceMonitor->value))->toBeTrue()
+        ->and(RoleModel::findByName(Role::Hr->value)->hasPermissionTo(Permission::WarningsDecide->value))->toBeFalse();
 });
 
-it('only lets hr and administration view financial data', function () {
+it('only lets hr view financial data', function () {
     $roles = RoleModel::query()->get()
         ->filter(fn (RoleModel $r) => $r->hasPermissionTo(Permission::EmployeesViewFinancial->value))
         ->pluck('name')->sort()->values()->all();
 
-    expect($roles)->toBe(['administration', 'hr']);
+    expect($roles)->toBe(['hr']);
 });
 
 it('does not overwrite permissions changed by system_admin when re-run', function () {
@@ -56,6 +54,5 @@ it('grants a permission added in a later phase to the existing roles that have i
     $this->seed(RolesAndPermissionsSeeder::class);
 
     expect(RoleModel::findByName(Role::Hr->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeTrue()
-        ->and(RoleModel::findByName(Role::Administration->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeTrue()
         ->and(RoleModel::findByName(Role::Ceo->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeFalse();
 });

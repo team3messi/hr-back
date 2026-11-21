@@ -14,7 +14,7 @@ use Modules\Employees\Actions\CreateEmployee;
 use Modules\Employees\Actions\CreateEmployeePhotoUrl;
 use Modules\Employees\Actions\ListEmployees;
 use Modules\Employees\Actions\ListJobHistory;
-use Modules\Employees\Actions\TerminateEmployee;
+use Modules\Employees\Actions\RequestOrTerminateEmployee;
 use Modules\Employees\Actions\UpdateEmployee;
 use Modules\Employees\Actions\UploadEmployeePhoto;
 use Modules\Employees\Http\Requests\ListEmployeesRequest;
@@ -25,7 +25,9 @@ use Modules\Employees\Http\Requests\UpdateEmployeeRequest;
 use Modules\Employees\Http\Requests\UploadEmployeePhotoRequest;
 use Modules\Employees\Http\Resources\EmployeeResource;
 use Modules\Employees\Http\Resources\JobHistoryResource;
+use Modules\Employees\Http\Resources\TerminationRequestResource;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Models\EmployeeTerminationRequest;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -110,7 +112,8 @@ final class EmployeeController extends Controller
      *
      * Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`
      * of an active employee closes the current job-history period and opens a new one from
-     * `effective_date` (default today). An email change also changes the login email (S2).
+     * `effective_date` (default today). An email change also changes the login email (S2); on a sensitive account
+     * (ceo, deputy_ceo, hr, system_admin) only by the CEO / Deputy CEO per V7 (403 otherwise).
      * A `hire_date` correction moves the start of the first job-history period. Terminated employees can be
      * corrected (including `terminated_at` and `termination_reason`) but not re-activated.
      */
@@ -119,7 +122,9 @@ final class EmployeeController extends Controller
         $data = $request->safe()->except('effective_date');
         $effectiveDate = $request->filled('effective_date') ? $request->string('effective_date')->toString() : null;
 
-        return new EmployeeResource($action->handle($employee, $data, $effectiveDate)->load(['department', 'jobTitle']));
+        $user = $request->user();
+
+        return new EmployeeResource($action->handle($employee, $data, $effectiveDate, $user instanceof User ? $user : null)->load(['department', 'jobTitle']));
     }
 
     /**
@@ -128,15 +133,23 @@ final class EmployeeController extends Controller
      * Requires `employees.manage`. Blocked (422) while the employee manages any department: assign a new
      * manager first. Sets status `terminated`, closes the job history on `terminated_at`, disables the
      * login account and revokes all its tokens. All data is kept.
+     *
+     * V19: when the employee's account holds a protected role (hr, system_admin, ceo, deputy_ceo) nothing is
+     * terminated yet: a PENDING termination request is created and returned with **202**; the CEO / Deputy CEO
+     * approves it under `termination-requests/{id}/approve`. One pending request per employee (422 otherwise).
      */
-    public function terminate(TerminateEmployeeRequest $request, Employee $employee, TerminateEmployee $action): EmployeeResource
+    public function terminate(TerminateEmployeeRequest $request, Employee $employee, RequestOrTerminateEmployee $action): EmployeeResource|JsonResponse
     {
-        return new EmployeeResource($action->handle(
-            $employee,
-            $request->string('terminated_at')->toString(),
-            $request->string('termination_reason')->toString(),
-            $request->user(),
-        )->load(['department', 'jobTitle']));
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $result = $action->handle($employee, $request->string('terminated_at')->toString(), $request->string('termination_reason')->toString(), $user);
+
+        if ($result instanceof EmployeeTerminationRequest) {
+            return (new TerminationRequestResource($result->load(['employee', 'requestedBy'])))->response()->setStatusCode(202);
+        }
+
+        return new EmployeeResource($result->load(['department', 'jobTitle']));
     }
 
     /**
@@ -160,11 +173,14 @@ final class EmployeeController extends Controller
      *
      * @response array{data: array{url: string, expires_at: string}}
      */
-    public function photo(Employee $employee, CreateEmployeePhotoUrl $action): JsonResponse
+    public function photo(Request $request, Employee $employee, CreateEmployeePhotoUrl $action): JsonResponse
     {
-        Gate::authorize('view', $employee);
+        // Unknown and forbidden answer the same (Phase 9).
+        abort_unless(Gate::allows('view', $employee), 404);
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
 
-        return response()->json(['data' => $action->handle($employee)]);
+        return response()->json(['data' => $action->handle($employee, $user)]);
     }
 
     /**

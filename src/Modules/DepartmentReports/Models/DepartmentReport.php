@@ -16,7 +16,7 @@ use Modules\Shared\Concerns\Auditable;
 
 /**
  * The monthly department report (M7): sections compiled from system data (snapshot in `data`), the manager's notes,
- * refreshed until the manager submits it to Administration.
+ * refreshed until the manager submits it to HR.
  *
  * @property string $id
  * @property string $cycle_id

@@ -7,7 +7,7 @@ namespace Modules\Workflow\Listeners;
 use Illuminate\Support\Facades\DB;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Organization\Models\Department;
-use Modules\Workflow\Actions\RerouteAbsentApprovers;
+use Modules\Workflow\Actions\RerouteIneligibleApprovers;
 
 /**
  * Pending manager steps must not wait for someone who can no longer decide them: when a department gets a new
@@ -16,7 +16,7 @@ use Modules\Workflow\Actions\RerouteAbsentApprovers;
  */
 final readonly class RerouteOnOrganizationChange
 {
-    public function __construct(private RerouteAbsentApprovers $reroute) {}
+    public function __construct(private RerouteIneligibleApprovers $reroute) {}
 
     public function departmentUpdated(Department $department): void
     {

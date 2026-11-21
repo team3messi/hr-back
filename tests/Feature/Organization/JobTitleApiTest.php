@@ -17,7 +17,7 @@ beforeEach(function () {
 
 it('lists job titles for every role, paginated, with an is_active filter', function (Role $role) {
     JobTitle::factory()->create(['name_ar' => 'أ', 'is_active' => false]);
-    Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+    Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
     $this->getJson('/api/v1/job-titles')->assertOk()->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'is_active']], 'meta', 'links']);
     expect($this->getJson('/api/v1/job-titles?is_active=0')->json('data.*.name_ar'))->toBe(['أ']);
@@ -47,7 +47,7 @@ it('lets hr and administration create, update and delete job titles', function (
 
     $this->deleteJson("/api/v1/job-titles/{$id}")->assertNoContent();
     $this->assertDatabaseMissing('job_titles', ['id' => $id]);
-})->with([Role::Hr, Role::Administration]);
+})->with([Role::Hr]);
 
 it('validates required and unique Arabic name', function () {
     $existing = JobTitle::factory()->create(['name_ar' => 'مكرر']);
@@ -89,4 +89,4 @@ it('forbids writing for every other role and for a department manager', function
     $this->postJson('/api/v1/job-titles', ['name_ar' => 'س'])->assertForbidden();
     $this->patchJson("/api/v1/job-titles/{$jobTitle->id}", ['name_ar' => 'س'])->assertForbidden();
     $this->deleteJson("/api/v1/job-titles/{$jobTitle->id}")->assertForbidden();
-})->with(w2RolesExcept([Role::Hr, Role::Administration]));
+})->with(w2RolesExcept([Role::Hr]));

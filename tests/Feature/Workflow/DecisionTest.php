@@ -94,16 +94,16 @@ it('refuses a second decision on the same step (422)', function () {
 it('lets only the assigned manager decide a manager step: not HR, Administration, other managers or the requester', function (string $who) {
     $user = match ($who) {
         'hr' => $this->w->hr,
-        'administration' => $this->w->admin,
+        'hr' => $this->w->admin,
         'top manager' => World::user($this->w->topManager),
         'requester' => World::user($this->w->employee),
     };
 
     expect(fn () => World::engine()->approve($this->instance->steps[0], $user))->toThrow(AuthorizationException::class);
-})->with(['hr', 'administration', 'top manager', 'requester']);
+})->with(['hr', 'top manager', 'requester']);
 
 it('never lets the requester decide their own request, even with the step role (D3)', function () {
-    World::user($this->w->employee)->assignRole('administration');
+    World::user($this->w->employee)->assignRole('hr');
     $after = World::engine()->approve($this->instance->steps[0], $this->managerUser);
 
     expect(fn () => World::engine()->approve($after->steps[1], World::user($this->w->employee)))->toThrow(AuthorizationException::class);

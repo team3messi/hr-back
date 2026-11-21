@@ -177,7 +177,7 @@ it('lets a department manager quote on behalf of their staff, not of others (D4)
     lvQuote(['employee_id' => $this->employee->id, 'starts_on' => '2026-11-22'])->assertOk();
     lvQuote(['employee_id' => lvEmployee()->id, 'starts_on' => '2026-11-22'])->assertForbidden();
 
-    Sanctum::actingAs(w2User([Role::Administration]));
+    Sanctum::actingAs(w2User([Role::DeputyCeo]));
     lvQuote(['employee_id' => $this->employee->id, 'starts_on' => '2026-11-22'])->assertForbidden();
 });
 

@@ -15,7 +15,7 @@ use Modules\Workflow\Models\ApprovalChain;
 final class SyncApprovalChainStepsRequest extends FormRequest
 {
     /** Roles a chain step may go to (owner decision). */
-    public const array STEP_ROLES = [Role::Hr->value, Role::Administration->value, Role::Ceo->value, Role::DeputyCeo->value];
+    public const array STEP_ROLES = [Role::Hr->value, Role::Ceo->value, Role::DeputyCeo->value];
 
     public function authorize(): bool
     {
@@ -29,7 +29,7 @@ final class SyncApprovalChainStepsRequest extends FormRequest
             /** The new steps, in order (position = array order). At least one. */
             'steps' => ['required', 'array', 'min:1', 'max:10'],
             'steps.*.approver_kind' => ['required', Rule::enum(ApproverKind::class)],
-            /** Required for `role` steps: hr, administration, ceo or deputy_ceo; not allowed for `department_manager` steps. */
+            /** Required for `role` steps: hr, ceo or deputy_ceo; not allowed for `department_manager` steps. */
             'steps.*.approver_role' => [
                 'required_if:steps.*.approver_kind,'.ApproverKind::Role->value,
                 'prohibited_if:steps.*.approver_kind,'.ApproverKind::DepartmentManager->value,

@@ -11,6 +11,7 @@ use Modules\DepartmentReports\Console\MonthEndAlertCommand;
 use Modules\DepartmentReports\Console\OpenCycleCommand;
 use Modules\DepartmentReports\Console\RemindCommand;
 use Modules\DepartmentReports\Console\YearEndSummaryCommand;
+use Modules\DepartmentReports\Events\DepartmentReportSubmitted;
 use Modules\DepartmentReports\Listeners\RecomputeCompletion;
 use Modules\DepartmentReports\Models\DepartmentReport;
 use Modules\DepartmentReports\Policies\DepartmentReportPolicy;
@@ -21,6 +22,7 @@ use Modules\DepartmentReports\Sections\EvaluationsSection;
 use Modules\DepartmentReports\Sections\LeaveSection;
 use Modules\DepartmentReports\Sections\PendingRequestsSection;
 use Modules\DepartmentReports\Services\ReportCompiler;
+use Modules\Notifications\Listeners\SendPerformanceNotifications;
 use Modules\Performance\Events\EvaluationReopened;
 use Modules\Performance\Events\EvaluationSubmitted;
 use Modules\Shared\Providers\ModuleServiceProvider;
@@ -49,6 +51,8 @@ final class DepartmentReportsServiceProvider extends ModuleServiceProvider
 
         Event::listen(EvaluationSubmitted::class, [RecomputeCompletion::class, 'handle']);
         Event::listen(EvaluationReopened::class, [RecomputeCompletion::class, 'handle']);
+        // The notification listener lives in Notifications; wired here (this module owns the event).
+        Event::listen(DepartmentReportSubmitted::class, [SendPerformanceNotifications::class, 'reportSubmitted']);
 
         if ($this->app->runningInConsole()) {
             $this->commands([

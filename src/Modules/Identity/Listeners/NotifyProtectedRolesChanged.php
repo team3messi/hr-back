@@ -10,7 +10,7 @@ use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 
-/** Phase 5 Q1: every grant or removal of hr, administration, ceo, deputy_ceo or owner is announced to the owners and the CEO. */
+/** V9: every grant or removal of ceo, deputy_ceo, hr or system_admin is announced to the CEO and the Deputy CEO. */
 final readonly class NotifyProtectedRolesChanged
 {
     public function __construct(private Notifier $notifier) {}
@@ -24,7 +24,7 @@ final readonly class NotifyProtectedRolesChanged
             return;
         }
 
-        $recipients = User::role([Role::Owner->value, Role::Ceo->value])->where('is_active', true)->get();
+        $recipients = User::role([Role::Ceo->value, Role::DeputyCeo->value])->where('is_active', true)->get();
 
         $this->notifier->send($recipients, new NotificationMessage(
             kind: 'identity.protected_roles_changed',

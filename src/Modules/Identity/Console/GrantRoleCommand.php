@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Console;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
@@ -14,14 +14,15 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * Server-side role grant, for the very first owner (in the app only an owner may grant ceo / owner).
- * Needs shell access to the server; audited and announced like any protected role change.
+ * Server-side role grant: the very first CEO, and moving an executive seat (V20: revoke it from the old holder with
+ * `identity:revoke-role` first). Needs shell access to the server; audited and announced like any protected change.
+ * The seat rules (one CEO, one Deputy CEO, never the same person, never with hr) apply, also under concurrency.
  */
 final class GrantRoleCommand extends Command
 {
     protected $signature = 'identity:grant-role {email : The account e-mail} {role : The role to add}';
 
-    protected $description = 'Add a role to an account from the server (e.g. the first owner); audited';
+    protected $description = 'Add a role to an account from the server (e.g. the first CEO); audited';
 
     public function handle(AuditLogger $audit): int
     {
@@ -40,26 +41,37 @@ final class GrantRoleCommand extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($user, $role, $audit): void {
-            $old = array_values(array_filter($user->getRoleNames()->all(), is_string(...)));
+        try {
+            RoleGrantGuard::assign(function () use ($user, $role, $audit): void {
+                $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $old = array_values(array_filter($user->getRoleNames()->all(), is_string(...)));
 
-            if (in_array($role->value, $old, true)) {
-                return;
-            }
+                if (in_array($role->value, $old, true)) {
+                    return;
+                }
 
-            $user->assignRole($role->value);
-            $new = [...$old, $role->value];
-            sort($old);
-            sort($new);
+                $new = [...$old, $role->value];
+                RoleGrantGuard::checkCombination($new);
+                RoleGrantGuard::checkAccountType($user, $new);
+                RoleGrantGuard::checkSeats($user, $new);
 
-            $audit->record(AuditAction::RolesChanged, $user, old: ['roles' => $old], new: ['roles' => $new], meta: ['via' => 'console']);
+                $user->assignRole($role->value);
+                sort($old);
+                sort($new);
 
-            $protected = RoleGrantGuard::protectedChanges($old, $new);
+                $audit->record(AuditAction::RolesChanged, $user, old: ['roles' => $old], new: ['roles' => $new], meta: ['via' => 'console']);
 
-            if ($protected['added'] !== []) {
-                ProtectedRolesChanged::dispatch($user->id, $protected['added'], [], null);
-            }
-        });
+                $protected = RoleGrantGuard::protectedChanges($old, $new);
+
+                if ($protected['added'] !== []) {
+                    ProtectedRolesChanged::dispatch($user->id, $protected['added'], [], null);
+                }
+            });
+        } catch (ValidationException $e) {
+            $this->error($e->validator->errors()->first('roles'));
+
+            return self::FAILURE;
+        }
 
         $this->info("Role {$role->value} granted to {$user->email}.");
 

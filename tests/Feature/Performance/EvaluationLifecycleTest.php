@@ -17,6 +17,7 @@ use Modules\Performance\Events\EvaluationCommented;
 use Modules\Performance\Events\EvaluationReopened;
 use Modules\Performance\Events\EvaluationSubmitted;
 use Modules\Shared\Models\AuditLog;
+use Modules\Shared\Services\Settings;
 use Tests\Feature\Performance\Support\PerfWorld;
 
 beforeEach(function () {
@@ -82,12 +83,12 @@ it('excludes a draft with a reason (done for completion)', function () {
     expect($progress->total)->toBe(2)->and($progress->excluded)->toBe(1)->and($progress->remaining())->toBe(1);
 });
 
-it('lets Administration reopen until acknowledged (audited), never HR', function () {
+it('lets performance.manage reopen until acknowledged (audited), never the evaluator', function () {
     Event::fake([EvaluationReopened::class]);
     app(SaveEvaluationScores::class)->handle($this->form, $this->w->itManager, PerfWorld::grades($this->cycle, Grade::Good));
     app(SubmitEvaluation::class)->handle($this->form, $this->w->itManager);
 
-    Sanctum::actingAs($this->w->hr);
+    Sanctum::actingAs($this->w->itManager);
     $this->postJson("/api/v1/evaluations/{$this->form->id}/reopen", [])->assertForbidden();
 
     Sanctum::actingAs($this->w->admin);
@@ -206,4 +207,16 @@ it('refuses to reopen a form once its year is frozen', function () {
     Sanctum::actingAs($this->w->admin);
     $this->postJson("/api/v1/evaluations/{$this->form->id}/reopen", ['reason' => 'Late fix'])->assertUnprocessable()
         ->assertJsonValidationErrors('evaluation');
+});
+
+it('takes the comment window from the setting (V14)', function () {
+    app(Settings::class)->set('performance_comment_window_working_days', 2);
+    app(SaveEvaluationScores::class)->handle($this->form, $this->w->itManager, PerfWorld::grades($this->cycle, Grade::Good));
+    app(SubmitEvaluation::class)->handle($this->form, $this->w->itManager); // Tue 1 Dec
+
+    expect(app(CommentOnEvaluation::class)->deadline($this->form->refresh()))->toBe('2026-12-03');
+
+    $this->travelTo('2026-12-05 09:00:00'); // Sat 5: past Thu 3
+    Sanctum::actingAs($this->w->alice);
+    $this->postJson("/api/v1/evaluations/{$this->form->id}/comment", ['comment' => 'Late'])->assertUnprocessable()->assertJsonValidationErrors('comment');
 });

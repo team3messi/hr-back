@@ -82,24 +82,24 @@ final class UserController
     }
 
     /**
-     * Create an account without an employee record.
+     * Create an account without an employee record: a system admin account.
      *
-     * For accounts such as the owner or an extra system admin (`roles.manage` only). Employee accounts are
-     * created together with the employee. Returns the generated temporary password ONCE; it must be changed
-     * at first login.
+     * Only an active CEO, and only with `roles: ["system_admin"]` (422 otherwise; every other role needs an
+     * employee-linked account, created together with the employee). No password is returned: a password-reset link
+     * is emailed to the new account's address. The CEO and the Deputy CEO are notified.
      *
      * @status 201
      */
     public function store(CreateUserRequest $request, CreateUserAccount $createAccount): JsonResponse
     {
-        $result = $createAccount->handle(
+        $user = $createAccount->handle(
             $request->string('name')->toString(),
             $request->string('email')->toString(),
             $request->roles(),
-            $request->user(),
+            $this->actor($request),
         );
 
-        return (new IssuedPasswordResource($result))->response()->setStatusCode(201);
+        return (new UserResource($user))->additional(['meta' => ['reset_link_sent' => true]])->response()->setStatusCode(201);
     }
 
     /**
@@ -108,12 +108,22 @@ final class UserController
      * Replaces the password with a generated one (returned ONCE), forces a change at next login and logs out
      * every device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.
      * A disabled account stays disabled.
+     *
+     * Sensitive accounts (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask): NO password is returned. A reset
+     * link is emailed to the account's own address and the answer is `{"data": {"sent": true}}`; 422 when the account
+     * has no email address. The CEO and the Deputy CEO are notified.
      */
-    public function issueTemporaryPassword(User $user, IssueTemporaryPassword $issue): IssuedPasswordResource
+    public function issueTemporaryPassword(Request $request, User $user, IssueTemporaryPassword $issue): IssuedPasswordResource|JsonResponse
     {
         Gate::authorize('issueTemporaryPassword', $user);
 
-        return new IssuedPasswordResource($issue->handle($user));
+        $result = $issue->handle($user, $this->actor($request));
+
+        if ($result['sent']) {
+            return response()->json(['data' => ['sent' => true]]);
+        }
+
+        return new IssuedPasswordResource($result);
     }
 
     /**

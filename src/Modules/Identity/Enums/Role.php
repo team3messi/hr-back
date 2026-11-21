@@ -5,26 +5,27 @@ declare(strict_types=1);
 namespace Modules\Identity\Enums;
 
 /**
- * The 7 system roles. Roles stack; every user with an employee record also has `employee`.
+ * The 6 system roles (Phase 9 / V1: CEO → Deputy CEO → HR → department head → employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`.
  * "Department manager" is not a role: it is derived from departments.manager_employee_id.
  */
 enum Role: string
 {
     case Employee = 'employee';
+    /** HR = "الإدارة والموارد البشرية": Administration and HR are ONE role (owner decision 2026-11-21, V1). */
     case Hr = 'hr';
-    case Administration = 'administration';
     case Ceo = 'ceo';
-    /** معاون المدير التنفيذي (owner decision 2026-11-19): an executive approver, separate from the read-only auditor. */
+    /**
+     * معاون المدير التنفيذي: final decision on warnings and contract renewals (V3), complaints against the CEO (V2),
+     * the auditor's counts and reports (V4), the complaint access-log oversight (V15).
+     */
     case DeputyCeo = 'deputy_ceo';
-    case Auditor = 'auditor';
     case SystemAdmin = 'system_admin';
-    case Owner = 'owner';
-    /** Phase 4 (K11): runs the store; granted/revoked by Administration (roles.grant_storekeeper) or system_admin. */
+    /** Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). */
     case Storekeeper = 'storekeeper';
 
     /**
-     * Default permissions (approved matrix, docs/PHASE_1_PLAN.md section 4).
-     * Applied only when a role is first created; afterwards system_admin manages them.
+     * Default permissions (Phase 1 matrix, updated by Phase 9 / V1). Applied when a role is first created and for
+     * permissions added later; changes made in the panel are never overwritten.
      *
      * @return list<Permission>
      */
@@ -44,41 +45,19 @@ enum Role: string
                 Permission::DocumentTypesManage,
                 Permission::SchedulesViewAll,
                 Permission::SchedulesManage,
+                Permission::SettingsManage,
+                Permission::AuditView,
                 Permission::LeaveTypesManage,
                 Permission::LeaveViewAll,
                 Permission::LeaveBalancesManage,
                 Permission::LeaveRecordAnyDate,
-                Permission::DelegationsManage,
-                Permission::RequestsViewAll,
-                Permission::AttendanceViewAll,
-                Permission::AttendanceManage,
-                Permission::AttendanceDevices,
-                Permission::StoreViewAll,
-                Permission::CustodyViewAll,
-                Permission::EvaluationsViewAll,
-                Permission::EvaluationsRespond,
-                Permission::PerformanceMonitor,
-                Permission::DepartmentReportsViewAll,
-                Permission::LetterTemplatesManage,
-                Permission::WarningsManage,
-                Permission::ContractRenewalsManage,
-                Permission::CircularsViewAll,
-                Permission::MemosViewAll,
-            ],
-            self::Administration => [
-                Permission::EmployeesViewAll,
-                Permission::EmployeesViewFinancial,
-                Permission::OrganizationManage,
-                Permission::ContractsViewAll,
-                Permission::DocumentsViewAll,
-                Permission::SchedulesViewAll,
-                Permission::SettingsManage,
-                Permission::AuditView,
-                Permission::LeaveViewAll,
                 Permission::ApprovalChainsManage,
+                Permission::DelegationsManage,
                 Permission::RequestsViewAll,
                 Permission::FaultReportsManage,
                 Permission::AttendanceViewAll,
+                Permission::AttendanceManage,
+                Permission::AttendanceDevices,
                 Permission::StoreManageCatalog,
                 Permission::StoreAdjustStock,
                 Permission::StoreViewAll,
@@ -87,12 +66,14 @@ enum Role: string
                 Permission::InventoryManage,
                 Permission::RolesGrantStorekeeper,
                 Permission::EvaluationsViewAll,
+                Permission::EvaluationsRespond,
                 Permission::PerformanceManage,
                 Permission::PerformanceMonitor,
                 Permission::DepartmentReportsViewAll,
+                Permission::LetterTemplatesManage,
                 Permission::ThankYouDraft,
-                Permission::WarningsDecide,
-                Permission::ContractRenewalsDecide,
+                Permission::WarningsManage,
+                Permission::ContractRenewalsManage,
                 Permission::CircularsPublishOrg,
                 Permission::CircularsViewAll,
                 Permission::MemosViewAll,
@@ -107,6 +88,9 @@ enum Role: string
             self::DeputyCeo => [
                 Permission::EmployeesViewAll,
                 Permission::AttendanceViewAll,
+                Permission::WarningsDecide,
+                Permission::ContractRenewalsDecide,
+                Permission::PerformanceMonitor,
             ],
             self::SystemAdmin => [
                 Permission::AttendanceDevices,
@@ -122,10 +106,7 @@ enum Role: string
                 Permission::CustodyViewAll,
                 Permission::CustodyManage,
             ],
-            self::Auditor => [
-                Permission::PerformanceMonitor,
-            ],
-            self::Employee, self::Owner => [],
+            self::Employee => [],
         };
     }
 }

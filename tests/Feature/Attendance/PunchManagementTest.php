@@ -57,12 +57,12 @@ describe('POST attendance/punches', function () {
         w3ActingAs(match ($who) {
             'employee' => $this->w->employee,
             'manager' => $this->w->manager,
-            'administration' => $this->w->admin,
+            'storekeeper' => w3User(Role::Storekeeper),
             'ceo' => w3User(Role::Ceo),
         });
 
         $this->postJson('/api/v1/attendance/punches', [])->assertForbidden();
-    })->with(['employee', 'manager', 'administration', 'ceo']);
+    })->with(['employee', 'manager', 'storekeeper', 'ceo']);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/attendance/punches', [])->assertUnauthorized();

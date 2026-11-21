@@ -7,7 +7,7 @@ namespace Modules\Identity\Events;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** A protected role (hr, administration, ceo, deputy_ceo, owner) was granted or removed: the owners and CEO are told. */
+/** A protected role (ceo, deputy_ceo, hr, system_admin) was granted or removed: the CEO and the Deputy CEO are told; a filled executive seat also gets its waiting-decision notices (V20). */
 final class ProtectedRolesChanged implements ShouldDispatchAfterCommit
 {
     use Dispatchable;

@@ -77,7 +77,7 @@ it('shows cycles and per-department status to performance.monitor only', functio
     $this->actingAs($this->s['hr'])->getJson('/api/v1/performance/cycles')->assertOk()
         ->assertJsonPath('data.0.year', 2026)->assertJsonPath('data.0.month', 11)->assertJsonPath('data.0.deadline_on', '2026-12-03');
 
-    $this->actingAs(w2User([Role::Auditor]))->getJson("/api/v1/performance/cycles/{$this->cycle->id}")->assertOk()
+    $this->actingAs(w2User([Role::DeputyCeo]))->getJson("/api/v1/performance/cycles/{$this->cycle->id}")->assertOk()
         ->assertJsonCount(2, 'departments')
         ->assertJsonPath('departments.0.is_late', false)
         ->assertJsonPath('departments.0.completed_at', null);

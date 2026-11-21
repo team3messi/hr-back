@@ -65,7 +65,7 @@ final class EvaluationController extends Controller
     /**
      * Save grades.
      *
-     * The evaluator (Administration for a top-level manager), while a draft. Partial saves are allowed.
+     * The evaluator (HR, i.e. Administration & HR, for a top-level manager), while a draft. Partial saves are allowed.
      */
     public function scores(SaveScoresRequest $request, SaveEvaluationScores $action): EvaluationResource
     {
@@ -104,7 +104,7 @@ final class EvaluationController extends Controller
     /**
      * Reopen an evaluation.
      *
-     * Administration (`performance.manage`), with a reason, until the employee acknowledges it. Audited.
+     * HR (`performance.manage`), with a reason, until the employee acknowledges it. Audited.
      */
     public function reopen(ReopenEvaluationRequest $request, ReopenEvaluation $action): EvaluationResource
     {
@@ -114,7 +114,7 @@ final class EvaluationController extends Controller
     /**
      * Reassign the evaluator.
      *
-     * Administration (`performance.manage`), on a draft (e.g. the manager is absent). Audited.
+     * HR (`performance.manage`), on a draft (e.g. the manager is absent). Audited.
      */
     public function reassign(ReassignEvaluatorRequest $request, ReassignEvaluator $action): EvaluationResource
     {
@@ -136,7 +136,7 @@ final class EvaluationController extends Controller
     /**
      * Comment on / object to my evaluation.
      *
-     * Once, within 5 working days of the submission. An objection notifies HR; grades never change automatically.
+     * Once, within the comment window (setting `performance_comment_window_working_days`, default 5 working days) of the submission. An objection notifies HR; grades never change automatically.
      */
     public function comment(CommentEvaluationRequest $request, CommentOnEvaluation $action): EvaluationResource
     {

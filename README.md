@@ -70,9 +70,9 @@ podman run -d --name hr-postgres \
 | `GET /docs/api.json` | Raw OpenAPI spec |
 | `GET /up` | Health check |
 
-The API currently has **50 endpoints** (Phase 1): authentication & accounts, roles & permissions, departments & job
-titles, employees & contracts, documents, work calendar, settings and audit log. The interactive docs at `/docs/api`
-are always up to date. Send `Accept-Language: ar` (default) or `en` to choose the response language.
+The API has about 290 operations across all modules (Phases 1–9): see `docs/FRONTEND_GUIDE.md` for the screens and
+`docs/openapi.json` (or `/docs/swagger` locally) for every endpoint. Send `Accept-Language: ar` (default) or `en` to
+choose the response language.
 
 ## Quality gate
 
@@ -144,7 +144,7 @@ Decisions to make when the server is set up (hosting: cloud, decision C7):
 - **ZKTeco device (ADMS push):** many models can only push over plain HTTP. Expose `/iclock/*` accordingly and protect it
   with the registered serial number + the office's public IP in the device's allow-list (T8).
 - **Scheduler:** run `php artisan schedule:run` every minute (approval reminders/escalations, leave accrual, attendance
-  computation, token pruning). **Queue worker:** run `php artisan queue:work` (notification emails).
+  computation, token pruning). **Queue worker:** run `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600` (emails, Web Push, attendance recalculation); see `docs/DEPLOYMENT.md`.
 
 ### ZKTeco device setup (ADMS push)
 

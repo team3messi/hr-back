@@ -11,12 +11,11 @@ use Modules\Workflow\Services\ApprovalEngine;
 use Throwable;
 
 /**
- * Re-resolves pending department-manager steps whose manager can no longer handle them (R19 absence without a
- * delegate, inactive account, no longer the department's manager). Scheduled daily at 00:05
- * (workflow:reroute-absent) and run for the affected employees right after a manager change or a termination.
- * A failing step is reported without stopping the others.
+ * Re-resolves pending department-manager steps whose manager can no longer handle them (no longer the manager of
+ * that department, or no usable account). Run for the affected employees right after a manager change or a
+ * termination. Absence is not a reason any more (V12: a manager on leave keeps their approvals).
  */
-final readonly class RerouteAbsentApprovers
+final readonly class RerouteIneligibleApprovers
 {
     public function __construct(private ApprovalEngine $engine) {}
 

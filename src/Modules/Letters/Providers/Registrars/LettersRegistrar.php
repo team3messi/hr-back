@@ -6,6 +6,7 @@ namespace Modules\Letters\Providers\Registrars;
 
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Letters\Console\CloseWarningResponseWindowsCommand;
 use Modules\Letters\Contracts\LetterRenderer;
 use Modules\Letters\Events\ThankYouLetterIssued;
@@ -17,6 +18,7 @@ use Modules\Letters\Events\WarningProposed;
 use Modules\Letters\Events\WarningRecommended;
 use Modules\Letters\Events\WarningRecorded;
 use Modules\Letters\Events\WarningResponded;
+use Modules\Letters\Listeners\NotifySeatBacklog;
 use Modules\Letters\Listeners\SendLetterNotifications;
 use Modules\Letters\Services\MpdfLetterRenderer;
 use Modules\Shared\Providers\Registrars\Registrar;
@@ -38,6 +40,7 @@ final class LettersRegistrar implements Registrar
         }
 
         Event::listen(ThankYouLetterIssued::class, [SendLetterNotifications::class, 'thankYouIssued']);
+        Event::listen(ProtectedRolesChanged::class, NotifySeatBacklog::class);
         Event::listen(WarningRecommended::class, [SendLetterNotifications::class, 'recommended']);
         Event::listen(WarningRecorded::class, [SendLetterNotifications::class, 'recorded']);
         Event::listen(WarningResponded::class, [SendLetterNotifications::class, 'responded']);

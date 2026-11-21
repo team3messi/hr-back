@@ -18,7 +18,7 @@ final readonly class RecomputeCompletion
     public function handle(EvaluationSubmitted|EvaluationReopened $event): void
     {
         if ($event->evaluatorEmployeeId === null) {
-            return; // evaluated by Administration: no department duty
+            return; // evaluated by HR: no department duty
         }
 
         $cycles = DepartmentCycle::query()->where('cycle_id', $event->cycleId)->where('manager_employee_id', $event->evaluatorEmployeeId)->get();

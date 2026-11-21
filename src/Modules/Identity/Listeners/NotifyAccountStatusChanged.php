@@ -10,13 +10,17 @@ use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 
-/** Same audience as NotifyProtectedRolesChanged: the active owners and CEOs. */
+/** V9: same audience as NotifyProtectedRolesChanged: the active CEO and Deputy CEO. */
 final readonly class NotifyAccountStatusChanged
 {
     public function __construct(private Notifier $notifier) {}
 
     public function handle(AccountStatusChanged $event): void
     {
+        if ($event->protectedRoles === []) {
+            return; // an ordinary account: no notice (the event is for other listeners)
+        }
+
         $user = User::query()->find($event->userId);
         $actor = $event->actorUserId !== null ? User::query()->find($event->actorUserId) : null;
 
@@ -24,7 +28,7 @@ final readonly class NotifyAccountStatusChanged
             return;
         }
 
-        $recipients = User::role([Role::Owner->value, Role::Ceo->value])->where('is_active', true)->get();
+        $recipients = User::role([Role::Ceo->value, Role::DeputyCeo->value])->where('is_active', true)->get();
         $kind = $event->active ? 'account_activated' : 'account_deactivated';
 
         $this->notifier->send($recipients, new NotificationMessage(

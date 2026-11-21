@@ -52,7 +52,7 @@ it('lowering lines: 403 for others, 404 for an unknown request, 422 for bad inpu
     $url = "/api/v1/item-requests/{$request->id}/lines";
     $line = $request->lines()->firstOrFail();
 
-    foreach ([$this->s['user'], $this->s['keeper'], $this->s['hr']] as $refused) {
+    foreach ([$this->s['user'], $this->s['keeper'], $this->s['managerUser']] as $refused) {
         Sanctum::actingAs($refused);
         $this->patchJson($url, ['lines' => [['line_id' => $line->id, 'quantity' => 1]]])->assertForbidden();
     }
@@ -92,6 +92,6 @@ it('lists, creates and updates categories with validation and rights', function 
 
     Sanctum::actingAs($this->s['user']);
     $this->patchJson("/api/v1/store/categories/{$category->id}", ['name_en' => 'x'])->assertForbidden();
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(w2User([Role::DeputyCeo]));
     $this->postJson('/api/v1/store/categories', ['name_ar' => 'y'])->assertForbidden();
 });

@@ -20,8 +20,8 @@ use Modules\Workflow\Services\ApprovalEngine;
  *   GM (top, manager: $topManager)
  *   └── IT (manager: $manager)
  *        └── $employee
- *   HRD (top, no manager): $hr (hr role)
- *   $admin (administration, no employee), $ceo (ceo, no employee)
+ *   HRD (top, no manager): $hr, $admin (both hr role since Phase 9)
+ *   EXEC (top, no manager): $ceo (V20b: every role but system_admin needs an employee-linked account)
  *
  * Seeds roles and the default chains (administrative_need: manager → administration, leave: manager → hr).
  */
@@ -64,8 +64,10 @@ final class World
         $world->it->update(['manager_employee_id' => $world->manager->id]);
 
         $world->hr = self::user(self::employee($world->hrd, ['hr']));
-        $world->admin = tap(User::factory()->create(['name' => 'Admin']))->assignRole('administration');
-        $world->ceo = tap(User::factory()->create(['name' => 'CEO']))->assignRole('ceo');
+        $world->admin = self::user(self::employee($world->hrd, ['hr']));
+        $world->admin->update(['name' => 'Admin']);
+        $world->ceo = self::user(self::employee(Department::factory()->create(['code' => 'EXEC']), ['ceo']));
+        $world->ceo->update(['name' => 'CEO']);
 
         return $world;
     }

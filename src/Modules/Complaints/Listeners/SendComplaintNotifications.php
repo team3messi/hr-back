@@ -93,5 +93,9 @@ final readonly class SendComplaintNotifications
         // notifications of whoever can no longer open the complaint, then notify the new recipients.
         $this->notifier->purgeStale($complaint);
         $this->notifier->notify($complaint, $complaintEvent, $actorUserId);
+
+        if ($complaintEvent === ComplaintEvent::NeedsAttention) {
+            $this->notifier->alertUnhandled($complaint);
+        }
     }
 }

@@ -9,7 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Modules\DepartmentReports\Policies\DepartmentReportPolicy;
 
-/** performance.monitor (administration, hr, auditor). */
+/** performance.monitor (hr, deputy_ceo). */
 final class MonitorRequest extends FormRequest
 {
     public function authorize(): bool

@@ -33,7 +33,7 @@ final class WarningController
     /**
      * List warning cases.
      *
-     * HR and Administration: all. Others: their own cases (from "recorded") and the cases they recommended (status +
+     * HR and the Deputy CEO: all. Others: their own cases (from "recorded") and the cases they recommended (status +
      * final level only).
      */
     public function index(WarningIndexRequest $request, ListWarnings $action): AnonymousResourceCollection
@@ -103,7 +103,7 @@ final class WarningController
     /**
      * Propose a level.
      *
-     * Requires `warnings.manage` (HR), after the response or once the window ended. Administration is notified.
+     * Requires `warnings.manage` (HR), after the response or once the window ended. The Deputy CEO is notified.
      */
     public function propose(WarningRequest $request, ProposeWarningLevel $action): WarningResource
     {
@@ -115,7 +115,7 @@ final class WarningController
     /**
      * Approve or reject the proposal.
      *
-     * Requires `warnings.decide` (Administration). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.
+     * Requires `warnings.decide` (the Deputy CEO, V3). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.
      */
     public function decide(WarningRequest $request, DecideWarning $action): WarningResource
     {
@@ -138,7 +138,7 @@ final class WarningController
     /**
      * Get a temporary PDF link.
      *
-     * HR / Administration once approved; the employee once informed. Signed, valid for 5 minutes.
+     * HR / the Deputy CEO once approved; the employee once informed. Signed, valid for 5 minutes.
      */
     public function pdfLink(WarningRequest $request, CreateLetterPdfLink $action): LetterPdfLinkResource
     {

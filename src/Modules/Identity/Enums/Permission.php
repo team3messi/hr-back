@@ -75,4 +75,35 @@ enum Permission: string
     case CircularsViewAll = 'circulars.view_all';
     case MemosViewAll = 'memos.view_all';
     case IssuesManage = 'issues.manage';
+
+    /** V8: permission names (or `prefix.*` families) only an active CEO may add or remove from a role. */
+    public const array SENSITIVE = [
+        'employees.view_all', 'employees.view_financial', 'employees.manage', 'accounts.manage', 'roles.manage',
+        'audit.view', 'evaluations.*', 'performance.*', 'department_reports.view_all', 'warnings.*', 'thank_you.*',
+        'letters.templates.manage', 'contracts.*', 'documents.view_all', 'leave.view_all', 'requests.view_all',
+        'memos.view_all', 'circulars.view_all',
+        // V21: they reroute or forge decisions and data.
+        'approval_chains.manage', 'attendance.manage', 'leave.record_any_date', 'delegations.manage',
+    ];
+
+    /**
+     * Review fix: the two-person control's decision rights, bound to their seat role (deputy_ceo: warnings, renewals,
+     * performance monitoring; ceo: thank-you approval). Never moved through the API.
+     */
+    public const array SEAT_BOUND = ['warnings.decide', 'contracts.renewals.decide', 'performance.monitor', 'thank_you.approve'];
+
+    public function isSensitive(): bool
+    {
+        foreach (self::SENSITIVE as $rule) {
+            $match = str_ends_with($rule, '.*')
+                ? str_starts_with($this->value, substr($rule, 0, -1))
+                : $this->value === $rule;
+
+            if ($match) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

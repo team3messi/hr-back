@@ -9,7 +9,7 @@ use Modules\Identity\Enums\Permission;
 
 final class MonitorPerformanceRequest extends FormRequest
 {
-    /** performance.monitor: Administration, HR, the auditor. */
+    /** performance.monitor: HR and the Deputy CEO (Phase 9). */
     public function authorize(): bool
     {
         return $this->user()?->can(Permission::PerformanceMonitor->value) ?? false;

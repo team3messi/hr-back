@@ -15,8 +15,8 @@ use Modules\Workflow\Services\StepAuthority;
 /**
  * - submit for an employee: oneself, or a manager for staff of their subtree (on behalf);
  * - view: ItemRequest::isVisibleTo; withdraw: the employee or the submitter;
- * - lower quantities: whoever may decide the PENDING FINAL step (Administration, K5);
- * - close the rest: Administration (store.adjust_stock); hand over / ready list: store.handover.
+ * - lower quantities: whoever may decide the PENDING FINAL step (HR, K5);
+ * - close the rest: HR (store.adjust_stock); hand over / ready list: store.handover.
  */
 final class ItemRequestPolicy
 {

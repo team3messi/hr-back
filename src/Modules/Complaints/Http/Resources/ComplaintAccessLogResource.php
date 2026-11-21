@@ -7,21 +7,24 @@ namespace Modules\Complaints\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Complaints\Models\ComplaintAccessLog;
+use Modules\Complaints\Services\ComplaintReference;
 
 /**
- * One access-log entry: metadata only (never complaint content). For OVERSIGHT readers (the owner, when not a
- * handler of that complaint), entries by the complainant or by a disclosed (accused) person don't reveal who they
- * are (CP1): `actor` says `complainant` / `disclosed`, user_id and user_name are null, and person lists in `meta`
- * become counts.
+ * One access-log entry: metadata only (never complaint content). For OVERSIGHT readers (the Deputy CEO, when not a
+ * handler of that complaint, V15) the entry reveals neither the complaint nor its people: `action` is only `viewed` /
+ * `updated`, `complaint_id` is null and
+ * `complaint_ref` is an opaque, stable reference (no time or order); `meta` (which may carry levels / channels) is
+ * empty; entries by the complainant, a disclosed person or an accused person show only `actor: complainant |
+ * disclosed | accused` (user_id, user_name and ip_address null).
  *
  * @mixin ComplaintAccessLog
  */
 final class ComplaintAccessLogResource extends JsonResource
 {
-    /** Request attribute: complaint id → ['complainant' => user id|null, 'disclosed' => list<user id>] to mask. */
+    /** Request attribute: complaint id → ['complainant' => user id|null, 'disclosed' / 'accused' => list<user id>] to mask. */
     public const string MASKS = 'complaint_access_log_masks';
 
-    /** @param  array<string, array{complainant: string|null, disclosed: list<string>}>  $masks */
+    /** @param  array<string, array{complainant: string|null, disclosed: list<string>, accused: list<string>}>  $masks */
     public static function shareMasks(array $masks): void
     {
         app('request')->attributes->set(self::MASKS, $masks);
@@ -33,43 +36,59 @@ final class ComplaintAccessLogResource extends JsonResource
         $masks = $request->attributes->get(self::MASKS);
         $mask = is_array($masks) ? ($masks[$this->complaint_id] ?? null) : null;
 
+        $as = is_array($this->meta) ? ($this->meta['as'] ?? null) : null;
+
         $actor = match (true) {
             $this->user_id === null => 'system',
             $mask !== null && $this->user_id === $mask['complainant'] => 'complainant',
             $mask !== null && in_array($this->user_id, $mask['disclosed'], true) => 'disclosed',
+            $mask !== null && in_array($this->user_id, $mask['accused'], true) => 'accused',
+            // Owner decision #2: an assigned / current handler at that moment is never named in the oversight (who
+            // handled would reveal the level and channel); a row without the recorded standing is treated the same.
+            $mask !== null && ($as === null || $as === 'handler') => 'assigned_handler',
             default => 'user',
         };
-        $hidden = in_array($actor, ['complainant', 'disclosed'], true);
+        $hidden = in_array($actor, ['complainant', 'disclosed', 'accused', 'assigned_handler'], true);
 
         return [
             'id' => $this->id,
-            'complaint_id' => $this->complaint_id,
-            /** user | system, or (oversight readers only) complainant | disclosed when the person is masked. */
+            /** Null for oversight readers (use complaint_ref). */
+            'complaint_id' => $mask === null ? $this->complaint_id : null,
+            /** Opaque, stable reference of the complaint (groups entries; reveals no time, order or number). */
+            'complaint_ref' => app(ComplaintReference::class)->of($this->complaint_id),
+            /** user | system, or (oversight readers only) complainant | disclosed | accused | assigned_handler when the person is masked. */
             'actor' => $actor,
             /** Null for system actions and masked people. */
             'user_id' => $hidden ? null : $this->user_id,
             'user_name' => $hidden ? null : $this->user?->name,
-            /** viewed | filed | attachment_uploaded | attachment_downloaded | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed */
-            'action' => $this->action->value,
-            /** Ids and flags only (e.g. message_id, attachment_id, audience, surface); masked for oversight readers. */
-            'meta' => $this->meta($mask !== null),
+            /** The actor's main role (ceo, deputy_ceo, hr, system_admin, storekeeper, employee); null when masked. */
+            'user_role' => $hidden ? null : $this->mainRole(),
+            /**
+             * viewed | listed | filed | attachment_uploaded | attachment_downloaded | attachments_listed | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed;
+             * for oversight readers only the generic `viewed` (any read) or `updated` (any write), so no action reveals the level or channel.
+             */
+            'action' => $mask === null ? $this->action->value : $this->action->oversightCategory(),
+            /** Ids and flags only (e.g. message_id, attachment_id, audience, surface); empty for oversight readers. */
+            'meta' => $mask === null ? (object) ($this->meta ?? []) : (object) [],
             'ip_address' => $hidden ? null : $this->ip_address,
             'occurred_at' => $this->occurred_at->toIso8601String(),
         ];
     }
 
-    private function meta(bool $masked): object
+    private function mainRole(): ?string
     {
-        $meta = $this->meta ?? [];
+        $user = $this->user;
 
-        if ($masked) {
-            if (isset($meta['employee_ids']) && is_array($meta['employee_ids'])) {
-                $meta['employee_count'] = count($meta['employee_ids']);
-            }
-
-            unset($meta['employee_ids'], $meta['as']);
+        if ($user === null) {
+            return null;
         }
 
-        return (object) $meta;
+        foreach (['ceo', 'deputy_ceo', 'hr', 'system_admin', 'storekeeper', 'employee'] as $role) {
+            if ($user->hasRole($role)) {
+                return $role;
+            }
+        }
+
+        return null;
     }
 }

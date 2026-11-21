@@ -11,6 +11,10 @@ return [
         'memo' => 'memo',
     ],
     'approval' => [
+        'submitted_on_behalf' => [
+            'title' => 'A request was submitted for you',
+            'body' => ':submitter submitted a :type request on your behalf.',
+        ],
         'step_activated' => [
             'title' => 'Request awaiting your decision',
             'body' => 'The :type request of :requester is waiting for your decision (:step).',
@@ -179,6 +183,26 @@ return [
         ],
     ],
     'contract_renewal' => [
+        'seat_waiting' => [
+            'title' => 'Renewal decisions waiting for you',
+            'body' => ':count contract renewal case(s) are waiting for your decision.',
+        ],
+        'decision_seat_vacant' => [
+            'title' => 'Renewal decision overdue: decision-maker seat vacant',
+            'body' => 'The renewal decision for :employee (contract ends :ends_on) was due on :due, but the seat that decides it is vacant. The case stays pending until the seat is filled.',
+        ],
+        'recommended' => [
+            'title' => 'Contract renewal: decision needed',
+            'body' => 'HR recommends ":recommendation" for :employee (contract ends :ends_on). Please decide by :due.',
+        ],
+        'remind_inform' => [
+            'title' => 'Reminder: inform the employee',
+            'body' => 'The renewal decision for :employee (:decision) has not been communicated to the employee yet.',
+        ],
+        'inform_overdue' => [
+            'title' => 'Renewal decision not yet communicated',
+            'body' => 'HR has not yet informed :employee of the renewal decision (:decision) within the deadline.',
+        ],
         'opened' => [
             'title' => 'Contract ending soon',
             'body' => 'The contract of :employee ends on :ends_on. HR recommendation needed; Administration decides by :due.',

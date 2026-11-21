@@ -16,8 +16,8 @@ use Modules\Store\Services\Quantity;
 use Modules\Store\Services\StockLedger;
 
 /**
- * Takes stock out without a handover, reason required: adjustment_out (Administration count correction, K6) or a
- * write-off FROM STOCK (Administration, K8: also recorded in custody_write_offs without a custody record).
+ * Takes stock out without a handover, reason required: adjustment_out (HR count correction, K6) or a
+ * write-off FROM STOCK (HR, K8: also recorded in custody_write_offs without a custody record).
  * Serial-tracked items name the units (their count = the quantity); those units become written_off.
  */
 final readonly class RemoveStock

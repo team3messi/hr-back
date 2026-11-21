@@ -4,39 +4,42 @@ declare(strict_types=1);
 
 namespace Modules\DepartmentReports\Services;
 
+use Carbon\CarbonImmutable;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
-use Modules\Organization\Models\Department;
+use Modules\Performance\Services\EvaluatorResolver;
 
 /**
- * Before the cycle opens (month-end alert): who a manager will evaluate (M2): the active direct staff of the
- * departments they manage (not themselves), plus the staff of manager-less sub-departments below them.
+ * Before the cycle opens (month-end alert): how many forms each manager will evaluate (M2), with the SAME rules
+ * Performance uses when it opens the forms: active employees hired by the 15th of the month, each evaluated by the
+ * first active manager up their department chain (so a sub-department's manager counts for the parent's manager, and
+ * the staff of a manager-less sub-department for the next manager up).
  */
-final class Evaluatees
+final readonly class Evaluatees
 {
-    /** Departments whose evaluator will be this department's manager: itself + manager-less descendants. */
-    public function countFor(Department $department, string $managerEmployeeId): int
+    public function __construct(private EvaluatorResolver $evaluators) {}
+
+    /** @return array<string, int> evaluator employee id => forms */
+    public function countsFor(CarbonImmutable $month): array
     {
-        $departments = [$department->id];
-        $queue = [$department->id];
+        $hiredBy = $month->startOfMonth()->day(15)->toDateString();
+        $counts = [];
 
-        while ($queue !== []) {
-            $children = Department::query()->whereIn('parent_id', $queue)->where('is_active', true)->get(['id', 'manager_employee_id']);
-            $queue = [];
+        $employees = Employee::query()
+            ->with(['department.manager', 'department.parent'])
+            ->where('status', EmployeeStatus::Active)
+            ->whereDate('hire_date', '<=', $hiredBy)
+            ->get();
 
-            foreach ($children as $child) {
-                if ($child->manager_employee_id === null || ! $this->isActive($child->manager_employee_id)) {
-                    $departments[] = $child->id;
-                    $queue[] = $child->id;
-                }
+        foreach ($employees as $employee) {
+            $evaluator = $this->evaluators->evaluatorFor($employee);
+
+            if ($evaluator !== null) {
+                $counts[$evaluator->id] = ($counts[$evaluator->id] ?? 0) + 1;
             }
         }
 
-        return Employee::query()
-            ->whereIn('department_id', $departments)
-            ->where('status', EmployeeStatus::Active)
-            ->whereKeyNot($managerEmployeeId)
-            ->count();
+        return $counts;
     }
 
     public function isActive(string $employeeId): bool

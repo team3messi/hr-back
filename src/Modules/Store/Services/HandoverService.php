@@ -178,7 +178,7 @@ final readonly class HandoverService
         });
     }
 
-    /** Administration closes what remains of an approved / partially handed-over request (K5). */
+    /** HR closes what remains of an approved / partially handed-over request (K5). */
     public function closeRemaining(ItemRequest $request, string $note): ItemRequest
     {
         return DB::transaction(function () use ($request, $note): ItemRequest {

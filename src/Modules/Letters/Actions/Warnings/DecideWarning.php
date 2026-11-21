@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Letters\Actions\Warnings;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
@@ -13,11 +14,13 @@ use Modules\Letters\Enums\WarningLevel;
 use Modules\Letters\Enums\WarningStatus;
 use Modules\Letters\Events\WarningDecided;
 use Modules\Letters\Models\Warning;
+use Modules\Letters\Policies\LetterAccess;
 use Modules\Letters\Services\EmployeeLetterValues;
 use Modules\Shared\Services\DocumentNumber;
 
 /**
- * G4: Administration approves or rejects HR's proposal. Approval numbers the warning (WR-YYYY-NNNN) and freezes the
+ * G4 / V3: the Deputy CEO (the CEO for a case about the Deputy CEO; never the subject, never HR) approves or rejects
+ * HR's proposal; the decision is audited (Warning is Auditable: actor, case, decision; the texts are excluded). Approval numbers the warning (WR-YYYY-NNNN) and freezes the
  * letter text from the active template of the level; HR is notified to inform the employee.
  */
 final readonly class DecideWarning
@@ -26,6 +29,7 @@ final readonly class DecideWarning
         private DocumentNumber $numbers,
         private LetterRenderer $renderer,
         private EmployeeLetterValues $values,
+        private LetterAccess $access,
     ) {}
 
     public function handle(Warning $warning, User $administration, WarningDecision $decision, ?string $note): Warning
@@ -37,8 +41,8 @@ final readonly class DecideWarning
                 throw ValidationException::withMessages(['warning' => __('letters.wrong_status')]);
             }
 
-            if ($administration->employee_id === $warning->employee_id) {
-                throw ValidationException::withMessages(['warning' => __('letters.warning_self')]);
+            if (! $this->access->canDecideWarning($administration, $warning)) {
+                throw new AuthorizationException(__('letters.cannot_decide'));
             }
 
             $changes = [

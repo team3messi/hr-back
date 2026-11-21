@@ -32,10 +32,10 @@ use Modules\Workflow\Services\ApproverResolver;
  * Phase 4 notifications (store + custody, K2, K6, K7, K9):
  *  - ItemRequestReadyForHandover → active storekeepers;
  *  - HandoverRecorded → the person who must acknowledge receipt (and the requester when different);
- *  - StockBelowMinimum → storekeepers + Administration;
+ *  - StockBelowMinimum → storekeepers + HR;
  *  - InventoryCountDue / InventoryCountReminder → the department's follow-up person, else its manager;
- *  - InventoryCountOverdue → Administration, once per count;
- *  - EmployeeTerminated with open personal custody → storekeepers + Administration (a warning, not a block).
+ *  - InventoryCountOverdue → HR, once per count;
+ *  - EmployeeTerminated with open personal custody → storekeepers + HR (a warning, not a block).
  */
 final readonly class SendStoreNotifications
 {
@@ -95,7 +95,7 @@ final readonly class SendStoreNotifications
             return;
         }
 
-        $this->notifier->send([...$this->usersWithRole(Role::Storekeeper), ...$this->usersWithRole(Role::Administration)], new NotificationMessage(
+        $this->notifier->send([...$this->usersWithRole(Role::Storekeeper), ...$this->usersWithRole(Role::Hr)], new NotificationMessage(
             kind: 'store.stock_below_minimum',
             titleKey: 'notifications.store.stock_below_minimum.title',
             bodyKey: 'notifications.store.stock_below_minimum.body',
@@ -139,7 +139,7 @@ final readonly class SendStoreNotifications
             return;
         }
 
-        $this->notifier->send($this->usersWithRole(Role::Administration), $this->countMessage($count, 'custody.count_overdue'));
+        $this->notifier->send($this->usersWithRole(Role::Hr), $this->countMessage($count, 'custody.count_overdue'));
     }
 
     public function employeeTerminated(EmployeeTerminated $event): void
@@ -157,7 +157,7 @@ final readonly class SendStoreNotifications
             return;
         }
 
-        $this->notifier->send([...$this->usersWithRole(Role::Storekeeper), ...$this->usersWithRole(Role::Administration)], new NotificationMessage(
+        $this->notifier->send([...$this->usersWithRole(Role::Storekeeper), ...$this->usersWithRole(Role::Hr)], new NotificationMessage(
             kind: 'custody.terminated_with_custody',
             titleKey: 'notifications.custody.terminated_with_custody.title',
             bodyKey: 'notifications.custody.terminated_with_custody.body',

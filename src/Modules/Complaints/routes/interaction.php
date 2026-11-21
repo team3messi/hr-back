@@ -11,7 +11,7 @@ use Modules\Complaints\Http\Controllers\ComplaintStatsController;
 // Phase 5 interaction (worker 4): messages, encrypted attachments, the access log, statistics and dashboard counters.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('complaints/dashboard', [ComplaintStatsController::class, 'dashboard'])->name('complaints.dashboard');
-    Route::get('complaints/stats/auditor', [ComplaintStatsController::class, 'auditor'])->name('complaints.stats.auditor');
+    Route::get('complaints/stats/monthly', [ComplaintStatsController::class, 'monthly'])->name('complaints.stats.monthly');
     Route::get('complaint-access-logs', [ComplaintAccessLogController::class, 'index'])->name('complaints.access-logs.index');
 
     Route::whereUuid(['complaint', 'attachment'])->group(function (): void {

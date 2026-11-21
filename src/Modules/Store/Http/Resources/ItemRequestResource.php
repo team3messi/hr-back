@@ -46,7 +46,7 @@ final class ItemRequestResource extends JsonResource
                 'id' => $line->id,
                 'item' => ['id' => $line->item->id, 'name' => $line->item->name, 'unit' => $line->item->unit, 'kind' => $line->item->kind, 'track_serials' => $line->item->track_serials],
                 'quantity_requested' => Decimal::display($line->quantity_requested),
-                /** Lowered by Administration (K5); null until approved. */
+                /** Lowered by HR (K5); null until approved. */
                 'quantity_approved' => $line->quantity_approved === null ? null : Decimal::display($line->quantity_approved),
                 'quantity_handed_over' => Decimal::display($line->quantity_handed_over),
                 'quantity_remaining' => Decimal::display($line->remaining()),

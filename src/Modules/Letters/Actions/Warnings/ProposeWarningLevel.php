@@ -14,7 +14,7 @@ use Modules\Letters\Models\Warning;
 
 /**
  * G4 #8: HR proposes one of the three levels (no forced progression) once the employee responded or the window ended;
- * Administration is notified to decide.
+ * The Deputy CEO (warnings.decide) is notified to decide.
  */
 final class ProposeWarningLevel
 {

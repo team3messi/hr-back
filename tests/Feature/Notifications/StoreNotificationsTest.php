@@ -53,7 +53,7 @@ it('asks the receiver to acknowledge a handover, and tells the requester when di
         ->and(w3StoreInbox($this->w->employee)[0]['url_path'])->toBe("/store/handovers/{$handover->id}");
 });
 
-it('warns the storekeepers and Administration about low stock', function () {
+it('warns the storekeepers and HR about low stock', function () {
     $item = StoreItem::factory()->create(['name_ar' => 'ورق A4', 'name_en' => 'A4 paper']);
     $this->w->admin->update(['locale' => 'en']);
 
@@ -61,5 +61,6 @@ it('warns the storekeepers and Administration about low stock', function () {
 
     expect(w3StoreInbox($this->w->admin)[0]['body'])->toBe('Stock of A4 paper is 4 (minimum 10).')
         ->and(w3StoreInbox($this->w->storekeeper)[0]['body'])->toBe('رصيد ورق A4 أصبح 4 (الحد الأدنى 10).')
-        ->and(w3StoreInbox($this->w->hr))->toBe([]);
+        ->and(array_column(w3StoreInbox($this->w->hr), 'kind'))->toBe(['store.stock_below_minimum']) // Phase 9: HR = old Administration
+        ->and(w3StoreInbox($this->w->deputy))->toBe([]);
 });

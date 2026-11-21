@@ -144,7 +144,7 @@ describe('POST employees', function () {
     });
 
     it('forbids every role without employees.manage, and department managers', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson('/api/v1/employees', w2NewEmployeePayload())->assertForbidden();
     })->with(w2RolesExcept([Role::Hr]));
@@ -307,7 +307,7 @@ describe('PATCH employees/{id}', function () {
 
     it('forbids every role without employees.manage, including the department manager', function (Role $role) {
         $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '1'])->assertForbidden();
     })->with(w2RolesExcept([Role::Hr]));
@@ -430,7 +430,7 @@ describe('POST employees/{id}/terminate', function () {
 
     it('forbids every role without employees.manage', function (Role $role) {
         $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'x'])->assertForbidden();
     })->with(w2RolesExcept([Role::Hr]));
@@ -682,7 +682,7 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('forbids every role without employees.manage', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['termination_reason' => 'x'])->assertForbidden();
     })->with(w2RolesExcept([Role::Hr]));

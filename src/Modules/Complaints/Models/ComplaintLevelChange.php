@@ -12,7 +12,7 @@ use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ComplaintLevel;
 
 /**
- * Append-only history of levels and channels: filed, raised, forwarded (manager → Administration), escalated.
+ * Append-only history of levels and channels: filed, raised, forwarded (manager → HR), escalated.
  *
  * @property string $id
  * @property string $complaint_id

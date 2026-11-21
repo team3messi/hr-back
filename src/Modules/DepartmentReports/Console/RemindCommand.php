@@ -12,11 +12,11 @@ final class RemindCommand extends Command
 {
     protected $signature = 'performance:remind';
 
-    protected $description = 'Working days: remind incomplete departments (daily) and unacknowledged evaluations (once).';
+    protected $description = 'Working days, from the reminder time: remind incomplete departments (daily) and unacknowledged evaluations (once).';
 
     public function handle(SendCycleReminders $action): int
     {
-        $this->info('Reminders: '.json_encode($action->handle(CarbonImmutable::today())));
+        $this->info('Reminders: '.json_encode($action->handle(CarbonImmutable::now())));
 
         return self::SUCCESS;
     }

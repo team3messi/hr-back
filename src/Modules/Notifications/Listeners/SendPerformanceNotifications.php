@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Modules\Notifications\Listeners;
 
 use Modules\DepartmentReports\Events\DepartmentReminderDue;
+use Modules\DepartmentReports\Events\DepartmentReportSubmitted;
 use Modules\DepartmentReports\Events\DepartmentsEscalated;
 use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
 use Modules\DepartmentReports\Events\MonthEndAlertDue;
 use Modules\DepartmentReports\Models\DepartmentCycle;
+use Modules\DepartmentReports\Models\DepartmentReport;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
@@ -51,7 +53,8 @@ final readonly class SendPerformanceNotifications
             ],
             subjectType: 'performance_cycle',
             subjectId: $cycle->id,
-            urlPath: '/performance',
+            // Phase 9: straight to the list of forms to fill (they open on the 1st).
+            urlPath: '/evaluations?cycle_id='.$cycle->id,
         ));
     }
 
@@ -95,7 +98,28 @@ final readonly class SendPerformanceNotifications
         ));
     }
 
-    /** Escalation day: one alert to Administration listing the late departments. */
+    /** A department report was submitted: HR (department_reports.view_all holders) is told (Phase 9). */
+    public function reportSubmitted(DepartmentReportSubmitted $event): void
+    {
+        $report = DepartmentReport::query()->with(['department', 'cycle'])->find($event->reportId);
+
+        if (! $report instanceof DepartmentReport) {
+            return;
+        }
+
+        $this->notifier->send($this->usersWithPermission(Permission::DepartmentReportsViewAll), new NotificationMessage(
+            kind: 'performance.report_submitted',
+            titleKey: 'department_reports.notifications.report_submitted.title',
+            bodyKey: 'department_reports.notifications.report_submitted.body',
+            params: ['month' => $this->month($report->cycle)],
+            localizedParams: ['department' => $this->departmentName($report->department)],
+            subjectType: 'department_report',
+            subjectId: $report->id,
+            urlPath: "/department-reports/{$report->id}",
+        ));
+    }
+
+    /** Escalation day: one alert to HR listing the late departments. */
     public function escalated(DepartmentsEscalated $event): void
     {
         $cycle = PerformanceCycle::query()->find($event->cycleId);
@@ -107,7 +131,7 @@ final readonly class SendPerformanceNotifications
         $names = DepartmentCycle::query()->with('department')->whereKey($event->lateDepartmentCycleIds)->get()
             ->map(fn (DepartmentCycle $c): array => $this->departmentName($c->department));
 
-        $this->notifier->send($this->usersWithRole(Role::Administration), new NotificationMessage(
+        $this->notifier->send($this->usersWithRole(Role::Hr), new NotificationMessage(
             kind: 'performance.escalated',
             titleKey: 'department_reports.notifications.escalated.title',
             bodyKey: 'department_reports.notifications.escalated.body',
@@ -178,7 +202,7 @@ final readonly class SendPerformanceNotifications
         }
     }
 
-    /** Administration reopened a form: its evaluator only. */
+    /** HR reopened a form: its evaluator only. */
     public function reopened(EvaluationReopened $event): void
     {
         $evaluation = $this->evaluation($event->evaluationId);

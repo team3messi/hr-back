@@ -20,9 +20,8 @@ Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('model:prune', ['--model' => [RefreshToken::class]])->daily();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
-// Phase 2: approval reminders/escalations (R17, D11) and rerouting away from absent managers (R19).
+// Phase 2: approval reminders/escalations (R17, D11). Phase 9 (V12): no rerouting away from managers on leave.
 Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutOverlapping(10);
-Schedule::command('workflow:reroute-absent')->dailyAt('00:05')->withoutOverlapping(120);
 
 // Phase 2 leave jobs (R5, R7, E10). All idempotent and catch up missed runs.
 Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping(120);
@@ -43,8 +42,8 @@ Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping(50
 // Phase 6: monthly evaluations and department reports (each idempotent; see docs/PHASE_6_PLAN.md).
 Schedule::command('performance:month-end-alert')->everyFifteenMinutes()->withoutOverlapping(10); // acts once, last working day, from the alert time
 Schedule::command('performance:open-cycle')->dailyAt('00:30')->withoutOverlapping(120);           // opens last month's cycle on the 1st; catches up
-Schedule::command('performance:remind')->dailyAt('09:00')->withoutOverlapping(120);               // working days: incomplete departments + acknowledgments
-Schedule::command('performance:escalate')->dailyAt('09:30')->withoutOverlapping(120);             // day 4: one escalation + Late flag
+Schedule::command('performance:remind')->everyFifteenMinutes()->withoutOverlapping(10);   // working days, from performance_reminder_time (V14): incomplete departments + acknowledgments
+Schedule::command('performance:escalate')->everyFifteenMinutes()->withoutOverlapping(10); // day 4 from performance_escalation_time (V14): one escalation + Late flag
 Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOverlapping(120);     // January, after December's escalation day
 
 // Phase 7: contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.

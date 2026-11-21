@@ -646,6 +646,36 @@ erDiagram
     }
 ```
 
+## Role model v2: executive seats and termination requests (Phase 9)
+
+`executive_seats` mirrors who holds the `ceo` / `deputy_ceo` roles (database trigger on `model_has_roles`): one row per
+seat, one seat per account and per employee, so there is at most one CEO and one Deputy CEO and never the same person.
+A protected account holder's termination waits in `employee_termination_requests` until the CEO or the Deputy CEO
+approves it.
+
+```mermaid
+erDiagram
+    users ||--o| executive_seats : "holds a seat"
+    employees ||--o| executive_seats : "seat person"
+    employees ||--o{ employee_termination_requests : "termination of"
+    users ||--o{ employee_termination_requests : "requested / decided by"
+
+    executive_seats {
+        string seat PK "ceo | deputy_ceo"
+        uuid user_uuid UK
+        uuid employee_id UK
+        timestamptz assigned_at
+    }
+    employee_termination_requests {
+        uuid id PK
+        uuid employee_id FK "one pending per employee"
+        date terminated_at
+        text termination_reason
+        string status "pending|approved|rejected|cancelled"
+        uuid decided_by_user_id FK
+    }
+```
+
 ## System
 
 ```mermaid

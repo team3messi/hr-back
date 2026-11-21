@@ -133,7 +133,7 @@ it('allows hr and administration (schedules.view_all)', function (Role $role) {
     w3ActingAs(w3User($role));
 
     $this->getJson("/api/v1/employees/{$this->employee->id}/schedule")->assertOk();
-})->with([[Role::Hr], [Role::Administration]]);
+})->with([[Role::Hr]]);
 
 it('refuses other roles', function (Role $role) {
     w3ActingAs(w3User($role));

@@ -83,6 +83,10 @@ final class AuthTokens
 
             $user->refreshTokens()->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $user->tokens()->delete();
+
+            // Nothing else may keep a browser signed in (V19): no stored web sessions. (The users table has no
+            // remember_token column: this API has no "remember me" login.)
+            DB::table('sessions')->where('user_id', $user->id)->delete();
         });
     }
 }

@@ -36,7 +36,7 @@
                     {
                         "name": "role",
                         "in": "query",
-                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/>  |\n| `administration` <br/>  |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a (owner decision 2026-11-19): an executive approver, separate from the read-only auditor. |\n| `auditor` <br/>  |\n| `system_admin` <br/>  |\n| `owner` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; granted/revoked by Administration (roles.grant_storekeeper) or system_admin. |",
+                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
                         "schema": {
                             "$ref": "#/components/schemas/Role"
                         }
@@ -212,8 +212,8 @@
             },
             "post": {
                 "operationId": "users.store",
-                "description": "For accounts such as the owner or an extra system admin (`roles.manage` only). Employee accounts are\ncreated together with the employee. Returns the generated temporary password ONCE; it must be changed\nat first login.",
-                "summary": "Create an account without an employee record",
+                "description": "Only an active CEO, and only with `roles: [\"system_admin\"]` (422 otherwise; every other role needs an\nemployee-linked account, created together with the employee). No password is returned: a password-reset link\nis emailed to the new account's address. The CEO and the Deputy CEO are notified.",
+                "summary": "Create an account without an employee record: a system admin account",
                 "tags": [
                     "Accounts",
                     "User"
@@ -230,28 +230,40 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "`IssuedPasswordResource`",
+                        "description": "`UserResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/IssuedPasswordResource"
+                                            "$ref": "#/components/schemas/UserResource"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reset_link_sent": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "reset_link_sent"
+                                            ]
                                         }
                                     },
                                     "required": [
-                                        "data"
+                                        "data",
+                                        "meta"
                                     ]
                                 }
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
@@ -262,7 +274,7 @@
         "/users/{user}/temporary-password": {
             "post": {
                 "operationId": "users.temporary-password",
-                "description": "Replaces the password with a generated one (returned ONCE), forces a change at next login and logs out\nevery device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.\nA disabled account stays disabled.",
+                "description": "Replaces the password with a generated one (returned ONCE), forces a change at next login and logs out\nevery device. Employee accounts: `accounts.manage` (HR). Accounts without an employee: `roles.manage`.\nA disabled account stays disabled.\n\nSensitive accounts (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask): NO password is returned. A reset\nlink is emailed to the account's own address and the answer is `{\"data\": {\"sent\": true}}`; 422 when the account\nhas no email address. The CEO and the Deputy CEO are notified.",
                 "summary": "Issue a new temporary password",
                 "tags": [
                     "Accounts",
@@ -286,14 +298,37 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/IssuedPasswordResource"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/IssuedPasswordResource"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "sent": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "sent"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
                                         }
-                                    },
-                                    "required": [
-                                        "data"
                                     ]
                                 }
                             }
@@ -301,6 +336,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -535,7 +573,7 @@
         "/approval-chains": {
             "get": {
                 "operationId": "approval-chains.index",
-                "description": "One chain per request type, with its steps. Requires `approval_chains.manage` (Administration).",
+                "description": "One chain per request type, with its steps. Requires `approval_chains.manage` (HR).",
                 "summary": "List approval chains",
                 "tags": [
                     "Approval chains",
@@ -1103,7 +1141,7 @@
         "/approvals/decisions": {
             "get": {
                 "operationId": "approvals.decisions",
-                "description": "The approvals and rejections a user made (including as a delegate), newest first. Default: my own. Another\nuser's (`user_id` or `employee_id`): `requests.view_all` (HR, Administration), or a department manager for\nsomeone in their subtree. Filters: request type, decision, date range (decision date, inclusive).",
+                "description": "The approvals and rejections a user made (including as a delegate), newest first. Default: my own. Another\nuser's (`user_id` or `employee_id`): `requests.view_all` (HR), or a department manager for\nsomeone in their subtree. Filters: request type, decision, date range (decision date, inclusive).",
                 "summary": "Decisions log",
                 "tags": [
                     "Approvals",
@@ -6487,8 +6525,8 @@
         "/complaint-access-logs": {
             "get": {
                 "operationId": "complaints.access-logs.index",
-                "description": "Owner only. Metadata only (who, when, what), newest first, optionally for one complaint or one user. The\ncomplainant and disclosed people are masked on complaints the owner doesn't handle (CP1).",
-                "summary": "All complaint access entries (owner oversight)",
+                "description": "Deputy CEO only (V15). Metadata only (who, when, what), newest first, optionally for one complaint (`complaint_ref`; no per-user filter);\nnever complaints where the Deputy CEO is accused. The complainant and disclosed people are masked on complaints\nthe Deputy CEO doesn't handle (CP1).",
+                "summary": "All complaint access entries (Deputy CEO oversight)",
                 "tags": [
                     "Complaint access log",
                     "ComplaintAccessLog"
@@ -6504,21 +6542,12 @@
                         }
                     },
                     {
-                        "name": "complaint_id",
+                        "name": "complaint_ref",
                         "in": "query",
-                        "description": "Only this complaint's entries.",
+                        "description": "Only this complaint's entries, by its opaque `complaint_ref` from an earlier listing (never a complaint\nid: an unknown and a real reference answer the same way, so nothing is confirmed).",
                         "schema": {
                             "type": "string",
-                            "format": "uuid"
-                        }
-                    },
-                    {
-                        "name": "user_id",
-                        "in": "query",
-                        "description": "Only this user's entries.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "maxLength": 64
                         }
                     }
                 ],
@@ -6677,7 +6706,7 @@
         "/complaints/{complaint}/access-log": {
             "get": {
                 "operationId": "complaints.access-log",
-                "description": "Every authorized read and action on the complaint (metadata only), newest first. The complaint's current\nhandlers, or the owner (oversight of all complaints); anyone else gets 404. The read is itself logged.\nFor the owner as an oversight reader (not a handler of this complaint), the complainant and disclosed people\nappear only as `actor: complainant | disclosed`, without their identity (CP1).",
+                "description": "Every authorized read and action on the complaint (metadata only), newest first. The complaint's current\nhandlers only; anyone else gets 404 (the Deputy CEO's oversight uses `GET complaint-access-logs`). The read is\nitself logged.",
                 "summary": "A complaint's access log",
                 "tags": [
                     "Complaint access log",
@@ -7327,11 +7356,11 @@
                 }
             }
         },
-        "/complaints/stats/auditor": {
+        "/complaints/stats/monthly": {
             "get": {
-                "operationId": "complaints.stats.auditor",
-                "description": "Auditor only. Counts only, no names or details: confidential (confidential + very confidential, combined)\nand overdue (every level but the owner channel). Complaints the auditor is party to are excluded; 1\u20132 \u2192 \"<3\".",
-                "summary": "The auditor's monthly complaint counts",
+                "operationId": "complaints.stats.monthly",
+                "description": "Deputy CEO only (V4: the former auditor view). Counts only, no names or details: confidential (confidential +\nvery confidential, combined) and overdue (every level but complaints against the CEO). Complaints the Deputy CEO\nis party to are excluded; 1\u20132 \u2192 \"<3\".",
+                "summary": "Monthly complaint counts (Deputy CEO)",
                 "tags": [
                     "Complaint statistics",
                     "ComplaintStats"
@@ -7647,7 +7676,7 @@
         "/complaints/level-preview": {
             "post": {
                 "operationId": "complaints.level-preview",
-                "description": "Before filing: the minimum level the chosen accused require (e.g. the department manager \u2192 confidential;\nAdministration / HR staff \u2192 very confidential; the CEO \u2192 owner channel). The complaint can't be filed lower.",
+                "description": "Before filing: the minimum level the chosen accused require (e.g. the department manager \u2192 confidential;\nHR staff \u2192 very confidential; the CEO or the CEO's office \u2192 ceo_accused, handled by the Deputy CEO; if the Deputy CEO is accused too, filing is refused). The complaint can't be filed lower.",
                 "summary": "Preview the level forced by the accused",
                 "tags": [
                     "Complaints",
@@ -7865,7 +7894,7 @@
         "/complaints/{complaint}/raise": {
             "post": {
                 "operationId": "complaints.raise",
-                "description": "The complainant (while open) or a current handler. Never lower; the owner channel only when the CEO is accused.\nThe earlier handlers lose access at once (they have already seen it).",
+                "description": "The complainant (while open) or a current handler. Never lower; ceo_accused only when the CEO is accused.\nThe earlier handlers lose access at once (they have already seen it).",
                 "summary": "Raise the level",
                 "tags": [
                     "Complaints",
@@ -8208,7 +8237,7 @@
         "/complaint-delegations": {
             "get": {
                 "operationId": "complaint-delegations.index",
-                "description": "Those I gave (as CEO or owner) or received. Nobody else ever sees them.",
+                "description": "Those I gave (as CEO) or received. Nobody else ever sees them.",
                 "summary": "List my complaint delegations",
                 "tags": [
                     "Complaints: delegations",
@@ -8378,7 +8407,7 @@
             },
             "post": {
                 "operationId": "complaint-delegations.store",
-                "description": "A CEO (channel `ceo`) or an owner (channel `owner`) lets one active user handle that channel's complaints\nbetween two dates (from today). The delegate never sees complaints where they are a party. One at a time.",
+                "description": "The CEO (channel `ceo`, the only delegable one) lets one active user handle very confidential complaints\nbetween two dates (from today). The delegate never sees complaints where they are a party. One at a time.",
                 "summary": "Record a complaint delegation",
                 "tags": [
                     "Complaints: delegations",
@@ -8431,7 +8460,7 @@
         "/complaint-delegations/{delegation}/revoke": {
             "post": {
                 "operationId": "complaint-delegations.revoke",
-                "description": "Only by the CEO / owner who recorded it. The delegate loses access at once.",
+                "description": "Only by the CEO who recorded it. The delegate loses access at once.",
                 "summary": "Revoke a complaint delegation",
                 "tags": [
                     "Complaints: delegations",
@@ -8885,9 +8914,6 @@
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     }
@@ -8897,7 +8923,7 @@
         "/contract-renewals": {
             "get": {
                 "operationId": "contract-renewals.index",
-                "summary": "List renewal cases (?status), soonest end first",
+                "summary": "List renewal cases (?status), soonest end first: HR all but their own; the Deputy CEO what they decide; the CEO the Deputy CEO's cases",
                 "tags": [
                     "Contracts: renewals",
                     "Renewal"
@@ -9150,28 +9176,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "An error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview.",
-                                            "examples": [
-                                                ""
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -9184,7 +9188,7 @@
         "/contract-renewals/{renewal}/recommend": {
             "post": {
                 "operationId": "contract-renewals.recommend",
-                "summary": "HR's recommendation (renew | not_renew + notes); revisable until the decision",
+                "summary": "HR's recommendation (renew | not_renew + notes); revisable until the decision. The Deputy CEO (or the CEO) is notified",
                 "tags": [
                     "Contracts: renewals",
                     "Renewal"
@@ -9259,6 +9263,28 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -9274,7 +9300,8 @@
         "/contract-renewals/{renewal}/decide": {
             "post": {
                 "operationId": "contract-renewals.decide",
-                "summary": "Administration's decision (renew | not_renew + note), after HR's recommendation",
+                "description": "The Deputy CEO (`contracts.renewals.decide`); a case about the Deputy CEO only by the CEO; never the subject, never HR.",
+                "summary": "The decision (renew | not_renew + note), after HR's recommendation",
                 "tags": [
                     "Contracts: renewals",
                     "Renewal"
@@ -9349,6 +9376,28 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -9364,7 +9413,7 @@
         "/contract-renewals/{renewal}/inform": {
             "post": {
                 "operationId": "contract-renewals.inform",
-                "summary": "HR records that the employee was informed (+ optional new contract link and generated letter)",
+                "summary": "HR records that the employee was informed (+ optional new contract link and generated letter), due within N working days of the decision",
                 "tags": [
                     "Contracts: renewals",
                     "Renewal"
@@ -9433,6 +9482,28 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -11933,7 +12004,7 @@
         "/department-reports": {
             "get": {
                 "operationId": "department-reports.index",
-                "description": "`department_reports.view_all` (administration, hr) sees all; managers their departments (subtree). Filters:\ncycle, department, status. Newest cycle first.",
+                "description": "`department_reports.view_all` (hr) sees all; managers their departments (subtree). Filters:\ncycle, department, status. Newest cycle first.",
                 "summary": "List department reports",
                 "tags": [
                     "Department reports",
@@ -12362,7 +12433,7 @@
         "/department-reports/{report}/submit": {
             "post": {
                 "operationId": "department-reports.submit",
-                "description": "The department's manager: compiled one last time, then frozen and sent to Administration. The department's\ncycle is complete once its evaluations are done too (M1).",
+                "description": "The department's manager: compiled one last time, then frozen and sent to HR. The department's\ncycle is complete once its evaluations are done too (M1).",
                 "summary": "Submit the report",
                 "tags": [
                     "Department reports",
@@ -12437,7 +12508,7 @@
         "/performance/cycles": {
             "get": {
                 "operationId": "performance.cycles.index",
-                "description": "`performance.monitor` (administration, hr, auditor). Newest first.",
+                "description": "`performance.monitor` (hr, deputy_ceo). Newest first.",
                 "summary": "List performance cycles",
                 "tags": [
                     "Department reports",
@@ -13621,9 +13692,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -13746,10 +13814,8 @@
                         "name": "document",
                         "in": "path",
                         "required": true,
-                        "description": "The document ID",
                         "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
                         }
                     },
                     {
@@ -14461,7 +14527,7 @@
             },
             "patch": {
                 "operationId": "employees.update",
-                "description": "Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`\nof an active employee closes the current job-history period and opens a new one from\n`effective_date` (default today). An email change also changes the login email (S2).\nA `hire_date` correction moves the start of the first job-history period. Terminated employees can be\ncorrected (including `terminated_at` and `termination_reason`) but not re-activated.",
+                "description": "Requires `employees.manage`. Only the sent fields change. Changing `department_id` or `job_title_id`\nof an active employee closes the current job-history period and opens a new one from\n`effective_date` (default today). An email change also changes the login email (S2); on a sensitive account\n(ceo, deputy_ceo, hr, system_admin) only by the CEO / Deputy CEO per V7 (403 otherwise).\nA `hire_date` correction moves the start of the first job-history period. Terminated employees can be\ncorrected (including `terminated_at` and `termination_reason`) but not re-activated.",
                 "summary": "Update an employee",
                 "tags": [
                     "Employees",
@@ -14525,7 +14591,7 @@
         "/employees/{employee}/terminate": {
             "post": {
                 "operationId": "employees.terminate",
-                "description": "Requires `employees.manage`. Blocked (422) while the employee manages any department: assign a new\nmanager first. Sets status `terminated`, closes the job history on `terminated_at`, disables the\nlogin account and revokes all its tokens. All data is kept.",
+                "description": "Requires `employees.manage`. Blocked (422) while the employee manages any department: assign a new\nmanager first. Sets status `terminated`, closes the job history on `terminated_at`, disables the\nlogin account and revokes all its tokens. All data is kept.\n\nV19: when the employee's account holds a protected role (hr, system_admin, ceo, deputy_ceo) nothing is\nterminated yet: a PENDING termination request is created and returned with **202**; the CEO / Deputy CEO\napproves it under `termination-requests/{id}/approve`. One pending request per employee (422 otherwise).",
                 "summary": "Terminate an employee",
                 "tags": [
                     "Employees",
@@ -14572,11 +14638,29 @@
                             }
                         }
                     },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
+                    "202": {
+                        "description": "`TerminationRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TerminationRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -14702,14 +14786,11 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -15199,7 +15280,7 @@
         "/evaluations/{evaluation}/scores": {
             "put": {
                 "operationId": "evaluations.scores",
-                "description": "The evaluator (Administration for a top-level manager), while a draft. Partial saves are allowed.",
+                "description": "The evaluator (HR, i.e. Administration & HR, for a top-level manager), while a draft. Partial saves are allowed.",
                 "summary": "Save grades",
                 "tags": [
                     "Evaluations",
@@ -15369,7 +15450,7 @@
         "/evaluations/{evaluation}/reopen": {
             "post": {
                 "operationId": "evaluations.reopen",
-                "description": "Administration (`performance.manage`), with a reason, until the employee acknowledges it. Audited.",
+                "description": "HR (`performance.manage`), with a reason, until the employee acknowledges it. Audited.",
                 "summary": "Reopen an evaluation",
                 "tags": [
                     "Evaluations",
@@ -15429,7 +15510,7 @@
         "/evaluations/{evaluation}/reassign": {
             "post": {
                 "operationId": "evaluations.reassign",
-                "description": "Administration (`performance.manage`), on a draft (e.g. the manager is absent). Audited.",
+                "description": "HR (`performance.manage`), on a draft (e.g. the manager is absent). Audited.",
                 "summary": "Reassign the evaluator",
                 "tags": [
                     "Evaluations",
@@ -15542,7 +15623,7 @@
         "/evaluations/{evaluation}/comment": {
             "post": {
                 "operationId": "evaluations.comment",
-                "description": "Once, within 5 working days of the submission. An objection notifies HR; grades never change automatically.",
+                "description": "Once, within the comment window (setting `performance_comment_window_working_days`, default 5 working days) of the submission. An objection notifies HR; grades never change automatically.",
                 "summary": "Comment on / object to my evaluation",
                 "tags": [
                     "Evaluations",
@@ -15713,7 +15794,7 @@
             },
             "post": {
                 "operationId": "evaluation-criteria.store",
-                "description": "`performance.manage` (Administration). Used from the next cycle on (open cycles keep their criteria).",
+                "description": "`performance.manage` (HR). Used from the next cycle on (open cycles keep their criteria).",
                 "summary": "Create an evaluation criterion",
                 "tags": [
                     "Evaluations: criteria and reports",
@@ -15889,7 +15970,7 @@
         "/performance/consistency": {
             "get": {
                 "operationId": "performance.consistency",
-                "description": "`performance.monitor` (Administration, HR, the auditor): completion per department and per evaluator, the grade\ndistribution per evaluator, and the months where an evaluator gave 3+ employees identical grades on every criterion.\nNever anyone's individual grades.",
+                "description": "`performance.monitor` (HR and the Deputy CEO): completion per department and per evaluator, the grade\ndistribution per evaluator, and the months where an evaluator gave 3+ employees identical grades on every criterion.\nNever anyone's individual grades.",
                 "summary": "Consistency report",
                 "tags": [
                     "Evaluations: criteria and reports",
@@ -15993,10 +16074,15 @@
                         "name": "employee",
                         "in": "path",
                         "required": true,
-                        "description": "The employee ID",
                         "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "by",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -16043,10 +16129,8 @@
                         "name": "contract",
                         "in": "path",
                         "required": true,
-                        "description": "The contract ID",
                         "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
                         }
                     },
                     {
@@ -21071,9 +21155,6 @@
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     }
@@ -21094,10 +21175,8 @@
                         "name": "attachment",
                         "in": "path",
                         "required": true,
-                        "description": "The attachment ID",
                         "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
                         }
                     },
                     {
@@ -21804,6 +21883,9 @@
                             }
                         }
                     },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -21812,9 +21894,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -22264,7 +22343,7 @@
             },
             "post": {
                 "operationId": "store.categories.store",
-                "description": "`store.manage_catalog` (storekeeper, administration).",
+                "description": "`store.manage_catalog` (storekeeper, hr).",
                 "summary": "Create a category",
                 "tags": [
                     "Store: catalog",
@@ -23972,7 +24051,7 @@
             },
             "post": {
                 "operationId": "item-requests.store",
-                "description": "Personal: for oneself, or by a manager for staff of their subtree (on behalf: the manager step is skipped).\nShared custody (`for_department_id`): only the department's manager or its follow-up person (K1). Goes to the\ndepartment manager, then Administration. Nothing leaves the stock until a handover.",
+                "description": "Personal: for oneself, or by a manager for staff of their subtree (on behalf: the manager step is skipped).\nShared custody (`for_department_id`): only the department's manager or its follow-up person (K1). Goes to the\ndepartment manager, then HR. Nothing leaves the stock until a handover.",
                 "summary": "Request items",
                 "tags": [
                     "Store: item requests",
@@ -24183,7 +24262,7 @@
         "/item-requests/{itemRequest}/lines": {
             "patch": {
                 "operationId": "item-requests.lines",
-                "description": "Only whoever may decide the pending FINAL (Administration) step, before approving it (K5): 0 \u2264 quantity \u2264\nrequested, with an optional note per line. Quantities are never raised.",
+                "description": "Only whoever may decide the pending FINAL (HR) step, before approving it (K5): 0 \u2264 quantity \u2264\nrequested, with an optional note per line. Quantities are never raised.",
                 "summary": "Lower line quantities",
                 "tags": [
                     "Store: item requests",
@@ -24262,7 +24341,7 @@
         "/item-requests/{itemRequest}/close": {
             "post": {
                 "operationId": "item-requests.close",
-                "description": "Administration (`store.adjust_stock`): an approved or partially handed-over request is closed with a note;\nwhat remains will not be handed over (K5).",
+                "description": "HR (`store.adjust_stock`): an approved or partially handed-over request is closed with a note;\nwhat remains will not be handed over (K5).",
                 "summary": "Close the rest",
                 "tags": [
                     "Store: item requests",
@@ -24476,7 +24555,7 @@
         "/store/adjustments": {
             "post": {
                 "operationId": "store.adjustments.store",
-                "description": "`store.adjust_stock` (administration), reason required. `in` adds (new serials for tracked items), `out`\nremoves (the missing units become written_off); never below zero.",
+                "description": "`store.adjust_stock` (hr), reason required. `in` adds (new serials for tracked items), `out`\nremoves (the missing units become written_off); never below zero.",
                 "summary": "Adjust stock (count correction)",
                 "tags": [
                     "Store: stock",
@@ -24532,7 +24611,7 @@
         "/store/write-offs": {
             "post": {
                 "operationId": "store.write-offs.store",
-                "description": "`custody.write_off` (administration), reason required (K8). Recorded in the stock ledger and the write-off\nregister; never below zero.",
+                "description": "`custody.write_off` (hr), reason required (K8). Recorded in the stock ledger and the write-off\nregister; never below zero.",
                 "summary": "Write off from stock",
                 "tags": [
                     "Store: stock",
@@ -24585,10 +24664,377 @@
                 }
             }
         },
+        "/termination-requests": {
+            "get": {
+                "operationId": "termination-requests.index",
+                "description": "HR (`employees.manage`), the CEO and the Deputy CEO. A request about the viewer is never listed.",
+                "summary": "List termination requests, newest first",
+                "tags": [
+                    "TerminationRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/TerminationRequestStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `TerminationRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TerminationRequestResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/termination-requests/{terminationRequest}/approve": {
+            "post": {
+                "operationId": "termination-requests.approve",
+                "description": "The CEO or the Deputy CEO: the CEO's termination only by the Deputy, the Deputy's only by the CEO; never one's own.",
+                "summary": "Approve a pending termination request: runs the termination and closes the account (every session revoked)",
+                "tags": [
+                    "TerminationRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "terminationRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The termination request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/TerminationRequestActionRequest"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "note": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`TerminationRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TerminationRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/termination-requests/{terminationRequest}/reject": {
+            "post": {
+                "operationId": "termination-requests.reject",
+                "summary": "Reject a pending termination request (`note` required). Same deciders as approve",
+                "tags": [
+                    "TerminationRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "terminationRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The termination request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`TerminationRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TerminationRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/termination-requests/{terminationRequest}/cancel": {
+            "post": {
+                "operationId": "termination-requests.cancel",
+                "summary": "Withdraw a pending termination request: only the requester",
+                "tags": [
+                    "TerminationRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "terminationRequest",
+                        "in": "path",
+                        "required": true,
+                        "description": "The termination request ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`TerminationRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TerminationRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/thank-you-letters": {
             "get": {
                 "operationId": "thank-you-letters.index",
-                "description": "Drafters (Administration, CEO) and HR: all. Everyone else: their own issued letters, plus (department managers)\nthe issued letters of their subtree as title + date only.",
+                "description": "Drafters (HR, CEO): all. Everyone else: their own issued letters, plus (department managers)\nthe issued letters of their subtree as title + date only.",
                 "summary": "List thank-you letters",
                 "tags": [
                     "Thank-you letters",
@@ -24773,7 +25219,7 @@
             },
             "post": {
                 "operationId": "thank-you-letters.store",
-                "description": "Requires `thank_you.draft` (Administration, CEO). The text comes from the active template ({{reason}} filled).",
+                "description": "Requires `thank_you.draft` (HR, CEO). The text comes from the active template ({{reason}} filled).",
                 "summary": "Draft a thank-you letter",
                 "tags": [
                     "Thank-you letters",
@@ -25186,7 +25632,7 @@
         "/warnings": {
             "get": {
                 "operationId": "warnings.index",
-                "description": "HR and Administration: all. Others: their own cases (from \"recorded\") and the cases they recommended (status +\nfinal level only).",
+                "description": "HR and the Deputy CEO: all. Others: their own cases (from \"recorded\") and the cases they recommended (status +\nfinal level only).",
                 "summary": "List warning cases",
                 "tags": [
                     "Warnings",
@@ -25620,7 +26066,7 @@
         "/warnings/{warning}/propose": {
             "post": {
                 "operationId": "warnings.propose",
-                "description": "Requires `warnings.manage` (HR), after the response or once the window ended. Administration is notified.",
+                "description": "Requires `warnings.manage` (HR), after the response or once the window ended. The Deputy CEO is notified.",
                 "summary": "Propose a level",
                 "tags": [
                     "Warnings",
@@ -25670,7 +26116,7 @@
         "/warnings/{warning}/decide": {
             "post": {
                 "operationId": "warnings.decide",
-                "description": "Requires `warnings.decide` (Administration). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.",
+                "description": "Requires `warnings.decide` (the Deputy CEO, V3). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.",
                 "summary": "Approve or reject the proposal",
                 "tags": [
                     "Warnings",
@@ -25770,7 +26216,7 @@
         "/warnings/{warning}/pdf-link": {
             "get": {
                 "operationId": "warnings.pdf-link",
-                "description": "HR / Administration once approved; the employee once informed. Signed, valid for 5 minutes.",
+                "description": "HR / the Deputy CEO once approved; the employee once informed. Signed, valid for 5 minutes.",
                 "summary": "Get a temporary PDF link",
                 "tags": [
                     "Warnings",
@@ -26563,7 +27009,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "The role that decides (role steps, or a manager step that went up to Administration)."
+                        "description": "The role that decides (role steps, or a manager step that went up to HR)."
                     },
                     "escalation_level": {
                         "type": "integer"
@@ -26670,7 +27116,7 @@
             },
             "ApproverKind": {
                 "type": "string",
-                "description": "| |\n|---|\n| `department_manager` <br/> The manager of the requester's department (walking up the tree when needed). |\n| `role` <br/> Any active user holding approver_role (e.g. hr, administration). |",
+                "description": "| |\n|---|\n| `department_manager` <br/> The manager of the requester's department (walking up the tree when needed). |\n| `role` <br/> Any active user holding approver_role (e.g. hr, ceo). |",
                 "enum": [
                     "department_manager",
                     "role"
@@ -27162,6 +27608,7 @@
                             "object",
                             "null"
                         ],
+                        "description": "Values of personal / free-text / financial fields are \"[hidden]\" unless you are HR (V11).",
                         "additionalProperties": {}
                     },
                     "new_values": {
@@ -27795,15 +28242,25 @@
                         "type": "string"
                     },
                     "complaint_id": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Null for oversight readers (use complaint_ref)."
+                    },
+                    "complaint_ref": {
+                        "type": "string",
+                        "description": "Opaque, stable reference of the complaint (groups entries; reveals no time, order or number)."
                     },
                     "actor": {
                         "type": "string",
-                        "description": "user | system, or (oversight readers only) complainant | disclosed when the person is masked.",
+                        "description": "user | system, or (oversight readers only) complainant | disclosed | accused | assigned_handler when the person is masked.",
                         "enum": [
                             "system",
                             "complainant",
                             "disclosed",
+                            "accused",
+                            "assigned_handler",
                             "user"
                         ]
                     },
@@ -27820,9 +28277,16 @@
                             "null"
                         ]
                     },
+                    "user_role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The actor's main role (ceo, deputy_ceo, hr, system_admin, storekeeper, employee); null when masked."
+                    },
                     "action": {
                         "type": "string",
-                        "description": "viewed | filed | attachment_uploaded | attachment_downloaded | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed",
+                        "description": "viewed | listed | filed | attachment_uploaded | attachment_downloaded | attachments_listed | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed;\nfor oversight readers only the generic `viewed` (any read) or `updated` (any write), so no action reveals the level or channel.",
                         "enum": [
                             "viewed",
                             "filed",
@@ -27836,12 +28300,15 @@
                             "escalated",
                             "closed",
                             "disclosed",
-                            "access_log_viewed"
+                            "access_log_viewed",
+                            "listed",
+                            "attachments_listed",
+                            "updated"
                         ]
                     },
                     "meta": {
-                        "type": "object",
-                        "description": "Ids and flags only (e.g. message_id, attachment_id, audience, surface); masked for oversight readers."
+                        "type": "string",
+                        "description": "Ids and flags only (e.g. message_id, attachment_id, audience, surface); empty for oversight readers."
                     },
                     "ip_address": {
                         "type": [
@@ -27856,9 +28323,11 @@
                 "required": [
                     "id",
                     "complaint_id",
+                    "complaint_ref",
                     "actor",
                     "user_id",
                     "user_name",
+                    "user_role",
                     "action",
                     "meta",
                     "ip_address",
@@ -27973,12 +28442,12 @@
             },
             "ComplaintChannel": {
                 "type": "string",
-                "description": "Who handles the complaint now. A normal complaint moves from the department manager to Administration.\n",
+                "description": "Who handles the complaint now (Phase 9 / V1\u2013V2). A normal complaint moves from the department manager to HR (Administration & HR, one role); very confidential goes to the CEO; a complaint against the CEO to the Deputy CEO.\n",
                 "enum": [
                     "department_manager",
-                    "administration",
+                    "hr",
                     "ceo",
-                    "owner"
+                    "deputy_ceo"
                 ],
                 "title": "ComplaintChannel"
             },
@@ -28007,7 +28476,7 @@
                         "type": "string"
                     },
                     "channel": {
-                        "description": "ceo | owner",
+                        "description": "ceo",
                         "$ref": "#/components/schemas/ComplaintChannel"
                     },
                     "delegator": {
@@ -28077,12 +28546,12 @@
             },
             "ComplaintLevel": {
                 "type": "string",
-                "description": "Complaint levels, from the least to the most restricted (a level can be raised, never lowered).\n| |\n|---|\n| `normal` <br/> Normal (\u0639\u0627\u062f\u064a\u0629): the department manager first, then Administration & HR. |\n| `confidential` <br/> Confidential (\u0633\u0631\u064a\u0629): Administration & HR, bypassing the department manager. |\n| `very_confidential` <br/> Very confidential (\u0633\u0631\u064a\u0629 \u062c\u062f\u0627\u064b): the CEO alone (+ the CEO's recorded delegates). |\n| `owner` <br/> Owner channel: complaints against the CEO (+ the owner's recorded delegate). |",
+                "description": "Complaint levels, from the least to the most restricted (a level can be raised, never lowered).\n| |\n|---|\n| `normal` <br/> Normal (\u0639\u0627\u062f\u064a\u0629): the department manager first, then HR (Administration & HR). |\n| `confidential` <br/> Confidential (\u0633\u0631\u064a\u0629): HR (Administration & HR), bypassing the department manager. |\n| `very_confidential` <br/> Very confidential (\u0633\u0631\u064a\u0629 \u062c\u062f\u0627\u064b): the CEO alone (+ the CEO's recorded delegates). |\n| `ceo_accused` <br/> Against the CEO (or the CEO's office), V2: the Deputy CEO alone, hidden from the CEO and HR. |",
                 "enum": [
                     "normal",
                     "confidential",
                     "very_confidential",
-                    "owner"
+                    "ceo_accused"
                 ],
                 "title": "ComplaintLevel"
             },
@@ -28115,9 +28584,9 @@
                                 "type": "string",
                                 "enum": [
                                     "complaints.channels.department_manager",
-                                    "complaints.channels.administration",
+                                    "complaints.channels.hr",
                                     "complaints.channels.ceo",
-                                    "complaints.channels.owner"
+                                    "complaints.channels.deputy_ceo"
                                 ]
                             },
                             "subject": {
@@ -28222,9 +28691,9 @@
                                 "type": "string",
                                 "enum": [
                                     "complaints.channels.department_manager",
-                                    "complaints.channels.administration",
+                                    "complaints.channels.hr",
                                     "complaints.channels.ceo",
-                                    "complaints.channels.owner"
+                                    "complaints.channels.deputy_ceo"
                                 ]
                             },
                             "subject": {
@@ -28371,7 +28840,7 @@
                             },
                             "level": {
                                 "type": "string",
-                                "description": "normal | confidential | very_confidential | owner"
+                                "description": "normal | confidential | very_confidential | ceo_accused"
                             },
                             "handled_by": {
                                 "type": "string",
@@ -28397,7 +28866,7 @@
                             },
                             "channel": {
                                 "type": "string",
-                                "description": "department_manager | administration | ceo | owner"
+                                "description": "department_manager | hr | ceo | deputy_ceo"
                             },
                             "complainant": {
                                 "type": "object",
@@ -28542,7 +29011,7 @@
                             },
                             "level": {
                                 "type": "string",
-                                "description": "normal | confidential | very_confidential | owner"
+                                "description": "normal | confidential | very_confidential | ceo_accused"
                             },
                             "handled_by": {
                                 "type": "string",
@@ -28638,7 +29107,7 @@
                     },
                     "overdue": {
                         "type": "string",
-                        "description": "Complaints (every level but the owner channel) whose deadline passed in the month without closing."
+                        "description": "Complaints (every level but complaints against the CEO) whose deadline passed in the month without closing."
                     }
                 },
                 "required": [
@@ -28827,15 +29296,12 @@
                         "description": "Role names. `employee` is not allowed: this account has no employee record.",
                         "items": {
                             "type": "string",
-                            "description": "The 7 system roles. Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/>  |\n| `administration` <br/>  |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a (owner decision 2026-11-19): an executive approver, separate from the read-only auditor. |\n| `auditor` <br/>  |\n| `system_admin` <br/>  |\n| `owner` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; granted/revoked by Administration (roles.grant_storekeeper) or system_admin. |",
+                            "description": "The 6 system roles (Phase 9 / V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
                             "enum": [
                                 "hr",
-                                "administration",
                                 "ceo",
                                 "deputy_ceo",
-                                "auditor",
                                 "system_admin",
-                                "owner",
                                 "storekeeper"
                             ]
                         },
@@ -30653,7 +31119,7 @@
                 "properties": {
                     "level": {
                         "type": "string",
-                        "description": "normal | confidential | very_confidential. Raised automatically to what the accused require; the owner channel is chosen automatically when the CEO is accused.",
+                        "description": "normal | confidential | very_confidential. Raised automatically to what the accused require; ceo_accused (the Deputy CEO alone) is chosen automatically when the CEO is accused.",
                         "enum": [
                             "normal",
                             "confidential",
@@ -33004,11 +33470,11 @@
                 "properties": {
                     "level": {
                         "type": "string",
-                        "description": "A higher level: confidential | very_confidential (owner only when the CEO is accused). Never lower.",
+                        "description": "A higher level: confidential | very_confidential (ceo_accused only when the CEO is accused). Never lower.",
                         "enum": [
                             "confidential",
                             "very_confidential",
-                            "owner"
+                            "ceo_accused"
                         ]
                     }
                 },
@@ -33159,6 +33625,13 @@
                             "null"
                         ]
                     },
+                    "inform_due_on": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Y-m-d: HR informs the employee by this date (decision + N working days, V13); null before the decision."
+                    },
                     "informed_at": {
                         "type": [
                             "string",
@@ -33198,6 +33671,7 @@
                     "decision",
                     "decision_note",
                     "decided_at",
+                    "inform_due_on",
                     "informed_at",
                     "informed_note",
                     "new_contract_id",
@@ -33453,16 +33927,13 @@
             },
             "Role": {
                 "type": "string",
-                "description": "The 7 system roles. Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/>  |\n| `administration` <br/>  |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a (owner decision 2026-11-19): an executive approver, separate from the read-only auditor. |\n| `auditor` <br/>  |\n| `system_admin` <br/>  |\n| `owner` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; granted/revoked by Administration (roles.grant_storekeeper) or system_admin. |",
+                "description": "The 6 system roles (Phase 9 / V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
                 "enum": [
                     "employee",
                     "hr",
-                    "administration",
                     "ceo",
                     "deputy_ceo",
-                    "auditor",
                     "system_admin",
-                    "owner",
                     "storekeeper"
                 ],
                 "title": "Role"
@@ -33599,7 +34070,7 @@
             },
             "SaveCriterionRequest": {
                 "type": "object",
-                "description": "Create (POST) or edit (PATCH) a criterion. performance.manage (Administration). Applies to future cycles only.",
+                "description": "Create (POST) or edit (PATCH) a criterion. performance.manage (HR). Applies to future cycles only.",
                 "properties": {
                     "code": {
                         "type": "string",
@@ -34407,7 +34878,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "The Administration & HR director who receives overdue normal / confidential complaints (null = none)."
+                        "description": "The HR director who receives overdue normal / confidential complaints (null = none)."
                     },
                     "complaints_overdue_working_days": {
                         "type": "integer",
@@ -34420,6 +34891,30 @@
                     "performance_alert_time": {
                         "type": "string",
                         "description": "Time (HH:MM) of the combined month-end alert on the last working day."
+                    },
+                    "performance_reminder_time": {
+                        "type": "string",
+                        "description": "Time (HH:MM) of the daily reminders to incomplete departments (working days)."
+                    },
+                    "performance_escalation_time": {
+                        "type": "string",
+                        "description": "Time (HH:MM) of the escalation to HR on the escalation day."
+                    },
+                    "performance_comment_window_working_days": {
+                        "type": "integer",
+                        "description": "Working days the employee has to comment on / object to a submitted evaluation."
+                    },
+                    "performance_acknowledgment_reminder_working_days": {
+                        "type": "integer",
+                        "description": "Working days after an evaluation's submission before the one acknowledgment reminder."
+                    },
+                    "circular_reminder_interval_working_days": {
+                        "type": "integer",
+                        "description": "Working days between circular acknowledgment reminders."
+                    },
+                    "contract_renewal_inform_working_days": {
+                        "type": "integer",
+                        "description": "Working days HR has to mark a contract-renewal decision as informed."
                     }
                 },
                 "required": [
@@ -34431,7 +34926,13 @@
                     "complaints_escalation_user_id",
                     "complaints_overdue_working_days",
                     "performance_deadline_working_days",
-                    "performance_alert_time"
+                    "performance_alert_time",
+                    "performance_reminder_time",
+                    "performance_escalation_time",
+                    "performance_comment_window_working_days",
+                    "performance_acknowledgment_reminder_working_days",
+                    "circular_reminder_interval_working_days",
+                    "contract_renewal_inform_working_days"
                 ],
                 "title": "SettingsResource"
             },
@@ -34643,10 +35144,9 @@
                 "properties": {
                     "channel": {
                         "type": "string",
-                        "description": "ceo (a CEO's delegate for very confidential complaints) | owner (the owner's delegate / board).",
+                        "description": "ceo (a CEO's delegate for very confidential complaints): the only delegable channel.",
                         "enum": [
-                            "ceo",
-                            "owner"
+                            "ceo"
                         ]
                     },
                     "delegate_user_id": {
@@ -35476,10 +35976,9 @@
                                         "string",
                                         "null"
                                     ],
-                                    "description": "Required for `role` steps: hr, administration, ceo or deputy_ceo; not allowed for `department_manager` steps.",
+                                    "description": "Required for `role` steps: hr, ceo or deputy_ceo; not allowed for `department_manager` steps.",
                                     "enum": [
                                         "hr",
-                                        "administration",
                                         "ceo",
                                         "deputy_ceo",
                                         null
@@ -35581,6 +36080,116 @@
                     "termination_reason"
                 ],
                 "title": "TerminateEmployeeRequest"
+            },
+            "TerminationRequestActionRequest": {
+                "type": "object",
+                "description": "approve | reject | cancel on a termination request. Invisible requests (incl. one about the viewer) \u2192 404;\nvisible but not the viewer's to act on \u2192 403. Authorization runs before validation.",
+                "title": "TerminationRequestActionRequest"
+            },
+            "TerminationRequestResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "employee": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "employee_number",
+                            "name"
+                        ]
+                    },
+                    "terminated_at": {
+                        "type": "string"
+                    },
+                    "termination_reason": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "pending | approved | rejected | cancelled",
+                        "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "cancelled"
+                        ]
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "decided_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decided_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decision_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "employee",
+                    "terminated_at",
+                    "termination_reason",
+                    "status",
+                    "requested_by",
+                    "decided_by_user_id",
+                    "decided_at",
+                    "decision_note",
+                    "created_at"
+                ],
+                "title": "TerminationRequestResource"
+            },
+            "TerminationRequestStatus": {
+                "type": "string",
+                "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                ],
+                "title": "TerminationRequestStatus"
             },
             "ThankYouLetterIndexRequest": {
                 "type": "object",
@@ -36118,7 +36727,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "The manager's notes for Administration.",
+                        "description": "The manager's notes for HR.",
                         "maxLength": 5000
                     }
                 },
@@ -36170,7 +36779,7 @@
                             "null"
                         ],
                         "format": "uuid",
-                        "description": "The Administration & HR director who receives overdue normal / confidential complaints: an ACTIVE user\nwith the hr or administration role, or null. The administration role only."
+                        "description": "The HR director who receives overdue normal / confidential complaints: an ACTIVE user\nwith the HR role, or null. The HR role only."
                     },
                     "performance_deadline_working_days": {
                         "type": "integer",
@@ -36182,9 +36791,41 @@
                         "type": "string",
                         "description": "Time of the month-end alert on the last working day (HH:MM, 24h)."
                     },
+                    "performance_reminder_time": {
+                        "type": "string",
+                        "description": "Time of the daily reminders to incomplete departments (working days, HH:MM)."
+                    },
+                    "performance_escalation_time": {
+                        "type": "string",
+                        "description": "Time of the escalation to HR on the escalation day (HH:MM)."
+                    },
+                    "performance_comment_window_working_days": {
+                        "type": "integer",
+                        "description": "Working days the employee has to comment on / object to an evaluation (M3), 1\u201330.",
+                        "minimum": 1,
+                        "maximum": 30
+                    },
+                    "performance_acknowledgment_reminder_working_days": {
+                        "type": "integer",
+                        "description": "Working days after submission before the one acknowledgment reminder (M3), 1\u201330.",
+                        "minimum": 1,
+                        "maximum": 30
+                    },
+                    "circular_reminder_interval_working_days": {
+                        "type": "integer",
+                        "description": "Working days between circular acknowledgment reminders, 1\u201330. `circulars.publish_org` or `settings.manage`.",
+                        "minimum": 1,
+                        "maximum": 30
+                    },
+                    "contract_renewal_inform_working_days": {
+                        "type": "integer",
+                        "description": "Working days HR has to mark a renewal decision as informed (V13), 1\u201330. `contracts.renewals.manage` or `settings.manage`.",
+                        "minimum": 1,
+                        "maximum": 30
+                    },
                     "complaints_overdue_working_days": {
                         "type": "integer",
-                        "description": "Working days before an open complaint is overdue, 1\u201360. The administration role only.",
+                        "description": "Working days before an open complaint is overdue, 1\u201360. The HR role only.",
                         "minimum": 1,
                         "maximum": 60
                     }
@@ -36346,7 +36987,7 @@
                     },
                     "attachments": {
                         "type": "array",
-                        "description": "Up to 5 evidence files (PDF/JPG/PNG, 10 MB each); HR and Administration only.",
+                        "description": "Up to 5 evidence files (PDF/JPG/PNG, 10 MB each); HR and the Deputy CEO only.",
                         "items": {
                             "type": "string",
                             "format": "binary",
@@ -36544,7 +37185,7 @@
                             },
                             "attachments": {
                                 "type": "array",
-                                "description": "Download via attachments/{id}/download (HR / Administration).",
+                                "description": "Download via attachments/{id}/download (HR / the Deputy CEO).",
                                 "items": {
                                     "type": "object",
                                     "properties": {

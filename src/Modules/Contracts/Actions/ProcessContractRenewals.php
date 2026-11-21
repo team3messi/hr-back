@@ -15,13 +15,15 @@ use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
+use Modules\Shared\Services\Settings;
 
 /**
  * Daily (decisions #2–#3):
  *  1. every contract with an end date in the next 30 days (not past), of an active employee, without a case and not
  *     followed by a later contract → a case (decision due = alert + 5 working days); HR + Administration notified;
- *  2. once a day: HR reminded while a recommendation is pending for 2+ working days; Administration reminded while a
- *     decision is overdue.
+ *  2. once a day: HR reminded while a recommendation is pending for 2+ working days; the decider (Deputy CEO, or
+ *     the CEO for a Deputy CEO's case) reminded while a decision is overdue; HR reminded while informing the employee
+ *     is late (V13: decision + contract_renewal_inform_working_days); the decider is told once when that happens.
  */
 final readonly class ProcessContractRenewals
 {
@@ -31,7 +33,10 @@ final readonly class ProcessContractRenewals
 
     public const int RECOMMENDATION_REMINDER_WORKING_DAYS = 2;
 
-    public function __construct(private WorkCalendar $calendar) {}
+    public function __construct(
+        private WorkCalendar $calendar,
+        private Settings $settings,
+    ) {}
 
     /** @return array{opened: int, cancelled: int, reminded: int} */
     public function handle(?CarbonImmutable $today = null): array
@@ -101,7 +106,7 @@ final readonly class ProcessContractRenewals
         $reminded = 0;
 
         $open = ContractRenewalCase::query()
-            ->whereIn('status', [RenewalStatus::AwaitingRecommendation, RenewalStatus::AwaitingDecision])
+            ->whereIn('status', [RenewalStatus::AwaitingRecommendation, RenewalStatus::AwaitingDecision, RenewalStatus::Decided])
             ->where(fn ($q) => $q->whereNull('last_reminded_on')->orWhereDate('last_reminded_on', '<', $today->toDateString()))
             ->get();
 
@@ -110,10 +115,11 @@ final readonly class ProcessContractRenewals
             $overdue = $today->greaterThan(CarbonImmutable::parse($case->decision_due_on->toDateString()));
 
             // Remind whoever blocks the case: HR until it recommends (2 WD after the alert, daily, also when
-            // overdue); Administration once the decision is overdue.
+            // overdue); the decider once the decision is overdue; HR daily once informing is late (V13).
             $kind = match ($case->status) {
                 RenewalStatus::AwaitingRecommendation => $today->greaterThanOrEqualTo($this->addWorkingDays($alerted, self::RECOMMENDATION_REMINDER_WORKING_DAYS)) ? 'remind_hr' : null,
-                default => $overdue ? 'remind_administration' : null,
+                RenewalStatus::AwaitingDecision => $overdue ? 'remind_administration' : null,
+                default => $case->decided_at !== null && $today->greaterThan($this->informDueOn($case)) ? 'remind_inform' : null,
             };
 
             if ($kind !== null) {
@@ -124,6 +130,16 @@ final readonly class ProcessContractRenewals
         }
 
         return $reminded;
+    }
+
+    /** V13: HR marks the decision "informed" by this date (decision + N working days, setting). */
+    public function informDueOn(ContractRenewalCase $case): CarbonImmutable
+    {
+        $decided = CarbonImmutable::parse(($case->decided_at ?? now())->toDateString());
+
+        $days = $this->settings->get('contract_renewal_inform_working_days');
+
+        return $this->addWorkingDays($decided, is_int($days) ? $days : 2);
     }
 
     private function addWorkingDays(CarbonImmutable $from, int $days): CarbonImmutable

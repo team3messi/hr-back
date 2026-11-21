@@ -57,7 +57,7 @@ it('keeps templates to letters.templates.manage, before validation', function (s
 
     $this->getJson('/api/v1/letter-templates')->assertForbidden();
     $this->postJson('/api/v1/letter-templates', [])->assertForbidden();
-})->with(['employee' => ['E'], 'manager' => ['M'], 'administration' => ['A'], 'ceo' => ['C']]);
+})->with(['employee' => ['E'], 'manager' => ['M'], 'deputy_ceo' => ['A'], 'ceo' => ['C']]);
 
 it('fills placeholders escaped, keeps number/date for the PDF and refuses an inactive kind', function () {
     LetterTemplate::query()->where('kind', LetterKind::ThankYou)->update(['is_active' => false]);

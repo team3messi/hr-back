@@ -39,7 +39,7 @@ it('answers 404 to strangers on every action, also for an unknown id', function 
     }
 })->with(['comment', 'exclude', 'hr-response', 'reassign']);
 
-it('lets only the employee comment (403 for their manager, HR and Administration)', function () {
+it('lets only the employee comment (403 for their managers and HR)', function () {
     submitAliceForm($this);
 
     foreach (['itManager', 'gmManager', 'hr', 'admin'] as $who) {
@@ -50,7 +50,7 @@ it('lets only the employee comment (403 for their manager, HR and Administration
     expect($this->form->refresh()->commented_at)->toBeNull();
 });
 
-it('lets only the evaluator exclude (403 for the manager above, HR and Administration)', function () {
+it('lets only the evaluator exclude (403 for the manager above and HR)', function () {
     foreach (['gmManager', 'hr', 'admin'] as $who) {
         Sanctum::actingAs($this->w->{$who});
         $this->postJson("/api/v1/evaluations/{$this->form->id}/exclude", [])->assertForbidden();
@@ -62,11 +62,11 @@ it('lets only the evaluator exclude (403 for the manager above, HR and Administr
     expect($this->form->refresh()->status)->toBe(EvaluationStatus::Draft);
 });
 
-it('lets only HR respond (403 for the employee, managers and Administration)', function () {
+it('lets only evaluations.respond respond (403 for the employee and the managers)', function () {
     submitAliceForm($this);
     app(CommentOnEvaluation::class)->handle($this->form, $this->w->alice, 'I object', true);
 
-    foreach (['alice', 'itManager', 'gmManager', 'admin'] as $who) {
+    foreach (['alice', 'itManager', 'gmManager'] as $who) {
         Sanctum::actingAs($this->w->{$who});
         $this->postJson("/api/v1/evaluations/{$this->form->id}/hr-response", [])->assertForbidden();
     }
@@ -84,8 +84,8 @@ it('never lets HR respond on their own evaluation', function () {
     $this->postJson("/api/v1/evaluations/{$own->id}/hr-response", ['response' => 'Self'])->assertForbidden();
 });
 
-it('lets only Administration reassign (403 for the evaluator, the manager above and HR)', function () {
-    foreach (['itManager', 'gmManager', 'hr'] as $who) {
+it('lets only performance.manage reassign (403 for the evaluator and the manager above)', function () {
+    foreach (['itManager', 'gmManager'] as $who) {
         Sanctum::actingAs($this->w->{$who});
         $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", [])->assertForbidden();
     }

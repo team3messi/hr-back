@@ -7,7 +7,7 @@ namespace Modules\Store\Events;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** K6: an item's stock dropped below its minimum (once per crossing). Notify the storekeeper + Administration. */
+/** K6: an item's stock dropped below its minimum (once per crossing). Notify the storekeeper + HR. */
 final readonly class StockBelowMinimum implements ShouldDispatchAfterCommit
 {
     use Dispatchable;

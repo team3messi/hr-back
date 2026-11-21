@@ -13,20 +13,20 @@ use Modules\Identity\Enums\Role;
 
 final class StoreComplaintDelegationRequest extends FormRequest
 {
-    /** Only a CEO (CEO channel) or an owner (owner channel) records a delegation, personally. */
+    /** Only a CEO records a delegation (CEO channel), personally. */
     public function authorize(): bool
     {
         $user = $this->user();
 
-        return $user !== null && ($user->hasRole(Role::Ceo->value) || $user->hasRole(Role::Owner->value));
+        return $user !== null && $user->hasRole(Role::Ceo->value);
     }
 
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
         return [
-            /** ceo (a CEO's delegate for very confidential complaints) | owner (the owner's delegate / board). */
-            'channel' => ['required', Rule::in([ComplaintChannel::Ceo->value, ComplaintChannel::Owner->value])],
+            /** ceo (a CEO's delegate for very confidential complaints): the only delegable channel. */
+            'channel' => ['required', Rule::in([ComplaintChannel::Ceo->value])],
             'delegate_user_id' => ['required', 'uuid', 'exists:users,id'],
             'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],

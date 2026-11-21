@@ -44,7 +44,7 @@ describe('PUT departments/{id}/custody-follower', function () {
 });
 
 describe('inventory schedules', function () {
-    it('are managed by Administration only', function () {
+    it('are managed by HR (inventory.manage) only', function () {
         w3ActingAs($this->w->admin);
         $id = $this->postJson('/api/v1/inventory-schedules', ['frequency' => 'monthly', 'next_due_on' => '2026-12-01'])
             ->assertCreated()->assertJsonPath('data.department_id', null)->json('data.id');
@@ -52,7 +52,7 @@ describe('inventory schedules', function () {
         $this->getJson('/api/v1/inventory-schedules')->assertOk()->assertJsonCount(1, 'data');
         $this->postJson('/api/v1/inventory-schedules', ['frequency' => 'weekly', 'next_due_on' => '2026-12-01'])->assertUnprocessable()->assertJsonValidationErrors('frequency');
 
-        foreach ([$this->w->storekeeper, $this->w->hr, $this->w->manager] as $refused) {
+        foreach ([$this->w->storekeeper, $this->w->deputy, $this->w->manager] as $refused) {
             w3ActingAs($refused);
             $this->postJson('/api/v1/inventory-schedules', [])->assertForbidden();
             $this->getJson('/api/v1/inventory-schedules')->assertForbidden();

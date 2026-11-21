@@ -42,7 +42,7 @@ describe('GET schedule-overrides', function () {
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', 2)
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'work_schedule_id', 'work_schedule', 'starts_on', 'ends_on', 'applies_to_everyone', 'departments', 'employees']]]);
-    })->with([[Role::Hr], [Role::Administration]]);
+    })->with([[Role::Hr]]);
 
     it('filters by active_on', function () {
         ScheduleOverride::factory()->create(['starts_on' => '2026-01-01', 'ends_on' => '2026-01-31']);
@@ -126,7 +126,7 @@ describe('POST schedule-overrides', function () {
         w3ActingAs(w3User($role));
 
         $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule))->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/schedule-overrides', [])->assertUnauthorized();
@@ -176,8 +176,8 @@ describe('PATCH schedule-overrides/{id}', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
     });
 
-    it('is forbidden for administration', function () {
-        w3ActingAs(w3User(Role::Administration));
+    it('is forbidden for a role without calendar rights (storekeeper)', function () {
+        w3ActingAs(w3User(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -199,7 +199,7 @@ describe('DELETE schedule-overrides/{id}', function () {
         w3ActingAs(w3User($role));
 
         $this->deleteJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id)->assertUnauthorized();

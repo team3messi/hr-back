@@ -20,9 +20,9 @@ use Modules\Requests\Services\AttachmentStore;
 
 /**
  * Every action on ONE warning case, by route name (authorize before validation; a case you can't see → 404):
- * show (HR, Administration, the employee from "recorded", the recommender); record / dismiss / propose / inform /
- * signed-copy (warnings.manage, HR); decide (warnings.decide, Administration); respond (the employee); pdf-link (HR /
- * Administration, or the employee once informed of an approved warning).
+ * show (HR, the Deputy CEO, the employee from "recorded", the recommender); record / dismiss / propose / inform /
+ * signed-copy (warnings.manage, HR); decide (warnings.decide, the Deputy CEO); respond (the employee); pdf-link (HR /
+ * the Deputy CEO, or the employee once informed of an approved warning).
  */
 final class WarningRequest extends FormRequest
 {
@@ -41,7 +41,7 @@ final class WarningRequest extends FormRequest
                 'warnings.show' => true,
                 // Nobody acts on a case about themselves.
                 'warnings.record', 'warnings.propose', 'warnings.inform', 'warnings.signed-copy', 'warnings.dismiss' => ! $access->isSubject($user, $warning) && $user->can(Permission::WarningsManage->value),
-                'warnings.decide' => ! $access->isSubject($user, $warning) && $user->can(Permission::WarningsDecide->value),
+                'warnings.decide' => $access->canDecideWarning($user, $warning),
                 'warnings.respond' => $user->employee_id === $warning->employee_id,
                 'warnings.pdf-link' => $access->warningFull($user, $warning) || ($access->warningAsEmployee($user, $warning) && $warning->informed_at !== null),
                 default => false,

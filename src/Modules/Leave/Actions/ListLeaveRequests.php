@@ -35,7 +35,8 @@ final class ListLeaveRequests
             $managed = $viewer->employee?->managedDepartmentSubtreeIds() ?? [];
 
             $query->where(fn (Builder $q) => $q
-                ->where('employee_id', $viewer->employee_id ?? '')
+                // No employee record (system admin): an empty IN instead of '' (an invalid uuid → 500).
+                ->whereIn('employee_id', $viewer->employee_id === null ? [] : [$viewer->employee_id])
                 ->orWhere('submitted_by_user_id', $viewer->id)
                 ->orWhereHas('employee', fn (Builder $e) => $e->whereIn('department_id', $managed)));
         }

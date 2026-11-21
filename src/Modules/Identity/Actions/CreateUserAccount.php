@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Modules\Identity\Actions;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Enums\Role as RoleName;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\RoleGrantGuard;
@@ -25,31 +28,49 @@ final readonly class CreateUserAccount
     ) {}
 
     /**
+     * Review fix: an account without an employee record holds ONLY system_admin, created by an active CEO (UserPolicy).
+     * system_admin is sensitive, so no password is ever returned: the account gets an unknown random password and a
+     * reset link is emailed to its own address (HIGH 1). Audited; the CEO and the Deputy CEO are told (V9).
+     *
      * @param  list<string>  $roles
-     * @return array{user: User, temporary_password: string}
+     *
+     * @throws ValidationException
      */
-    public function handle(string $name, string $email, array $roles, ?User $actor = null): array
+    public function handle(string $name, string $email, array $roles, ?User $actor = null): User
     {
+        if (array_values(array_unique($roles)) !== [RoleName::SystemAdmin->value]) {
+            throw ValidationException::withMessages(['roles' => __('identity.role_requires_employee')]);
+        }
+
         if ($actor !== null) {
             $this->guard->check($actor, null, [], $roles);
         }
 
-        $temporaryPassword = $this->passwords->generate();
+        if ($email === '') {
+            throw ValidationException::withMessages(['email' => __('identity.reset_link_needs_email')]);
+        }
 
-        $user = DB::transaction(function () use ($name, $email, $roles, $temporaryPassword, $actor): User {
+        $user = DB::transaction(function () use ($name, $email, $roles, $actor): User {
             $user = User::query()->create([
                 'employee_id' => null,
                 'name' => $name,
                 'email' => $email,
-                'password' => $temporaryPassword,
+                'password' => $this->passwords->generate(), // never shown to anyone
                 'must_change_password' => true,
                 'is_active' => true,
             ]);
 
-            $user->syncRoles($roles);
+            RoleGrantGuard::assign(fn () => $user->syncRoles($roles));
 
             $this->audit->record(AuditAction::RolesChanged, $user, old: ['roles' => []], new: ['roles' => $roles]);
-            $this->audit->record(AuditAction::TemporaryPasswordIssued, $user, meta: ['reason' => 'account_created']);
+
+            $status = Password::broker()->sendResetLink(['email' => $email, 'is_active' => true]);
+
+            if ($status !== Password::RESET_LINK_SENT) {
+                throw ValidationException::withMessages(['email' => __('identity.reset_link_not_sent')]);
+            }
+
+            $this->audit->record(AuditAction::TemporaryPasswordIssued, $user, meta: ['reason' => 'account_created_reset_link_sent']);
 
             $protected = RoleGrantGuard::protectedChanges([], $roles);
 
@@ -60,6 +81,6 @@ final readonly class CreateUserAccount
             return $user;
         });
 
-        return ['user' => $user->load(['roles', 'employee']), 'temporary_password' => $temporaryPassword];
+        return $user->load(['roles', 'employee']);
     }
 }

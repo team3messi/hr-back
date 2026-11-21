@@ -18,4 +18,13 @@ return [
     'hire_date_after_termination' => 'لا يمكن أن يكون تاريخ التعيين بعد تاريخ إنهاء الخدمة (:date).',
     'not_terminated' => 'لا يمكن تصحيح تاريخ وسبب إنهاء الخدمة إلا لموظف منتهية خدمته. استخدم إجراء إنهاء الخدمة بدلاً من ذلك.',
     'effective_date_not_started' => 'لم يباشر الموظف العمل بعد: التغيير يصحّح المنصب الأول. اترك تاريخ السريان فارغاً أو استخدم تاريخ التعيين (:date).',
+    'termination_request_pending' => 'يوجد طلب إنهاء خدمة لهذا الموظف بانتظار القرار.',
+    'termination_request_not_pending' => 'تم البت في طلب إنهاء الخدمة هذا أو إلغاؤه مسبقاً.',
+    'termination_request_not_yours' => 'لا يمكنك البت في طلب إنهاء الخدمة هذا: إنهاء خدمة المدير التنفيذي يقرره معاونه، وإنهاء خدمة المعاون يقرره المدير التنفيذي، ولا أحد يقرر بشأن نفسه.',
+    'notifications' => [
+        'seat_backlog_terminations' => ['title' => 'طلبات إنهاء خدمة بانتظارك', 'body' => 'عدد طلبات إنهاء الخدمة بانتظار قرارك: :count.'],
+        'termination_requested' => ['title' => 'إنهاء خدمة بانتظار قرارك', 'body' => 'طلب :requester إنهاء خدمة :employee (آخر يوم :date).'],
+        'termination_decided' => ['title' => 'طلب إنهاء الخدمة :decision', 'body' => 'طلبك بإنهاء خدمة :employee :decision من قبل :decider.'],
+    ],
+    'termination_decisions' => ['approved' => 'تمت الموافقة عليه', 'rejected' => 'تم رفضه'],
 ];

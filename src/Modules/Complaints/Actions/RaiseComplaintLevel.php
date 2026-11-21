@@ -23,7 +23,7 @@ use Modules\Identity\Models\User;
 
 /**
  * Raises the level of an open complaint (the complainant or a current handler), NEVER lowers it. The forced rules
- * are re-run live, so the result is never below what the accused require now; the owner channel only with the CEO
+ * are re-run live, so the result is never below what the accused require now; ceo_accused only with the CEO
  * accused. The earlier handlers lose access, counts and notifications at once (their past reads stay logged).
  */
 final readonly class RaiseComplaintLevel
@@ -46,8 +46,8 @@ final readonly class RaiseComplaintLevel
                 throw ValidationException::withMessages(['level' => __('complaints.raise_only')]);
             }
 
-            if ($to === ComplaintLevel::Owner && $complaint->minimum_level !== ComplaintLevel::Owner) {
-                throw ValidationException::withMessages(['level' => __('complaints.owner_only_ceo')]);
+            if ($to === ComplaintLevel::CeoAccused && $complaint->minimum_level !== ComplaintLevel::CeoAccused) {
+                throw ValidationException::withMessages(['level' => __('complaints.ceo_accused_only')]);
             }
 
             $accused = array_values($complaint->parties->map(fn (ComplaintParty $party): array => [
@@ -56,6 +56,7 @@ final readonly class RaiseComplaintLevel
                 'id' => $party->employee_id ?? $party->department_id ?? throw new LogicException("Complaint party {$party->id} has no target."),
             ])->all());
 
+            $as = $this->log->asOf($actor, $complaint); // before the raise takes a handler's access away
             $live = $this->liveMinimum($complaint, $accused);
             $level = ComplaintLevel::strictest($to, $live, $complaint->minimum_level);
             $from = ['level' => $complaint->level, 'channel' => $complaint->channel];
@@ -75,7 +76,7 @@ final readonly class RaiseComplaintLevel
                 'actor_user_id' => $actor->id, 'reason' => 'raised', 'occurred_at' => now(),
             ]);
 
-            $this->log->record($complaint, $actor, ComplaintAccessAction::LevelRaised, ['from' => $from['level']->value, 'to' => $level->value]);
+            $this->log->record($complaint, $actor, ComplaintAccessAction::LevelRaised, ['from' => $from['level']->value, 'to' => $level->value, 'as' => $as]);
             ComplaintRouted::dispatch($complaint->id, $actor->id);
 
             return $complaint;

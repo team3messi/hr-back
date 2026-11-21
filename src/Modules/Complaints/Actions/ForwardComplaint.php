@@ -38,7 +38,7 @@ final readonly class ForwardComplaint
                 throw ValidationException::withMessages(['complaint' => __('complaints.not_forwardable')]);
             }
 
-            $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Administration);
+            $channel = $this->router->channelFor($complaint, $complaint->level, ComplaintChannel::Hr);
 
             ComplaintAssignment::query()->where('complaint_id', $complaint->id)->whereNull('ended_at')->update(['ended_at' => now()]);
             $complaint->forceFill(['channel' => $channel, 'handler_user_id' => null, 'status' => ComplaintStatus::Open])->save();
@@ -49,7 +49,7 @@ final readonly class ForwardComplaint
                 'actor_user_id' => $manager->id, 'reason' => 'forwarded', 'occurred_at' => now(),
             ]);
 
-            $this->log->record($complaint, $manager, ComplaintAccessAction::Forwarded, ['to' => $channel->value]);
+            $this->log->record($complaint, $manager, ComplaintAccessAction::Forwarded, ['to' => $channel->value, 'as' => ViewerRole::Handler->value]);
             ComplaintRouted::dispatch($complaint->id, $manager->id);
 
             return $complaint;

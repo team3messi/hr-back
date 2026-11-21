@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
+use Modules\Complaints\Services\ComplaintReference;
 use Modules\Identity\Models\User;
 use Modules\Shared\Models\AuditLog;
 
@@ -80,9 +81,8 @@ it('enforces every cell of the visibility matrix', function (string $level, stri
         test()->getJson("/api/v1/complaints/{$id}/messages")->assertStatus($conversation);
         test()->getJson("/api/v1/complaints/{$id}/attachments")->assertStatus($conversation);
 
-        // The access log: current handlers, plus the owner's metadata oversight of every complaint.
-        $logAllowed = $access === 'V' || $viewer === 'owner';
-        test()->getJson("/api/v1/complaints/{$id}/access-log")->assertStatus($logAllowed ? 200 : 404);
+        // The access log by complaint id: current handlers only (the Deputy CEO's oversight is checked below).
+        test()->getJson("/api/v1/complaints/{$id}/access-log")->assertStatus($access === 'V' ? 200 : 404);
 
         // Dashboard: only a current handler counts it (and only while it's not closed).
         $dashboard = test()->getJson('/api/v1/complaints/dashboard')->assertOk();
@@ -98,7 +98,30 @@ it('enforces every cell of the visibility matrix', function (string $level, stri
         }
     }
 
-    // Nothing about complaints ever reaches the general audit log (administration and system_admin read it).
+    // V15: the Deputy CEO's oversight shows this complaint's entries under an opaque reference, never its id, level,
+    // number or people, unless the Deputy CEO handles it; and never at all when the Deputy CEO is accused (DF).
+    $deputy = $org['users']['DEP'];
+    cmxActingAs($deputy);
+    $oversight = test()->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk();
+    $ref = app(ComplaintReference::class)->of($complaint->id);
+    $rows = collect($oversight->json('data'))->where('complaint_ref', $ref);
+    $deputyHandles = $visibility->viewerRole($deputy, $complaint) === ViewerRole::Handler;
+
+    if ($level === 'DF') {
+        expect($rows)->toBeEmpty('[DF] the accused Deputy CEO sees no oversight entry')
+            ->and($oversight->getContent())->not->toContain($ref);
+    } else {
+        expect($rows)->not->toBeEmpty("[{$level} {$state}] oversight entries");
+    }
+
+    if (! $deputyHandles) {
+        expect($oversight->getContent())->not->toContain($complaint->id)->not->toContain($complaint->number)
+            ->and($rows->pluck('complaint_id')->filter()->all())->toBe([])
+            ->and($rows->pluck('meta')->filter(fn ($m) => $m !== [])->all())->toBe([])
+            ->and($rows->pluck('user_id')->filter()->intersect([$org['users']['P']->id, $org['users'][cmxAccusedKey($level)]->id])->all())->toBe([]);
+    }
+
+    // Nothing about complaints ever reaches the general audit log (HR and system_admin read it).
     expect(AuditLog::query()->where('subject_id', $complaint->id)->exists())->toBeFalse()
         ->and(AuditLog::query()->where('subject_type', 'like', '%omplaint%')->exists())->toBeFalse();
 })->with(cmxLevelStates());

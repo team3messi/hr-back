@@ -13,7 +13,7 @@ use Modules\Identity\Models\User;
 
 /**
  * One complaint's access-log entries (metadata only: who, when, what, never content), newest first, for its current
- * handlers or the owner. The read itself is logged first.
+ * handlers or the Deputy CEO. The read itself is logged first.
  */
 final readonly class ListComplaintAccessLog
 {

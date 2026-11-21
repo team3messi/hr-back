@@ -6,6 +6,7 @@ namespace Modules\Contracts\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Contracts\Actions\ProcessContractRenewals;
 use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
 
@@ -32,6 +33,8 @@ final class RenewalCaseResource extends JsonResource
             'decision' => $this->decision,
             'decision_note' => $this->decision_note,
             'decided_at' => $this->decided_at?->toIso8601String(),
+            /** Y-m-d: HR informs the employee by this date (decision + N working days, V13); null before the decision. */
+            'inform_due_on' => $this->decided_at === null ? null : app(ProcessContractRenewals::class)->informDueOn($this->resource)->toDateString(),
             'informed_at' => $this->informed_at?->toIso8601String(),
             'informed_note' => $this->informed_note,
             'new_contract_id' => $this->new_contract_id,

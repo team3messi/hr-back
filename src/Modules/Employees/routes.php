@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Employees\Http\Controllers\ContractController;
 use Modules\Employees\Http\Controllers\EmployeeController;
 use Modules\Employees\Http\Controllers\SignedFileController;
+use Modules\Employees\Http\Controllers\TerminationRequestController;
 
 /*
 | Employees module: profiles, job history, photos and contracts. Mounted under /api/v1 with the `api` middleware group.
@@ -26,6 +27,14 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::get('employees/{employee}/job-history', [EmployeeController::class, 'jobHistory'])->name('employees.job-history');
         Route::get('employees/{employee}/contracts', [ContractController::class, 'index'])->name('employees.contracts.index');
         Route::post('employees/{employee}/contracts', [ContractController::class, 'store'])->name('employees.contracts.store');
+    });
+
+    // V19: terminations of protected account holders, decided by the CEO / Deputy CEO.
+    Route::get('termination-requests', [TerminationRequestController::class, 'index'])->name('termination-requests.index');
+    Route::whereUuid('terminationRequest')->group(function (): void {
+        Route::post('termination-requests/{terminationRequest}/approve', [TerminationRequestController::class, 'approve'])->name('termination-requests.approve');
+        Route::post('termination-requests/{terminationRequest}/reject', [TerminationRequestController::class, 'reject'])->name('termination-requests.reject');
+        Route::post('termination-requests/{terminationRequest}/cancel', [TerminationRequestController::class, 'cancel'])->name('termination-requests.cancel');
     });
 
     Route::whereUuid('contract')->group(function (): void {

@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Events\SensitivePermissionsChanged;
 use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
@@ -20,13 +22,13 @@ it('lists roles with their permissions and translated labels', function () {
 
     $response = $this->withHeader('Accept-Language', 'en')->getJson('/api/v1/roles')
         ->assertOk()
-        ->assertJsonCount(9, 'data')
+        ->assertJsonCount(6, 'data')
         ->assertJsonPath('meta.per_page', 15);
 
     $admin = collect($response->json('data'))->firstWhere('name', 'system_admin');
     $deputy = collect($response->json('data'))->firstWhere('name', 'deputy_ceo');
     expect($deputy['label'])->toBe('Deputy CEO')
-        ->and($deputy['permissions'])->toBe(['attendance.view_all', 'employees.view_all'])
+        ->and($deputy['permissions'])->toBe(['attendance.view_all', 'contracts.renewals.decide', 'employees.view_all', 'performance.monitor', 'warnings.decide'])
         ->and($admin['label'])->toBe('System Administrator')
         ->and($admin['permissions'])->toBe(['attendance.devices', 'audit.view', 'roles.manage', 'settings.manage']);
 });
@@ -40,26 +42,54 @@ it('lists every permission with a translated label', function () {
         ->and(collect($response->json('data'))->firstWhere('name', 'audit.view')['label'])->toBe('عرض سجل التدقيق');
 });
 
-it('replaces the permissions of a role and audit-logs the change', function () {
+it('lets the system admin change ORDINARY permissions of a role, audit-logged (V8)', function () {
     Sanctum::actingAs($this->admin);
-    $ceo = Role::findByName('ceo', 'web');
-    $ceoUser = tap(User::factory()->create())->assignRole('ceo');
+    // hr: a role the system admin can neither grant (V21) nor hold; the executive roles are locked (review fix).
+    $storekeeper = Role::findByName('hr', 'web');
+    $old = $storekeeper->permissions->pluck('name')->sort()->values()->all();
+    $ordinary = collect(Permission::cases())
+        ->first(fn ($p) => ! $p->isSensitive() && ! in_array($p->value, Permission::SEAT_BOUND, true) && ! in_array($p->value, $old, true));
+    $new = [...$old, $ordinary->value];
+    sort($new);
 
-    $this->putJson("/api/v1/roles/{$ceo->id}/permissions", ['permissions' => ['employees.view_all', 'audit.view']])
+    $this->putJson("/api/v1/roles/{$storekeeper->id}/permissions", ['permissions' => $new])
         ->assertOk()
-        ->assertJsonPath('data.permissions', ['audit.view', 'employees.view_all']);
-
-    expect($ceoUser->fresh()->can('audit.view'))->toBeTrue();
+        ->assertJsonPath('data.permissions', $new);
 
     $entry = AuditLog::query()->where('action', AuditAction::RolePermissionsChanged)->sole();
-    expect($entry->old_values)->toBe(['permissions' => ['attendance.view_all', 'employees.view_all', 'thank_you.approve', 'thank_you.draft']])
-        ->and($entry->new_values)->toBe(['permissions' => ['audit.view', 'employees.view_all']])
-        ->and($entry->meta)->toEqual(['role_id' => $ceo->id, 'role' => 'ceo'])
+    expect($entry->old_values)->toBe(['permissions' => $old])
+        ->and($entry->new_values)->toBe(['permissions' => $new])
+        ->and($entry->meta)->toEqual(['role_id' => $storekeeper->id, 'role' => 'hr'])
         ->and($entry->actor_user_id)->toBe($this->admin->id);
 });
 
-it('never removes roles.manage from the system_admin role', function () {
+it('keeps SENSITIVE permissions and the system_admin role to the CEO, and notifies the CEO and Deputy CEO (V8, V9)', function () {
+    Event::fake([SensitivePermissionsChanged::class]);
+    $ceoRole = Role::findByName('storekeeper', 'web'); // the executive roles themselves are locked (review fix)
+    $adminRole = Role::findByName('system_admin', 'web');
+    $ceoPermissions = $ceoRole->permissions->pluck('name')->all();
+
+    // The system admin: no sensitive permission, no change to its own role (even an ordinary one).
     Sanctum::actingAs($this->admin);
+    $this->putJson("/api/v1/roles/{$ceoRole->id}/permissions", ['permissions' => [...$ceoPermissions, 'audit.view']])->assertForbidden();
+    $this->putJson("/api/v1/roles/{$adminRole->id}/permissions", ['permissions' => [...$adminRole->permissions->pluck('name')->all(), 'employees.view_financial']])->assertForbidden();
+    $this->putJson("/api/v1/roles/{$adminRole->id}/permissions", ['permissions' => [...$adminRole->permissions->pluck('name')->all(), 'store.view_all']])->assertForbidden();
+    $hrRole = Role::findByName('hr', 'web');
+    $this->putJson("/api/v1/roles/{$hrRole->id}/permissions", ['permissions' => []])->assertForbidden(); // can't strip HR either
+    expect($hrRole->fresh()->permissions)->not->toBeEmpty();
+
+    // The CEO may.
+    $ceo = tap(User::factory()->forEmployee()->create())->assignRole('ceo');
+    Sanctum::actingAs($ceo);
+    $this->getJson('/api/v1/roles')->assertOk();
+    $this->putJson("/api/v1/roles/{$ceoRole->id}/permissions", ['permissions' => [...$ceoPermissions, 'audit.view']])->assertOk();
+    expect($ceoRole->fresh()->hasPermissionTo('audit.view'))->toBeTrue();
+
+    Event::assertDispatched(SensitivePermissionsChanged::class, fn (SensitivePermissionsChanged $e) => $e->roleName === 'storekeeper' && $e->added === ['audit.view'] && $e->actorUserId === $ceo->id);
+});
+
+it('never removes roles.manage from the system_admin role', function () {
+    Sanctum::actingAs(tap(User::factory()->forEmployee()->create())->assignRole('ceo'));
     $role = Role::findByName('system_admin', 'web');
 
     $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => ['audit.view']])
@@ -87,16 +117,76 @@ it('returns 404 for an unknown role', function () {
 });
 
 it('is forbidden for other roles', function (string $role) {
-    Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
+    Sanctum::actingAs(tap((in_array($role, ['ceo', 'deputy_ceo'], true) ? User::factory()->forEmployee() : User::factory())->create())->assignRole($role));
     $ceo = Role::findByName('ceo', 'web');
 
     $this->getJson('/api/v1/roles')->assertForbidden();
     $this->getJson('/api/v1/permissions')->assertForbidden();
     $this->putJson("/api/v1/roles/{$ceo->id}/permissions", ['permissions' => []])->assertForbidden();
-})->with(['employee', 'hr', 'administration', 'ceo', 'deputy_ceo', 'auditor', 'owner']);
+})->with(['employee', 'hr', 'deputy_ceo', 'storekeeper']);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/roles')->assertUnauthorized();
     $this->getJson('/api/v1/permissions')->assertUnauthorized();
     $this->putJson('/api/v1/roles/1/permissions', ['permissions' => []])->assertUnauthorized();
+});
+
+it('keeps the permissions of roles the system admin may grant (storekeeper, employee) to the CEO (V21)', function (string $name) {
+    $role = Role::findByName($name, 'web');
+    $new = [...$role->permissions->pluck('name')->all(), 'attendance.devices'];
+
+    Sanctum::actingAs($this->admin);
+    $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $new])
+        ->assertForbidden()->assertJsonPath('message', __('identity.grantable_role_permissions_ceo_only'));
+
+    Sanctum::actingAs(tap(User::factory()->forEmployee()->create())->assignRole('ceo'));
+    $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $new])->assertOk();
+})->with(['storekeeper', 'employee']);
+
+it('treats the decision-rerouting permissions as sensitive (V21)', function (string $permission) {
+    expect(Permission::from($permission)->isSensitive())->toBeTrue();
+
+    $hr = Role::findByName('hr', 'web');
+    $current = $hr->permissions->pluck('name')->all();
+    $toggled = in_array($permission, $current, true) ? array_values(array_diff($current, [$permission])) : [...$current, $permission];
+
+    Sanctum::actingAs($this->admin);
+    $this->putJson("/api/v1/roles/{$hr->id}/permissions", ['permissions' => $toggled])->assertForbidden(); // neither add nor remove
+})->with(['approval_chains.manage', 'attendance.manage', 'leave.record_any_date', 'delegations.manage']);
+
+describe('two-person control on role permissions (review fix)', function () {
+    beforeEach(function () {
+        $this->ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
+    });
+
+    it('never changes the ceo or deputy_ceo role through the API, not even by the CEO', function (string $name) {
+        $role = Role::findByName($name, 'web');
+        Sanctum::actingAs($this->ceo);
+
+        $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => [...$role->permissions->pluck('name')->all(), 'attendance.devices']])
+            ->assertForbidden()->assertJsonPath('message', __('identity.executive_role_permissions_locked'));
+        $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => []])->assertForbidden();
+    })->with(['ceo', 'deputy_ceo']);
+
+    it('keeps the seat-bound decision rights where they are: the CEO can\'t give HR warnings.decide', function (string $permission) {
+        $hr = Role::findByName('hr', 'web');
+        Sanctum::actingAs($this->ceo);
+
+        $this->putJson("/api/v1/roles/{$hr->id}/permissions", ['permissions' => array_values(array_unique([...$hr->permissions->pluck('name')->all(), $permission]))])
+            ->assertForbidden();
+        expect($hr->fresh()->hasPermissionTo($permission))->toBe(in_array($permission, $hr->permissions->pluck('name')->all(), true));
+    })->with(['warnings.decide', 'contracts.renewals.decide', 'thank_you.approve']);
+
+    it('never lets anyone edit a role they hold', function () {
+        $hrRole = Role::findByName('hr', 'web');
+        $hrUser = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+        $hrUser->givePermissionTo('roles.manage');
+        $old = $hrRole->permissions->pluck('name')->all();
+        $ordinary = collect(Permission::cases())
+            ->first(fn ($p) => ! $p->isSensitive() && ! in_array($p->value, Permission::SEAT_BOUND, true) && ! in_array($p->value, $old, true));
+
+        Sanctum::actingAs($hrUser->fresh());
+        $this->putJson("/api/v1/roles/{$hrRole->id}/permissions", ['permissions' => [...$old, $ordinary->value]])
+            ->assertForbidden()->assertJsonPath('message', __('identity.own_role_permissions_locked'));
+    });
 });

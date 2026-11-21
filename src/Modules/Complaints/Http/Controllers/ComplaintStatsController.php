@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Complaints\Http\Controllers;
 
-use Modules\Complaints\Actions\Stats\ShowAuditorComplaintStats;
 use Modules\Complaints\Actions\Stats\ShowComplaintDashboard;
+use Modules\Complaints\Actions\Stats\ShowMonthlyComplaintStats;
 use Modules\Complaints\Http\Requests\ComplaintDashboardRequest;
-use Modules\Complaints\Http\Requests\ComplaintStatsAuditorRequest;
+use Modules\Complaints\Http\Requests\ComplaintStatsMonthlyRequest;
 use Modules\Complaints\Http\Resources\ComplaintDashboardResource;
 use Modules\Complaints\Http\Resources\ComplaintStatsResource;
 use Modules\Identity\Models\User;
@@ -19,12 +19,13 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final class ComplaintStatsController
 {
     /**
-     * The auditor's monthly complaint counts.
+     * Monthly complaint counts (Deputy CEO).
      *
-     * Auditor only. Counts only, no names or details: confidential (confidential + very confidential, combined)
-     * and overdue (every level but the owner channel). Complaints the auditor is party to are excluded; 1–2 → "<3".
+     * Deputy CEO only (V4: the former auditor view). Counts only, no names or details: confidential (confidential +
+     * very confidential, combined) and overdue (every level but complaints against the CEO). Complaints the Deputy CEO
+     * is party to are excluded; 1–2 → "<3".
      */
-    public function auditor(ComplaintStatsAuditorRequest $request, ShowAuditorComplaintStats $action): ComplaintStatsResource
+    public function monthly(ComplaintStatsMonthlyRequest $request, ShowMonthlyComplaintStats $action): ComplaintStatsResource
     {
         return new ComplaintStatsResource($action->handle($this->user($request), $request->integer('year'), $request->integer('month')));
     }
@@ -40,7 +41,7 @@ final class ComplaintStatsController
         return new ComplaintDashboardResource($action->handle($this->user($request)));
     }
 
-    private function user(ComplaintStatsAuditorRequest|ComplaintDashboardRequest $request): User
+    private function user(ComplaintStatsMonthlyRequest|ComplaintDashboardRequest $request): User
     {
         $user = $request->user();
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Modules\Contracts\Actions;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Contracts\Enums\RenewalStatus;
 use Modules\Contracts\Events\RenewalNotice;
 use Modules\Contracts\Models\ContractRenewalCase;
+use Modules\Contracts\Services\RenewalAccess;
 use Modules\Documents\Models\DocumentType;
 use Modules\Employees\Models\Contract;
 use Modules\Identity\Models\User;
@@ -25,6 +27,7 @@ use Modules\Shared\Services\DocumentNumber;
 final readonly class InformRenewal
 {
     public function __construct(
+        private RenewalAccess $access,
         private LetterRenderer $letters,
         private ArchiveLetterToEmployeeFile $archive,
         private DocumentNumber $numbers,
@@ -34,6 +37,10 @@ final readonly class InformRenewal
     {
         return DB::transaction(function () use ($case, $hr, $note, $newContractId, $generateLetter): ContractRenewalCase {
             $locked = ContractRenewalCase::query()->lockForUpdate()->findOrFail($case->id);
+
+            if (! $this->access->canPrepare($hr, $locked)) {
+                throw new AuthorizationException;
+            }
 
             if ($locked->status !== RenewalStatus::Decided) {
                 throw ValidationException::withMessages(['case' => __('contracts.not_decided')]);

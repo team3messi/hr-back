@@ -16,7 +16,7 @@ use Modules\Shared\Services\Settings;
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->travelTo('2026-11-19 10:00:00');
-    Sanctum::actingAs(tap(User::factory()->create())->assignRole('administration'));
+    Sanctum::actingAs(tap(User::factory()->create())->assignRole('hr'));
 });
 
 it('refuses a new weekend day that an active schedule still uses, listing the schedules', function () {

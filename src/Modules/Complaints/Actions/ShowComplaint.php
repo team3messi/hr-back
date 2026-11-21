@@ -38,7 +38,7 @@ final readonly class ShowComplaint
             throw new NotFoundHttpException;
         }
 
-        $this->log->record($complaint, $user, ComplaintAccessAction::Viewed, ['as' => $role->value]);
+        $this->log->record($complaint, $user, ComplaintAccessAction::Viewed);
 
         if ($role === ViewerRole::Handler) {
             $complaint->load(['handler', 'levelChanges', 'relatedComplaint']);

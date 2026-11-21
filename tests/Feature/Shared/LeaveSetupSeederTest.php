@@ -44,7 +44,7 @@ it('seeds the default approval chains: leave = manager -> HR, administrative nee
         ->get(['approver_kind', 'approver_role'])->map(fn ($s) => $s->approver_role ?? $s->approver_kind)->all();
 
     expect($steps('leave'))->toBe(['department_manager', 'hr'])
-        ->and($steps('administrative_need'))->toBe(['department_manager', 'administration'])
+        ->and($steps('administrative_need'))->toBe(['department_manager', 'hr'])
         ->and($steps('fingerprint_correction'))->toBe(['department_manager', 'hr']);
 });
 

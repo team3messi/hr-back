@@ -22,9 +22,8 @@ final class ComplaintAccessLogController
      * A complaint's access log.
      *
      * Every authorized read and action on the complaint (metadata only), newest first. The complaint's current
-     * handlers, or the owner (oversight of all complaints); anyone else gets 404. The read is itself logged.
-     * For the owner as an oversight reader (not a handler of this complaint), the complainant and disclosed people
-     * appear only as `actor: complainant | disclosed`, without their identity (CP1).
+     * handlers only; anyone else gets 404 (the Deputy CEO's oversight uses `GET complaint-access-logs`). The read is
+     * itself logged.
      */
     public function show(ComplaintAccessLogShowRequest $request, ListComplaintAccessLog $action, ResolveAccessLogMasking $masking): AnonymousResourceCollection
     {
@@ -35,19 +34,19 @@ final class ComplaintAccessLogController
     }
 
     /**
-     * All complaint access entries (owner oversight).
+     * All complaint access entries (Deputy CEO oversight).
      *
-     * Owner only. Metadata only (who, when, what), newest first, optionally for one complaint or one user. The
-     * complainant and disclosed people are masked on complaints the owner doesn't handle (CP1).
+     * Deputy CEO only (V15). Metadata only (who, when, what), newest first, optionally for one complaint (`complaint_ref`; no per-user filter);
+     * never complaints where the Deputy CEO is accused. The complainant and disclosed people are masked on complaints
+     * the Deputy CEO doesn't handle (CP1).
      */
     public function index(ComplaintAccessLogIndexRequest $request, ListComplaintAccessLogOversight $action, ResolveAccessLogMasking $masking): AnonymousResourceCollection
     {
-        $entries = $action->handle($request->filter('complaint_id'), $request->filter('user_id'), $request->perPage());
         $viewer = $request->user();
+        abort_unless($viewer instanceof User, 401);
 
-        if ($viewer instanceof User) {
-            ComplaintAccessLogResource::shareMasks($masking->handle($viewer, $entries->items()));
-        }
+        $entries = $action->handle($viewer, $request->filter('complaint_ref'), $request->perPage());
+        ComplaintAccessLogResource::shareMasks($masking->handle($viewer, $entries->items()));
 
         return ComplaintAccessLogResource::collection($entries);
     }

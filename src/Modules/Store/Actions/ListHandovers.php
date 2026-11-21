@@ -22,11 +22,12 @@ final class ListHandovers
         $query = Handover::query()->with(['lines.item', 'lines.unit', 'recipientEmployee', 'recipientDepartment', 'receivedBy']);
 
         if (! $viewer->can(Permission::StoreViewAll->value) && ! $viewer->can(Permission::CustodyViewAll->value)) {
-            $own = $viewer->employee_id ?? '';
+            // An account without an employee record (system admin) has no own handovers: an empty IN, never ''.
+            $own = $viewer->employee_id === null ? [] : [$viewer->employee_id];
             $managed = $viewer->employee?->managedDepartmentSubtreeIds() ?? [];
             $query->where(fn (Builder $q) => $q
-                ->where('received_by_employee_id', $own)
-                ->orWhere('recipient_employee_id', $own)
+                ->whereIn('received_by_employee_id', $own)
+                ->orWhereIn('recipient_employee_id', $own)
                 ->orWhereIn('recipient_department_id', $managed)
                 ->orWhereHas('recipientEmployee', fn (Builder $e) => $e->whereIn('department_id', $managed)->whereKeyNot($own)));
         }

@@ -24,7 +24,7 @@ final class ApprovalChainController extends Controller
     /**
      * List approval chains.
      *
-     * One chain per request type, with its steps. Requires `approval_chains.manage` (Administration).
+     * One chain per request type, with its steps. Requires `approval_chains.manage` (HR).
      */
     public function index(ListApprovalChainsRequest $request, ListApprovalChains $action): AnonymousResourceCollection
     {

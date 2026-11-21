@@ -44,7 +44,7 @@ final class CatalogController
     /**
      * Create a category.
      *
-     * `store.manage_catalog` (storekeeper, administration).
+     * `store.manage_catalog` (storekeeper, hr).
      */
     public function storeCategory(SaveCategoryRequest $request, SaveStoreCategory $action): StoreCategoryResource
     {

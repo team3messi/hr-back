@@ -21,12 +21,15 @@ use Modules\DepartmentReports\Events\DepartmentsEscalated;
 use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
 use Modules\DepartmentReports\Events\MonthEndAlertDue;
 use Modules\Employees\Events\EmployeeTerminated;
+use Modules\Identity\Events\AccountStatusChanged;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Leave\Events\LeaveAttachmentMissing;
 use Modules\Leave\Events\LeaveCancelled;
 use Modules\Leave\Events\LeaveRecorded;
 use Modules\Leave\Events\LeaveRefunded;
 use Modules\Memos\Events\IssueStatusChanged;
 use Modules\Notifications\Listeners\QueueWebPush;
+use Modules\Notifications\Listeners\RemovePushOnDeactivation;
 use Modules\Notifications\Listeners\SendAttendanceNotifications;
 use Modules\Notifications\Listeners\SendCommunicationNotifications;
 use Modules\Notifications\Listeners\SendFaultReportNotifications;
@@ -110,6 +113,8 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         Event::listen(CircularAckReminder::class, [SendCommunicationNotifications::class, 'circularAckReminder']);
         Event::listen(RenewalNotice::class, [SendCommunicationNotifications::class, 'renewal']);
         Event::listen(IssueStatusChanged::class, [SendCommunicationNotifications::class, 'issueStatusChanged']);
+        Event::listen(AccountStatusChanged::class, [RemovePushOnDeactivation::class, 'handle']);
+        Event::listen(ProtectedRolesChanged::class, [SendCommunicationNotifications::class, 'seatFilled']);
     }
 
     protected function modulePath(): string

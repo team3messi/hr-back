@@ -12,14 +12,33 @@ use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
+use Modules\Identity\Services\AccountAuthority;
 use Modules\Shared\Support\FingerprintId;
 
 final class UpdateEmployeeRequest extends FormRequest
 {
-    /** Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors. */
+    /**
+     * Authorization runs BEFORE validation, so unauthorized users learn nothing from uniqueness errors.
+     * V21: changing the e-mail of an employee whose account is sensitive needs the V7 right on that account.
+     */
     public function authorize(): bool
     {
-        return $this->route('employee') instanceof Employee && Gate::allows('update', $this->route('employee'));
+        $employee = $this->route('employee');
+
+        if (! $employee instanceof Employee || ! Gate::allows('update', $employee)) {
+            return false;
+        }
+
+        $account = $employee->user;
+        $actor = $this->user();
+
+        if ($account instanceof User && $this->has('email') && $this->input('email') !== $employee->email
+            && AccountAuthority::sensitiveRequirement($account) !== null) {
+            return $actor instanceof User && AccountAuthority::may($actor, $account);
+        }
+
+        return true;
     }
 
     /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), before the uniqueness check (owner decision). */

@@ -11,6 +11,10 @@ return [
         'memo' => 'المطالعة',
     ],
     'approval' => [
+        'submitted_on_behalf' => [
+            'title' => 'تم تقديم طلب نيابةً عنك',
+            'body' => 'قدّم :submitter طلب :type نيابةً عنك.',
+        ],
         'step_activated' => [
             'title' => 'طلب بانتظار قرارك',
             'body' => 'طلب :type الخاص بـ :requester بانتظار قرارك (:step).',
@@ -179,6 +183,26 @@ return [
         ],
     ],
     'contract_renewal' => [
+        'seat_waiting' => [
+            'title' => 'قرارات تجديد بانتظارك',
+            'body' => ':count ملف(ات) تجديد عقد بانتظار قرارك.',
+        ],
+        'decision_seat_vacant' => [
+            'title' => 'قرار تجديد متأخر: منصب صاحب القرار شاغر',
+            'body' => 'كان قرار تجديد عقد :employee (ينتهي :ends_on) مستحقًا في :due، لكن المنصب المخوّل بالقرار شاغر. يبقى الملف معلقًا حتى شغل المنصب.',
+        ],
+        'recommended' => [
+            'title' => 'تجديد عقد: مطلوب القرار',
+            'body' => 'توصي الموارد البشرية بـ":recommendation" بشأن :employee (ينتهي العقد :ends_on). يرجى القرار قبل :due.',
+        ],
+        'remind_inform' => [
+            'title' => 'تذكير: إبلاغ الموظف',
+            'body' => 'لم يُبلَّغ :employee بعد بقرار تجديد العقد (:decision).',
+        ],
+        'inform_overdue' => [
+            'title' => 'قرار التجديد لم يُبلَّغ بعد',
+            'body' => 'لم تُبلغ الموارد البشرية :employee بقرار التجديد (:decision) ضمن المهلة.',
+        ],
         'opened' => [
             'title' => 'عقد قارب على الانتهاء',
             'body' => 'ينتهي عقد :employee في :ends_on. مطلوب توصية الموارد البشرية، وتقرر الإدارة قبل :due.',

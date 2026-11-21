@@ -19,7 +19,7 @@ it('seeds criteria, system document types and letter templates once, never overw
         ->and(DB::table('letter_templates')->count())->toBe(6)
         ->and(DB::table('letter_templates')->where('kind', 'warning')->value('body_ar'))->toBe('نص معدل')
         ->and(DB::table('document_types')->whereNotNull('code')->pluck('visible_to_manager', 'code')->all())
-        ->toEqual(['thank_you_letter' => true, 'warning' => false, 'contract_letter' => false]);
+        ->toEqual(['thank_you_letter' => false, 'warning' => false, 'contract_letter' => false]);
 });
 
 it('adopts an existing HR document type with the same Arabic name instead of duplicating it', function () {

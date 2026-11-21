@@ -15,7 +15,7 @@ use Modules\Workflow\Models\Delegation;
  * - a role step: any active user with the assigned role.
  * Never the requester (D3) and never someone who approved an earlier step of the same request (E1), unless
  * the step went to them as a last resort (no other approver, owner decision).
- * HR / Administration cannot decide manager steps (they move only through escalation, R17), and an assigned
+ * HR cannot decide manager steps (they move only through escalation, R17), and an assigned
  * manager who no longer manages the requester can't either (the step is re-routed).
  */
 final readonly class StepAuthority

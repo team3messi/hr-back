@@ -69,7 +69,7 @@ final class ComplaintController extends Controller
      * Preview the level forced by the accused.
      *
      * Before filing: the minimum level the chosen accused require (e.g. the department manager → confidential;
-     * Administration / HR staff → very confidential; the CEO → owner channel). The complaint can't be filed lower.
+     * HR staff → very confidential; the CEO or the CEO's office → ceo_accused, handled by the Deputy CEO; if the Deputy CEO is accused too, filing is refused). The complaint can't be filed lower.
      *
      * @response array{data: array{minimum_level: string}}
      */
@@ -118,7 +118,7 @@ final class ComplaintController extends Controller
     /**
      * Raise the level.
      *
-     * The complainant (while open) or a current handler. Never lower; the owner channel only when the CEO is accused.
+     * The complainant (while open) or a current handler. Never lower; ceo_accused only when the CEO is accused.
      * The earlier handlers lose access at once (they have already seen it).
      */
     public function raise(RaiseComplaintRequest $request, RaiseComplaintLevel $action): ComplaintResource

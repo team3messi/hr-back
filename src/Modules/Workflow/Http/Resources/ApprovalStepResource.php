@@ -29,7 +29,7 @@ final class ApprovalStepResource extends JsonResource
             'status' => $this->status,
             /** The manager the step is assigned to (department_manager steps), or null. */
             'assigned_employee' => $this->whenLoaded('assignedEmployee', fn () => $this->assignedEmployee === null ? null : new EmployeeSummaryResource($this->assignedEmployee)),
-            /** The role that decides (role steps, or a manager step that went up to Administration). */
+            /** The role that decides (role steps, or a manager step that went up to HR). */
             'assigned_role' => $this->assigned_role,
             'escalation_level' => $this->escalation_level,
             'activated_at' => $this->activated_at?->toIso8601String(),

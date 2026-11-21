@@ -10,10 +10,15 @@ use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Console\GrantRoleCommand;
+use Modules\Identity\Console\RevokeRoleCommand;
 use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Identity\Events\ProtectedRolesChanged;
+use Modules\Identity\Events\SensitiveAccountChanged;
+use Modules\Identity\Events\SensitivePasswordIssued;
+use Modules\Identity\Events\SensitivePermissionsChanged;
 use Modules\Identity\Listeners\NotifyAccountStatusChanged;
 use Modules\Identity\Listeners\NotifyProtectedRolesChanged;
+use Modules\Identity\Listeners\NotifySensitiveIdentityChanges;
 use Modules\Identity\Models\User;
 use Modules\Identity\Policies\UserPolicy;
 use Modules\Shared\Providers\ModuleServiceProvider;
@@ -27,9 +32,12 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Event::listen(ProtectedRolesChanged::class, NotifyProtectedRolesChanged::class);
         Event::listen(AccountStatusChanged::class, NotifyAccountStatusChanged::class);
+        Event::listen(SensitivePermissionsChanged::class, [NotifySensitiveIdentityChanges::class, 'permissions']);
+        Event::listen(SensitivePasswordIssued::class, [NotifySensitiveIdentityChanges::class, 'password']);
+        Event::listen(SensitiveAccountChanged::class, [NotifySensitiveIdentityChanges::class, 'account']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GrantRoleCommand::class]);
+            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class]);
         }
 
         Sanctum::authenticateAccessTokensUsing(

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,8 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Letters\Actions\ArchiveLetterToEmployeeFile;
 use Modules\Letters\Actions\Warnings\CloseWarningResponseWindows;
+use Modules\Letters\Actions\Warnings\DecideWarning;
+use Modules\Letters\Enums\WarningDecision;
 use Modules\Letters\Models\Warning;
 use Modules\Letters\Services\LetterDocuments;
 use Modules\Organization\Models\Department;
@@ -348,4 +351,106 @@ it('refuses every later step on a dismissed case and keeps the reason out of the
     $this->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.view', 'full')->assertJsonPath('data.status', 'dismissed');
 
     expect(json_encode(AuditLog::query()->where('subject_id', $id)->pluck('new_values')))->not->toContain('سبب سري');
+});
+
+/** An HR-started case about $subject, proposed by HR after the response window. */
+function ltrProposedAbout(array $u, string $subject): string
+{
+    ltrAs($u['H']);
+    $id = test()->postJson('/api/v1/warnings', ['employee_id' => $u[$subject]->employee_id, 'incident_date' => '2026-11-20', 'description' => 'SECRET INCIDENT TEXT'])
+        ->assertCreated()->json('data.id');
+    test()->travelTo('2026-11-26 08:00:00');
+    ltrAs($u['H']);
+    test()->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'warning', 'proposal_text' => 'x'])->assertOk();
+
+    return $id;
+}
+
+describe('who decides (owner decision, Phase 9): the decider is never the subject; HR never decides', function () {
+    it('lets the Deputy CEO decide an ordinary case, never HR (even holding warnings.decide)', function () {
+        $id = ltrProposedAbout($this->u, 'E');
+
+        $this->u['H']->givePermissionTo('warnings.decide');
+        ltrAs($this->u['H']->fresh());
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden();
+
+        ltrAs($this->u['C']); // the CEO isn't the decider of ordinary cases
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertNotFound();
+
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertOk();
+    });
+
+    it('a case about the CEO: the Deputy CEO decides, the CEO never', function () {
+        $id = ltrProposedAbout($this->u, 'C');
+
+        ltrAs($this->u['C']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden(); // sees it as the employee
+
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertOk();
+    });
+
+    it('a case about the Deputy CEO: the CEO decides (and is told of the proposal), the Deputy never', function () {
+        $id = ltrProposedAbout($this->u, 'A');
+        expect(ltrNotified($this->u['C'], 'warning_proposed'))->toBeTrue();
+
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden();
+        expect(fn () => app(DecideWarning::class)->handle(Warning::query()->findOrFail($id), $this->u['A'], WarningDecision::Approved, null))
+            ->toThrow(AuthorizationException::class);
+
+        ltrAs($this->u['C']);
+        $this->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.view', 'full');
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'rejected', 'note' => 'غير كافٍ'])->assertOk()->assertJsonPath('data.status', 'rejected');
+    });
+
+    it('audits every decision (actor, case, decision) without the incident text', function () {
+        $id = ltrProposedAbout($this->u, 'E');
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved', 'note' => 'SECRET NOTE'])->assertOk();
+
+        $entry = AuditLog::query()->where('subject_id', $id)->where('action', 'updated')
+            ->get()->first(fn ($e) => ($e->new_values['decision'] ?? null) === 'approved');
+
+        expect($entry)->not->toBeNull()
+            ->and($entry->actor_user_id)->toBe($this->u['A']->id)
+            ->and(json_encode(AuditLog::query()->where('subject_id', $id)->get()))->not->toContain('SECRET INCIDENT TEXT')
+            ->and(json_encode(AuditLog::query()->where('subject_id', $id)->get()))->not->toContain('SECRET NOTE');
+    });
+});
+
+describe('archive into the employee file (PDF §6)', function () {
+    it('archives the case record (response + decision) for a REJECTED case too, and the response file', function () {
+        $id = ltrRecommend($this->u);
+        ltrAs($this->u['H']);
+        $this->postJson("/api/v1/warnings/{$id}/record")->assertOk();
+        ltrAs($this->u['E']);
+        $this->post("/api/v1/warnings/{$id}/respond", ['response' => 'ردّي', 'file' => UploadedFile::fake()->createWithContent('r.pdf', "%PDF-1.4\nr\n%%EOF")], ['Accept' => 'application/json'])->assertOk();
+        ltrAs($this->u['H']);
+        $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'x'])->assertOk();
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'rejected', 'note' => 'لا يستحق'])->assertOk();
+        ltrAs($this->u['H']);
+        $this->postJson("/api/v1/warnings/{$id}/inform")->assertOk();
+
+        $typeId = DocumentType::query()->where('code', 'warning')->value('id');
+        $documents = EmployeeDocument::query()->where('employee_id', $this->u['E']->employee_id)->where('document_type_id', $typeId)->get();
+
+        expect($documents)->toHaveCount(2) // the case record PDF + the copied response file
+            ->and($documents->pluck('title')->filter()->first())->toContain('سجل قضية إنذار')
+            ->and(Warning::query()->findOrFail($id)->employee_document_id)->toBeNull(); // no warning letter for a rejection
+    });
+
+    it('archives the warning letter AND the case record for an approved case', function () {
+        $id = ltrProposedAbout($this->u, 'E');
+        ltrAs($this->u['A']);
+        $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertOk();
+        ltrAs($this->u['H']);
+        $this->postJson("/api/v1/warnings/{$id}/inform")->assertOk();
+
+        $typeId = DocumentType::query()->where('code', 'warning')->value('id');
+        expect(EmployeeDocument::query()->where('employee_id', $this->u['E']->employee_id)->where('document_type_id', $typeId)->count())->toBe(2)
+            ->and(Warning::query()->findOrFail($id)->employee_document_id)->not->toBeNull();
+    });
 });

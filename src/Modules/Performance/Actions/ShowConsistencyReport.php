@@ -11,7 +11,7 @@ use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 
 /**
- * M5 (performance.monitor: Administration, HR, the auditor): how seriously evaluations are done, never anyone's grades.
+ * M5 (performance.monitor: HR and the Deputy CEO): how seriously evaluations are done, never anyone's grades.
  *  - completion per department: forms, done (submitted / acknowledged / excluded), rate;
  *  - per evaluator (a manager, or "Administration"): forms, done, the grade distribution (1–5) over the period (null
  *    under 3 graded forms, so no individual's grades show), and the finished months where all their graded evaluations

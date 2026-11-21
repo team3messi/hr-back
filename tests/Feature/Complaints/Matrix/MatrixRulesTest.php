@@ -16,16 +16,18 @@ use Modules\Complaints\Enums\ComplaintPartyType;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintDelegation;
+use Modules\Complaints\Services\ComplaintReference;
+use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Enums\Role;
-use Modules\Identity\Models\User;
 use Modules\Shared\Services\Settings;
 
 require_once __DIR__.'/MatrixDataset.php';
 require_once __DIR__.'/MatrixHelpers.php';
 
 /*
-| The rules that sit on top of the matrix cells (worker 4): U1–U5 edge cases, raises, delegations, the auditor as
-| a party, the deputy CEO, the role-grant bypass (A23), 404-not-403 (A22) and the general audit log.
+| The rules that sit on top of the matrix cells (worker 4, rebased for Phase 9): U1–U5 edge cases, raises,
+| delegations, the Deputy CEO (a party, the monthly counts, the oversight), the role-grant bypass (A23), 404-not-403
+| (A22) and the general audit log.
 */
 
 beforeEach(function () {
@@ -70,34 +72,84 @@ it('ends a CEO delegate\'s access when the delegation is revoked or expires', fu
     app(RevokeComplaintDelegation::class)->handle($delegation, $this->u['CEO']);
     expect($this->visibility->canSee($this->u['CD'], $complaint))->toBeFalse();
 
-    // The owner's delegate (still active) loses access once the dates pass.
-    $ow = cmxScenario($this->org, 'OW', 'open');
-    expect($this->visibility->canSee($this->u['OD'], $ow))->toBeTrue();
-    $this->travelTo(now()->addMonths(4));
-    expect($this->visibility->canSee($this->u['OD'], $ow))->toBeFalse();
+    // A new delegation loses access once its dates pass.
+    app(CreateComplaintDelegation::class)->handle($this->u['CEO'], ComplaintChannel::Ceo, $this->u['Q'], now(), now()->addDays(5));
+    expect($this->visibility->canSee($this->u['Q'], $complaint))->toBeTrue();
+    $this->travelTo(now()->addDays(6));
+    expect($this->visibility->canSee($this->u['Q'], $complaint))->toBeFalse();
 });
 
-it('treats the deputy CEO as accused like any party: very confidential, and hidden even as a CEO delegate', function () {
-    app(CreateComplaintDelegation::class)->handle($this->u['CEO'], ComplaintChannel::Ceo, $this->u['DEP'], now()->addMonths(4), now()->addMonths(5));
+it('treats the deputy CEO as accused like any party: very confidential, the CEO alone (never the CEO delegate), and never a delegate', function () {
     $complaint = cmxFile($this->u, 'P', ComplaintLevel::Normal, 'DEP');
 
-    expect($complaint->level)->toBe(ComplaintLevel::VeryConfidential);
-    $this->travelTo(now()->addMonths(4)->addDay());
-    expect($this->visibility->canSee($this->u['DEP'], $complaint))->toBeFalse();
+    expect($complaint->level)->toBe(ComplaintLevel::VeryConfidential)
+        ->and($this->visibility->canSee($this->u['DEP'], $complaint))->toBeFalse()
+        ->and($this->visibility->canSee($this->u['CD'], $complaint))->toBeFalse()
+        ->and($this->visibility->viewerRole($this->u['CEO'], $complaint))->toBe(ViewerRole::Handler)
+        ->and(fn () => app(CreateComplaintDelegation::class)->handle($this->u['CEO'], ComplaintChannel::Ceo, $this->u['DEP'], now()->addMonths(4), now()->addMonths(5)))
+        ->toThrow(ValidationException::class, __('complaints.delegate_deputy'));
 });
 
-it('gives an auditor who complains the complainant view only, and leaves their complaints out of the counts', function () {
-    $own = cmxFile($this->u, 'AU', ComplaintLevel::Confidential, 'X');
-    $against = cmxFile($this->u, 'P', ComplaintLevel::Confidential, 'AU');
+it('gives the Deputy CEO who complains the complainant view only, and leaves their own and the complaints against them out of the counts', function () {
+    $own = cmxFile($this->u, 'DEP', ComplaintLevel::Confidential, 'X');
+    $against = cmxFile($this->u, 'P', ComplaintLevel::Normal, 'DEP'); // forced very confidential → the CEO
 
-    expect($this->visibility->viewerRole($this->u['AU'], $own))->toBe(ViewerRole::Complainant)
-        ->and($this->visibility->canSee($this->u['AU'], $against))->toBeFalse();
+    expect($this->visibility->viewerRole($this->u['DEP'], $own))->toBe(ViewerRole::Complainant)
+        ->and($this->visibility->canSee($this->u['DEP'], $against))->toBeFalse()
+        ->and($this->visibility->viewerRole($this->u['CEO'], $against))->toBe(ViewerRole::Handler);
 
-    cmxActingAs($this->u['AU']);
-    $this->getJson('/api/v1/complaints/stats/auditor?year=2026&month=11')
+    cmxActingAs($this->u['DEP']);
+    $this->getJson('/api/v1/complaints/stats/monthly?year=2026&month=11')
         ->assertOk()
         ->assertJsonPath('data.confidential.count', 0)
         ->assertJsonPath('data.confidential.display', '0');
+
+    // Three more confidential complaints the Deputy CEO isn't part of: counted, as a number only.
+    foreach (['Q', 'M2', 'X'] as $complainant) {
+        cmxFile($this->u, $complainant, ComplaintLevel::Confidential, $complainant === 'X' ? 'Q' : 'X');
+    }
+    $stats = $this->getJson('/api/v1/complaints/stats/monthly?year=2026&month=11')->assertOk()->assertJsonPath('data.confidential.count', 3);
+    expect($stats->getContent())->not->toContain('Matrix')->not->toContain('Subject');
+});
+
+it('shows the Deputy CEO nothing of the complaints they don\'t handle but the counts and the masked oversight', function () {
+    $complaint = cmxScenario($this->org, 'C', 'open');
+    cmxActingAs($this->u['DEP']);
+
+    $this->getJson("/api/v1/complaints/{$complaint->id}")->assertNotFound();
+    $this->getJson("/api/v1/complaints/{$complaint->id}/messages")->assertNotFound();
+    $this->getJson("/api/v1/complaints/{$complaint->id}/attachments")->assertNotFound();
+    $this->getJson("/api/v1/complaints/{$complaint->id}/access-log")->assertNotFound();
+    expect($this->getJson('/api/v1/complaints')->assertOk()->json('data'))->toBe([])
+        ->and($this->getJson('/api/v1/complaints/dashboard')->assertOk()->json('data.handling'))->toMatchArray(['open' => 0, 'in_progress' => 0, 'overdue' => 0])
+        ->and(DB::table('notifications')->where('notifiable_id', $this->u['DEP']->id)->exists())->toBeFalse();
+
+    $rows = collect($this->getJson('/api/v1/complaint-access-logs')->assertOk()->json('data'));
+    expect($rows)->not->toBeEmpty()
+        ->and($rows->pluck('complaint_id')->filter()->all())->toBe([])
+        ->and($rows->pluck('complaint_ref')->unique()->all())->toBe([app(ComplaintReference::class)->of($complaint->id)]);
+});
+
+it('refuses a complaint naming both the CEO and the Deputy CEO', function (array $accused) {
+    $parties = array_map(fn (string $key): array => str_starts_with($key, 'D') && strlen($key) === 2
+        ? ['type' => ComplaintPartyType::Department, 'id' => $this->org['departments'][$key]->id]
+        : ['type' => ComplaintPartyType::Employee, 'id' => (string) $this->u[$key]->employee_id], $accused);
+
+    expect(fn () => app(FileComplaint::class)->handle($this->u['P'], ComplaintLevel::Normal, $parties, 'Subject', 'Description'))
+        ->toThrow(ValidationException::class, __('complaints.contact_management'));
+    expect(Complaint::query()->count())->toBe(0);
+})->with([
+    'both by name' => [['CEO', 'DEP']],
+]);
+
+it('sends a complaint against the Executive office (run by the CEO) to the Deputy CEO, a member but not a party (owner #3)', function () {
+    $complaint = app(FileComplaint::class)->handle($this->u['P'], ComplaintLevel::Normal, [['type' => ComplaintPartyType::Department, 'id' => $this->org['departments']['DE']->id]], 'Subject', 'Description');
+
+    expect($complaint->level)->toBe(ComplaintLevel::CeoAccused)
+        ->and($this->visibility->viewerRole($this->u['DEP'], $complaint))->toBe(ViewerRole::Handler)
+        ->and($this->visibility->canSee($this->u['CEO'], $complaint))->toBeFalse()   // the manager: a party
+        ->and($this->visibility->canSee($this->u['CD'], $complaint))->toBeFalse()    // an ordinary member: a party
+        ->and($this->visibility->canSee($this->u['SA'], $complaint))->toBeFalse();
 });
 
 it('never lets a role editor promote itself into complaint access (A23)', function (string $role) {
@@ -107,11 +159,11 @@ it('never lets a role editor promote itself into complaint access (A23)', functi
     expect($status)->toBeIn([403, 422]);
 
     expect($this->u['SA']->fresh()?->hasRole($role))->toBeFalse();
-})->with(['hr' => ['hr'], 'administration' => ['administration'], 'ceo' => ['ceo'], 'deputy_ceo' => ['deputy_ceo'], 'owner' => ['owner']]);
+})->with(['hr' => ['hr'], 'ceo' => ['ceo'], 'deputy_ceo' => ['deputy_ceo']]);
 
 it('answers 404, never 403, on every complaint surface for a hidden complaint (A22)', function () {
     $complaint = cmxScenario($this->org, 'VC', 'open');
-    cmxActingAs($this->u['H1']); // Administration & HR never see very confidential complaints
+    cmxActingAs($this->u['H1']); // HR never sees very confidential complaints
 
     foreach (['', '/messages', '/attachments', '/access-log'] as $surface) {
         $this->getJson("/api/v1/complaints/{$complaint->id}{$surface}")->assertNotFound();
@@ -121,7 +173,7 @@ it('answers 404, never 403, on every complaint surface for a hidden complaint (A
     $this->post("/api/v1/complaints/{$complaint->id}/attachments", [], ['Accept' => 'application/json'])->assertNotFound();
 });
 
-it('keeps complaints out of the general audit log read by administration and system_admin', function () {
+it('keeps complaints out of the general audit log read by HR and system_admin', function () {
     $ids = [cmxScenario($this->org, 'C', 'disclosed')->id, cmxScenario($this->org, 'VC', 'closed')->id];
 
     foreach (['A1', 'SA'] as $key) {
@@ -142,7 +194,7 @@ it('gives system_admin no complaint endpoints at all', function () {
     $complaint = cmxScenario($this->org, 'N', 'open');
     cmxActingAs($this->u['SA']);
 
-    $this->getJson('/api/v1/complaints/stats/auditor?year=2026&month=11')->assertForbidden();
+    $this->getJson('/api/v1/complaints/stats/monthly?year=2026&month=11')->assertForbidden();
     $this->getJson('/api/v1/complaint-access-logs')->assertForbidden();
     $this->getJson("/api/v1/complaints/{$complaint->id}/access-log")->assertNotFound();
     $this->getJson('/api/v1/complaints/dashboard')->assertOk()->assertJsonPath('data.handling.open', 0);
@@ -180,24 +232,9 @@ it('routes department accusations by the department and its manager', function (
     'unrelated department' => ['D2', ComplaintLevel::Normal, 'M1', ['M2', 'X', 'H1', 'CEO']],
     // The flagged Admin & HR department → very confidential → the CEO; its staff never see it.
     'admin & hr department' => ['DH', ComplaintLevel::VeryConfidential, 'CEO', ['MH', 'H1', 'Y', 'A1', 'DIR']],
-    // The executive office is managed by the CEO → the owner channel.
-    'executive office (CEO)' => ['DE', ComplaintLevel::Owner, 'OWN', ['CEO', 'DEP', 'CD', 'AU', 'H1']],
 ]);
 
-it('refuses a complaint against the whole company: everyone, the owner included, would be a party', function () {
-    expect(fn () => app(FileComplaint::class)->handle(
-        $this->u['P'],
-        ComplaintLevel::Normal,
-        [['type' => ComplaintPartyType::Department, 'id' => $this->org['departments']['D0']->id]],
-        'Subject',
-        'Description',
-    ))->toThrow(ValidationException::class, __('complaints.no_handler'));
-});
-
-it('sends a complaint against the whole company to an owner who has no employee record (the usual setup)', function () {
-    $owner = User::factory()->create(['employee_id' => null]);
-    $owner->assignRole(Role::Owner->value);
-
+it('keeps a complaint against the whole company WAITING in HR: every HR member is a party, and it never goes to an executive', function () {
     $complaint = app(FileComplaint::class)->handle(
         $this->u['P'],
         ComplaintLevel::Normal,
@@ -206,27 +243,27 @@ it('sends a complaint against the whole company to an owner who has no employee 
         'Description',
     );
 
-    expect($this->visibility->viewerRole($owner, $complaint))->toBe(ViewerRole::Handler)
-        ->and($this->visibility->viewerRole($this->u['P'], $complaint))->toBe(ViewerRole::Complainant)
-        ->and($this->visibility->canSee($this->u['OWN'], $complaint))->toBeFalse() // the employee-owner is a member: a party
-        ->and($this->visibility->canSee($this->u['CEO'], $complaint))->toBeFalse()
-        ->and($this->visibility->canSee($this->u['H1'], $complaint))->toBeFalse();
+    expect($complaint->channel)->toBe(ComplaintChannel::Hr)
+        ->and(app(ComplaintVisibilityService::class)->handlers($complaint))->toBe([])
+        ->and($this->visibility->canSee($this->u['DEP'], $complaint))->toBeFalse()
+        ->and($this->visibility->canSee($this->u['CEO'], $complaint))->toBeFalse();
 });
 
 it('stops a delegate\'s access when the delegator loses the role or the account', function () {
     $complaint = cmxScenario($this->org, 'VC', 'open');
-    $ow = cmxScenario($this->org, 'OW', 'open');
-    expect($this->visibility->canSee($this->u['CD'], $complaint))->toBeTrue()
-        ->and($this->visibility->canSee($this->u['OD'], $ow))->toBeTrue();
+    expect($this->visibility->canSee($this->u['CD'], $complaint))->toBeTrue();
+
+    $this->u['CEO']->update(['is_active' => false]);
+    expect($this->visibility->canSee($this->u['CD'], $complaint->refresh()))->toBeFalse();
+
+    $this->u['CEO']->update(['is_active' => true]);
+    expect($this->visibility->canSee($this->u['CD'], $complaint->refresh()))->toBeTrue();
 
     $this->u['CEO']->removeRole(Role::Ceo->value);
     expect($this->visibility->canSee($this->u['CD'], $complaint->refresh()))->toBeFalse();
-
-    $this->u['OWN']->update(['is_active' => false]);
-    expect($this->visibility->canSee($this->u['OD'], $ow->refresh()))->toBeFalse();
 });
 
-it('tells the Administration pool about an escalated complaint when there is no director to take it', function () {
+it('tells the HR pool about an escalated complaint when there is no director to take it', function () {
     app(Settings::class)->set('complaints_escalation_user_id', null);
     $complaint = cmxScenario($this->org, 'N', 'escalated');
 

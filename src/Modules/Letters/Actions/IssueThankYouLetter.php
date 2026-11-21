@@ -19,7 +19,7 @@ use Modules\Letters\Services\LetterDocuments;
 use Modules\Shared\Services\DocumentNumber;
 
 /**
- * G3: the CEO's approval issues the letter (the OWNER's for a letter to the CEO; nobody approves their own): TL-YYYY-NNNN number (gapless, inside the transaction), the text frozen,
+ * G3: the CEO's approval issues the letter (the DEPUTY CEO's for a letter to the CEO, V10; nobody approves their own): TL-YYYY-NNNN number (gapless, inside the transaction), the text frozen,
  * the PDF archived into the employee file (a type visible to managers), the employee notified to acknowledge.
  */
 final readonly class IssueThankYouLetter

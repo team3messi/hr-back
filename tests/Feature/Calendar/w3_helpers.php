@@ -45,9 +45,7 @@ if (! function_exists('w3User')) {
         return [
             'employee' => [Role::Employee],
             'ceo' => [Role::Ceo],
-            'auditor' => [Role::Auditor],
             'system_admin' => [Role::SystemAdmin],
-            'owner' => [Role::Owner],
         ];
     }
 }

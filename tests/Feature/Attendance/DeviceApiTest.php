@@ -13,7 +13,7 @@ beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
 function deviceUser(string $role): User
 {
-    $user = tap(User::factory()->create())->assignRole($role);
+    $user = tap($role === 'system_admin' ? User::factory()->create() : User::factory()->forEmployee()->create())->assignRole(array_unique([$role, ...($role === 'system_admin' ? [] : ['employee'])]));
     Sanctum::actingAs($user);
 
     return $user;
@@ -111,7 +111,7 @@ it('is forbidden without attendance.devices, before validation', function (strin
     $this->getJson("/api/v1/attendance/devices/{$device->id}")->assertForbidden();
     $this->postJson('/api/v1/attendance/devices', [])->assertForbidden();
     $this->patchJson("/api/v1/attendance/devices/{$device->id}", ['allowed_ips' => ['nope']])->assertForbidden();
-})->with(['employee', 'administration', 'ceo', 'auditor']);
+})->with(['employee', 'ceo', 'storekeeper']);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/attendance/devices')->assertUnauthorized();

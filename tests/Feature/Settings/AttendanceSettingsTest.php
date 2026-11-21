@@ -13,7 +13,7 @@ beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
 function settingsUser(string $role): User
 {
-    $user = tap(User::factory()->create())->assignRole($role);
+    $user = tap($role === 'system_admin' ? User::factory()->create() : User::factory()->forEmployee()->create())->assignRole(array_unique([$role, ...($role === 'system_admin' ? [] : ['employee'])]));
     Sanctum::actingAs($user);
 
     return $user;
@@ -43,10 +43,11 @@ it('lets HR and settings managers change the attendance settings (audited)', fun
 
     expect(app(Settings::class)->get('attendance_grace_minutes'))->toBe(15)
         ->and(AuditLog::query()->where('action', AuditAction::SettingChanged)->count())->toBe(4);
-})->with(['hr', 'administration', 'system_admin']);
+})->with(['hr', 'system_admin']);
 
-it('refuses HR the weekend days, alone or mixed with attendance keys (403, nothing changed)', function (array $body) {
-    settingsUser('hr');
+it('refuses attendance.manage alone the weekend days, alone or mixed with attendance keys (403, nothing changed)', function (array $body) {
+    // HR now holds settings.manage (Phase 9); a user with attendance.manage only still may not touch the weekend.
+    Sanctum::actingAs(tap(User::factory()->create())->givePermissionTo('attendance.manage'));
 
     $this->patchJson('/api/v1/settings', $body)->assertForbidden();
 
@@ -62,7 +63,7 @@ it('refuses users with neither permission, before validating', function (string 
 
     $this->getJson('/api/v1/settings')->assertForbidden();
     $this->patchJson('/api/v1/settings', ['attendance_grace_minutes' => 999])->assertForbidden();
-})->with(['employee', 'ceo', 'auditor']);
+})->with(['employee', 'ceo', 'storekeeper']);
 
 it('validates the attendance settings', function (string $key, mixed $value) {
     settingsUser('hr');
@@ -82,7 +83,7 @@ it('validates the attendance settings', function (string $key, mixed $value) {
 ]);
 
 it('accepts the boundaries', function (string $key, int $value) {
-    settingsUser('administration');
+    settingsUser('hr');
 
     $this->patchJson('/api/v1/settings', [$key => $value])->assertOk()->assertJsonPath("data.{$key}", $value);
 })->with([

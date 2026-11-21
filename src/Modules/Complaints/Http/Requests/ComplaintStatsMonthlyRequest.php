@@ -8,12 +8,12 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Modules\Identity\Enums\Role;
 
-/** The auditor's monthly complaint counts (§13.2-5). Auditor role only. */
-final class ComplaintStatsAuditorRequest extends FormRequest
+/** The monthly complaint counts (§13.2-5), for the Deputy CEO since Phase 9 (V4: the auditor views moved there). */
+final class ComplaintStatsMonthlyRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole(Role::Auditor->value) ?? false;
+        return $this->user()?->hasRole(Role::DeputyCeo->value) ?? false;
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

@@ -19,7 +19,7 @@ use Modules\Store\Services\StockLedger;
 /**
  * Stock-in (receipt, K6): the quantity, optional supplier and reference. A serial-tracked item lists the new serial
  * numbers (one unit each, their count = the quantity); duplicates of existing serials are refused.
- * Also used for adjustment_in (Administration count corrections, reason required).
+ * Also used for adjustment_in (HR count corrections, reason required).
  */
 final readonly class ReceiveStock
 {

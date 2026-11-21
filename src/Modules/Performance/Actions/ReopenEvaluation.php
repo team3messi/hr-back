@@ -17,7 +17,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * M3: Administration (performance.manage) reopens a submitted or excluded form with a reason, until the employee has
+ * M3: HR (performance.manage; Administration & HR since Phase 9) reopens a submitted or excluded form with a reason, until the employee has
  * acknowledged it and never once its year is frozen (YearFreeze). Grades are kept for the evaluator to change. The
  * employee's comment / objection and HR's response move to comment_history (owner decision) and are cleared, so the
  * employee gets a fresh comment window from the resubmission. Audited with ids, statuses and the reason only.

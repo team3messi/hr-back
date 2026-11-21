@@ -4,33 +4,44 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Services;
 
+use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
- * Who may change which roles (Phase 5 Q1 lock-down + Phase 4 K11):
+ * Who may change which roles (Phase 9 / V6):
  *
- * - ceo / owner: only an OWNER may grant or remove them (in the app; the very first owner is created on the
- *   server with `php artisan identity:grant-role`).
- * - Nobody may give THEMSELVES a protected role (hr, administration, ceo, deputy_ceo, owner), so a system admin
- *   can never reach complaint content by promoting itself.
- * - A user without roles.manage may only change the roles their narrow right covers: roles.grant_storekeeper →
- *   storekeeper only; owner → ceo / owner only.
+ * - SENSITIVE roles (ceo, deputy_ceo, hr, system_admin): granted / removed ONLY by an active CEO, and never on one's
+ *   own account (the very first CEO is created on the server with `php artisan identity:grant-role`).
+ * - storekeeper: HR (roles.grant_storekeeper), the system admin (roles.manage) or the CEO; employee: roles.manage.
+ * - The system admin can no longer grant any sensitive role.
+ * - Combination rule: nobody holds ceo or deputy_ceo together with hr (one account would see every complaint level).
+ * - V20 seats: ONE CEO and ONE Deputy CEO, never the same person. The database enforces it (`executive_seats`, a
+ *   trigger on model_has_roles); checkSeats() gives the friendly 422 first and assign() maps a lost race to the same.
+ * - V21: nobody changes the roles of their OWN account (any role, incl. storekeeper).
  */
 final class RoleGrantGuard
 {
-    /** Roles whose grant or removal is protected and announced to the owners and the CEO. */
-    public const array PROTECTED = [Role::Hr, Role::Administration, Role::Ceo, Role::DeputyCeo, Role::Owner];
+    /** Roles whose grant or removal is CEO-only and announced to the CEO and the Deputy CEO (V6, V9). */
+    public const array PROTECTED = [Role::Ceo, Role::DeputyCeo, Role::Hr, Role::SystemAdmin];
 
-    private const array OWNER_ONLY = [Role::Ceo, Role::Owner];
+    /** The two executive seats (V20): one holder each, never the same person. */
+    public const array SEATS = ['ceo', 'deputy_ceo'];
 
     public static function mayUseRoleEndpoint(User $actor): bool
     {
         return $actor->can(Permission::RolesManage->value)
             || $actor->can(Permission::RolesGrantStorekeeper->value)
-            || $actor->hasRole(Role::Owner->value);
+            || self::isActiveCeo($actor);
+    }
+
+    public static function isActiveCeo(User $user): bool
+    {
+        return $user->is_active && $user->hasRole(Role::Ceo->value);
     }
 
     /**
@@ -42,37 +53,155 @@ final class RoleGrantGuard
     public function check(User $actor, ?User $target, array $old, array $new): void
     {
         $changed = array_values(array_unique([...array_diff($new, $old), ...array_diff($old, $new)]));
-        $added = array_values(array_diff($new, $old));
+
+        if ($changed !== [] && $target !== null && $target->is($actor)) {
+            throw ValidationException::withMessages(['roles' => __('identity.no_self_protected_roles')]);
+        }
+
+        self::checkCombination($new);
 
         if ($changed === []) {
             return;
         }
 
-        if (array_intersect($changed, self::values(self::OWNER_ONLY)) !== [] && ! $actor->hasRole(Role::Owner->value)) {
-            throw ValidationException::withMessages(['roles' => __('identity.owner_only_roles')]);
+        $sensitive = array_values(array_intersect($changed, self::values(self::PROTECTED)));
+
+        if ($sensitive !== []) {
+            if (! self::isActiveCeo($actor)) {
+                throw ValidationException::withMessages(['roles' => __('identity.ceo_only_roles')]);
+            }
         }
 
-        if ($target !== null && $target->is($actor) && array_intersect($added, self::values(self::PROTECTED)) !== []) {
-            throw ValidationException::withMessages(['roles' => __('identity.no_self_protected_roles')]);
+        if (array_diff($changed, self::grantableBy($actor)) !== []) {
+            throw ValidationException::withMessages(['roles' => __('identity.roles_outside_your_right')]);
         }
+    }
 
-        if ($actor->can(Permission::RolesManage->value)) {
-            return;
-        }
+    /**
+     * The roles $actor may grant or remove on OTHER accounts.
+     *
+     * @return list<string>
+     */
+    public static function grantableBy(User $actor): array
+    {
+        $allowed = self::isActiveCeo($actor) ? [...self::values(self::PROTECTED), Role::Storekeeper->value] : [];
 
-        $allowed = [];
-
-        if ($actor->can(Permission::RolesGrantStorekeeper->value)) {
+        if ($actor->can(Permission::RolesGrantStorekeeper->value) || $actor->can(Permission::RolesManage->value)) {
             $allowed[] = Role::Storekeeper->value;
         }
 
-        if ($actor->hasRole(Role::Owner->value)) {
-            array_push($allowed, ...self::values(self::OWNER_ONLY));
+        if ($actor->can(Permission::RolesManage->value)) {
+            $allowed[] = Role::Employee->value;
         }
 
-        if (array_diff($changed, $allowed) !== []) {
-            throw ValidationException::withMessages(['roles' => __('identity.roles_outside_your_right')]);
+        return array_values(array_unique($allowed));
+    }
+
+    /**
+     * Combination rule (Phase 9): ceo / deputy_ceo never together with hr.
+     *
+     * @param  list<string>  $roles
+     *
+     * @throws ValidationException
+     */
+    public static function checkCombination(array $roles): void
+    {
+        $executive = array_values(array_intersect($roles, self::SEATS));
+
+        if (count(array_unique($executive)) > 1) {
+            throw ValidationException::withMessages(['roles' => __('identity.executive_roles_combined')]);
         }
+
+        if ($executive !== [] && in_array(Role::Hr->value, $roles, true)) {
+            throw ValidationException::withMessages(['roles' => __('identity.roles_combination')]);
+        }
+
+        // Review fix: storekeeper is an operational role, never on a sensitive account.
+        if (in_array(Role::Storekeeper->value, $roles, true) && array_intersect($roles, self::values(self::PROTECTED)) !== []) {
+            throw ValidationException::withMessages(['roles' => __('identity.storekeeper_on_sensitive')]);
+        }
+    }
+
+    /**
+     * Review fix: an account without an employee record may hold ONLY system_admin (no puppet storekeeper, no
+     * employee-less CEO / Deputy escaping the party and subject checks).
+     *
+     * @param  list<string>  $roles
+     *
+     * @throws ValidationException
+     */
+    public static function checkAccountType(User $target, array $roles): void
+    {
+        if ($target->employee_id === null && array_diff($roles, [Role::SystemAdmin->value]) !== []) {
+            throw ValidationException::withMessages(['roles' => __('identity.role_requires_employee')]);
+        }
+    }
+
+    /**
+     * V20: a seat in $roles that another account already holds → 422 (remove it there first).
+     *
+     * @param  list<string>  $roles
+     *
+     * @throws ValidationException
+     */
+    public static function checkSeats(User $target, array $roles): void
+    {
+        $seats = array_intersect($roles, self::SEATS);
+
+        // A seat is held by a PERSON: an active account linked to an active employee (the DB enforces the link too).
+        if ($seats !== [] && ! ($target->employee_id !== null && $target->employee?->isActive() === true)) {
+            throw ValidationException::withMessages(['roles' => __('identity.executive_requires_employee')]);
+        }
+
+        foreach ($seats as $seat) {
+            $taken = DB::table('executive_seats')->where('seat', $seat)->where('user_uuid', '!=', $target->id)->exists();
+
+            if ($taken) {
+                throw ValidationException::withMessages(['roles' => __('identity.ceo_seat_taken', ['role' => __("identity.roles.{$seat}")])]);
+            }
+        }
+    }
+
+    /**
+     * Runs a role write; a seat lost to a concurrent grant (the database's unique violation) becomes the same 422.
+     * Must run inside its own transaction / savepoint: PostgreSQL aborts it on the violation.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     *
+     * @throws ValidationException
+     */
+    public static function assign(Closure $write): mixed
+    {
+        try {
+            return DB::transaction($write);
+        } catch (QueryException $e) {
+            $key = self::seatViolation($e);
+
+            if ($key === null) {
+                throw $e;
+            }
+
+            throw ValidationException::withMessages(['roles' => __($key, ['role' => __('identity.roles.ceo').' / '.__('identity.roles.deputy_ceo')])]);
+        }
+    }
+
+    /** The message key for a seat rule the database refused (by constraint name), or null for any other error. */
+    public static function seatViolation(QueryException $e): ?string
+    {
+        $message = $e->getMessage();
+
+        // The trigger's RAISE carries its constraint name outside the message text, so it is matched by its words;
+        // unique violations name their constraint in the message.
+        return match (true) {
+            str_contains($message, 'executive_seats_requires_employee'), str_contains($message, 'requires an account linked to an employee') => 'identity.executive_requires_employee',
+            str_contains($message, 'executive_seats_holder_employee_locked'), str_contains($message, 'employee link of an executive seat holder') => 'identity.executive_holder_employee_locked',
+            str_contains($message, 'executive_seats_user_uuid_key'), str_contains($message, 'executive_seats_employee_id_key') => 'identity.executive_roles_combined',
+            str_contains($message, 'executive_seats_pkey') => 'identity.ceo_seat_taken',
+            default => null,
+        };
     }
 
     /**

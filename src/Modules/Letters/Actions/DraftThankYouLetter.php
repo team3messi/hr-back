@@ -13,7 +13,7 @@ use Modules\Letters\Enums\ThankYouStatus;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Letters\Services\EmployeeLetterValues;
 
-/** G3: Administration or the CEO drafts a thank-you letter from the active template (editable until the CEO issues it). */
+/** G3 / V10: HR or the CEO drafts a thank-you letter from the active template (editable until the CEO issues it). */
 final readonly class DraftThankYouLetter
 {
     public function __construct(

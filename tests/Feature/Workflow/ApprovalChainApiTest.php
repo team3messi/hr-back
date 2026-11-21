@@ -29,13 +29,13 @@ it('lets Administration list and show the chains with their steps', function () 
 });
 
 it('forbids everyone without approval_chains.manage', function (string $who) {
-    Sanctum::actingAs($who === 'hr' ? $this->w->hr : World::user($this->w->employee));
+    Sanctum::actingAs($who === 'storekeeper' ? tap(World::user($this->w->employee))->assignRole('storekeeper') : World::user($this->w->employee));
 
     $this->getJson('/api/v1/approval-chains')->assertForbidden();
     $this->getJson("/api/v1/approval-chains/{$this->chain->id}")->assertForbidden();
     $this->patchJson("/api/v1/approval-chains/{$this->chain->id}", ['is_active' => false])->assertForbidden();
     $this->putJson("/api/v1/approval-chains/{$this->chain->id}/steps", ['steps' => []])->assertForbidden();
-})->with(['hr', 'employee']);
+})->with(['storekeeper', 'employee']);
 
 it('renames and deactivates a chain (audited)', function () {
     Sanctum::actingAs($this->w->admin);

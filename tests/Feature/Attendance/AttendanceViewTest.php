@@ -65,23 +65,22 @@ describe('GET employees/{id}/attendance', function () {
             'manager' => $this->w->manager,
             'top manager' => $this->w->topManager,
             'hr' => $this->w->hr,
-            'administration' => $this->w->admin,
             'ceo' => w3User(Role::Ceo),
-            'deputy_ceo' => w3User(Role::DeputyCeo),
+            'deputy_ceo' => $this->w->deputy, // one holder per seat (V20)
         });
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance?from=2026-11-01&to=2026-11-30")->assertOk();
-    })->with(['employee', 'manager', 'top manager', 'hr', 'administration', 'ceo', 'deputy_ceo']);
+    })->with(['employee', 'manager', 'top manager', 'hr', 'ceo', 'deputy_ceo']);
 
     it('refuses others, before validating the query', function (string $who) {
         w3ActingAs(match ($who) {
             'colleague' => $this->w->colleague,
             'other manager' => w3ManagerOf(Department::factory()->create()),
-            'auditor' => w3User(Role::Auditor),
+            'storekeeper' => w3User(Role::Storekeeper),
         });
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance")->assertForbidden();
-    })->with(['colleague', 'other manager', 'auditor']);
+    })->with(['colleague', 'other manager', 'storekeeper']);
 
     it('validates the range (max 93 days)', function (string $query, string $error) {
         w3ActingAs($this->w->employee);

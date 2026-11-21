@@ -44,7 +44,7 @@ it('lets store.manage_catalog rename and deactivate a category', function () {
 it('refuses the update to everyone else, before validation', function () {
     $category = StoreCategory::factory()->create(['name_ar' => 'قرطاسية']);
 
-    foreach (['user', 'managerUser', 'hr'] as $who) {
+    foreach (['user', 'managerUser'] as $who) {
         Sanctum::actingAs($this->s[$who]);
         $this->patchJson("/api/v1/store/categories/{$category->id}", ['name_ar' => ''])->assertForbidden();
     }

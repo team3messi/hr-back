@@ -128,12 +128,12 @@ it('shows another person\'s log only to requests.view_all holders and to manager
     // The sub-manager (an HR-like decider) also decided about someone OUTSIDE the parent manager's subtree:
     // the parent manager sees that a decision exists, but not who it was about.
     // (here: the sub-manager also holds the Administration role, which decides org-wide).
-    $subManagerUser->assignRole(Role::Administration->value);
+    $subManagerUser->assignRole(Role::Hr->value);
     $outsider = Employee::factory()->inDepartment(Department::factory()->create())->create();
     $outsiderRequest = adRequest($outsider);
     $this->travel(1)->minutes();
     adDecide($outsiderRequest, $subManagerUser, note: 'outside');
-    $subManagerUser->removeRole(Role::Administration->value);
+    $subManagerUser->removeRole(Role::Hr->value);
     $subManagerUser->refresh();
 
     $rows = collect($this->actingAs($this->s['managerUser'])->getJson("/api/v1/approvals/decisions?employee_id={$subManager->id}")->assertOk()->json('data'));

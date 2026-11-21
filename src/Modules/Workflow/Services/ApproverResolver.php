@@ -10,7 +10,6 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
-use Modules\Workflow\Contracts\AbsenceChecker;
 use Modules\Workflow\Enums\ApprovalEventType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalEvent;
@@ -19,19 +18,17 @@ use Modules\Workflow\Models\ApprovalInstanceStep;
 use Modules\Workflow\Models\Delegation;
 
 /**
- * Finds who should handle a step (R15, R19, D3, E1, E2, E9).
+ * Finds who should handle a step (R15, D3, E1, E2, E9; V12).
  *
  * Department-manager step: start at a department and go UP while the manager is missing, unusable (not an
- * active employee with an active account), the requester, excluded, or absent today without a usable
- * delegate. Above the top: the 'administration' role (then 'ceo').
+ * active employee with an active account), the requester or excluded. A manager on leave KEEPS the step (V12,
+ * reverses R19): they decide from anywhere, or their delegate does. Above the top: the 'hr' role (then 'ceo').
  *
  * Role step: active users with the role, except the requester and the excluded people; none left →
- * 'administration' → 'ceo' (same exclusions) → null.
+ * 'hr' → 'ceo' (same exclusions) → null.
  */
 final readonly class ApproverResolver
 {
-    public function __construct(private AbsenceChecker $absence) {}
-
     public function manager(Employee $requester, ?Department $start, Exclusions $exclusions, CarbonInterface $today): ?Assignment
     {
         $department = $start;
@@ -48,12 +45,12 @@ final readonly class ApproverResolver
             $department = $department->parent;
         }
 
-        return $this->role(Role::Administration->value, $requester, $exclusions);
+        return $this->role(Role::Hr->value, $requester, $exclusions);
     }
 
     public function role(string $role, Employee $requester, Exclusions $exclusions): ?Assignment
     {
-        foreach (array_unique([$role, Role::Administration->value, Role::Ceo->value]) as $candidateRole) {
+        foreach (array_unique([$role, Role::Hr->value, Role::Ceo->value]) as $candidateRole) {
             if ($this->roleHasCandidates($candidateRole, $requester, $exclusions)) {
                 return Assignment::role($candidateRole, $candidateRole === $role ? null : 'no_eligible_approver');
             }
@@ -63,12 +60,12 @@ final readonly class ApproverResolver
     }
 
     /**
-     * Last resort when role() finds nobody (owner decision): Administration, then the CEO, excluding ONLY the
+     * Last resort when role() finds nobody (owner decision): HR, then the CEO, excluding ONLY the
      * requester, so the same person may approve two steps (E1 relaxed) rather than leave the step stranded.
      */
     public function lastResortRole(Employee $requester): ?Assignment
     {
-        foreach ([Role::Administration->value, Role::Ceo->value] as $role) {
+        foreach ([Role::Hr->value, Role::Ceo->value] as $role) {
             if ($this->roleHasCandidates($role, $requester, new Exclusions)) {
                 return Assignment::role($role, 'no_other_approver');
             }
@@ -96,8 +93,8 @@ final readonly class ApproverResolver
 
     /**
      * Why the employee assigned to a manager step can no longer handle it, or null when they still can:
-     * unusable (inactive / no active account), no longer the manager of the department the step was assigned
-     * in, or absent today without a usable delegate (R19).
+     * unusable (inactive / no active account) or no longer the manager of the department the step was assigned
+     * in. Being on leave is NOT a reason (V12).
      */
     public function ineligibility(Employee $assignee, ?string $assignedDepartmentId, Employee $requester, CarbonInterface $today): ?string
     {
@@ -111,7 +108,7 @@ final readonly class ApproverResolver
             return 'no_longer_manager';
         }
 
-        return $this->isAbsentWithoutDelegate($assignee, $today, $requester) ? 'absent' : null;
+        return null;
     }
 
     /** An active employee with an active login account. */
@@ -138,11 +135,6 @@ final readonly class ApproverResolver
         }
 
         return null;
-    }
-
-    public function isAbsentWithoutDelegate(Employee $manager, CarbonInterface $today, Employee $requester): bool
-    {
-        return $this->absence->isAbsentOn($manager, $today) && $this->delegateFor($manager, $today, $requester) === null;
     }
 
     /**
@@ -193,7 +185,6 @@ final readonly class ApproverResolver
     {
         return $manager->id !== $requester->id
             && $this->isUsable($manager)
-            && ! $exclusions->excludesEmployee($manager)
-            && ! $this->isAbsentWithoutDelegate($manager, $today, $requester);
+            && ! $exclusions->excludesEmployee($manager);
     }
 }

@@ -70,7 +70,7 @@ it('lets a manager submit on behalf of staff (manager step skipped), not of othe
     Sanctum::actingAs($this->s['managerUser']);
 
     stSubmit(['employee_id' => $this->s['employee']->id, 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])
-        ->assertCreated()->assertJsonPath('data.awaiting', 'Awaiting Administration');
+        ->assertCreated()->assertJsonPath('data.awaiting', 'Awaiting Administration & HR');
     stSubmit(['employee_id' => Employee::factory()->create()->id, 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])->assertForbidden();
     // Unknown or malformed ids look exactly like forbidden ones (no probing of which ids exist).
     stSubmit(['employee_id' => '01890000-0000-7000-8000-000000000000', 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])->assertForbidden();

@@ -10,7 +10,7 @@ use Modules\Identity\Models\User;
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
 it('lists accounts for hr and system_admin without exposing passwords', function (string $role) {
-    Sanctum::actingAs(tap(User::factory()->create(['name' => 'Actor']))->assignRole($role));
+    Sanctum::actingAs(tap((in_array($role, ['ceo', 'deputy_ceo'], true) ? User::factory()->forEmployee() : User::factory())->create(['name' => 'Actor']))->assignRole($role));
     User::factory()->count(2)->create();
 
     $this->getJson('/api/v1/users')
@@ -61,10 +61,10 @@ it('validates the filters', function () {
 });
 
 it('is forbidden for other roles', function (string $role) {
-    Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
+    Sanctum::actingAs(tap((in_array($role, ['ceo', 'deputy_ceo'], true) ? User::factory()->forEmployee() : User::factory())->create())->assignRole($role));
 
     $this->getJson('/api/v1/users')->assertForbidden();
-})->with(['employee', 'administration', 'ceo', 'auditor', 'owner']);
+})->with(['employee', 'ceo', 'deputy_ceo', 'storekeeper']);
 
 it('requires authentication and a usable account', function () {
     $this->getJson('/api/v1/users')->assertUnauthorized();

@@ -21,7 +21,8 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->admin = tap(User::factory()->create())->assignRole('system_admin');
     $this->hr = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
-    $this->owner = tap(User::factory()->create())->assignRole('owner');
+    $this->ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
+    $this->deputy = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'deputy_ceo']);
     $this->staff = tap(User::factory()->forEmployee()->create())->assignRole('employee');
 });
 
@@ -36,7 +37,7 @@ it('shows one account to roles.manage and accounts.manage holders only', functio
         ->assertJsonPath('data.id', $this->staff->id)->assertJsonPath('data.roles', ['employee']);
 
     asUser($this->admin);
-    $this->getJson("/api/v1/users/{$this->owner->id}")->assertOk()->assertJsonPath('data.employee', null);
+    $this->getJson("/api/v1/users/{$this->admin->id}")->assertOk()->assertJsonPath('data.employee', null);
 
     asUser($this->staff);
     $this->getJson("/api/v1/users/{$this->hr->id}")->assertForbidden();
@@ -65,37 +66,55 @@ it('lets HR deactivate an employee account: logged out everywhere, audited; acti
     expect($this->staff->fresh()->is_active)->toBeTrue();
 });
 
-it('splits the right: employee accounts by accounts.manage, accounts without an employee by roles.manage', function () {
-    $loneAdmin = tap(User::factory()->create())->assignRole('auditor');
+it('splits the right for ordinary accounts: employee accounts by accounts.manage, others by roles.manage', function () {
+    $plain = tap(User::factory()->create())->assignRole('storekeeper');
 
     asUser($this->admin);   // system admin: no accounts.manage
     $this->postJson("/api/v1/users/{$this->staff->id}/deactivate")->assertForbidden();
-    $this->postJson("/api/v1/users/{$loneAdmin->id}/deactivate")->assertOk();
+    $this->postJson("/api/v1/users/{$plain->id}/deactivate")->assertOk();
 
     asUser($this->hr);
-    $this->postJson("/api/v1/users/{$loneAdmin->id}/activate")->assertForbidden();
+    $this->postJson("/api/v1/users/{$plain->id}/activate")->assertForbidden();
 
     asUser($this->staff);
     $this->postJson("/api/v1/users/{$this->hr->id}/deactivate")->assertForbidden();
 });
 
-it('leaves ceo and owner accounts to an active owner only', function () {
-    $ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
-    $secondOwner = tap(User::factory()->create())->assignRole('owner');
+it('follows V7 for sensitive accounts: CEO ← Deputy, Deputy ← CEO, hr / system admin ← CEO or Deputy', function () {
+    $hr2 = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+    $admin2 = tap(User::factory()->create())->assignRole('system_admin');
 
+    // The CEO's account: only the Deputy CEO.
+    foreach ([$this->hr, $this->admin] as $actor) {
+        asUser($actor);
+        $this->postJson("/api/v1/users/{$this->ceo->id}/deactivate")->assertForbidden();
+    }
+    asUser($this->deputy);
+    $this->postJson("/api/v1/users/{$this->ceo->id}/deactivate")->assertOk(); // V20: no last-CEO guard (the seat is vacant)
+    $this->postJson("/api/v1/users/{$this->ceo->id}/activate")->assertOk();
+
+    // The Deputy CEO's account: only the CEO (not HR, not the system admin).
+    foreach ([$this->hr, $this->admin] as $actor) {
+        asUser($actor);
+        $this->postJson("/api/v1/users/{$this->deputy->id}/deactivate")->assertForbidden();
+    }
+    asUser($this->ceo);
+    $this->postJson("/api/v1/users/{$this->deputy->id}/deactivate")->assertOk();
+    $this->postJson("/api/v1/users/{$this->deputy->id}/activate")->assertOk();
+
+    // HR and system admin accounts: the CEO or the Deputy CEO, never HR / the system admin.
     asUser($this->hr);
-    $this->postJson("/api/v1/users/{$ceo->id}/deactivate")->assertForbidden();
+    $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertForbidden();
     asUser($this->admin);
-    $this->postJson("/api/v1/users/{$secondOwner->id}/deactivate")->assertForbidden();
-
-    asUser($this->owner);
-    $this->postJson("/api/v1/users/{$ceo->id}/deactivate")->assertOk()->assertJsonPath('data.is_active', false);
-    $this->postJson("/api/v1/users/{$secondOwner->id}/deactivate")->assertOk();
-    $this->postJson("/api/v1/users/{$ceo->id}/activate")->assertOk();
+    $this->postJson("/api/v1/users/{$admin2->id}/deactivate")->assertForbidden();
+    asUser($this->deputy);
+    $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertOk();
+    asUser($this->ceo);
+    $this->postJson("/api/v1/users/{$admin2->id}/deactivate")->assertOk();
 });
 
 it('never lets anyone change their own account', function () {
-    foreach ([$this->hr, $this->admin, $this->owner] as $user) {
+    foreach ([$this->hr, $this->admin, $this->ceo, $this->deputy] as $user) {
         asUser($user);
         $this->postJson("/api/v1/users/{$user->id}/deactivate")->assertForbidden();
         $this->postJson("/api/v1/users/{$user->id}/activate")->assertForbidden();
@@ -114,42 +133,38 @@ it('refuses to activate the account of a terminated employee', function () {
 it('keeps the last active system admin', function () {
     $second = tap(User::factory()->create())->assignRole('system_admin');
 
-    // Two active system admins: one may deactivate the other.
-    asUser($this->admin);
+    asUser($this->ceo);
     $this->postJson("/api/v1/users/{$second->id}/deactivate")->assertOk();
-
-    // $this->admin is now the last active one: another roles.manage holder gets 422.
-    $manager = tap(User::factory()->create())->givePermissionTo('roles.manage');
-    asUser($manager);
     $this->postJson("/api/v1/users/{$this->admin->id}/deactivate")->assertUnprocessable()->assertJsonValidationErrors('user');
     expect($this->admin->fresh()->is_active)->toBeTrue();
 
-    // Once a second admin is active again, it is allowed.
     $this->postJson("/api/v1/users/{$second->id}/activate")->assertOk();
     $this->postJson("/api/v1/users/{$this->admin->id}/deactivate")->assertOk();
 });
 
-it('notifies owners and the CEO when an account with a protected role changes status, not otherwise', function () {
+it('announces every status change; the CEO / Deputy notice only for sensitive accounts (V9)', function () {
     Event::fake([AccountStatusChanged::class]);
-    $deputy = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'deputy_ceo', 'hr']);
-
-    asUser($this->hr);
-    $this->postJson("/api/v1/users/{$this->staff->id}/deactivate")->assertOk();
-    Event::assertNotDispatched(AccountStatusChanged::class);
-
-    $this->postJson("/api/v1/users/{$deputy->id}/deactivate")->assertOk();
-    Event::assertDispatched(AccountStatusChanged::class, fn (AccountStatusChanged $e) => $e->userId === $deputy->id
-        && ! $e->active && $e->actorUserId === $this->hr->id && collect($e->protectedRoles)->sort()->values()->all() === ['deputy_ceo', 'hr']);
-});
-
-it('delivers the protected-account notice to active owners and CEOs', function () {
-    $ceo = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'ceo']);
     $hr2 = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
 
     asUser($this->hr);
-    $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertOk();
+    $this->postJson("/api/v1/users/{$this->staff->id}/deactivate")->assertOk();
+    Event::assertDispatched(AccountStatusChanged::class, fn (AccountStatusChanged $e) => $e->userId === $this->staff->id && $e->protectedRoles === []);
 
-    expect($this->owner->notifications()->where('type', 'identity.account_deactivated')->count())->toBe(1)
-        ->and($ceo->notifications()->where('type', 'identity.account_deactivated')->count())->toBe(1)
+    asUser($this->ceo);
+    $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertOk();
+    Event::assertDispatched(AccountStatusChanged::class, fn (AccountStatusChanged $e) => $e->userId === $hr2->id
+        && ! $e->active && $e->actorUserId === $this->ceo->id && $e->protectedRoles === ['hr']);
+});
+
+it('delivers the sensitive-account notice to the active CEO and Deputy CEO only', function () {
+    $hr2 = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
+
+    asUser($this->deputy);
+    $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertOk();
+    asUser($this->hr);
+    $this->postJson("/api/v1/users/{$this->staff->id}/deactivate")->assertOk(); // ordinary: no notice
+
+    expect($this->ceo->notifications()->where('type', 'identity.account_deactivated')->count())->toBe(1)
+        ->and($this->deputy->notifications()->where('type', 'identity.account_deactivated')->count())->toBe(1)
         ->and($this->hr->notifications()->count())->toBe(0);
 });

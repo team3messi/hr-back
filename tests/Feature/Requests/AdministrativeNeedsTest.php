@@ -65,7 +65,7 @@ describe('POST administrative-needs', function () {
             ->assertCreated()
             ->assertJsonPath('data.employee.id', $this->w->employee->employee_id)
             ->assertJsonPath('data.submitted_by.id', $submitter->id)
-            ->assertJsonPath('data.awaiting', 'Awaiting Administration')
+            ->assertJsonPath('data.awaiting', 'Awaiting Administration & HR')
             ->assertJsonPath('data.approval.steps.0.status', 'skipped')
             ->assertJsonPath('data.approval.steps.0.skip_reason', 'submitted_on_behalf')
             ->assertJsonPath('data.approval.timeline.0.type', 'submitted_on_behalf');
@@ -104,7 +104,7 @@ describe('POST administrative-needs', function () {
     ]);
 
     it('rolls everything back, including the file, when the engine finds no approver', function () {
-        User::role([Role::Administration->value, Role::Ceo->value])->get()->each(fn (User $u) => $u->update(['is_active' => false]));
+        User::role([Role::Hr->value, Role::Ceo->value])->get()->each(fn (User $u) => $u->update(['is_active' => false]));
         w3ActingAs($this->w->employee);
 
         $this->post('/api/v1/administrative-needs', [
@@ -324,7 +324,7 @@ describe('GET administrative-needs and GET administrative-needs/{id}', function 
         $this->getJson("/api/v1/attachments/{$id}/download")->assertOk();
 
         w3ActingAs($this->w->colleague);
-        $this->getJson("/api/v1/attachments/{$id}/download")->assertForbidden();
+        $this->getJson("/api/v1/attachments/{$id}/download")->assertNotFound();
     });
 
     it('is refused for an account without an employee record and without requests.view_all', function () {

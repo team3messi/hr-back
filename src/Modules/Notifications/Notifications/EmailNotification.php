@@ -8,6 +8,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 
 /**
@@ -28,6 +29,12 @@ final class EmailNotification extends Notification implements ShouldQueue
     {
         // Never email about data that is rolled back afterwards.
         $this->afterCommit();
+    }
+
+    /** At queue time: the account may have been disabled since this was queued (Phase 9): then nothing is sent. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return ! $notifiable instanceof User || User::query()->whereKey($notifiable->id)->where('is_active', true)->exists();
     }
 
     /** @return list<string> */

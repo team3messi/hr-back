@@ -7,6 +7,10 @@ return [
     'notifications' => [
         'report_pending' => 'لم يُسلَّم تقرير القسم بعد',
         'report_done' => 'تم تسليم تقرير القسم',
+        'report_submitted' => [
+            'title' => 'تم تسليم تقرير قسم',
+            'body' => 'سلّم :department تقريره الشهري لشهر :month.',
+        ],
         'month_end' => [
             'title' => 'التقييمات الشهرية وتقرير القسم',
             'body' => 'ينتهي شهر :month اليوم. في بداية الشهر القادم لديك :evaluations تقييم/تقييمات لإكمالها وتقرير :departments قسم/أقسام لتسليمه، قبل :deadline.',
@@ -18,7 +22,7 @@ return [
         ],
         'escalated' => [
             'title' => 'الأقسام المتأخرة لشهر :month',
-            'body' => ':count قسم/أقسام تجاوزت الموعد النهائي ووُسمت بالتأخر: :departments. تقييمات الإدارة غير المكتملة: :administration.',
+            'body' => ':count قسم/أقسام تجاوزت الموعد النهائي ووُسمت بالتأخر: :departments. التقييمات التي تقيّمها الموارد البشرية وما زالت مفتوحة: :administration.',
         ],
         'evaluation_submitted' => [
             'title' => 'تقييمك لشهر :month',
@@ -42,7 +46,7 @@ return [
         ],
         'evaluation_reopened' => [
             'title' => 'إعادة فتح تقييم',
-            'body' => 'أعادت الإدارة فتح تقييم :employee لشهر :month. يرجى مراجعته وتسليمه مجددًا.',
+            'body' => 'أعادت الموارد البشرية فتح تقييم :employee لشهر :month. يرجى مراجعته وتسليمه مجددًا.',
         ],
     ],
 ];

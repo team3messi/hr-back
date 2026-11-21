@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -13,12 +12,11 @@ use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
-use Modules\Workflow\Contracts\AbsenceChecker;
+use Modules\Workflow\Actions\RerouteIneligibleApprovers;
 use Modules\Workflow\Models\ApprovalChain;
 use Modules\Workflow\Models\ApprovalEvent;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Models\ApprovalInstanceStep;
-use Tests\Feature\Workflow\Support\FakeAbsence;
 use Tests\Feature\Workflow\Support\World;
 
 beforeEach(function () {
@@ -33,24 +31,25 @@ function stepOf(ApprovalInstance $instance, int $position): ApprovalInstanceStep
 
 describe('#1 last resort: nobody is ever stranded', function () {
     beforeEach(function () {
-        // OPS: top-level department without a manager; one Administration user; the CEO exists at submission.
+        // OPS: top-level department without a manager; ONE active HR user ($admin); the CEO exists at submission.
+        $this->w->hr->update(['is_active' => false]);
         $this->ops = Department::factory()->create(['code' => 'OPS']);
         $this->opsEmployee = World::employee($this->ops);
     });
 
-    it('gives the next step to the same Administration user when nobody else is left (meta no_other_approver)', function () {
-        $this->w->ceo->delete(); // one Administration user, no CEO
+    it('gives the next step to the same HR user when nobody else is left (meta no_other_approver)', function () {
+        $this->w->ceo->delete(); // one HR user, no CEO
 
-        $instance = World::submit($this->opsEmployee); // accepted: step 1 → administration (no manager up the tree)
-        expect(stepOf($instance, 1)->assigned_role)->toBe('administration');
+        $instance = World::submit($this->opsEmployee); // accepted: step 1 → hr (no manager up the tree)
+        expect(stepOf($instance, 1)->assigned_role)->toBe('hr');
 
         World::engine()->approve(stepOf($instance, 1), $this->w->admin);
         $step2 = stepOf($instance, 2);
 
         expect($step2->status->value)->toBe('pending')
-            ->and($step2->assigned_role)->toBe('administration')
+            ->and($step2->assigned_role)->toBe('hr')
             ->and(ApprovalEvent::query()->where('approval_instance_step_id', $step2->id)->where('type', 'assigned')->sole()->meta)
-            ->toEqual(['role' => 'administration', 'reason' => 'no_other_approver']);
+            ->toEqual(['role' => 'hr', 'reason' => 'no_other_approver']);
 
         // The same admin may decide it (E1 relaxed), sees it in the inbox, and the request completes.
         Sanctum::actingAs($this->w->admin);
@@ -66,7 +65,7 @@ describe('#1 last resort: nobody is ever stranded', function () {
     });
 
     it('still never lets the requester decide a last-resort step (D3)', function () {
-        $this->opsEmployee = World::employee($this->ops, ['administration']);
+        $this->opsEmployee = World::employee($this->ops, ['hr']);
         $instance = World::submit($this->opsEmployee);
         $this->w->ceo->update(['is_active' => false]);
 
@@ -76,7 +75,7 @@ describe('#1 last resort: nobody is ever stranded', function () {
             ->toThrow(AuthorizationException::class);
     });
 
-    it('assigns Administration and reports it when even the last resort finds nobody', function () {
+    it('assigns HR and reports it when even the last resort finds nobody', function () {
         Exceptions::fake();
         $instance = World::submit($this->w->employee); // step 1 → IT manager
 
@@ -84,18 +83,18 @@ describe('#1 last resort: nobody is ever stranded', function () {
         foreach ([World::user($this->w->manager), World::user($this->w->topManager), $this->w->admin, $this->w->ceo] as $user) {
             $user->update(['is_active' => false]);
         }
-        $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 1.')->assertSuccessful();
+        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
 
         $step = stepOf($instance, 1);
         expect($step->assigned_employee_id)->toBeNull()
-            ->and($step->assigned_role)->toBe('administration')
+            ->and($step->assigned_role)->toBe('hr')
             ->and(ApprovalEvent::query()->where('approval_instance_step_id', $step->id)->where('type', 'assigned')->get()->last()->meta)
-            ->toEqual(['role' => 'administration', 'reason' => 'no_eligible_approver']);
+            ->toEqual(['role' => 'hr', 'reason' => 'no_eligible_approver']);
         Exceptions::assertReported(LogicException::class);
     });
 
     it('refuses the submission (422) only when not even the last resort has anyone but the requester', function () {
-        $requester = World::employee($this->ops, ['administration']);
+        $requester = World::employee($this->ops, ['hr']);
         $this->w->admin->delete();
         $this->w->ceo->delete();
 
@@ -138,7 +137,7 @@ describe('#2 re-resolving a step whose manager can no longer decide it', functio
         $instance = World::submit($this->w->employee);
         World::user($this->w->manager)->update(['is_active' => false]);
 
-        $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 1.')->assertSuccessful();
+        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
         expect(stepOf($instance, 1)->assigned_employee_id)->toBe($this->w->topManager->id);
     });
 
@@ -147,23 +146,23 @@ describe('#2 re-resolving a step whose manager can no longer decide it', functio
         $this->travelTo('2026-11-23 10:00:00');
         $this->artisan('workflow:process-deadlines'); // escalated to the top manager
 
-        FakeAbsence::install()->absent = [$this->w->topManager->id];
-        $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 1.');
+        World::user($this->w->topManager)->update(['is_active' => false]); // the top manager can no longer decide
+        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
 
         $step = stepOf($instance, 1);
-        expect($step->assigned_employee_id)->toBeNull()->and($step->assigned_role)->toBe('administration');
+        expect($step->assigned_employee_id)->toBeNull()->and($step->assigned_role)->toBe('hr');
     });
 
     it('leaves eligible assignees alone', function () {
         World::submit($this->w->employee);
 
-        $this->artisan('workflow:reroute-absent')->expectsOutput('Rerouted: 0.');
+        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(0);
         expect(ApprovalEvent::query()->where('type', 'rerouted')->exists())->toBeFalse();
     });
 });
 
 describe('#3 robustness of the scheduled runs', function () {
-    it('keeps going when one step fails, reports it and exits with failure', function () {
+    it('keeps going when one step fails while re-resolving, and reports it', function () {
         Exceptions::fake();
         $first = World::submit($this->w->employee);
         $otherDept = Department::factory()->create();
@@ -171,26 +170,21 @@ describe('#3 robustness of the scheduled runs', function () {
         $otherDept->update(['manager_employee_id' => $otherManager->id]);
         $second = World::submit(World::employee($otherDept));
 
-        app()->instance(AbsenceChecker::class, new class($this->w->manager->id, $otherManager->id) implements AbsenceChecker
-        {
-            public function __construct(private string $broken, private string $absent) {}
-
-            public function isAbsentOn(Employee $employee, CarbonInterface $date): bool
-            {
-                if ($employee->id === $this->broken) {
-                    throw new RuntimeException('absence lookup failed');
-                }
-
-                return $employee->id === $this->absent;
+        // The other manager's account is disabled (their step moves up); looking at the IT manager's step fails.
+        World::user($otherManager)->update(['is_active' => false]);
+        $broken = $this->w->manager->id;
+        Employee::retrieved(function (Employee $employee) use ($broken): void {
+            if ($employee->id === $broken && app()->bound('test.reroute.armed')) {
+                throw new RuntimeException('lookup failed');
             }
         });
+        app()->instance('test.reroute.armed', true);
 
-        $this->artisan('workflow:reroute-absent')
-            ->expectsOutput('Rerouted: 1.')
-            ->expectsOutput('Failed: 1 (reported).')
-            ->assertFailed();
+        $result = app(RerouteIneligibleApprovers::class)->handle();
+        app()->forgetInstance('test.reroute.armed');
 
-        expect(stepOf($second, 1)->assigned_role)->toBe('administration')
+        expect($result)->toBe(['rerouted' => 1, 'failed' => 1])
+            ->and(stepOf($second, 1)->assigned_role)->toBe('hr')
             ->and(stepOf($first, 1)->assigned_employee_id)->toBe($this->w->manager->id);
         Exceptions::assertReported(RuntimeException::class);
     });
@@ -223,8 +217,8 @@ describe('#6 chain step rules', function () {
             ['approver_kind' => 'role', 'approver_role' => $role, 'label_ar' => 'x'],
         ]])->assertStatus($status);
     })->with([
-        ['hr', 200], ['administration', 200], ['ceo', 200], ['deputy_ceo', 200],
-        ['auditor', 422], ['system_admin', 422], ['owner', 422], ['employee', 422],
+        ['hr', 200], ['ceo', 200], ['deputy_ceo', 200],
+        ['administration', 422], ['system_admin', 422], ['storekeeper', 422], ['employee', 422],
     ]);
 
     it('requires the escalation to come after the reminder', function (int $remind, int $escalate, int $status) {

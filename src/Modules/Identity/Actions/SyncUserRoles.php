@@ -18,7 +18,7 @@ use Modules\Shared\Services\AuditLogger;
  *
  * - The `employee` role belongs exactly to users linked to an employee record (Q4).
  * - The last active system_admin can never lose that role (S11).
- * - Who may change which role: RoleGrantGuard (owner-only ceo/owner, no self-promotion, narrow rights).
+ * - Who may change which role: RoleGrantGuard (V6 CEO-only sensitive roles, never one's own account, V20 seats).
  */
 final readonly class SyncUserRoles
 {
@@ -47,11 +47,14 @@ final readonly class SyncUserRoles
                 $this->guard->check($actor, $user, $old, $roles);
             }
 
+            RoleGrantGuard::checkAccountType($user, $roles); // after the right checks: who may act comes first
+
             if ($this->wouldRemoveLastSystemAdmin($user, $old, $roles)) {
                 throw ValidationException::withMessages(['roles' => __('identity.last_system_admin')]);
             }
 
-            $user->syncRoles($roles);
+            RoleGrantGuard::checkSeats($user, $roles);
+            RoleGrantGuard::assign(fn () => $user->syncRoles($roles)); // a concurrent seat grant → 422, not 500
 
             sort($old);
             $new = $roles;

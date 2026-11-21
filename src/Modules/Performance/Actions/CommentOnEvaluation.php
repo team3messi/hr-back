@@ -14,19 +14,22 @@ use Modules\Performance\Events\EvaluationCommented;
 use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Performance\Services\EvaluationAccess;
 use Modules\Performance\Services\EvaluationLock;
+use Modules\Shared\Services\Settings;
 
 /**
  * M3 / EV2: the employee adds ONE written comment or objection to their submitted (or acknowledged) evaluation,
- * within 5 working days of its submission. An objection notifies HR; grades never change automatically.
+ * within N working days of its submission (setting performance_comment_window_working_days, default 5, Phase 9 V14).
+ * An objection notifies HR; grades never change automatically.
  */
 final readonly class CommentOnEvaluation
 {
-    public const int WINDOW_WORKING_DAYS = 5;
+    public const string WINDOW_SETTING = 'performance_comment_window_working_days';
 
     public function __construct(
         private EvaluationAccess $access,
         private EvaluationLock $locks,
         private WorkCalendar $calendar,
+        private Settings $settings,
     ) {}
 
     public function handle(EmployeeEvaluation $evaluation, User $employee, string $comment, bool $isObjection): EmployeeEvaluation
@@ -55,17 +58,25 @@ final readonly class CommentOnEvaluation
         });
     }
 
-    /** The last day (Y-m-d) a comment is accepted: the 5th working day after the submission. */
+    /** The last day (Y-m-d) a comment is accepted: the Nth working day after the submission. */
     public function deadline(EmployeeEvaluation $evaluation): string
     {
         $submitted = $evaluation->submitted_at ?? now();
+        $days = $this->windowWorkingDays();
 
         try {
-            return $this->calendar->addWorkingDays($submitted, self::WINDOW_WORKING_DAYS)->toDateString();
+            return $this->calendar->addWorkingDays($submitted, $days)->toDateString();
         } catch (NoWorkingDayFound $e) {
             report($e);
 
-            return $submitted->copy()->addDays(self::WINDOW_WORKING_DAYS)->toDateString();
+            return $submitted->copy()->addDays($days)->toDateString();
         }
+    }
+
+    public function windowWorkingDays(): int
+    {
+        $days = $this->settings->get(self::WINDOW_SETTING);
+
+        return is_numeric($days) ? max(1, (int) $days) : 5;
     }
 }

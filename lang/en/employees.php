@@ -18,4 +18,13 @@ return [
     'hire_date_after_termination' => 'The hire date cannot be after the termination date (:date).',
     'not_terminated' => 'Only a terminated employee\'s termination date and reason can be corrected. Use the terminate action instead.',
     'effective_date_not_started' => 'The employee has not started yet: the change corrects the first position. Leave the effective date empty or use the hire date (:date).',
+    'termination_request_pending' => 'A termination request for this employee is already waiting for a decision.',
+    'termination_request_not_pending' => 'This termination request has already been decided or cancelled.',
+    'termination_request_not_yours' => 'You may not decide this termination request: the CEO\'s termination is decided by the Deputy CEO, the Deputy\'s by the CEO; never your own.',
+    'notifications' => [
+        'seat_backlog_terminations' => ['title' => 'Terminations waiting for you', 'body' => ':count termination request(s) wait for your decision.'],
+        'termination_requested' => ['title' => 'Termination awaiting your decision', 'body' => ':requester asked to terminate :employee (last day :date).'],
+        'termination_decided' => ['title' => 'Termination request :decision', 'body' => 'Your request to terminate :employee was :decision by :decider.'],
+    ],
+    'termination_decisions' => ['approved' => 'approved', 'rejected' => 'rejected'],
 ];

@@ -244,7 +244,7 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Escalates an overdue department-manager step to the next manager up, then Administration (E9); the clock
+     * Escalates an overdue department-manager step to the next manager up, then HR (E9); the clock
      * restarts. Returns false when it was not due any more or the request is being changed by someone else.
      */
     public function escalate(string $stepId): bool
@@ -267,10 +267,10 @@ final readonly class ApprovalEngine
 
     /**
      * Re-resolves a pending department-manager step whose assignee can no longer handle it: unusable (inactive /
-     * no active account), no longer the manager of the department it was assigned in (or of the requester), or
-     * absent today without a usable delegate (R19). The search starts again at the REQUESTER's department with
-     * the E1 exclusions, skipping the managers the step was already escalated away from. Run daily
-     * (workflow:reroute-absent) and right after a manager change or a termination. Returns false when the
+     * no active account) or no longer the manager of the department it was assigned in (or of the requester); a
+     * manager on leave keeps the step (V12). The search starts again at the REQUESTER's department with the E1
+     * exclusions, skipping the managers the step was already escalated away from. Run right after a manager change
+     * or a termination. Returns false when the
      * assignee is still eligible (or the request is being changed by someone else at this moment).
      */
     public function rerouteIfIneligible(string $stepId): bool
@@ -440,9 +440,9 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Nobody is eligible with the E1 exclusions: Administration or the CEO with only the requester excluded
+     * Nobody is eligible with the E1 exclusions: HR or the CEO with only the requester excluded
      * (owner decision, meta reason no_other_approver). If even that finds nobody, the step goes to
-     * Administration anyway (the previous decision can't be undone) and the problem is reported.
+     * HR anyway (the previous decision can't be undone) and the problem is reported.
      */
     private function lastResort(ApprovalInstance $instance, ApprovalInstanceStep $step, Employee $requester): Assignment
     {
@@ -452,9 +452,9 @@ final readonly class ApprovalEngine
             return $assignment;
         }
 
-        report(new LogicException("Approval step {$step->id} of instance {$instance->id}: no active Administration or CEO user can decide it."));
+        report(new LogicException("Approval step {$step->id} of instance {$instance->id}: no active HR or CEO user can decide it."));
 
-        return Assignment::role(Role::Administration->value, 'no_eligible_approver');
+        return Assignment::role(Role::Hr->value, 'no_eligible_approver');
     }
 
     private function assign(ApprovalInstanceStep $step, Assignment $assignment, CarbonImmutable $activatedAt, ?int $escalationLevel = null): void
@@ -475,7 +475,7 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Escalation or rerouting of a pending manager step: the next manager from $start up (then Administration,
+     * Escalation or rerouting of a pending manager step: the next manager from $start up (then HR,
      * then the last resort); restarts its clock.
      *
      * @param  array<string, string>  $extraMeta
@@ -552,7 +552,7 @@ final readonly class ApprovalEngine
 
     /**
      * Submission check (E2), predicting activation: with the E1 exclusions every step must have someone to decide
-     * it, else the last resort (Administration / CEO, only the requester excluded); 422 only when even that is
+     * it, else the last resort (HR / CEO, only the requester excluded); 422 only when even that is
      * empty. A step that goes to a role with a single eligible user makes that user an earlier approver for the
      * following steps.
      */
@@ -571,7 +571,7 @@ final readonly class ApprovalEngine
                 $assignment = $this->resolver->role($this->roleOf($step), $requester, $exclusions);
             }
 
-            // Same last resort as at activation: only when not even Administration / the CEO (requester excluded) exist.
+            // Same last resort as at activation: only when not even HR / the CEO (requester excluded) exist.
             $assignment ??= $this->resolver->lastResortRole($requester);
 
             if ($assignment === null) {

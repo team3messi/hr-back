@@ -7,17 +7,17 @@ namespace Modules\Complaints\Enums;
 /** Complaint levels, from the least to the most restricted (a level can be raised, never lowered). */
 enum ComplaintLevel: string
 {
-    /** Normal (عادية): the department manager first, then Administration & HR. */
+    /** Normal (عادية): the department manager first, then HR (Administration & HR). */
     case Normal = 'normal';
 
-    /** Confidential (سرية): Administration & HR, bypassing the department manager. */
+    /** Confidential (سرية): HR (Administration & HR), bypassing the department manager. */
     case Confidential = 'confidential';
 
     /** Very confidential (سرية جداً): the CEO alone (+ the CEO's recorded delegates). */
     case VeryConfidential = 'very_confidential';
 
-    /** Owner channel: complaints against the CEO (+ the owner's recorded delegate). */
-    case Owner = 'owner';
+    /** Against the CEO (or the CEO's office), V2: the Deputy CEO alone, hidden from the CEO and HR. */
+    case CeoAccused = 'ceo_accused';
 
     public function rank(): int
     {
@@ -25,7 +25,7 @@ enum ComplaintLevel: string
             self::Normal => 0,
             self::Confidential => 1,
             self::VeryConfidential => 2,
-            self::Owner => 3,
+            self::CeoAccused => 3,
         };
     }
 
@@ -50,9 +50,9 @@ enum ComplaintLevel: string
     {
         return match ($this) {
             self::Normal => ComplaintChannel::DepartmentManager,
-            self::Confidential => ComplaintChannel::Administration,
+            self::Confidential => ComplaintChannel::Hr,
             self::VeryConfidential => ComplaintChannel::Ceo,
-            self::Owner => ComplaintChannel::Owner,
+            self::CeoAccused => ComplaintChannel::DeputyCeo,
         };
     }
 }

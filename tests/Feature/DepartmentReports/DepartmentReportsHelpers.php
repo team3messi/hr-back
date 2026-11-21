@@ -41,7 +41,7 @@ if (! function_exists('drSetup')) {
             'managerUser' => w2User(employee: $manager),
             'employee' => $employee,
             'user' => w2User(employee: $employee),
-            'admin' => w2User([Role::Administration]),
+            'admin' => w2User([Role::Hr]),
             'hr' => w2User([Role::Hr]),
         ];
     }

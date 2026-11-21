@@ -18,7 +18,7 @@ use Modules\Store\Services\Decimal;
  * @property string $item_request_id
  * @property string $item_id
  * @property string $quantity_requested
- * @property string|null $quantity_approved lowered by Administration (K5), set on approval
+ * @property string|null $quantity_approved lowered by HR (K5), set on approval
  * @property string $quantity_handed_over
  * @property string|null $approval_note
  * @property-read StoreItem $item

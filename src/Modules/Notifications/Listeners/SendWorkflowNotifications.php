@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Notifications\Listeners;
 
+use Illuminate\Notifications\DatabaseNotification;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
@@ -43,6 +44,10 @@ final readonly class SendWorkflowNotifications
     public function stepActivated(StepActivated $event): void
     {
         $step = $this->step($event->stepId);
+
+        if ($step !== null) {
+            $this->onBehalf($step->instance);
+        }
 
         if ($step === null || $step->status !== StepStatus::Pending) {
             return;
@@ -145,6 +150,47 @@ final readonly class SendWorkflowNotifications
         $kind = ($cancellation?->meta['mode'] ?? null) === 'withdrawn' ? 'approval.withdrawn' : 'approval.cancelled';
 
         $this->notifier->send($recipients, $this->message($instance, $kind, note: $instance->cancel_reason));
+    }
+
+    /**
+     * PDF §7-6 (D4): a manager submitted on the employee's behalf → the employee is told once, with the real
+     * submitter's name (on the first step activation of the instance; every request type on the engine).
+     */
+    private function onBehalf(ApprovalInstance $instance): void
+    {
+        $employeeUser = $instance->requester->user;
+        $submitter = $instance->submitter;
+
+        if (! $employeeUser instanceof User || ! $submitter instanceof User || $submitter->is($employeeUser) || ! $employeeUser->is_active) {
+            return;
+        }
+
+        $alreadyTold = DatabaseNotification::query()
+            ->where('type', 'approval.submitted_on_behalf')
+            ->where('notifiable_id', $employeeUser->id)
+            ->where('data->subject_id', $instance->subject_id)
+            ->exists();
+
+        if ($alreadyTold) {
+            return;
+        }
+
+        $message = $this->message($instance, 'approval.submitted_on_behalf');
+        $names = $submitter->employee === null
+            ? ['ar' => $submitter->name, 'en' => $submitter->name]
+            : ['ar' => $submitter->employee->full_name_ar, 'en' => $submitter->employee->full_name_en];
+
+        $this->notifier->send([$employeeUser], new NotificationMessage(
+            kind: $message->kind,
+            titleKey: $message->titleKey,
+            bodyKey: 'notifications.approval.submitted_on_behalf.body',
+            params: $message->params,
+            translatedParams: $message->translatedParams,
+            localizedParams: [...$message->localizedParams, 'submitter' => $names],
+            subjectType: $message->subjectType,
+            subjectId: $message->subjectId,
+            urlPath: $message->urlPath,
+        ));
     }
 
     /** @return list<User> */

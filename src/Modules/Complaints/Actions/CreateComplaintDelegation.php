@@ -10,30 +10,40 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Models\ComplaintDelegation;
+use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
- * §13.2-4 / §13.2-8: a CEO records a delegate for the CEO channel, an owner for the owner channel. Only the
- * delegator personally (HR's delegations never apply). The delegate handles that channel's complaints while
+ * §13.2-4: a CEO records a delegate for the CEO channel (owner delegations were removed in Phase 9), never the
+ * Deputy CEO (V20); the delegate never covers complaints against the CEO or the Deputy CEO. Only the delegator personally (HR's delegations never apply). The delegate handles that channel's complaints while
  * active (except those where they are a party). One active delegation per delegator and channel at a time.
  */
 final class CreateComplaintDelegation
 {
     public function handle(User $delegator, ComplaintChannel $channel, User $delegate, CarbonInterface $startsOn, CarbonInterface $endsOn, ?string $reason = null): ComplaintDelegation
     {
-        $role = match ($channel) {
-            ComplaintChannel::Ceo => Role::Ceo,
-            ComplaintChannel::Owner => Role::Owner,
-            default => throw ValidationException::withMessages(['channel' => __('complaints.delegation_channel')]),
-        };
+        if ($channel !== ComplaintChannel::Ceo) {
+            throw ValidationException::withMessages(['channel' => __('complaints.delegation_channel')]);
+        }
 
-        if (! $delegator->hasRole($role->value)) {
+        if (! $delegator->hasRole(Role::Ceo->value)) {
             throw new AuthorizationException(__('complaints.not_allowed'));
         }
 
         if ($delegate->id === $delegator->id || ! $delegate->is_active) {
             throw ValidationException::withMessages(['delegate_user_id' => __('complaints.delegate_invalid')]);
+        }
+
+        // V20: the Deputy CEO is the other executive seat: a delegation to them would merge the two seats.
+        if ($delegate->hasRole(Role::DeputyCeo->value)) {
+            throw ValidationException::withMessages(['delegate_user_id' => __('complaints.delegate_deputy')]);
+        }
+
+        // The delegate reads very confidential complaints, which never go to Administration & HR (PDF §5): the delegate
+        // needs an employee record (so the party exclusion can apply) and sits outside Administration & HR.
+        if (! ComplaintVisibilityService::eligibleCeoDelegate($delegate)) {
+            throw ValidationException::withMessages(['delegate_user_id' => __('complaints.delegate_hr')]);
         }
 
         if ($startsOn->toDateString() < now()->toDateString() || $endsOn->lessThan($startsOn)) {

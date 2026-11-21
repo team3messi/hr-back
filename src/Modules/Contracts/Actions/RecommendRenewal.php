@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 namespace Modules\Contracts\Actions;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Contracts\Enums\RenewalStatus;
+use Modules\Contracts\Events\RenewalNotice;
 use Modules\Contracts\Models\ContractRenewalCase;
+use Modules\Contracts\Services\RenewalAccess;
 use Modules\Identity\Models\User;
 
-/** HR prepares the case: the contract status and its recommendation (renew | not_renew). Can be revised before the decision. */
-final class RecommendRenewal
+/** HR prepares the case: the contract status and its recommendation (renew | not_renew), revisable before the decision; the decider is notified. Never on one's own case. */
+final readonly class RecommendRenewal
 {
+    public function __construct(private RenewalAccess $access) {}
+
     public function handle(ContractRenewalCase $case, User $hr, string $recommendation, ?string $notes): ContractRenewalCase
     {
         return DB::transaction(function () use ($case, $hr, $recommendation, $notes): ContractRenewalCase {
             $locked = ContractRenewalCase::query()->lockForUpdate()->findOrFail($case->id);
+
+            if (! $this->access->canPrepare($hr, $locked)) {
+                throw new AuthorizationException;
+            }
 
             if (! in_array($locked->status, [RenewalStatus::AwaitingRecommendation, RenewalStatus::AwaitingDecision], true)) {
                 throw ValidationException::withMessages(['case' => __('contracts.not_open')]);
@@ -29,6 +38,7 @@ final class RecommendRenewal
                 'recommended_at' => now(),
                 'status' => RenewalStatus::AwaitingDecision,
             ]);
+            RenewalNotice::dispatch($locked->id, 'recommended');
 
             return $locked;
         });

@@ -73,7 +73,7 @@ describe('GET attachments/{id}/download', function () {
         w3ActingAs(match ($who) {
             'reporter' => $this->reporter,
             'manager' => w3ManagerOf($this->department),
-            'administration' => w3User(Role::Administration),
+            'hr' => w3User(Role::Hr),
         });
 
         $response = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertOk();
@@ -81,7 +81,7 @@ describe('GET attachments/{id}/download', function () {
         expect(array_keys($response->json('data')))->toBe(['url', 'expires_at'])
             ->and($response->json('data.expires_at'))->toBe('2026-11-19T10:05:00+03:00')
             ->and($response->json('data.url'))->toContain("/api/v1/attachments/{$attachment->id}/file")->toContain('signature=');
-    })->with(['reporter', 'manager', 'administration']);
+    })->with(['reporter', 'manager', 'hr']);
 
     it('refuses users who cannot see the request', function (string $who) {
         $attachment = w3Attach($this->report);
@@ -90,21 +90,21 @@ describe('GET attachments/{id}/download', function () {
             'other manager' => w3ManagerOf(Department::factory()->create()),
         });
 
-        $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertForbidden();
+        $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertNotFound();
     })->with(['colleague', 'other manager']);
 
-    it('opens a restricted attachment only for the requester, HR and Administration, never for managers', function () {
+    it('opens a restricted attachment only for the requester and HR, never for managers', function () {
         $attachment = w3Attach($this->report, restricted: true);
         $url = "/api/v1/attachments/{$attachment->id}/download";
 
-        foreach ([$this->reporter, w3User(Role::Hr), w3User(Role::Administration)] as $allowed) {
+        foreach ([$this->reporter, w3User(Role::Hr)] as $allowed) {
             w3ActingAs($allowed);
             $this->getJson($url)->assertOk();
         }
 
         foreach ([w3ManagerOf($this->department), w3User()] as $refused) {
             w3ActingAs($refused);
-            $this->getJson($url)->assertForbidden();
+            $this->getJson($url)->assertNotFound(); // Phase 9: forbidden answers like unknown
         }
     });
 
@@ -217,5 +217,37 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
         expect(fn () => $this->store->copyToEmployeeDocuments($attachment, $type->id, null))->toThrow(RuntimeException::class, 'insert failed')
             ->and(Storage::disk('local')->allFiles("employee-documents/{$this->reporter->employee_id}"))->toBe([])
             ->and($attachment->refresh()->employee_document_id)->toBeNull();
+    });
+});
+
+describe('Phase 9: signed links re-check access at download', function () {
+    it('answers 404 alike for unknown and forbidden ids', function () {
+        $attachment = w3Attach($this->report);
+        w3ActingAs(w3User());
+
+        $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertNotFound();
+        $this->getJson('/api/v1/attachments/'.fake()->uuid().'/download')->assertNotFound();
+    });
+
+    it('refuses a valid signed URL once the signer lost access or was disabled', function (string $how) {
+        $attachment = w3Attach($this->report);
+        $viewer = w3ManagerOf($this->department);
+        w3ActingAs($viewer);
+        $url = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertOk()->json('data.url');
+        $this->get($url)->assertOk();
+
+        match ($how) {
+            'disabled' => $viewer->forceFill(['is_active' => false])->save(),
+            'no longer manager' => $this->department->update(['manager_employee_id' => null]),
+        };
+
+        $this->get($url)->assertNotFound();
+    })->with(['disabled', 'no longer manager']);
+
+    it('answers a bad signature alike for a real and an unknown id (resolved after the signature check)', function () {
+        $attachment = w3Attach($this->report);
+
+        $this->get("/api/v1/attachments/{$attachment->id}/file?signature=bad")->assertForbidden();
+        $this->get('/api/v1/attachments/'.fake()->uuid().'/file?signature=bad')->assertForbidden();
     });
 });

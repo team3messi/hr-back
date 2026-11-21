@@ -18,7 +18,7 @@ use Modules\Store\Services\Quantity;
 use Modules\Workflow\Services\ApprovalEngine;
 
 /**
- * Submits an item request (K1, K5) on the approval engine (department manager → Administration).
+ * Submits an item request (K1, K5) on the approval engine (department manager → HR).
  *  - Personal: for oneself, or by a manager on behalf of staff of their subtree (the manager step is skipped, D4).
  *  - Shared (for_department_id): only by the department's manager or its custody follow-up person, for that
  *    department.

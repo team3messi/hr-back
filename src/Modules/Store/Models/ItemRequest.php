@@ -35,7 +35,7 @@ use Modules\Workflow\Services\StepAuthority;
 
 /**
  * A store item request (K1, K5) on the approval engine (request type store_item: department manager →
- * Administration). Personal, or for a department's shared custody (for_department_id). The Administration step may
+ * HR). Personal, or for a department's shared custody (for_department_id). The HR step may
  * lower line quantities before approving; nothing leaves the stock until a handover.
  *
  * @property string $id

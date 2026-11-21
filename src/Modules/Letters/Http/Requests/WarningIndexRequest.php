@@ -58,7 +58,7 @@ final class WarningIndexRequest extends FormRequest
                 'employee_id' => ['required', 'uuid', Rule::exists('employees', 'id')->withoutTrashed()],
                 'incident_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
                 'description' => ['required', 'string', 'max:10000'],
-                /** Up to 5 evidence files (PDF/JPG/PNG, 10 MB each); HR and Administration only. */
+                /** Up to 5 evidence files (PDF/JPG/PNG, 10 MB each); HR and the Deputy CEO only. */
                 'attachments' => ['sometimes', 'array', 'max:5'],
                 'attachments.*' => ['required', ...AttachmentStore::rules()],
             ];

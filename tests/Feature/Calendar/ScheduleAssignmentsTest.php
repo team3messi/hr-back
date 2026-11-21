@@ -29,7 +29,7 @@ describe('GET schedule-assignments', function () {
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', 2)
             ->assertJsonStructure(['data' => [['id', 'work_schedule_id', 'work_schedule' => ['id', 'name'], 'scope', 'department_id', 'department', 'employee_id', 'employee', 'effective_from', 'effective_to']]]);
-    })->with([[Role::Hr], [Role::Administration]]);
+    })->with([[Role::Hr]]);
 
     it('filters by scope, department, employee and date', function () {
         $department = Department::factory()->create();
@@ -187,7 +187,7 @@ describe('POST schedule-assignments', function () {
 
         $this->postJson('/api/v1/schedule-assignments', ['work_schedule_id' => $this->schedule->id, 'scope' => 'company', 'effective_from' => '2026-01-01'])
             ->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/schedule-assignments', [])->assertUnauthorized();
@@ -235,8 +235,8 @@ describe('PATCH schedule-assignments/{id}', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('work_schedule_id');
     });
 
-    it('is forbidden for administration', function () {
-        w3ActingAs(w3User(Role::Administration));
+    it('is forbidden for a role without calendar rights (storekeeper)', function () {
+        w3ActingAs(w3User(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id, ['effective_to' => '2030-01-01'])->assertForbidden();
     });
@@ -256,7 +256,7 @@ describe('DELETE schedule-assignments/{id}', function () {
         w3ActingAs(w3User($role));
 
         $this->deleteJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles(), 'administration' => [Role::Administration]]);
+    })->with([...w3PlainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id)->assertUnauthorized();

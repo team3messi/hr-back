@@ -24,10 +24,12 @@ use Modules\Organization\Models\Department;
 /**
  * The ONE implementation of who sees which complaint (Phase 5 plan §2). Handlers per channel:
  *  - department_manager (normal, before a forward / escalation): the CURRENT usable manager of the frozen routing
- *    department, walking up the tree past managers who are the complainant or a party;
- *  - administration: active users with the hr or administration role, plus the designated Admin & HR director;
+ *    department, walking up the tree past managers who are the complainant or a party, and never up to the CEO or
+ *    the Deputy CEO (the complaint then goes to HR, Phase 9);
+ *  - hr: active hr-role holders WITH a linked employee record, plus the designated Admin & HR director (also with an
+ *    employee record); never an HR member inside the subtree of an accused manager (Phase 9);
  *  - ceo: active users with the ceo role, plus active CEO-recorded delegates;
- *  - owner: active users with the owner role, plus active owner-recorded delegates.
+ *  - deputy_ceo (complaints against the CEO, V2): active users with the deputy_ceo role (no delegates).
  * Party exclusion (live) beats every role; a handler who is the complainant gets the complainant view. Everything
  * else is hidden. The rules are evaluated in PHP over the (small) candidate set, so the list, count, detail and
  * recipient answers can never disagree.
@@ -97,6 +99,7 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
             ComplaintEvent::ComplainantUpdate, ComplaintEvent::Closed => $this->complainantUsers($complaint),
             ComplaintEvent::Overdue => $this->overdueRecipients($complaint),
             ComplaintEvent::Disclosed => $this->disclosedUsers($complaint),
+            ComplaintEvent::Unhandled => [], // sent by ComplaintNotifier::alertUnhandled() only
         };
 
         $unique = [];
@@ -140,16 +143,16 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     {
         $candidates = match ($complaint->channel) {
             ComplaintChannel::DepartmentManager => array_filter([$this->routingManager($complaint)?->user]),
-            ComplaintChannel::Administration => $this->administrationPool(),
-            ComplaintChannel::Ceo => $this->roleOrDelegates(Role::Ceo, ComplaintChannel::Ceo),
-            ComplaintChannel::Owner => $this->roleOrDelegates(Role::Owner, ComplaintChannel::Owner),
+            ComplaintChannel::Hr => $this->hrPoolFor($complaint),
+            ComplaintChannel::Ceo => $this->ceoOrDelegates($complaint),
+            ComplaintChannel::DeputyCeo => $this->usersWithRoles([Role::DeputyCeo]),
         };
 
         $handlers = [];
 
         foreach ($candidates as $user) {
             if ($user->is_active && $user->employee_id !== $complaint->complainant_employee_id && ! $this->isParty($user, $complaint)) {
-                $handlers[$user->id] = $user; // deduplicated: e.g. the director who also holds the administration role
+                $handlers[$user->id] = $user; // deduplicated: e.g. the director who also holds the hr role
             }
         }
 
@@ -158,7 +161,8 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
 
     /**
      * The current manager handling a normal complaint: the nearest usable manager from the routing department up,
-     * skipping the complainant and accused managers. Null when none (the complaint then goes to Administration).
+     * skipping the complainant and accused managers. Null when none, or when the walk reaches the CEO or the Deputy
+     * CEO (a normal complaint never goes to them through the manager route): the complaint then goes to HR.
      */
     public function routingManager(Complaint $complaint): ?Employee
     {
@@ -169,6 +173,10 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
             $visited[$department->id] = true;
             $manager = $department->manager;
             $user = $manager?->user;
+
+            if ($user !== null && ($user->hasRole(Role::Ceo->value) || $user->hasRole(Role::DeputyCeo->value))) {
+                return null;
+            }
 
             if ($manager !== null && $user !== null && $manager->isActive() && $user->is_active
                 && $manager->id !== $complaint->complainant_employee_id
@@ -207,16 +215,16 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
 
         $channels = [];
 
-        if ($this->inAdministrationPool($user)) {
-            $channels[] = ComplaintChannel::Administration->value;
+        if ($this->inHrPool($user)) {
+            $channels[] = ComplaintChannel::Hr->value;
         }
 
-        if ($this->inChannel($user, Role::Ceo, ComplaintChannel::Ceo)) {
+        if ($this->inCeoChannel($user)) {
             $channels[] = ComplaintChannel::Ceo->value;
         }
 
-        if ($this->inChannel($user, Role::Owner, ComplaintChannel::Owner)) {
-            $channels[] = ComplaintChannel::Owner->value;
+        if ($user->hasRole(Role::DeputyCeo->value)) {
+            $channels[] = ComplaintChannel::DeputyCeo->value;
         }
 
         $managed = $user->employee?->managedDepartmentSubtreeIds() ?? [];
@@ -242,6 +250,11 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
             ->all());
     }
 
+    public function partyComplaintIds(User $user): array
+    {
+        return $this->partyIds($user);
+    }
+
     /** @return list<string> ids of the complaints where $user is an accused party */
     private function partyIds(User $user): array
     {
@@ -262,7 +275,11 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
             ->all());
     }
 
-    /** A person accused by name, or a member / the manager of an accused department (its whole subtree). */
+    /**
+     * A person accused by name, or a member / the manager of an accused department (its whole subtree). An executive
+     * seat holder (CEO, Deputy CEO) is NOT a party just because their record sits inside the department: only when
+     * named, or as a manager in its subtree (owner decision #3, Phase 9).
+     */
     private function employeeIsParty(Employee $employee, ComplaintParty $party): bool
     {
         if ($party->party_type === ComplaintPartyType::Employee) {
@@ -276,58 +293,141 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
         }
 
         $subtree = $department->subtreeIds();
+        $manages = Department::query()->whereIn('id', $subtree)->where('manager_employee_id', $employee->id)->exists();
 
-        return in_array($employee->department_id, $subtree, true)
-            || Department::query()->whereIn('id', $subtree)->where('manager_employee_id', $employee->id)->exists();
+        if ($manages) {
+            return true;
+        }
+
+        $user = $employee->user;
+        $executive = $user !== null && $user->hasRole([Role::Ceo->value, Role::DeputyCeo->value]);
+
+        return ! $executive && in_array($employee->department_id, $subtree, true);
     }
 
-    private function inAdministrationPool(User $user): bool
+    /** The HR pool needs a linked employee record (closes the "stand-in account" hole, Phase 9). */
+    private function inHrPool(User $user): bool
     {
-        return $user->is_active && ($user->hasRole(Role::Hr->value) || $user->hasRole(Role::Administration->value)
-            || $user->id === $this->settings->director()?->id);
+        return $user->is_active && $user->employee_id !== null
+            && ($user->hasRole(Role::Hr->value) || $user->id === $this->settings->director()?->id);
     }
 
-    private function inChannel(User $user, Role $role, ComplaintChannel $channel): bool
+    private function inCeoChannel(User $user): bool
     {
-        return $user->hasRole($role->value)
-            || $this->activeDelegations($role, $channel)->where('delegate_user_id', $user->id)->exists();
+        return $user->hasRole(Role::Ceo->value)
+            || $this->activeCeoDelegations()->where('delegate_user_id', $user->id)->exists();
     }
 
     /**
-     * Delegations in force today whose delegator is still active and still holds the channel's role: a delegate
-     * loses access as soon as the CEO / owner who delegated is replaced or deactivated.
+     * CEO delegations in force today whose delegator is still active and still the CEO: a delegate loses access as
+     * soon as the CEO who delegated is replaced or deactivated. A delegate who holds the Deputy CEO seat never counts
+     * (it would merge the two seats, V20). (Owner delegations no longer exist, Phase 9.)
      *
      * @return Builder<ComplaintDelegation>
      */
-    private function activeDelegations(Role $role, ComplaintChannel $channel): Builder
+    private function activeCeoDelegations(): Builder
     {
         return ComplaintDelegation::query()
             ->activeOn(now())
-            ->where('channel', $channel->value)
+            ->where('channel', ComplaintChannel::Ceo->value)
             ->whereHas('delegator', fn (Builder $delegator) => $delegator
                 ->where('is_active', true)
-                ->whereHas('roles', fn (Builder $roles) => $roles->where('name', $role->value)));
+                ->whereHas('roles', fn (Builder $roles) => $roles->where('name', Role::Ceo->value)))
+            ->whereDoesntHave('delegate', fn (Builder $delegate) => $delegate
+                ->whereHas('roles', fn (Builder $roles) => $roles->where('name', Role::DeputyCeo->value)));
     }
 
-    /** @return list<User> */
-    private function administrationPool(): array
+    /**
+     * HR-role holders and the director, with an employee record, minus HR members inside the department subtree
+     * of an accused manager (a complaint against a manager stays hidden from HR staff who report to them).
+     *
+     * @return list<User>
+     */
+    private function hrPoolFor(Complaint $complaint): array
     {
-        $users = $this->usersWithRoles([Role::Hr, Role::Administration]);
+        $users = $this->usersWithRoles([Role::Hr]);
         $director = $this->settings->director();
+        $pool = array_filter($director === null ? $users : [...$users, $director], fn (User $user): bool => $user->employee_id !== null);
+        $excluded = $this->accusedManagersSubtree($complaint);
 
-        return $director === null ? $users : [...$users, $director];
+        if ($excluded === []) {
+            return array_values($pool);
+        }
+
+        return array_values(array_filter($pool, fn (User $user): bool => ! in_array($user->employee?->department_id, $excluded, true)));
     }
 
-    /** @return list<User> */
-    private function roleOrDelegates(Role $role, ComplaintChannel $channel): array
+    /** @return list<string> the departments (with their subtrees) managed by an employee accused by name */
+    private function accusedManagersSubtree(Complaint $complaint): array
     {
-        $delegates = User::query()
-            ->where('is_active', true)
-            ->whereIn('id', $this->activeDelegations($role, $channel)->select('delegate_user_id'))
-            ->get()
+        $accused = $complaint->parties
+            ->filter(fn (ComplaintParty $party): bool => $party->party_type === ComplaintPartyType::Employee && $party->employee_id !== null)
+            ->pluck('employee_id')
             ->all();
 
-        return [...$this->usersWithRoles([$role]), ...array_values($delegates)];
+        if ($accused === []) {
+            return [];
+        }
+
+        /** @var list<string> $managed */
+        $managed = Department::query()->whereIn('manager_employee_id', $accused)->pluck('id')->all();
+
+        return $managed === [] ? [] : Department::subtreeIdsOf($managed);
+    }
+
+    /**
+     * V20: no active holder of the channel's executive seat (CEO for ceo, Deputy CEO for deputy_ceo): the complaint
+     * waits for the seat to be filled instead of going to the other seat.
+     */
+    public function seatIsVacant(ComplaintChannel $channel): bool
+    {
+        $role = match ($channel) {
+            ComplaintChannel::Ceo => Role::Ceo,
+            ComplaintChannel::DeputyCeo => Role::DeputyCeo,
+            default => null,
+        };
+
+        return $role !== null && $this->usersWithRoles([$role]) === [];
+    }
+
+    /**
+     * The CEO plus their recorded delegates, EXCEPT on a complaint against the CEO or the Deputy CEO: such a
+     * cross-check is never delegated (V20), so only the CEO handles it.
+     *
+     * @return list<User>
+     */
+    private function ceoOrDelegates(Complaint $complaint): array
+    {
+        $ceos = $this->usersWithRoles([Role::Ceo]);
+        $executives = $this->usersWithRoles([Role::Ceo, Role::DeputyCeo]);
+
+        foreach ($executives as $executive) {
+            if ($this->isParty($executive, $complaint)) {
+                return $ceos;
+            }
+        }
+
+        $delegates = User::query()
+            ->with('employee')
+            ->where('is_active', true)
+            ->whereIn('id', $this->activeCeoDelegations()->select('delegate_user_id'))
+            ->get()
+            ->filter(fn (User $delegate): bool => self::eligibleCeoDelegate($delegate)) // re-checked live
+            ->all();
+
+        return [...$ceos, ...array_values($delegates)];
+    }
+
+    /**
+     * A CEO complaint delegate: an active account WITH an employee record (so the party exclusion applies), never Admin
+     * & HR staff (the hr role, the director, or a member of an is_admin_hr department subtree): very confidential
+     * complaints never go through Administration & HR (PDF §5). A role or move later cuts the access at once.
+     */
+    public static function eligibleCeoDelegate(User $delegate): bool
+    {
+        $employee = $delegate->employee;
+
+        return $delegate->is_active && $employee !== null && ! app(LevelResolver::class)->isAdminHrStaff($employee);
     }
 
     /**

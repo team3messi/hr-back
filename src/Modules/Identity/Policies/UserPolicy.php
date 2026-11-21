@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Identity\Policies;
 
 use Modules\Identity\Enums\Permission;
-use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\RoleGrantGuard;
 
 final class UserPolicy
@@ -23,40 +23,29 @@ final class UserPolicy
         return $this->viewAny($actor);
     }
 
-    /**
-     * Activate / deactivate: never one's own account; accounts holding ceo or owner only by an active owner;
-     * otherwise employee accounts by accounts.manage (HR), accounts without an employee by roles.manage.
-     */
+    /** V7: activate / deactivate (see AccountAuthority). */
     public function changeStatus(User $actor, User $target): bool
     {
-        if ($actor->is($target)) {
-            return false;
-        }
-
-        if ($target->hasRole([Role::Ceo->value, Role::Owner->value])) {
-            return $actor->is_active && $actor->hasRole(Role::Owner->value);
-        }
-
-        return $target->employee_id !== null
-            ? $actor->can(Permission::AccountsManage->value)
-            : $actor->can(Permission::RolesManage->value);
+        return AccountAuthority::may($actor, $target);
     }
 
     /** S7: accounts without an employee record are created by system_admin only. */
+    /**
+     * Review fix: accounts without an employee record hold only system_admin, a sensitive role granted only by the
+     * CEO (V6); so only an ACTIVE CEO creates them. The system admin has no account-creation path.
+     */
     public function create(User $actor): bool
     {
-        return $actor->can(Permission::RolesManage->value);
+        return RoleGrantGuard::isActiveCeo($actor);
     }
 
-    /** Employee accounts: HR (accounts.manage). Accounts without an employee: system_admin (roles.manage). */
+    /** V7: temporary passwords follow exactly the account-status rule (closes the account-takeover hole). */
     public function issueTemporaryPassword(User $actor, User $target): bool
     {
-        return $target->employee_id !== null
-            ? $actor->can(Permission::AccountsManage->value)
-            : $actor->can(Permission::RolesManage->value);
+        return AccountAuthority::may($actor, $target);
     }
 
-    /** roles.manage, or a narrow right (Administration: storekeeper only; owner: ceo/owner only). RoleGrantGuard checks the roles. */
+    /** roles.manage, roles.grant_storekeeper (HR), or an active CEO (sensitive roles). RoleGrantGuard checks the roles. */
     public function assignRoles(User $actor): bool
     {
         return RoleGrantGuard::mayUseRoleEndpoint($actor);

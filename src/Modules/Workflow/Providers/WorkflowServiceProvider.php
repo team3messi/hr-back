@@ -10,7 +10,6 @@ use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Providers\ModuleServiceProvider;
 use Modules\Workflow\Console\ProcessApprovalDeadlinesCommand;
-use Modules\Workflow\Console\RerouteAbsentApproversCommand;
 use Modules\Workflow\Contracts\AbsenceChecker;
 use Modules\Workflow\Listeners\RerouteOnOrganizationChange;
 use Modules\Workflow\Models\ApprovalChain;
@@ -42,7 +41,7 @@ final class WorkflowServiceProvider extends ModuleServiceProvider
         Event::listen(EmployeeTerminated::class, [RerouteOnOrganizationChange::class, 'employeeTerminated']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ProcessApprovalDeadlinesCommand::class, RerouteAbsentApproversCommand::class]);
+            $this->commands([ProcessApprovalDeadlinesCommand::class]);
         }
     }
 

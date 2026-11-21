@@ -14,8 +14,8 @@ use Modules\Letters\Policies\LetterAccess;
 
 /**
  * A warning case, in one of three views (G4 #11):
- *  - `full` (HR, Administration): everything, incl. HR's proposal, the decision note and the attachment ids;
- *  - `employee` (the employee, even when they are HR / Administration staff; from "recorded"): the incident, the
+ *  - `full` (HR, the Deputy CEO): everything, incl. HR's proposal, the decision note and the attachment ids;
+ *  - `employee` (the employee, even when they are HR / the Deputy CEO staff; from "recorded"): the incident, the
  *    response window, their response and, once informed, the decision, level and number;
  *  - `recommender` (the recommending manager): status + the final level only.
  *
@@ -90,7 +90,7 @@ final class WarningResource extends JsonResource
             'dismissed_at' => $this->dismissed_at?->toIso8601String(),
             'dismiss_reason' => $this->dismiss_reason,
             'employee_document_id' => $this->employee_document_id,
-            /** @var list<array{id: string, purpose: string|null}> Download via attachments/{id}/download (HR / Administration). */
+            /** @var list<array{id: string, purpose: string|null}> Download via attachments/{id}/download (HR / the Deputy CEO). */
             'attachments' => $this->attachments->sortBy('created_at')->values()->map(fn ($a) => ['id' => $a->id, 'purpose' => $a->getAttribute('purpose')])->all(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

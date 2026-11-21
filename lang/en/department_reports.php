@@ -7,6 +7,10 @@ return [
     'notifications' => [
         'report_pending' => 'the department report is not submitted yet',
         'report_done' => 'the department report is submitted',
+        'report_submitted' => [
+            'title' => 'Department report submitted',
+            'body' => ':department submitted its monthly report for :month.',
+        ],
         'month_end' => [
             'title' => 'Monthly evaluations and department report',
             'body' => 'The month :month ends today. On the 1st you will have :evaluations evaluation(s) to complete and the report of :departments department(s) to submit, by :deadline.',
@@ -18,7 +22,7 @@ return [
         ],
         'escalated' => [
             'title' => 'Late departments for :month',
-            'body' => ':count department(s) missed the deadline and are flagged Late: :departments. Forms evaluated by Administration still open: :administration.',
+            'body' => ':count department(s) missed the deadline and are flagged Late: :departments. Forms evaluated by HR still open: :administration.',
         ],
         'evaluation_submitted' => [
             'title' => 'Your evaluation for :month',
@@ -42,7 +46,7 @@ return [
         ],
         'evaluation_reopened' => [
             'title' => 'Evaluation reopened',
-            'body' => 'The evaluation of :employee for :month was reopened by Administration. Please review and submit it again.',
+            'body' => 'The evaluation of :employee for :month was reopened by HR. Please review and submit it again.',
         ],
     ],
 ];

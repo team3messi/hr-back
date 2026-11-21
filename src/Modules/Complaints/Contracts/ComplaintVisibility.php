@@ -48,4 +48,11 @@ interface ComplaintVisibility
 
     /** Whether $user is an accused party of $complaint (live check: person, member of an accused department, …). */
     public function isParty(User $user, Complaint $complaint): bool;
+
+    /**
+     * Ids of the complaints where $user is an accused party (not their own complaints).
+     *
+     * @return list<string>
+     */
+    public function partyComplaintIds(User $user): array;
 }

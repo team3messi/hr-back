@@ -28,7 +28,7 @@ function w4File(string $contents, string $name = 'attlog.dat'): UploadedFile
 /** Roles without attendance.manage. @return array<string, array{Role}> */
 function w4NonManagers(): array
 {
-    return [...w3PlainRoles(), 'administration' => [Role::Administration], 'deputy_ceo' => [Role::DeputyCeo]];
+    return [...w3PlainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
 }
 
 describe('POST attendance/imports', function () {
@@ -251,7 +251,7 @@ describe('POST attendance/imports', function () {
                 1 => "1\t2026-11-20 08:00:00",
                 1_500 => "1\t2026-11-21 08:00:00",
                 2_500 => "1\t2026-11-20 16:00:00",
-                default => (1_000 + $n)."\t2026-11-20 08:00:00",
+                default => (900_000_000 + $n)."\t2026-11-20 08:00:00", // 9 digits: never a factory fingerprint (5 digits)
             };
         }
 

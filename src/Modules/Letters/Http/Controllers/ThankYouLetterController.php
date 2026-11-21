@@ -29,7 +29,7 @@ final class ThankYouLetterController
     /**
      * List thank-you letters.
      *
-     * Drafters (Administration, CEO) and HR: all. Everyone else: their own issued letters, plus (department managers)
+     * Drafters (HR, CEO): all. Everyone else: their own issued letters, plus (department managers)
      * the issued letters of their subtree as title + date only.
      */
     public function index(ThankYouLetterIndexRequest $request, ListThankYouLetters $action): AnonymousResourceCollection
@@ -47,7 +47,7 @@ final class ThankYouLetterController
     /**
      * Draft a thank-you letter.
      *
-     * Requires `thank_you.draft` (Administration, CEO). The text comes from the active template ({{reason}} filled).
+     * Requires `thank_you.draft` (HR, CEO). The text comes from the active template ({{reason}} filled).
      */
     public function store(ThankYouLetterIndexRequest $request, DraftThankYouLetter $action): JsonResponse
     {

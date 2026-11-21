@@ -12,11 +12,11 @@ final class EscalateCommand extends Command
 {
     protected $signature = 'performance:escalate';
 
-    protected $description = 'On the escalation day: flag late departments and alert Administration, once per cycle.';
+    protected $description = 'On the escalation day: flag late departments and alert HR, once per cycle.';
 
     public function handle(EscalateLateDepartments $action): int
     {
-        $this->info('Cycles escalated: '.json_encode($action->handle(CarbonImmutable::today())));
+        $this->info('Cycles escalated: '.json_encode($action->handle(CarbonImmutable::now())));
 
         return self::SUCCESS;
     }

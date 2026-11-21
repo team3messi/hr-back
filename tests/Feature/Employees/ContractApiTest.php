@@ -36,7 +36,7 @@ describe('GET employees/{id}/contracts', function () {
             ->assertJsonPath('data.0.ends_on', null)
             ->assertJsonPath('data.0.type', 'permanent')
             ->assertJsonPath('data.1.id', $old->id);
-    })->with([Role::Hr, Role::Administration]);
+    })->with([Role::Hr]);
 
     it('lets the employee see their own contracts', function () {
         Contract::factory()->create(['employee_id' => $this->employee->id]);
@@ -56,10 +56,10 @@ describe('GET employees/{id}/contracts', function () {
     });
 
     it('forbids every other role', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration]));
+    })->with(w2RolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertUnauthorized();
@@ -153,7 +153,7 @@ describe('POST employees/{id}/contracts', function () {
     });
 
     it('forbids every role without contracts.manage, and the employee themself', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => 'permanent', 'starts_on' => '2026-01-01'])->assertForbidden();
     })->with(w2RolesExcept([Role::Hr]));
@@ -225,7 +225,7 @@ describe('PATCH and DELETE contracts/{id}', function () {
 
     it('forbids every role without contracts.manage', function (Role $role) {
         $contract = Contract::factory()->create(['employee_id' => $this->employee->id]);
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['notes' => 'x'])->assertForbidden();
         $this->deleteJson("/api/v1/contracts/{$contract->id}")->assertForbidden();
@@ -250,7 +250,7 @@ describe('GET contracts/{id}/file', function () {
     });
 
     it('returns a 5-minute signed URL; the download streams the file and is audited against the requester', function () {
-        $viewer = w2User([Role::Administration]);
+        $viewer = w2User([Role::Hr]);
         Sanctum::actingAs($viewer);
 
         $response = $this->getJson("/api/v1/contracts/{$this->contract->id}/file")
@@ -291,17 +291,17 @@ describe('GET contracts/{id}/file', function () {
     });
 
     it('forbids department managers and every role without contracts.view_all', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr, Role::Administration]));
+        $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertNotFound();
+    })->with(w2RolesExcept([Role::Hr]));
 
     it('forbids the employee\'s department manager', function () {
         $manager = Employee::factory()->inDepartment($this->employee->department)->create();
         w2MakeManager($manager, $this->employee->department);
         Sanctum::actingAs(w2User(employee: $manager));
 
-        $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertForbidden();
+        $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertNotFound();
     });
 
     it('requires authentication', function () {

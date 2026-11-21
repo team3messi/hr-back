@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 use Modules\Complaints\Actions\ProcessOverdueComplaints;
 
 #[Signature('complaints:process-overdue')]
-#[Description('Escalate overdue normal/confidential complaints to the Admin & HR director; remind very confidential/owner handlers')]
+#[Description('Escalate overdue normal/confidential complaints to the Admin & HR director; remind very confidential / CEO-accused handlers')]
 final class ProcessOverdueComplaintsCommand extends Command
 {
     public function handle(ProcessOverdueComplaints $action): int

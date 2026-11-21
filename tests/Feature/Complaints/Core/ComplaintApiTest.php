@@ -49,7 +49,7 @@ it('validates the filing (authorization first)', function (array $body, string $
     $this->postJson('/api/v1/complaints', $body)->assertUnprocessable()->assertJsonValidationErrors($error);
 })->with([
     'no accused' => [['level' => 'normal', 'accused' => [], 'subject' => 's', 'description' => 'd'], 'accused'],
-    'owner level chosen' => [['level' => 'owner', 'accused' => [['type' => 'department', 'id' => '019a0000-0000-7000-8000-000000000000']], 'subject' => 's', 'description' => 'd'], 'level'],
+    'ceo_accused level chosen' => [['level' => 'ceo_accused', 'accused' => [['type' => 'department', 'id' => '019a0000-0000-7000-8000-000000000000']], 'subject' => 's', 'description' => 'd'], 'level'],
     'bad type' => [['level' => 'normal', 'accused' => [['type' => 'robot', 'id' => '019a0000-0000-7000-8000-000000000000']], 'subject' => 's', 'description' => 'd'], 'accused.0.type'],
     'missing subject' => [['level' => 'normal', 'accused' => [['type' => 'department', 'id' => '019a0000-0000-7000-8000-000000000000']], 'description' => 'd'], 'subject'],
 ]);
@@ -59,7 +59,7 @@ it('refuses filing to accounts without an employee record (403, before validatio
 
     $this->postJson('/api/v1/complaints', [])->assertForbidden();
     $this->getJson('/api/v1/complaints/accused-options')->assertForbidden();
-})->with(['owner', 'auditor', 'sysadmin']);
+})->with(['sysadmin']);
 
 it('shows each viewer only what their role allows, and 404 to everyone else', function () {
     $c = CoreWorld::file($this->w->employee, [$this->w->colleague]); // N → IT manager
@@ -74,7 +74,7 @@ it('shows each viewer only what their role allows, and 404 to everyone else', fu
     $this->getJson("/api/v1/complaints/{$c->id}")->assertOk()->assertJsonPath('data.viewer_role', 'complainant')
         ->assertJsonMissingPath('data.complainant')->assertJsonMissingPath('data.accused.0.forced_level');
 
-    foreach (['colleague', 'hr', 'admin', 'ceo', 'owner', 'deputy', 'auditor', 'sysadmin', 'gmManager'] as $who) {
+    foreach (['colleague', 'hr', 'admin', 'ceo', 'deputy', 'sysadmin', 'gmManager'] as $who) {
         Sanctum::actingAs($this->w->{$who});
         $this->getJson("/api/v1/complaints/{$c->id}")->assertNotFound();
     }
@@ -101,7 +101,6 @@ it('lists only what the viewer may see: mine, handling and all', function () {
         ->and($ids($this->w->hr))->toBe([$confidential->id])                          // accused in VC: excluded
         ->and($ids($this->w->colleague, '?scope=mine'))->toBe([$vc->id])              // accused in $mine: excluded
         ->and($ids($this->w->sysadmin))->toBe([])
-        ->and($ids($this->w->auditor))->toBe([])
         ->and($ids($this->w->deputy))->toBe([]);
 });
 

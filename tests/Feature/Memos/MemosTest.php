@@ -100,7 +100,7 @@ it('moves an issue through its status flow (issues.manage only), notifying the r
 
     w3ActingAs($this->w->manager);
     $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertForbidden();
-    w3ActingAs($this->w->hr);
+    w3ActingAs($this->w->deputy);
     $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertForbidden();
 
     w3ActingAs($this->w->admin);
@@ -170,4 +170,25 @@ it('filters memos by employee within what the viewer may see', function (): void
     w3ActingAs($this->w->colleague); // the filter never widens visibility
     $this->getJson('/api/v1/memos?employee_id='.$this->w->employee->employee_id)->assertOk()->assertJsonCount(0, 'data');
     $this->getJson('/api/v1/memos?employee_id=nope')->assertUnprocessable();
+});
+
+it('refuses a leave memo for medical leave or leave needing a document (E5), at submission and at conversion', function (): void {
+    $sick = LeaveType::query()->where('code', 'sick')->firstOrFail(); // a document is required over 1 day
+    w3ActingAs($this->w->employee);
+    w3SubmitMemo(['type' => 'leave', 'leave_type_id' => $sick->id, 'starts_on' => '2026-12-07', 'ends_on' => '2026-12-08'])
+        ->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');
+
+    // Medical (restricted) leave never goes through a memo, whatever its length (its text and files reach the manager).
+    w3SubmitMemo(['type' => 'leave', 'leave_type_id' => $sick->id, 'starts_on' => '2026-12-07'])->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');
+
+    // A non-medical type that starts requiring a document before the final approval: the conversion still refuses.
+    $id = w3SubmitMemo(['type' => 'leave', 'leave_type_id' => $this->unpaid->id, 'starts_on' => '2026-12-07'])->assertCreated()->json('data.id');
+    $this->unpaid->update(['attachment_required_over' => 0]);
+    w3ActingAs($this->w->manager);
+    $this->postJson('/api/v1/approval-steps/'.w3MemoStep($id)->id.'/approve')->assertOk();
+    w3ActingAs($this->w->admin);
+    $this->postJson('/api/v1/approval-steps/'.w3MemoStep($id)->id.'/approve')->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');
+
+    expect(Memo::query()->findOrFail($id)->status->value)->toBe('pending')
+        ->and(LeaveRequest::query()->where('employee_id', $this->w->employee->employee_id)->exists())->toBeFalse();
 });

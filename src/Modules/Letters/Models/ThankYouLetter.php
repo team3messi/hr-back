@@ -19,7 +19,7 @@ use Modules\Requests\Models\RequestAttachment;
 use Modules\Shared\Concerns\Auditable;
 
 /**
- * A thank-you letter (G3): drafted by Administration or the CEO; the CEO's approval issues it (TL- number, PDF
+ * A thank-you letter (G3): drafted by HR or the CEO (V10); the CEO's approval issues it (TL- number, PDF
  * archived into the employee file, the employee notified and asked to acknowledge). body = the letter text (safe
  * HTML), frozen at issue.
  *
@@ -66,7 +66,7 @@ final class ThankYouLetter extends Model implements HasAttachments
         return $this->employee;
     }
 
-    /** The signed copy: HR, Administration, the CEO and the employee (never the manager, who sees title + date only). */
+    /** The signed copy: HR, the CEO and the employee (never the manager, who sees title + date only). */
     public function attachmentsVisibleTo(User $user): bool
     {
         return app(LetterAccess::class)->thankYouFull($user, $this);

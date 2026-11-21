@@ -40,10 +40,10 @@ it('refuses to review a count that is not submitted, and validates the notes', f
         ->assertUnprocessable()->assertJsonValidationErrors('notes');
 });
 
-it('lets only Administration update a schedule (403 / 404), and validates the update', function () {
+it('lets only inventory.manage holders (HR) update a schedule (403 / 404), and validates the update', function () {
     $url = "/api/v1/inventory-schedules/{$this->schedule->id}";
 
-    foreach ([$this->w->storekeeper, $this->w->hr, $this->w->manager, $this->w->employee] as $refused) {
+    foreach ([$this->w->storekeeper, $this->w->manager, $this->w->employee] as $refused) {
         w3ActingAs($refused);
         $this->patchJson($url, ['is_active' => false])->assertForbidden();
     }

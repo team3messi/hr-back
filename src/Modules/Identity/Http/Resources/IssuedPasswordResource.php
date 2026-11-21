@@ -11,11 +11,11 @@ use Modules\Identity\Models\User;
 /**
  * An account together with its newly generated temporary password.
  *
- * @property array{user: User, temporary_password: string} $resource
+ * @property array{user: User, temporary_password: string|null, sent: bool} $resource
  */
 final class IssuedPasswordResource extends JsonResource
 {
-    /** @return array{user: UserResource, temporary_password: string} */
+    /** @return array{user: UserResource, temporary_password: string|null} */
     public function toArray(Request $request): array
     {
         return [

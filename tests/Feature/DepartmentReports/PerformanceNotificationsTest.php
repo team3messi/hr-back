@@ -12,6 +12,7 @@ use Modules\DepartmentReports\Events\DepartmentReminderDue;
 use Modules\DepartmentReports\Events\DepartmentsEscalated;
 use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
 use Modules\DepartmentReports\Events\MonthEndAlertDue;
+use Modules\DepartmentReports\Models\DepartmentReport;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Notifications\Listeners\SendPerformanceNotifications;
@@ -21,6 +22,7 @@ use Modules\Performance\Events\EvaluationReopened;
 use Modules\Performance\Events\EvaluationResponded;
 use Modules\Performance\Events\EvaluationSubmitted;
 use Modules\Performance\Models\EmployeeEvaluation;
+use Modules\Performance\Models\PerformanceCycle;
 
 require_once __DIR__.'/DepartmentReportsHelpers.php';
 
@@ -89,7 +91,7 @@ it('tells the employee on submission (not on exclusion), and routes objection, r
     expect(drKinds($this->s['user']))->toBe(['performance.evaluation_submitted', 'performance.evaluation_acknowledgment_due', 'performance.evaluation_responded'])
         ->and(drKinds($this->s['hr']))->toBe(['performance.evaluation_objection'])
         ->and(drKinds($this->s['managerUser']))->toBe(['performance.evaluation_responded_evaluator', 'performance.evaluation_reopened'])
-        ->and(drKinds($this->s['admin']))->toBe([]);
+        ->and(drKinds($this->s['admin']))->toBe(['performance.evaluation_objection']); // HR too (Administration = HR, V1)
 
     foreach ([$this->s['user'], $this->s['hr'], $this->s['managerUser']] as $user) {
         foreach ($user->notifications as $notification) {
@@ -104,5 +106,25 @@ it('does not notify an inactive manager', function () {
     app(SendMonthEndAlert::class)->handle(CarbonImmutable::now());
 
     expect(drKinds($this->s['managerUser']))->toBe([])
-        ->and(User::role(Role::Administration->value)->first()?->notifications()->count())->toBe(0);
+        ->and(User::role(Role::Hr->value)->first()?->notifications()->count())->toBe(0);
+});
+
+it('tells HR when a department report is submitted, and links the month-end alert to the form list', function () {
+    $this->travelTo('2026-11-30 10:00:00');
+    app(SendMonthEndAlert::class)->handle(CarbonImmutable::now());
+    $alert = $this->s['managerUser']->notifications()->where('type', 'performance.month_end')->sole();
+    $cycleId = PerformanceCycle::query()->where(['year' => 2026, 'month' => 11])->value('id');
+    expect($alert->data['url_path'])->toBe('/evaluations?cycle_id='.$cycleId);
+
+    $this->travelTo('2026-12-01 00:30:00');
+    app(OpenPerformanceCycle::class)->handle(CarbonImmutable::now());
+    $report = DepartmentReport::query()->sole();
+    $this->actingAs($this->s['managerUser'])->postJson("/api/v1/department-reports/{$report->id}/submit")->assertOk();
+
+    foreach ([$this->s['hr'], $this->s['admin']] as $hr) {
+        $notice = $hr->notifications()->where('type', 'performance.report_submitted')->sole();
+        expect($notice->data['url_path'])->toBe("/department-reports/{$report->id}")
+            ->and($notice->data['body'])->toContain($this->s['department']->name_ar);
+    }
+    expect(drKinds($this->s['user']))->not->toContain('performance.report_submitted');
 });

@@ -19,20 +19,33 @@ A unified internal portal that:
 
 ## 2. Roles
 
+Hierarchy (owner decision V1, 2026-11-21): **CEO → Deputy CEO → Administration & HR → department head (automatic) →
+employee**, plus the technical **system administrator** and the optional **storekeeper**.
+
 | Role | Arabic | Main permissions |
 |---|---|---|
-| **Employee** | الموظف | View own file, contract and documents; follow own attendance, leave and hourly leave; submit requests, memos and complaints. |
-| **Department Manager** | مدير القسم | Follow employees of **own department only**, excluding financial data; first-level approval of their requests; send department circulars; monthly evaluations and monthly report. Also has a full employee file of their own. |
-| **Administration & HR** | الإدارة والموارد البشرية | Manage files, contracts, balances, requests, memos, reports, the store and stock movements; final approvals within their authority. |
-| **CEO** | المدير التنفيذي | Issues thank-you letters together with administration; handles **very confidential** complaints only. |
-| **Auditor / Assistant Director** | المراجع / معاون المدير | Views defined audit indicators, e.g. **counts** of confidential and overdue complaints, with no names or details, and excluded from any complaint they are party to. |
-| **Deputy CEO** (added 2026-11-19) | معاون المدير التنفيذي | Executive approver in approval chains; same default view rights as the CEO. Separate from the auditor role below, which stays read-only. |
-| **System Administrator** | مسؤول النظام | Operates the system **without** access to confidential complaint content; every authorized access is written to the audit log. |
-| **Owner** | مالك الشركة | Receives complaints filed **against the CEO** (outside the admin/HR path). If a board is formed, the owner sets an independent channel. |
+| **Employee** | الموظف | Own file, contract and documents; own attendance, leave and hourly leave; requests, memos and complaints. |
+| **Department head** (automatic, not a role) | مدير القسم | Employees of **own department subtree only**, never financial data; first-level approvals; department circulars; monthly evaluations and the monthly report; recommends warnings. |
+| **Administration & HR** (`hr`) | الإدارة والموارد البشرية | Files, contracts, balances, requests, memos, reports, the store and stock, settings; final approvals within their authority; handles normal (after the department head) and confidential complaints; proposes warnings and renewals; drafts thank-you letters. |
+| **CEO** | المدير التنفيذي | Issues thank-you letters; handles **very confidential** complaints (and those against the Deputy CEO); grants the protected roles; decides cases about the Deputy CEO. |
+| **Deputy CEO** | معاون المدير التنفيذي | Final decision on warnings and contract renewals; handles complaints **against the CEO**; monthly complaint counts (no names) and the complaint access-log oversight (metadata, masked); evaluation consistency report; approves thank-you letters to the CEO; decides cases about the CEO. |
+| **System administrator** | مسؤول النظام | Operates the system: devices, settings, ordinary permissions, reads the audit log with private values hidden; never complaint content. |
+| **Storekeeper** (optional) | أمين المخزن | Catalog, receipts, handovers and custody; granted by HR. |
 
-**Visibility rules:**
-- A department manager sees only their own department's files and **never financial data**.
-- A department manager's own file and financial records are visible only to the specifically authorized roles.
+**Separation rules (Phase 9):** one CEO and one Deputy CEO at a time, never the same person, and never together with
+HR; nobody decides, approves or administers their own case or account; a vacant seat leaves its cases pending.
+
+**PDF vs owner decisions:**
+- The PDF names the **company owner** for complaints against the CEO and an **auditor / assistant director** for
+  counts. Neither is a system role: the owner decided (V2, V4) that both duties belong to the **Deputy CEO**.
+- The PDF's single "الإدارة والموارد البشرية" role replaces the earlier split into Administration and HR (V1).
+- Warnings and renewals: the PDF says Administration decides; the owner split it: HR proposes, the Deputy CEO decides
+  (V3), and the decider is never the subject (V18).
+- Open business decisions are listed in `SECURITY_AUDIT.md` (e.g. refusing a complaint naming both executives; the
+  Deputy CEO deciding cases about the CEO).
+
+**Visibility rules:** unchanged (a department head sees only their own subtree and never financial data; their own
+file and financial records only to the authorized roles).
 
 ---
 

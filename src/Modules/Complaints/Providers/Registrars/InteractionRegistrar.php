@@ -12,7 +12,9 @@ use Modules\Complaints\Events\ComplaintFiled;
 use Modules\Complaints\Events\ComplaintMessagePosted;
 use Modules\Complaints\Events\ComplaintOverdue;
 use Modules\Complaints\Events\ComplaintRouted;
+use Modules\Complaints\Listeners\NotifyFilledExecutiveSeat;
 use Modules\Complaints\Listeners\SendComplaintNotifications;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Shared\Providers\Registrars\Registrar;
 
 /** Worker 4 (messages, attachments, access log, stats, notifications): event listeners. */
@@ -28,5 +30,7 @@ final class InteractionRegistrar implements Registrar
         Event::listen(ComplaintClosed::class, [SendComplaintNotifications::class, 'closed']);
         Event::listen(ComplaintDisclosed::class, [SendComplaintNotifications::class, 'disclosed']);
         Event::listen(ComplaintOverdue::class, [SendComplaintNotifications::class, 'overdue']);
+        // V20: a filled CEO / Deputy CEO seat picks up the complaints that waited for it.
+        Event::listen(ProtectedRolesChanged::class, NotifyFilledExecutiveSeat::class);
     }
 }

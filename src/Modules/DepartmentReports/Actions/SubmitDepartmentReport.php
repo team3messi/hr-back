@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\DepartmentReports\Actions;
 
 use Illuminate\Support\Facades\DB;
+use Modules\DepartmentReports\Events\DepartmentReportSubmitted;
 use Modules\DepartmentReports\Models\DepartmentCycle;
 use Modules\DepartmentReports\Models\DepartmentReport;
 use Modules\DepartmentReports\Services\DepartmentCompletion;
@@ -14,7 +15,7 @@ use Modules\Identity\Models\User;
 
 /**
  * The manager submits the report (M7): compiled one last time, then frozen. May complete the department's cycle
- * (M1: evaluations AND report).
+ * (M1: evaluations AND report). HR is notified (Phase 9).
  */
 final readonly class SubmitDepartmentReport
 {
@@ -42,6 +43,8 @@ final readonly class SubmitDepartmentReport
             if ($departmentCycle instanceof DepartmentCycle) {
                 $this->completion->recompute($departmentCycle);
             }
+
+            DepartmentReportSubmitted::dispatch($locked->id);
 
             return $locked;
         });

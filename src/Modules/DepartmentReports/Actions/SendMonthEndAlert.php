@@ -41,7 +41,8 @@ final readonly class SendMonthEndAlert
                 return 0;
             }
 
-            /** @var array<string, array{departments: list<string>, count: int}> $byManager */
+            $forms = $this->evaluatees->countsFor($month);
+            /** @var array<string, list<string>> $byManager */
             $byManager = [];
 
             foreach (Department::query()->where('is_active', true)->whereNotNull('manager_employee_id')->orderBy('code')->get() as $department) {
@@ -51,13 +52,11 @@ final readonly class SendMonthEndAlert
                     continue;
                 }
 
-                $byManager[$managerId] ??= ['departments' => [], 'count' => 0];
-                $byManager[$managerId]['departments'][] = $department->id;
-                $byManager[$managerId]['count'] += $this->evaluatees->countFor($department, $managerId);
+                $byManager[$managerId][] = $department->id;
             }
 
-            foreach ($byManager as $managerId => $data) {
-                MonthEndAlertDue::dispatch($cycle->id, $managerId, $data['departments'], $data['count']);
+            foreach ($byManager as $managerId => $departmentIds) {
+                MonthEndAlertDue::dispatch($cycle->id, $managerId, $departmentIds, $forms[$managerId] ?? 0);
             }
 
             $cycle->forceFill(['month_end_alerted_at' => now()])->save();

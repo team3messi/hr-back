@@ -3,6 +3,84 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-21: Phase 9: role model v2 (BREAKING)
+
+### Roles
+- **Removed:** `owner`, `administration`, `auditor`.
+  - `administration` holders were migrated to **`hr`**. Administration & HR is ONE role (PDF "الإدارة والموارد البشرية").
+  - The owner's complaint duties (complaints against the CEO, access-log oversight) go to the **Deputy CEO** (V2, V15).
+  - The auditor's views (monthly complaint counts, evaluation consistency / cycles) go to the **Deputy CEO** (V4).
+- **Roles now:** `employee`, `hr`, `ceo`, `deputy_ceo`, `system_admin`, `storekeeper` (optional).
+  Department manager is still derived (`auth/me.managed_department_ids`).
+- **Executive seats (V20):** at most one active `ceo` and one active `deputy_ceo`, never the same person, and never
+  together with `hr` (database-enforced). Seats are assigned on the server (`identity:grant-role` / `identity:revoke-role`).
+  A **vacant** seat leaves the cases that need it pending; they are never handed to the other seat.
+
+### Renamed values
+| Where | Before | After |
+|---|---|---|
+| Complaint `channel` | `administration`, `owner` | `hr`, `deputy_ceo` (also `department_manager`, `ceo`) |
+| Complaint `level` / `minimum_level` | `owner` | `ceo_accused` (against the CEO or the CEO's office; handled by the Deputy CEO alone) |
+| Approval chain role steps | `administration` | `hr` |
+| Consistency report evaluator `type` | `administration` | unchanged (`administration` = forms evaluated by Administration & HR) |
+
+### Changed / renamed endpoints
+| Endpoint | Change |
+|---|---|
+| `GET complaints/stats/auditor` | **Renamed** `GET complaints/stats/monthly`; `deputy_ceo` only. Same body; complaints the Deputy CEO is party to are excluded; `ceo_accused` is not counted as overdue. |
+| `GET complaint-access-logs` | `deputy_ceo` only (was owner). For complaints the reader doesn't handle, each entry has `complaint_id: null` and an opaque, stable `complaint_ref` (32 hex chars; no time or order), `meta: {}`, and `action` is only `viewed` (any read) or `updated` (any write). The complainant, accused and disclosed people appear only as `actor: complainant / accused / disclosed` (`user_id`, `user_name`, `ip_address` null). Complaints where the Deputy CEO is a party never appear. Actors: an access by the complaint's **assigned handler at that moment** shows as `actor: assigned_handler` (no name, role or id); anyone else is named with a new `user_role` field (V23). Filter `complaint_ref` (from an earlier listing); **`complaint_id` and `user_id` are no longer filters**. An unknown and a real reference answer the same way. |
+| `GET complaints/{id}/access-log` | Current handlers **only** (the oversight reader no longer uses it). Entries now also carry `complaint_ref`. |
+| Complaint access-log `action` | New values `listed` (the complaint appeared in a list the user read) and `attachments_listed`. |
+| `POST complaint-delegations` | `channel` must be `ceo`; only the CEO. Delegating to the Deputy CEO → 422 on `delegate_user_id`. A CEO delegate never sees complaints against the CEO or the Deputy CEO. |
+| `POST employees/{id}/terminate` | For an employee whose account holds `hr`, `system_admin`, `ceo` or `deputy_ceo`, nothing is terminated yet: returns **202** with a pending termination request (V19). Ordinary employees: unchanged (200). |
+| `PATCH employees/{id}` (`email`) | When the account is sensitive (`ceo`, `deputy_ceo`, `hr`, `system_admin`), changing the email needs the V7 account right (403 otherwise). |
+| `PUT users/{id}/roles` | V6: `ceo`, `deputy_ceo`, `hr`, `system_admin` only by the active CEO; nobody changes the roles of their own account; `storekeeper` by HR (`roles.grant_storekeeper`), the system admin or the CEO. Business-rule violations → 422 on `roles`. |
+| `POST users/{id}/deactivate`, `/activate`, `/temporary-password` | V7: the CEO's account only by the Deputy CEO; the Deputy CEO's only by the CEO; `hr` / `system_admin` accounts by the CEO or the Deputy CEO; other employees by HR; never your own (403). The last active system admin can't be deactivated (422); a CEO / Deputy whose account is disabled leaves the seat vacant (V20a). **For sensitive accounts `temporary-password` returns `{data: {sent: true}}`: a reset link is emailed to the account itself, no password is ever returned** (422 without an email). |
+| `POST users` | **Only the active CEO**, and only with `roles: [system_admin]` (accounts without an employee). Response 201 + `meta.reset_link_sent`; no password in the body. |
+| `PUT roles/{role}/permissions` | V8: the system admin edits ordinary permissions only. Sensitive permissions (see `Permission::SENSITIVE`, now incl. `approval_chains.manage`, `attendance.manage`, `leave.record_any_date`, `delegations.manage`), the `system_admin` role and any role the actor may grant need the CEO (403). |
+| `GET audit-logs` | V11: values of personal, free-text, financial and outcome fields (incl. warning level / decision, renewal decision, leave type, `name`) show as `"[hidden]"` unless the reader holds `hr`. |
+
+### New endpoints
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET termination-requests` | HR (`employees.manage`), the CEO, the Deputy CEO | Newest first; a request about the reader is never listed. |
+| `POST termination-requests/{id}/approve` | The CEO or the Deputy CEO (the CEO's by the Deputy, the Deputy's by the CEO; never one's own) | Runs the termination and closes the account (every session revoked). |
+| `POST termination-requests/{id}/reject` `{note}` | Same deciders | |
+| `POST termination-requests/{id}/cancel` | The requester | |
+
+### Rules the frontend sees
+- **Decisions (V3, V18):** HR proposes, the **Deputy CEO** decides warnings (`warnings.decide`) and contract renewals
+  (`contracts.renewals.decide`). For cases about the Deputy CEO the **CEO** decides; about the CEO, the Deputy CEO. HR
+  never finalizes; nobody decides their own case (403).
+- **Thank-you letters (V10):** drafted by HR or the CEO (`thank_you.draft`), issued by the CEO (`thank_you.approve`);
+  a letter **to the CEO** is approved by the **Deputy CEO**. Managers see only that a letter was issued (no download).
+- **Complaints (V2, V16, V17, V20):**
+  - against the CEO / the CEO's office → `ceo_accused`, the Deputy CEO alone;
+  - against the Deputy CEO → very confidential, the CEO alone (never a CEO delegate);
+  - naming both, or the Deputy CEO also concerned → 422 (`accused`: "contact management directly");
+  - a vacant seat → filed and waiting (no handler); the new holder gets one "needs attention" notice per waiting complaint;
+  - normal complaints never reach the CEO / Deputy through the manager chain (→ HR);
+  - no eligible HR handler (V22) → the complaint waits in the HR channel (the HR director is alerted, kind `complaint_unhandled`); `complaints.no_handler` no longer happens for normal / confidential complaints;
+  - HR staff inside an accused manager's subtree don't see that complaint;
+  - HR accounts without an employee record never handle complaints.
+- **Manager away (V12):** managers on leave keep their approval steps (no automatic re-routing); only reminders →
+  escalation or a delegate move them. `workflow:reroute-absent` was removed.
+- **New settings (`GET/PATCH settings`):**
+  - `performance_comment_window_working_days` (default 5)
+  - `performance_acknowledgment_reminder_working_days` (2)
+  - `performance_reminder_time` ('09:00')
+  - `performance_escalation_time` ('09:30')
+  - `circular_reminder_interval_working_days` (2)
+  - `contract_renewal_inform_working_days` (2, V13: HR reminded daily when late; the decider told once overdue).
+  - Editable with `settings.manage` or the matching module permission.
+- **Seats need a person (V20b):** `ceo` / `deputy_ceo` only on accounts linked to an active employee, unique per employee; every role except `system_admin` needs an employee-linked account; `storekeeper` never with a sensitive role; the permissions of the `ceo` / `deputy_ceo` roles and the seat-bound permissions (`warnings.decide`, `contracts.renewals.decide`, `performance.monitor`, `thank_you.approve`) can't be changed through the API; nobody edits a role they hold.
+- **Renewals:** the subject of a case gets **404** on every renewal endpoint; `inform_due_on` is new.
+- **On behalf (PDF §7-6):** the employee is notified when someone submits a request for them (kind `approval.submitted_on_behalf`).
+- **File links:** download-link endpoints answer 404 for unknown and forbidden ids alike; a forged signature answers 403 for real and unknown ids alike; every download re-checks access.
+- **Leave memos** are refused for medical leave types (use a regular leave request).
+- **Notifications (V9):** every sensitive role / account / permission / temporary-password change notifies the CEO and
+  the Deputy CEO (`identity.*` kinds).
+
 ## 2026-11-21: Endpoint gaps closed (PDF §1 files, accounts, custody, warnings)
 
 New endpoints only (nothing changed or removed). Details in `docs/FRONTEND_GUIDE.md` and Swagger.

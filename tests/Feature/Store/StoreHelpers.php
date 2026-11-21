@@ -39,7 +39,7 @@ if (! function_exists('stSetup')) {
             'managerUser' => w2User(employee: $manager),
             'employee' => $employee,
             'user' => w2User(employee: $employee),
-            'admin' => w2User([Role::Administration]),
+            'admin' => w2User([Role::Hr]),
             'keeper' => w2User([Role::Storekeeper]),
             'hr' => w2User([Role::Hr]),
         ];

@@ -7,9 +7,11 @@ namespace Modules\Complaints\Actions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Modules\Complaints\Contracts\ComplaintVisibility;
+use Modules\Complaints\Enums\ComplaintAccessAction;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintStatus;
 use Modules\Complaints\Models\Complaint;
+use Modules\Complaints\Services\ComplaintAccessLogger;
 use Modules\Identity\Models\User;
 
 /**
@@ -21,7 +23,10 @@ use Modules\Identity\Models\User;
  */
 final readonly class ListComplaints
 {
-    public function __construct(private ComplaintVisibility $visibility) {}
+    public function __construct(
+        private ComplaintVisibility $visibility,
+        private ComplaintAccessLogger $log,
+    ) {}
 
     /** @return LengthAwarePaginator<int, Complaint> */
     public function handle(User $user, string $scope, ?ComplaintStatus $status, ?ComplaintLevel $level, bool $overdueOnly, int $perPage): LengthAwarePaginator
@@ -36,12 +41,19 @@ final readonly class ListComplaints
             default => $this->visibility->visibleTo($query, $user),
         };
 
-        return $query
+        $page = $query
             ->when($status !== null, fn (Builder $q) => $q->where('status', $status?->value))
             ->when($level !== null, fn (Builder $q) => $q->where('level', $level?->value))
             ->when($overdueOnly, fn (Builder $q) => $q->where('status', '!=', ComplaintStatus::Closed->value)->where('due_at', '<=', now()))
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+
+        // PDF §5 (Phase 9): every authorized access is logged, list rows included (one entry per complaint shown).
+        foreach ($page->getCollection() as $complaint) {
+            $this->log->record($complaint, $user, ComplaintAccessAction::Listed, ['scope' => $scope]);
+        }
+
+        return $page;
     }
 }

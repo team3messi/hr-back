@@ -36,7 +36,7 @@ class HrContentSeeder extends Seeder
         }
 
         $documentTypes = [
-            ['thank_you_letter', 'كتاب شكر', 'Thank-you letter', true],
+            ['thank_you_letter', 'كتاب شكر', 'Thank-you letter', false],
             ['warning', 'إنذار', 'Warning', false],
             ['contract_letter', 'كتاب عقد', 'Contract letter', false],
         ];

@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->travelTo('2026-11-22 10:00:00');
     $this->org = cmxOrg();
     $this->u = $this->org['users'];
-    $this->complaint = cmxScenario($this->org, 'C', 'open'); // P → Administration & HR (H1, A1, DIR)
+    $this->complaint = cmxScenario($this->org, 'C', 'open'); // P → Administration & HR, the hr role (H1, A1, DIR)
 });
 
 it('lets the complainant and handlers talk; internal notes stay with the handlers', function () {
@@ -95,7 +95,7 @@ it('answers 404 before validation to everyone else, and 401 without a login', fu
     cmxActingAs($this->u[$key]);
     $this->postJson("/api/v1/complaints/{$this->complaint->id}/messages", [])->assertNotFound();
     $this->getJson("/api/v1/complaints/{$this->complaint->id}/messages")->assertNotFound();
-})->with(['accused colleague' => ['X'], 'manager' => ['M1'], 'ceo' => ['CEO'], 'system_admin' => ['SA'], 'auditor' => ['AU']]);
+})->with(['accused colleague' => ['X'], 'manager' => ['M1'], 'ceo' => ['CEO'], 'system_admin' => ['SA'], 'deputy ceo' => ['DEP']]);
 
 it('requires authentication and a uuid', function () {
     $this->getJson("/api/v1/complaints/{$this->complaint->id}/messages")->assertUnauthorized();

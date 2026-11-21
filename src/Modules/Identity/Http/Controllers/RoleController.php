@@ -11,6 +11,7 @@ use Modules\Identity\Actions\SyncRolePermissions;
 use Modules\Identity\Http\Requests\ListRolesRequest;
 use Modules\Identity\Http\Requests\SyncRolePermissionsRequest;
 use Modules\Identity\Http\Resources\RoleResource;
+use Modules\Identity\Models\User;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -37,6 +38,8 @@ final class RoleController
      */
     public function syncPermissions(SyncRolePermissionsRequest $request, Role $role, SyncRolePermissions $sync): RoleResource
     {
-        return new RoleResource($sync->handle($role, $request->permissions()));
+        $actor = $request->user();
+
+        return new RoleResource($sync->handle($role, $request->permissions(), $actor instanceof User ? $actor : null));
     }
 }

@@ -27,13 +27,13 @@ beforeEach(function () {
     $this->vis = app(ComplaintVisibility::class);
 });
 
-it('lets the manager forward a normal complaint to Administration, losing access', function () {
+it('lets the manager forward a normal complaint to HR, losing access', function () {
     $c = CoreWorld::file($this->w->employee, [$this->w->colleague]);
     expect($this->vis->viewerRole($this->w->hr, $c))->toBe(ViewerRole::None);
 
     $c = app(ForwardComplaint::class)->handle($c, $this->w->itManager);
 
-    expect($c->channel)->toBe(ComplaintChannel::Administration)
+    expect($c->channel)->toBe(ComplaintChannel::Hr)
         ->and($this->vis->viewerRole($this->w->itManager, $c))->toBe(ViewerRole::None)
         ->and($this->vis->viewerRole($this->w->hr, $c))->toBe(ViewerRole::Handler)
         ->and($c->levelChanges()->pluck('reason')->all())->toBe(['filed', 'forwarded']);
@@ -47,7 +47,7 @@ it('lets the complainant raise the level; earlier handlers lose access at once; 
     $c = app(RaiseComplaintLevel::class)->handle($c, $this->w->employee, ComplaintLevel::Confidential);
 
     expect($c->level)->toBe(ComplaintLevel::Confidential)
-        ->and($c->channel)->toBe(ComplaintChannel::Administration)
+        ->and($c->channel)->toBe(ComplaintChannel::Hr)
         ->and($this->vis->viewerRole($this->w->itManager, $c))->toBe(ViewerRole::None)
         ->and($this->vis->viewerRole($this->w->employee, $c))->toBe(ViewerRole::Complainant);
 
@@ -55,11 +55,11 @@ it('lets the complainant raise the level; earlier handlers lose access at once; 
         ->toThrow(ValidationException::class, __('complaints.raise_only'));
 });
 
-it('lets a handler raise; refuses the owner channel without the CEO accused', function () {
+it('lets a handler raise; refuses ceo_accused without the CEO accused', function () {
     $c = CoreWorld::file($this->w->employee, [$this->w->itManager]); // CF
 
-    expect(fn () => app(RaiseComplaintLevel::class)->handle($c, $this->w->hr, ComplaintLevel::Owner))
-        ->toThrow(ValidationException::class, __('complaints.owner_only_ceo'));
+    expect(fn () => app(RaiseComplaintLevel::class)->handle($c, $this->w->hr, ComplaintLevel::CeoAccused))
+        ->toThrow(ValidationException::class, __('complaints.ceo_accused_only'));
 
     $c = app(RaiseComplaintLevel::class)->handle($c, $this->w->hr, ComplaintLevel::VeryConfidential);
 

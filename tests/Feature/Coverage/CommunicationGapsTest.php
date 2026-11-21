@@ -20,7 +20,7 @@ beforeEach(function () {
 });
 
 it('validates a circular', function () {
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
 
     $this->postJson('/api/v1/circulars', [])->assertUnprocessable()->assertJsonValidationErrors(['scope', 'title', 'body']);
     $this->postJson('/api/v1/circulars', ['scope' => 'everyone', 'title' => 'x', 'body' => 'y'])->assertUnprocessable()->assertJsonValidationErrors('scope');
@@ -47,13 +47,13 @@ it('validates a memo', function () {
 it('validates an approval-chain update', function () {
     $this->seed(LeaveSetupSeeder::class);
     $chain = ApprovalChain::query()->firstOrFail();
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
 
     $this->patchJson("/api/v1/approval-chains/{$chain->id}", ['name_ar' => '', 'name_en' => str_repeat('x', 256), 'is_active' => 'often'])
         ->assertUnprocessable()->assertJsonValidationErrors(['name_ar', 'name_en', 'is_active']);
     $this->patchJson('/api/v1/approval-chains/01a1f3cc-0000-7000-8000-000000000000', ['is_active' => true])->assertNotFound();
 
-    ltrAs($this->u['H']);
+    ltrAs($this->u['A']); // the Deputy CEO
     $this->patchJson("/api/v1/approval-chains/{$chain->id}", ['is_active' => false])->assertForbidden();
 });
 
@@ -67,7 +67,7 @@ it('refuses to record a warning case twice (422)', function () {
 });
 
 it('refuses to cancel a thank-you letter that is already issued or cancelled (422)', function () {
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $id = $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u['E']->employee_id, 'subject' => 'شكر', 'reason' => 'x'])->assertCreated()->json('data.id');
     $cancelled = $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u['Q']->employee_id, 'subject' => 'شكر', 'reason' => 'y'])->json('data.id');
     $this->postJson("/api/v1/thank-you-letters/{$cancelled}/cancel")->assertOk();
@@ -76,6 +76,6 @@ it('refuses to cancel a thank-you letter that is already issued or cancelled (42
     ltrAs($this->u['C']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertOk();
 
-    ltrAs($this->u['A']);
+    ltrAs($this->u['H']);
     $this->postJson("/api/v1/thank-you-letters/{$id}/cancel")->assertUnprocessable()->assertJsonValidationErrors('letter');
 });

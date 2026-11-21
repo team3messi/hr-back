@@ -156,7 +156,7 @@ describe('POST leave-requests', function () {
     });
 
     it('forbids submitting for someone outside one\'s team', function () {
-        Sanctum::actingAs(w2User([Role::Administration]));
+        Sanctum::actingAs(w2User([Role::DeputyCeo]));
         lvSubmit(['employee_id' => $this->team['employee']->id, 'starts_on' => '2026-11-22'])->assertForbidden();
 
         Sanctum::actingAs(w2User());
@@ -277,7 +277,7 @@ describe('reading requests', function () {
         Sanctum::actingAs($this->team['user']);
         $id = lvSubmit(['starts_on' => '2026-11-22', 'reason' => 'Trip'])->json('data.id');
 
-        foreach ([$this->team['user'], $this->team['managerUser'], $this->team['hr'], w2User([Role::Administration])] as $viewer) {
+        foreach ([$this->team['user'], $this->team['managerUser'], $this->team['hr'], w2User([Role::Hr])] as $viewer) {
             Sanctum::actingAs($viewer);
             $this->getJson("/api/v1/leave-requests/{$id}")
                 ->assertOk()
@@ -303,7 +303,7 @@ describe('reading requests', function () {
         Sanctum::actingAs($this->team['managerUser']);
         expect($ids())->toBe([$mine->id]);
 
-        Sanctum::actingAs(w2User([Role::Administration]));
+        Sanctum::actingAs(w2User([Role::Hr]));
         expect($ids())->toHaveCount(2)
             ->and($ids('/api/v1/leave-requests?status=pending'))->toBe([$outsider->id])
             ->and($ids('/api/v1/leave-requests?from=2026-11-01&to=2026-11-30'))->toBe([$mine->id])

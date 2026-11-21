@@ -14,14 +14,15 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * The minimum level each accused party forces (Phase 5 plan §1); the strictest one wins.
- *  - the CEO → owner channel; the complainant is the CEO and Admin/HR is accused → owner channel;
- *  - Admin/HR staff (hr / administration role, the Admin & HR director, a member of a department flagged
- *    is_admin_hr or below it) or an Admin/HR department → very confidential;
+ * The minimum level each accused party forces (Phase 5 plan §1, Phase 9 V2); the strictest one wins.
+ *  - the CEO (or a department the CEO runs) → ceo_accused (the Deputy CEO alone); the complainant is the CEO and
+ *    Admin/HR is accused → ceo_accused as well (the CEO can't handle their own complaint);
+ *  - Admin/HR staff (the hr role, the Admin & HR director, a member of a department flagged is_admin_hr or below it)
+ *    or an Admin/HR department → very confidential;
  *  - the deputy CEO → very confidential;
  *  - a manager with rights over the complainant, or the complainant's own department or an ancestor → confidential;
  *  - anyone or anything else (colleague, unrelated manager / department) → normal.
- * The owner can't be accused (v1), nor can the complainant themselves.
+ * The complainant can't accuse themselves.
  */
 final readonly class LevelResolver
 {
@@ -46,16 +47,12 @@ final readonly class LevelResolver
 
         $user = $party->user;
 
-        if ($this->hasRole($user, Role::Owner)) {
-            throw ValidationException::withMessages(['accused' => __('complaints.cannot_accuse_owner')]);
-        }
-
         if ($this->hasRole($user, Role::Ceo)) {
-            return $this->result(ComplaintLevel::Owner, ForcedLevelReason::Ceo);
+            return $this->result(ComplaintLevel::CeoAccused, ForcedLevelReason::Ceo);
         }
 
         if ($this->isAdminHrStaff($party)) {
-            return $this->result($complainantIsCeo ? ComplaintLevel::Owner : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrStaff);
+            return $this->result($complainantIsCeo ? ComplaintLevel::CeoAccused : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrStaff);
         }
 
         if ($this->hasRole($user, Role::DeputyCeo)) {
@@ -70,18 +67,18 @@ final readonly class LevelResolver
     }
 
     /**
-     * A department as an entity (owner decision): the strictest of its own rule (the Admin/HR department → very
-     * confidential, or the owner channel for the CEO's complaint; the complainant's own department or an ancestor →
+     * A department as an entity (project owner decision): the strictest of its own rule (the Admin/HR department → very
+     * confidential, or ceo_accused for the CEO's complaint; the complainant's own department or an ancestor →
      * confidential; otherwise normal) and the level its CURRENT manager would force if named (a department run by the
-     * CEO → owner channel; by Admin/HR staff or the deputy → very confidential; by a manager above the complainant →
-     * confidential). Its manager and members are parties either way.
+     * CEO, i.e. the CEO's office → ceo_accused; by Admin/HR staff or the deputy → very confidential; by a manager above
+     * the complainant → confidential). Its manager and members are parties either way.
      *
      * @return array{level: ComplaintLevel, reason: ForcedLevelReason}
      */
     private function forDepartment(Employee $complainant, Department $department, bool $complainantIsCeo): array
     {
         if ($this->isAdminHrDepartment($department)) {
-            $own = $this->result($complainantIsCeo ? ComplaintLevel::Owner : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrDepartment);
+            $own = $this->result($complainantIsCeo ? ComplaintLevel::CeoAccused : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrDepartment);
         } elseif (in_array($complainant->department_id, $department->subtreeIds(), true)) {
             $own = $this->result(ComplaintLevel::Confidential, ForcedLevelReason::ComplainantsDepartment);
         } else {
@@ -90,8 +87,8 @@ final readonly class LevelResolver
 
         $manager = $department->manager;
 
-        // No manager, the complainant runs it, or the owner runs it (the owner can't be accused): the department rule.
-        if ($manager === null || $manager->id === $complainant->id || $this->hasRole($manager->user, Role::Owner)) {
+        // No manager, or the complainant runs it: the department rule.
+        if ($manager === null || $manager->id === $complainant->id) {
             return $own;
         }
 
@@ -100,12 +97,12 @@ final readonly class LevelResolver
         return $byManager['level']->isAbove($own['level']) ? $byManager : $own;
     }
 
-    /** hr / administration role, the designated director, or a member of an Admin/HR-flagged department (subtree). */
+    /** The hr role (Administration & HR), the designated director, or a member of an Admin/HR-flagged department (subtree). */
     public function isAdminHrStaff(Employee $employee): bool
     {
         $user = $employee->user;
 
-        if ($this->hasRole($user, Role::Hr) || $this->hasRole($user, Role::Administration)) {
+        if ($this->hasRole($user, Role::Hr)) {
             return true;
         }
 

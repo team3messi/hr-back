@@ -22,8 +22,9 @@ use Modules\Shared\Services\Settings;
  *   GM (top, manager: $gmManager; the CEO works here too)
  *   └── IT (manager: $itManager): $employee, $colleague
  *   HRD (top, is_admin_hr): $hr (hr role, also HRD manager), $hrStaff (no role, member of HRD)
- *   OPS (top, no manager): $admin (administration role), $deputy (deputy_ceo), $opsWorker
- *   $ceo (ceo role, employee in GM), $owner, $auditor, $sysadmin (no employee records)
+ *   OPS (top, no manager): $admin (a second hr-role holder, Administration & HR; also the director), $deputy
+ *   (deputy_ceo), $opsWorker
+ *   $ceo (ceo role, employee in GM), $sysadmin (no employee record)
  *   $director = $admin (complaints_escalation_user_id)
  */
 final class CoreWorld
@@ -56,10 +57,6 @@ final class CoreWorld
 
     public User $ceo;
 
-    public User $owner;
-
-    public User $auditor;
-
     public User $sysadmin;
 
     public static function build(): self
@@ -79,7 +76,7 @@ final class CoreWorld
         $w->colleague = self::user($w->it);
         $w->hr = self::user($w->hrd, ['hr']);
         $w->hrStaff = self::user($w->hrd);
-        $w->admin = self::user($w->ops, ['administration']);
+        $w->admin = self::user($w->ops, ['hr']);
         $w->deputy = self::user($w->ops, ['deputy_ceo']);
         $w->opsWorker = self::user($w->ops);
         $w->ceo = self::user($w->gm, ['ceo']);
@@ -88,8 +85,6 @@ final class CoreWorld
         $w->it->update(['manager_employee_id' => $w->itManager->employee_id]);
         $w->hrd->update(['manager_employee_id' => $w->hr->employee_id]);
 
-        $w->owner = tap(User::factory()->create(['name' => 'Owner']))->assignRole('owner');
-        $w->auditor = tap(User::factory()->create(['name' => 'Auditor']))->assignRole('auditor');
         $w->sysadmin = tap(User::factory()->create(['name' => 'Sysadmin']))->assignRole('system_admin');
 
         app(Settings::class)->set('complaints_escalation_user_id', $w->admin->id);

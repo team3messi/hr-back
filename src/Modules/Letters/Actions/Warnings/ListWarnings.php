@@ -12,7 +12,7 @@ use Modules\Letters\Models\Warning;
 use Modules\Letters\Policies\LetterAccess;
 
 /**
- * Warning cases, newest first. HR and Administration: all (filterable), except their own case while it is only a
+ * Warning cases, newest first. HR and the Deputy CEO: all (filterable), except their own case while it is only a
  * recommendation. Others: their own cases from "recorded" on, plus the cases they recommended (#11); no status filter.
  */
 final readonly class ListWarnings

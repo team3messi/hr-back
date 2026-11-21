@@ -14,6 +14,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Identity\Models\User;
+use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\AuthTokens;
 use Modules\Identity\Services\RoleGrantGuard;
 
@@ -22,12 +23,13 @@ use Modules\Identity\Services\RoleGrantGuard;
  *
  * Every change runs under row locks on the target AND the actor (in id order), and re-checks there:
  *  - the actor is still active, and UserPolicy::changeStatus on the LOCKED target (roles as they are now);
- *  - never the last active system admin, never the last active owner (both locked, so two concurrent
+ *  - never the last active system admin (locked, so two concurrent
  *    deactivations can't both pass);
  *  - deactivating logs out everywhere (access + refresh tokens); activating a terminated employee's account is refused;
- *  - accounts holding a protected role notify the owners and the CEO (after commit).
- * Employee termination uses deactivateForTermination(): the same guards, but the right to terminate replaces the
- * accounts.manage check, except that a ceo / owner account can only be closed by an active owner.
+ *  - accounts holding a protected role notify the CEO and the Deputy CEO (after commit).
+ * Employee termination uses deactivateForTermination(): the same guards; the right to terminate replaces the
+ * accounts.manage check for ordinary accounts, while a SENSITIVE account (ceo, deputy_ceo, hr, system_admin) still
+ * needs V7's actor (AccountAuthority).
  */
 final readonly class SetAccountActive
 {
@@ -49,7 +51,7 @@ final readonly class SetAccountActive
     /**
      * Closes the account of an employee being terminated, inside the caller's transaction.
      *
-     * @throws AuthorizationException when the account holds ceo / owner and $actor isn't an active owner
+     * @throws AuthorizationException for one's own account, or a sensitive account the actor may not close (V7)
      */
     public function deactivateForTermination(User $user, ?User $actor): void
     {
@@ -62,9 +64,12 @@ final readonly class SetAccountActive
                 throw new AuthorizationException(__('identity.cannot_change_own_status'));
             }
 
-            if ($locked->hasRole([Role::Ceo->value, Role::Owner->value])
-                && ! ($lockedActor !== null && $lockedActor->is_active && $lockedActor->hasRole(Role::Owner->value) && ! $lockedActor->is($locked))) {
-                throw new AuthorizationException(__('identity.protected_account_owner_only'));
+            // A SENSITIVE account (ceo, deputy_ceo, hr, system_admin) follows V7 even through a termination; an
+            // ordinary account only needs the right to terminate.
+            $required = AccountAuthority::sensitiveRequirement($locked);
+
+            if ($required !== null && ! ($lockedActor !== null && AccountAuthority::may($lockedActor, $locked))) {
+                throw new AuthorizationException(__('identity.sensitive_account_rule'));
             }
 
             $this->apply($locked, false, $lockedActor);
@@ -89,9 +94,8 @@ final readonly class SetAccountActive
             throw ValidationException::withMessages(['user' => __('identity.last_system_admin_deactivate')]);
         }
 
-        if (! $active && $locked->hasRole(Role::Owner->value) && $this->isLastActive(Role::Owner, $locked)) {
-            throw ValidationException::withMessages(['user' => __('identity.last_owner_deactivate')]);
-        }
+        // V20: no "last CEO" guard: there is one CEO seat; a disabled holder leaves it VACANT (CEO-dependent decisions
+        // wait) until it is moved on the server (identity:revoke-role + identity:grant-role).
 
         $locked->update(['is_active' => $active]);
 
@@ -104,30 +108,25 @@ final readonly class SetAccountActive
             array_map(fn (Role $role): string => $role->value, RoleGrantGuard::PROTECTED),
         ));
 
-        if ($protected !== []) {
-            AccountStatusChanged::dispatch($locked->id, $active, $protected, $actor?->id);
-        }
+        // Every status change is announced (other modules react, e.g. push subscriptions are dropped on deactivation);
+        // the CEO / Deputy CEO notice only goes out when protectedRoles isn't empty.
+        AccountStatusChanged::dispatch($locked->id, $active, $protected, $actor?->id);
 
         return $locked->load(['roles', 'employee']);
     }
 
     /**
-     * Locks, in ONE id-ordered statement, the target, the actor and, when the target holds system_admin or owner, every
-     * active holder of those roles (the last-holder guards lock them again later): no lock-order deadlock between two
-     * admins / owners acting at the same time.
+     * Locks, in ONE id-ordered statement, the target, the actor and, when the target holds system_admin, every active
+     * system admin (the last-admin guard locks them again later): no lock-order deadlock between two admins acting
+     * at the same time.
      *
      * @return array{0: User, 1: User|null}
      */
     private function lock(User $user, ?User $actor): array
     {
-        $guarded = array_values(array_filter(
-            [Role::SystemAdmin, Role::Owner],
-            fn (Role $role): bool => $user->hasRole($role->value),
-        ));
-
         /** @var list<string> $holders */
-        $holders = $guarded === [] ? [] : User::query()
-            ->role(array_map(fn (Role $role): string => $role->value, $guarded))
+        $holders = ! $user->hasRole(Role::SystemAdmin->value) ? [] : User::query()
+            ->role(Role::SystemAdmin->value)
             ->where('is_active', true)
             ->pluck('id')
             ->all();

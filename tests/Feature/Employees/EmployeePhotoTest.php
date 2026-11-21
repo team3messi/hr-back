@@ -65,7 +65,7 @@ describe('POST employees/{id}/photo', function () {
 
     it('forbids every role without employees.manage', function (Role $role) {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin, Role::Owner], true)));
+        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
             ->assertForbidden();
@@ -123,8 +123,8 @@ describe('GET employees/{id}/photo', function () {
         Sanctum::actingAs(w2User(employee: $manager));
         $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertOk();
 
-        Sanctum::actingAs(w2User([Role::Auditor]));
-        $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertForbidden();
+        Sanctum::actingAs(w2User([Role::Employee]));
+        $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertNotFound();
     });
 
     it('returns 404 when there is no photo', function () {
