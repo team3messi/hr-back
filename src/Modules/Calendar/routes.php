@@ -21,6 +21,8 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::apiResource('schedule-overrides', ScheduleOverrideController::class)
         ->except(['show'])
         ->parameters(['schedule-overrides' => 'override']);
+    // H-31: a second person approves a company-wide override covering past dates.
+    Route::post('schedule-overrides/{override}/approve', [ScheduleOverrideController::class, 'approve'])->whereUuid('override')->name('schedule-overrides.approve');
 
     Route::apiResource('holidays', HolidayController::class)
         ->except(['show']);

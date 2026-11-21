@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Store\Services;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Contracts\CustodyRegistry;
@@ -13,6 +14,9 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
+use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Store\Enums\ItemRequestStatus;
 use Modules\Store\Enums\RecipientType;
 use Modules\Store\Enums\StockMovementType;
@@ -38,6 +42,7 @@ final readonly class HandoverService
     public function __construct(
         private StockLedger $ledger,
         private DocumentNumber $numbers,
+        private AuditLogger $audit,
     ) {}
 
     /**
@@ -130,6 +135,13 @@ final readonly class HandoverService
     {
         return DB::transaction(function () use ($from, $toHolderType, $toHolderId, $receivedByEmployeeId, $actor, $notes): Handover {
             $type = RecipientType::from($toHolderType);
+            $own = $actor->employee_id;
+
+            // Security audit G-11 / H-04: never a custody transfer to oneself (as the new holder or the receiver).
+            if ($own !== null && (OwnRecordGuard::same($receivedByEmployeeId, $own) || ($type === RecipientType::Employee && OwnRecordGuard::same($toHolderId, $own)))) {
+                throw ValidationException::withMessages(['to_holder_id' => __('store.handover_to_self')]);
+            }
+
             $handover = Handover::query()->create([
                 'number' => $this->numbers->next('handover', 'HO'),
                 'recipient_type' => $type,
@@ -203,7 +215,20 @@ final readonly class HandoverService
             throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
         }
 
+        // Security audit G-11 / H-04: nobody hands items (or transfers custody) to THEMSELVES, as the recipient or as the
+        // person who receives them for a department.
+        $own = $actor->employee_id;
+
+        if ($own !== null && (OwnRecordGuard::same($receivedBy, $own) || ($type === RecipientType::Employee && OwnRecordGuard::same($recipientId, $own)))) {
+            throw ValidationException::withMessages(['recipient_id' => __('store.handover_to_self')]);
+        }
+
         $this->ledger->lockItems(array_map(fn (array $l): string => $l['item']->id, $lines));
+
+        // Re-checked here (the service is the one path): the storekeeper, or HR while no active storekeeper exists.
+        if (! HandoverAuthority::may($actor)) {
+            throw new AuthorizationException;
+        }
 
         $handover = Handover::query()->create([
             'number' => $this->numbers->next('handover', 'HO'),
@@ -220,6 +245,11 @@ final readonly class HandoverService
 
         foreach ($lines as $line) {
             $this->handLine($handover, $line, $actor, $request);
+        }
+
+        if (HandoverAuthority::isStandIn($actor)) {
+            // H-11: an HR stand-in handover (no active storekeeper) is always audited.
+            $this->audit->record(AuditAction::Created, $handover, meta: ['operation' => 'hr_handover_without_storekeeper', 'handover_id' => $handover->id]);
         }
 
         HandoverRecorded::dispatch($handover->id);

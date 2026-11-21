@@ -59,6 +59,8 @@ return [
     'overlap' => 'The employee already has leave on :date.',
 
     // Requests (wave B)
+    'generic_type' => 'Leave', // H-17: a restricted type as shown to managers
+    'shorten_past_needs_second_person' => 'You can only remove days from today (:today) on. Refunding days already past needs a second person.',
     'statuses' => [
         'pending' => 'Pending',
         'approved' => 'Approved',

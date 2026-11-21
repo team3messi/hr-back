@@ -29,13 +29,26 @@ use Modules\Shared\Concerns\HasTranslatedName;
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  * @property bool $applies_to_everyone
+ * @property string $approval_status H-31: pending | approved (a company-wide override covering past dates needs a second person)
+ * @property string|null $requested_by_user_id
+ * @property string|null $approved_by_user_id
+ * @property Carbon|null $approved_at
  * @property Carbon|null $created_at
  * @property-read WorkSchedule $schedule
  */
-#[Fillable(['work_schedule_id', 'name_ar', 'name_en', 'starts_on', 'ends_on', 'applies_to_everyone'])]
+#[Fillable(['work_schedule_id', 'name_ar', 'name_en', 'starts_on', 'ends_on', 'applies_to_everyone', 'approval_status', 'requested_by_user_id', 'approved_by_user_id', 'approved_at'])]
 #[UseFactory(ScheduleOverrideFactory::class)]
 final class ScheduleOverride extends Model
 {
+    public const string PENDING = 'pending';
+
+    public const string APPROVED = 'approved';
+
+    public function isPending(): bool
+    {
+        return $this->approval_status === self::PENDING;
+    }
+
     use Auditable;
 
     /** @use HasFactory<ScheduleOverrideFactory> */
@@ -71,6 +84,7 @@ final class ScheduleOverride extends Model
         return [
             'starts_on' => 'date',
             'ends_on' => 'date',
+            'approved_at' => 'datetime',
             'applies_to_everyone' => 'boolean',
         ];
     }

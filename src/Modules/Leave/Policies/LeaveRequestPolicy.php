@@ -7,6 +7,7 @@ namespace Modules\Leave\Policies;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * - view: LeaveRequest::isVisibleTo (employee, submitter, manager subtree, leave.view_all, step deciders);
@@ -35,9 +36,10 @@ final class LeaveRequestPolicy
         return $user->employee_id === $request->employee_id || $user->can(Permission::LeaveRecordAnyDate->value);
     }
 
+    /** G-10 / H-04: never one's own leave (another HR member, or the CEO / Deputy when none exists). */
     public function shorten(User $user, LeaveRequest $request): bool
     {
-        return $user->can(Permission::LeaveRecordAnyDate->value);
+        return OwnRecordGuard::mayActOn($user, $request->employee_id, Permission::LeaveRecordAnyDate);
     }
 
     public function attach(User $user, LeaveRequest $request): bool

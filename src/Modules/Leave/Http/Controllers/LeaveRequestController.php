@@ -115,8 +115,9 @@ final class LeaveRequestController
     /**
      * Shorten approved leave.
      *
-     * HR (`leave.record_any_date`), E11: new end date on or after the start and before the current end, past
-     * dates included. The days after it are given back; the timeline records it. Extending = a new request.
+     * HR (`leave.record_any_date`), E11: new end date on or after the start and before the current end. H-21: only
+     * days from today on can be given back (new end ≥ yesterday, else 422 on `ends_on`): refunding past days needs a
+     * second person. The days after it are given back; the timeline records it. Extending = a new request.
      */
     public function shorten(ShortenLeaveRequestRequest $request, LeaveRequest $leaveRequest, ShortenLeaveRequest $action): LeaveRequestResource
     {

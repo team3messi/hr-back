@@ -24,6 +24,8 @@ use Modules\Workflow\Services\ApprovalEngine;
  * (maternity) is not affected. Per request: under the employee's leave lock, a 'refunded' timeline event
  * {dates, amount, reason}, and LeaveRefunded after commit (employee and HR notified). A fully refunded
  * request keeps its status with amount 0 (owner decision).
+ * H-28: only days from today on are refunded. A holiday or weekend change on a past date never gives back leave
+ * already taken (attendance recalculates); a real mistake is fixed by a manual balance adjustment by another HR member.
  */
 final readonly class RefundNonWorkingDays
 {
@@ -34,16 +36,23 @@ final readonly class RefundNonWorkingDays
     ) {}
 
     /**
-     * @param  string|null  $from  Y-m-d, null = no lower bound
+     * @param  string|null  $from  Y-m-d, null = from today (never earlier: H-28)
      * @param  string|null  $to  Y-m-d, null = no upper bound
      * @param  string  $reason  holiday | weekend
      * @return int number of requests refunded
      */
     public function handle(?string $from, ?string $to, string $reason): int
     {
+        $today = CarbonImmutable::today()->toDateString();
+        $from = $from === null || $from < $today ? $today : $from;
+
+        if ($to !== null && $to < $from) {
+            return 0;
+        }
+
         $requestIds = LeaveRequestDay::query()
             ->where('is_active', true)
-            ->when($from !== null, fn ($q) => $q->whereDate('date', '>=', $from))
+            ->whereDate('date', '>=', $from)
             ->when($to !== null, fn ($q) => $q->whereDate('date', '<=', $to))
             ->whereHas('request', fn ($q) => $q->whereIn('status', [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved]))
             ->whereHas('leaveType', fn ($q) => $q->where('counting', LeaveCounting::WorkingDays))
@@ -73,7 +82,7 @@ final readonly class RefundNonWorkingDays
                 return false;
             }
 
-            $days = $request->days()->where('is_active', true)->get();
+            $days = $request->days()->where('is_active', true)->whereDate('date', '>=', CarbonImmutable::today()->toDateString())->get();
 
             if ($days->isEmpty()) {
                 return false;

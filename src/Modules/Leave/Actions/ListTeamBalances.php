@@ -43,7 +43,7 @@ final readonly class ListTeamBalances
 
         return $page->through(fn (Employee $employee): array => [
             'employee' => $employee,
-            'balances' => $this->balances->handle($employee, $at),
+            'balances' => $this->balances->handle($employee, $at, $viewer),
         ]);
     }
 }

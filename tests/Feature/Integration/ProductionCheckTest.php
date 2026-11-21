@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Artisan;
+
+/*
+ * hr:production-check (security audit H-22 / P-B07 / G-20), beyond the auditor's specs in
+ * tests/Security/Complaints/H22DedicatedComplaintKeyTest.php.
+ */
+beforeEach(function () {
+    $this->key = 'base64:'.base64_encode(random_bytes(32));
+    config([
+        'app.debug' => false,
+        'mail.default' => 'smtp',
+        'hr.complaints.key' => $this->key,
+        'hr.complaints.key_file' => null,
+        'filesystems.disks.local.serve' => false,
+    ]);
+    $this->files = [];
+});
+
+afterEach(function () {
+    foreach ($this->files as $file) {
+        @unlink($file);
+    }
+});
+
+function w3KeyFile(string $dir, string $contents): string
+{
+    $path = $dir.'/hr-complaints-key-'.bin2hex(random_bytes(4));
+    file_put_contents($path, $contents);
+
+    return $path;
+}
+
+it('names APP_DEBUG and the local disk serving when they are on', function () {
+    config(['app.debug' => true, 'filesystems.disks.local.serve' => true]);
+
+    $this->artisan('hr:production-check')
+        ->expectsOutputToContain('APP_DEBUG')
+        ->expectsOutputToContain('disk local is served over HTTP')
+        ->assertFailed();
+});
+
+it('refuses a complaints key that is not "base64:" + a 32-byte key, and never prints the key', function (string $key) {
+    config(['hr.complaints.key' => $key]);
+
+    expect(Artisan::call('hr:production-check'))->toBe(1)
+        ->and(Artisan::output())->toContain('HR_COMPLAINTS_KEY')->not->toContain($key);
+})->with(['short' => 'base64:'.base64_encode('too-short'), 'raw' => str_repeat('a', 32), 'bad base64' => 'base64:***']);
+
+it('accepts a key file outside the app directory and refuses one inside it, unreadable, or holding APP_KEY', function () {
+    config(['hr.complaints.key' => null]);
+
+    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), $this->key."\n")]);
+    $this->artisan('hr:production-check')->assertSuccessful();
+
+    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(storage_path('framework'), $this->key)]);
+    $this->artisan('hr:production-check')->expectsOutputToContain('outside the application directory')->assertFailed();
+
+    config(['hr.complaints.key_file' => sys_get_temp_dir().'/does-not-exist-'.bin2hex(random_bytes(4))]);
+    $this->artisan('hr:production-check')->expectsOutputToContain('HR_COMPLAINTS_KEY')->assertFailed();
+
+    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), (string) config('app.key'))]);
+    $this->artisan('hr:production-check')->expectsOutputToContain('differ from APP_KEY')->assertFailed();
+});
+
+it('passes a correct configuration', function () {
+    $this->artisan('hr:production-check')->expectsOutputToContain('All production checks passed')->assertSuccessful();
+});

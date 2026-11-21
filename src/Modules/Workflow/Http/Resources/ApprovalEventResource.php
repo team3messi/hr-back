@@ -15,6 +15,19 @@ use Modules\Workflow\Models\ApprovalEvent;
  */
 final class ApprovalEventResource extends JsonResource
 {
+    private bool $maskNote = false;
+
+    private ?string $noteAuthorId = null;
+
+    /** P-B09: show the note only when this user wrote it (never when null). */
+    public function noteOnlyBy(?string $userId): self
+    {
+        $this->maskNote = true;
+        $this->noteAuthorId = $userId;
+
+        return $this;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -28,7 +41,7 @@ final class ApprovalEventResource extends JsonResource
             'on_behalf_of_employee_id' => $this->on_behalf_of_employee_id,
             'from_employee_id' => $this->from_employee_id,
             'to_employee_id' => $this->to_employee_id,
-            'note' => $this->note,
+            'note' => $this->maskNote && ($this->noteAuthorId === null || $this->actor_user_id !== $this->noteAuthorId) ? null : $this->note,
             'meta' => $this->meta,
             'occurred_at' => $this->occurred_at->toIso8601String(),
         ];

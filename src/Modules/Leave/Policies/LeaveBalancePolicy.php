@@ -7,6 +7,7 @@ namespace Modules\Leave\Policies;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * Leave balances, entitlement overrides and quotes of one employee:
@@ -32,9 +33,10 @@ final class LeaveBalancePolicy
             || $this->isManagerOf($user, $employee);
     }
 
+    /** Security audit G-10 / H-04: never one's own balance (another HR member, or the CEO / Deputy when none exists). */
     public function manage(User $user, Employee $employee): bool
     {
-        return $user->can(Permission::LeaveBalancesManage->value);
+        return OwnRecordGuard::mayActOn($user, $employee, Permission::LeaveBalancesManage);
     }
 
     public function viewTeam(User $user): bool

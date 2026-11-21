@@ -11,9 +11,16 @@ use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Models\LeaveType;
 use Modules\Organization\Models\Department;
 
-/** Leave taken in the month by the direct staff (approved / completed, active days), per employee and type. */
+/**
+ * Leave taken in the month by the direct staff (approved / completed, active days), per employee and type.
+ * G-16 / H-13 / H-17: restricted (medical) types are merged into one plain "leave" entry (leave_type_id and code
+ * null), since the report is read by managers.
+ */
 final class LeaveSection implements ReportSection
 {
+    /** Bucket of all restricted types (never a real uuid). */
+    private const string RESTRICTED = 'restricted';
+
     public function key(): string
     {
         return 'leave';
@@ -45,9 +52,10 @@ final class LeaveSection implements ReportSection
                 continue;
             }
 
-            $byEmployee[$day->employee_id][$type->id] = ($byEmployee[$day->employee_id][$type->id] ?? 0.0) + $day->amount;
-            $totals[$type->id] ??= ['type' => $this->type($type), 'amount' => 0.0];
-            $totals[$type->id]['amount'] += $day->amount;
+            $key = $type->attachment_restricted ? self::RESTRICTED : $type->id;
+            $byEmployee[$day->employee_id][$key] = ($byEmployee[$day->employee_id][$key] ?? 0.0) + $day->amount;
+            $totals[$key] ??= ['type' => $this->type($type), 'amount' => 0.0];
+            $totals[$key]['amount'] += $day->amount;
         }
 
         $rows = [];
@@ -56,7 +64,7 @@ final class LeaveSection implements ReportSection
             $employee = $staff->get($employeeId);
             $rows[] = [
                 'employee' => ['id' => $employeeId, 'employee_number' => $employee?->employee_number, 'name_ar' => $employee?->full_name_ar, 'name_en' => $employee?->full_name_en],
-                'by_type' => array_map(fn (string $typeId, float $amount): array => ['leave_type_id' => $typeId, 'amount' => round($amount, 2)], array_keys($amounts), $amounts),
+                'by_type' => array_map(fn (string $typeId, float $amount): array => ['leave_type_id' => $typeId === self::RESTRICTED ? null : $typeId, 'amount' => round($amount, 2)], array_keys($amounts), $amounts),
             ];
         }
 
@@ -69,6 +77,10 @@ final class LeaveSection implements ReportSection
     /** @return array<string, mixed> */
     private function type(LeaveType $type): array
     {
+        if ($type->attachment_restricted) {
+            return ['leave_type_id' => null, 'code' => null, 'name_ar' => __('leave.generic_type', [], 'ar'), 'name_en' => __('leave.generic_type', [], 'en'), 'unit' => $type->unit->value];
+        }
+
         return ['leave_type_id' => $type->id, 'code' => $type->code, 'name_ar' => $type->name_ar, 'name_en' => $type->name_en, 'unit' => $type->unit->value];
     }
 }

@@ -8,6 +8,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Store\Models\ItemRequest;
+use Modules\Store\Services\HandoverAuthority;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\StepAuthority;
@@ -54,8 +55,9 @@ final class ItemRequestPolicy
         return $user->can(Permission::StoreAdjustStock->value);
     }
 
+    /** The storekeeper; HR only while no active storekeeper exists (H-11). */
     public function handOver(User $user, ItemRequest $request): bool
     {
-        return $user->can(Permission::StoreHandover->value);
+        return HandoverAuthority::may($user);
     }
 }

@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Documents\Models\DocumentType;
 use Modules\Employees\Enums\Gender;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
 use Modules\Leave\Enums\BalanceMode;
 use Modules\Leave\Enums\LeaveCounting;
 use Modules\Leave\Enums\LeaveUnit;
@@ -114,5 +116,15 @@ use Modules\Shared\Concerns\HasTranslatedName;
             'is_active' => 'boolean',
             'is_system' => 'boolean',
         ];
+    }
+
+    /**
+     * H-17 / E5 / E8: who may see that an employee's leave is of this type. A restricted (medical) type is shown only
+     * to the employee and leave.view_all (HR); everyone else, managers and approvers included, sees "leave".
+     */
+    public function visibleTo(?User $viewer, string $employeeId): bool
+    {
+        return ! $this->attachment_restricted
+            || ($viewer instanceof User && ($viewer->employee_id === $employeeId || $viewer->can(Permission::LeaveViewAll->value)));
     }
 }

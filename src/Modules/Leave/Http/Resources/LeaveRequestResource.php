@@ -16,6 +16,8 @@ use Modules\Workflow\Models\ApprovalInstance;
 /**
  * A leave request. E5: for restricted (sick, maternity) types, `reason` is null for everyone except the
  * employee and leave.view_all, and restricted attachments show only {id, restricted} (AttachmentResource).
+ * H-17 / P-B09: those other viewers (managers, approvers) also see the type as plain "leave" (id and code null)
+ * and, in the approval, only the notes they wrote themselves.
  *
  * @mixin LeaveRequest
  */
@@ -25,7 +27,9 @@ final class LeaveRequestResource extends JsonResource
     public function toArray(Request $request): array
     {
         $viewer = $request->user();
+        $viewer = $viewer instanceof User ? $viewer : null;
         $leave = $this->resource;
+        $seesType = ! $leave->relationLoaded('leaveType') || $leave->typeVisibleTo($viewer);
 
         return [
             'id' => $leave->id,
@@ -37,10 +41,11 @@ final class LeaveRequestResource extends JsonResource
                     ? ['id' => $leave->employee->department->id, 'name' => $leave->employee->department->name]
                     : null,
             ]),
+            /** id and code are null, name is "Leave", for a restricted type the viewer may not see (H-17). */
             'leave_type' => $this->whenLoaded('leaveType', fn (): array => [
-                'id' => $leave->leaveType->id,
-                'code' => $leave->leaveType->code,
-                'name' => $leave->leaveType->name,
+                'id' => $seesType ? $leave->leaveType->id : null,
+                'code' => $seesType ? $leave->leaveType->code : null,
+                'name' => $seesType ? $leave->leaveType->name : __('leave.generic_type'),
                 'unit' => $leave->leaveType->unit,
             ]),
             /** pending | approved | rejected | cancelled | completed */
@@ -62,14 +67,14 @@ final class LeaveRequestResource extends JsonResource
             /** Counted days, or minutes for hourly leave (active days only: refunds lower it). */
             'amount' => $leave->amount,
             /** Null when hidden from the viewer (E5). */
-            'reason' => $leave->reasonVisibleTo($viewer instanceof User ? $viewer : null) ? $leave->reason : null,
+            'reason' => $leave->reasonVisibleTo($viewer) ? $leave->reason : null,
             /** Recorded directly by HR: approved without an approval chain. */
             'recorded_by_hr' => $leave->recorded_by_hr,
             'submitted_by_user_id' => $leave->submitted_by_user_id,
             /** "Report attached: yes/no" (E5), visible to everyone who sees the request. */
             'has_attachment' => $this->whenLoaded('attachments', fn (): bool => $leave->attachments->isNotEmpty()),
-            /** The type requires a document for this request (final approval waits for it, E5). */
-            'attachment_required' => $this->whenLoaded('leaveType', fn (): bool => $leave->requiresAttachment()),
+            /** The type requires a document for this request (final approval waits for it, E5). Null when the type is hidden (H-17). */
+            'attachment_required' => $this->whenLoaded('leaveType', fn (): ?bool => $seesType ? $leave->requiresAttachment() : null),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             /** Active counted days (detail view). */
             'days' => $this->whenLoaded('days', fn (): array => $leave->days
@@ -79,7 +84,9 @@ final class LeaveRequestResource extends JsonResource
             /** Approval steps and timeline (detail view; null for HR-recorded leave). */
             'approval' => $this->when(
                 $leave->relationLoaded('approvalInstance') && $leave->approvalInstance?->relationLoaded('events') === true,
-                fn () => $leave->approvalInstance === null ? null : new ApprovalInstanceResource($leave->approvalInstance),
+                fn () => $leave->approvalInstance === null ? null : ($seesType
+                    ? new ApprovalInstanceResource($leave->approvalInstance)
+                    : (new ApprovalInstanceResource($leave->approvalInstance))->onlyNotesBy($viewer?->id)),
             ),
             'created_at' => $leave->created_at?->toIso8601String(),
         ];

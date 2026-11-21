@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use Laravel\Sanctum\Sanctum;
 use Modules\Performance\Actions\CommentOnEvaluation;
+use Modules\Performance\Actions\ReassignEvaluator;
 use Modules\Performance\Actions\SaveEvaluationScores;
 use Modules\Performance\Actions\SubmitEvaluation;
 use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Enums\Grade;
+use Modules\Performance\Services\EvaluationAccess;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Feature\Performance\Support\PerfWorld;
 
 /*
@@ -94,4 +97,28 @@ it('lets only performance.manage reassign (403 for the evaluator and the manager
     $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", [])->assertUnprocessable()->assertJsonValidationErrors('evaluator_employee_id');
 
     expect($this->form->refresh()->evaluator_employee_id)->toBe($this->w->itManager->employee_id);
+});
+
+it('reassigns only to one of the employee\'s managers up the tree, or an HR member (G-12)', function () {
+    Sanctum::actingAs($this->w->admin);
+
+    $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", ['evaluator_employee_id' => $this->w->carol->employee_id])
+        ->assertUnprocessable()->assertJsonValidationErrors('evaluator_employee_id');
+    $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", ['evaluator_employee_id' => $this->w->alice->employee_id])
+        ->assertUnprocessable();
+    $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", ['evaluator_employee_id' => $this->w->gmManager->employee_id])->assertOk();
+    $this->postJson("/api/v1/evaluations/{$this->form->id}/reassign", ['evaluator_employee_id' => $this->w->hr->employee_id])->assertOk();
+});
+
+it('takes an evaluator\'s access away once they are neither a manager of the employee nor in HR (G-12)', function () {
+    app(ReassignEvaluator::class)->handle($this->form, $this->w->admin, PerfWorld::employee($this->w->hr));
+    $access = app(EvaluationAccess::class);
+    expect($access->canView($this->w->hr, $this->form->refresh()))->toBeTrue();
+
+    $this->w->hr->syncRoles(['employee']);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $former = $this->w->hr->fresh();
+
+    expect($access->canView($former, $this->form))->toBeFalse()
+        ->and($access->canEvaluate($former, $this->form))->toBeFalse();
 });

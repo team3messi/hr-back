@@ -85,7 +85,7 @@ final class ListEmployeeRequestHistory
 
         $rows = collect($page->items())->map(fn (object $row): RequestHistoryRow => RequestHistoryRow::fromDatabase($row))->values();
 
-        return $page->setCollection($this->hydrate($rows));
+        return $page->setCollection($this->hydrate($rows, $employee, $viewer));
     }
 
     /**
@@ -138,7 +138,7 @@ final class ListEmployeeRequestHistory
      * @param  Collection<int, RequestHistoryRow>  $rows
      * @return Collection<int, array<string, mixed>>
      */
-    private function hydrate(Collection $rows): Collection
+    private function hydrate(Collection $rows, Employee $employee, User $viewer): Collection
     {
         $instances = $rows->isEmpty() ? collect() : ApprovalInstance::query()
             ->with('steps')
@@ -169,25 +169,34 @@ final class ListEmployeeRequestHistory
             return $user instanceof User ? ['id' => $user->id, 'name' => $user->employee?->translatedName() ?? $user->name] : null;
         };
 
-        return $rows->map(fn (RequestHistoryRow $row): array => $this->entry(
-            $row,
-            $instances->get($row->type->morphAlias().':'.$row->id),
-            $row->refId === null ? null : $leaveTypes->get($row->refId),
-            (int) $itemCounts->get($row->id, 0),
-            $person,
-        ))->values();
+        return $rows->map(function (RequestHistoryRow $row) use ($instances, $leaveTypes, $itemCounts, $person, $employee, $viewer): array {
+            $leaveType = $row->refId === null ? null : $leaveTypes->get($row->refId);
+            // H-17 / P-B09: a restricted (medical) type reads "leave" for everyone but the employee and HR, who also
+            // see no note but their own.
+            $masked = $leaveType instanceof LeaveType && ! $leaveType->visibleTo($viewer, $employee->id);
+
+            return $this->entry(
+                $row,
+                $instances->get($row->type->morphAlias().':'.$row->id),
+                $leaveType,
+                (int) $itemCounts->get($row->id, 0),
+                $person,
+                $masked ? $viewer->id : null,
+            );
+        })->values();
     }
 
     /**
      * @param  callable(?string): (array{id: string, name: string}|null)  $person
      * @return array<string, mixed>
      */
-    private function entry(RequestHistoryRow $row, ?ApprovalInstance $instance, ?LeaveType $leaveType, int $lines, callable $person): array
+    private function entry(RequestHistoryRow $row, ?ApprovalInstance $instance, ?LeaveType $leaveType, int $lines, callable $person, ?string $maskedFor): array
     {
         $type = $row->type;
+        $typeName = $maskedFor === null ? $leaveType?->name : __('leave.generic_type');
 
         $title = match ($type) {
-            RequestHistoryType::Leave, RequestHistoryType::HourlyLeave => $leaveType?->name,
+            RequestHistoryType::Leave, RequestHistoryType::HourlyLeave => $typeName,
             RequestHistoryType::ItemRequest => trans_choice('requests.history.item_request_title', $lines, ['count' => $lines]),
             RequestHistoryType::FingerprintCorrection => __('requests.history.fingerprint_title', ['date' => $row->startsOn]),
             default => $row->title,
@@ -202,7 +211,7 @@ final class ListEmployeeRequestHistory
             'id' => $row->id,
             'number' => $row->number,
             'title' => is_string($title) ? $title : null,
-            'leave_type' => $type === RequestHistoryType::Memo && $leaveType instanceof LeaveType ? $leaveType->name : null,
+            'leave_type' => $type === RequestHistoryType::Memo && $leaveType instanceof LeaveType ? $typeName : null,
             'period' => $hasPeriod && $row->startsOn !== null ? [
                 'starts_on' => $row->startsOn,
                 'ends_on' => $row->endsOn,
@@ -213,7 +222,7 @@ final class ListEmployeeRequestHistory
             'awaiting' => $instance?->currentStep()?->translatedLabel(),
             'submitted_at' => $submittedAt,
             'submitted_by' => $person($row->submittedByUserId),
-            'decision' => $this->decision($instance, $person) ?? $recorded,
+            'decision' => $this->decision($instance, $person, $maskedFor) ?? $recorded,
             'outcome' => $row->outcomeNote === null && $row->outcomeAt === null ? null : [
                 'note' => $row->outcomeNote,
                 'at' => $row->outcomeAt === null ? null : CarbonImmutable::parse($row->outcomeAt)->toIso8601String(),
@@ -225,18 +234,19 @@ final class ListEmployeeRequestHistory
 
     /**
      * The engine's final decision: the deciding step (approved / rejected) or the cancellation; null while pending.
+     * $maskedFor (a viewer of a restricted leave, P-B09): only that user's own note is shown.
      *
      * @param  callable(?string): (array{id: string, name: string}|null)  $person
      * @return array<string, mixed>|null
      */
-    private function decision(?ApprovalInstance $instance, callable $person): ?array
+    private function decision(?ApprovalInstance $instance, callable $person, ?string $maskedFor): ?array
     {
         if (! $instance instanceof ApprovalInstance || $instance->status === InstanceStatus::Pending) {
             return null;
         }
 
         if ($instance->status === InstanceStatus::Cancelled) {
-            return ['result' => 'cancelled', 'note' => $instance->cancel_reason, 'decided_at' => $instance->finished_at?->toIso8601String(), 'decided_by' => $person($instance->cancelled_by_user_id)];
+            return ['result' => 'cancelled', 'note' => $maskedFor === null ? $instance->cancel_reason : null, 'decided_at' => $instance->finished_at?->toIso8601String(), 'decided_by' => $person($instance->cancelled_by_user_id)];
         }
 
         $wanted = $instance->status === InstanceStatus::Rejected ? StepStatus::Rejected : StepStatus::Approved;
@@ -244,7 +254,7 @@ final class ListEmployeeRequestHistory
 
         return [
             'result' => $wanted->value,
-            'note' => $step?->note,
+            'note' => $maskedFor === null || $step?->decided_by_user_id === $maskedFor ? $step?->note : null,
             'decided_at' => ($step->decided_at ?? $instance->finished_at)?->toIso8601String(),
             'decided_by' => $person($step?->decided_by_user_id),
         ];

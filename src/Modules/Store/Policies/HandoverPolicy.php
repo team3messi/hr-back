@@ -7,6 +7,7 @@ namespace Modules\Store\Policies;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Store\Models\Handover;
+use Modules\Store\Services\HandoverAuthority;
 
 /** view: Handover::isVisibleTo; create / scan upload: store.handover; acknowledge: the receiving employee. */
 final class HandoverPolicy
@@ -16,9 +17,10 @@ final class HandoverPolicy
         return $handover->isVisibleTo($user);
     }
 
+    /** The storekeeper; HR only while no active storekeeper exists (H-11). */
     public function create(User $user): bool
     {
-        return $user->can(Permission::StoreHandover->value);
+        return HandoverAuthority::may($user);
     }
 
     public function attach(User $user, Handover $handover): bool

@@ -13,8 +13,8 @@ use Modules\Performance\Models\EmployeeEvaluation;
 /**
  * M5 (performance.monitor: HR and the Deputy CEO): how seriously evaluations are done, never anyone's grades.
  *  - completion per department: forms, done (submitted / acknowledged / excluded), rate;
- *  - per evaluator (a manager, or "Administration"): forms, done, the grade distribution (1–5) over the period (null
- *    under 3 graded forms, so no individual's grades show), and the finished months where all their graded evaluations
+ *  - per evaluator (a manager, or "Administration"): forms, done, completion rate and `uniform_grades` (G-13 / H-07:
+ *    no grade distribution, no months), true when, in a finished month, all their graded evaluations
  *    (3 or more) were identical on every criterion (a formality flag).
  */
 final class ShowConsistencyReport
@@ -62,25 +62,15 @@ final class ShowConsistencyReport
         return array_values($forms->groupBy(fn (EmployeeEvaluation $form): string => $form->evaluator_employee_id ?? 'administration')
             ->map(function (Collection $group, string $key) use ($names): array {
                 $evaluator = $key === 'administration' ? null : $names->get($key);
-                $graded = $group->filter(fn (EmployeeEvaluation $form): bool => in_array($form->status, [EvaluationStatus::Submitted, EvaluationStatus::Acknowledged], true));
-
-                $distribution = array_fill_keys([1, 2, 3, 4, 5], 0);
-
-                foreach ($graded as $form) {
-                    foreach ($form->scores as $score) {
-                        $distribution[$score->grade->value]++;
-                    }
-                }
 
                 return [
                     'evaluator' => $evaluator === null
                         ? ['type' => 'administration', 'id' => null, 'name' => null]
                         : ['type' => 'manager', 'id' => $evaluator->id, 'name' => $evaluator->translatedName()],
                     ...$this->completion($group),
-                    // Privacy (the auditor has no access to evaluations): a distribution over fewer than 3 graded forms
-                    // would reveal individuals' grades, so it is withheld (null).
-                    'grade_distribution' => $graded->count() >= self::UNIFORM_MIN_EVALUATIONS ? $distribution : null,
-                    'uniform_months' => $this->uniformMonths($group),
+                    // G-13 / H-07: per evaluator only completion and a uniform-grades FLAG; no grade distribution and
+                    // no month list (with employees.view_all they let a reader deduce individual grades).
+                    'uniform_grades' => $this->uniformMonths($group) !== [],
                 ];
             })->values()->all());
     }

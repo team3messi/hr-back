@@ -23,7 +23,7 @@ final class ShortenLeaveRequestRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Y-m-d new last day: on or after the start, before the current end (past dates allowed). */
+            /** Y-m-d new last day: on or after the start, before the current end, and not before yesterday (H-21). */
             'ends_on' => ['required', 'date_format:Y-m-d'],
         ];
     }

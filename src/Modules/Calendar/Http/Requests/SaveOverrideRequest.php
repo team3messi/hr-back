@@ -7,8 +7,12 @@ namespace Modules\Calendar\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Calendar\Models\ScheduleOverride;
+use Modules\Identity\Models\User;
+use Modules\Organization\Models\Department;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * Create (POST) or update (PATCH) a date-range override (e.g. Ramadan hours). Either
@@ -20,6 +24,31 @@ final class SaveOverrideRequest extends FormRequest
     public function authorize(): bool
     {
         $override = $this->route('override');
+        $user = $this->user();
+        $employeeIds = $this->input('employee_ids');
+        $departmentIds = $this->input('department_ids');
+
+        // Security audit P-A01 / H-04: nobody puts THEMSELVES on an override (it erases their own lateness / absences),
+        // by their employee id (any case) or through their own department.
+        if ($user instanceof User && $user->employee_id !== null) {
+            foreach (is_array($employeeIds) ? $employeeIds : [] as $id) {
+                if (is_string($id) && OwnRecordGuard::same($id, $user->employee_id)) {
+                    return false;
+                }
+            }
+
+            $ownDepartment = $user->employee?->department_id;
+            $targets = array_values(array_filter(is_array($departmentIds) ? $departmentIds : [], fn (mixed $id): bool => is_string($id) && Str::isUuid($id)));
+
+            // A target covers its whole subtree: a PARENT of one's own department is self-targeting too (P-A01 c).
+            if ($ownDepartment !== null && $targets !== []) {
+                $covered = array_map(OwnRecordGuard::canonical(...), Department::subtreeIdsOf(array_map(OwnRecordGuard::canonical(...), $targets)));
+
+                if (in_array(OwnRecordGuard::canonical($ownDepartment), $covered, true)) {
+                    return false;
+                }
+            }
+        }
 
         return $override instanceof ScheduleOverride
             ? Gate::allows('update', $override)

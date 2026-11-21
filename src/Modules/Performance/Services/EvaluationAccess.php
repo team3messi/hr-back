@@ -6,6 +6,7 @@ namespace Modules\Performance\Services;
 
 use Illuminate\Database\Eloquent\Builder;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
@@ -40,8 +41,11 @@ final class EvaluationAccess
 
         $employee = $user->employee;
 
+        // G-12 / H-08: the stored evaluator gives access only while they are still one of the employee's managers
+        // (covered by isManagerOf) or an HR member: never "lasting" access once they leave HR or the chain.
         return $employee !== null
-            && ($employee->id === $evaluation->evaluator_employee_id || $employee->isManagerOf($evaluation->employee));
+            && (($employee->id === $evaluation->evaluator_employee_id && $user->hasRole(Role::Hr->value))
+                || $employee->isManagerOf($evaluation->employee));
     }
 
     public function canEvaluate(User $user, EmployeeEvaluation $evaluation): bool
@@ -50,9 +54,13 @@ final class EvaluationAccess
             return false;
         }
 
-        return $evaluation->evaluated_by_administration
-            ? $user->can(Permission::PerformanceManage->value)
-            : $user->employee_id !== null && $user->employee_id === $evaluation->evaluator_employee_id;
+        if ($evaluation->evaluated_by_administration) {
+            return $user->can(Permission::PerformanceManage->value);
+        }
+
+        // G-12: the stored evaluator must STILL be one of the employee's managers or an HR member.
+        return $user->employee_id !== null && $user->employee_id === $evaluation->evaluator_employee_id
+            && ($user->hasRole(Role::Hr->value) || ($user->employee?->isManagerOf($evaluation->employee) ?? false));
     }
 
     public function canManage(User $user, EmployeeEvaluation $evaluation): bool
@@ -86,8 +94,9 @@ final class EvaluationAccess
         $viewAll = $user->can(Permission::EvaluationsViewAll->value);
         $manage = $user->can(Permission::PerformanceManage->value);
         $managed = $employee?->managedDepartmentSubtreeIds() ?? [];
+        $isHr = $user->hasRole(Role::Hr->value);
 
-        return $query->where(function (Builder $visible) use ($employee, $viewAll, $manage, $managed): void {
+        return $query->where(function (Builder $visible) use ($employee, $viewAll, $manage, $managed, $isHr): void {
             $visible->when($employee !== null, fn (Builder $own) => $own->where(fn (Builder $mine) => $mine
                 ->where('employee_id', $employee?->id)
                 ->whereIn('status', [EvaluationStatus::Submitted->value, EvaluationStatus::Acknowledged->value])));
@@ -104,7 +113,8 @@ final class EvaluationAccess
             }
 
             if ($employee !== null) {
-                $visible->orWhere('evaluator_employee_id', $employee->id)
+                // G-12: as the stored evaluator only while an HR member (managers are covered by the subtree below).
+                $visible->when($isHr, fn (Builder $q) => $q->orWhere('evaluator_employee_id', $employee->id))
                     ->orWhere(fn (Builder $managed_) => $managed_
                         ->where('employee_id', '!=', $employee->id)
                         ->whereHas('employee', fn (Builder $staff) => $staff->whereIn('department_id', $managed)));

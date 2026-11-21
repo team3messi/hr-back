@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Modules\Organization\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Modules\Identity\Models\User;
 use Modules\Organization\Actions\ActivateDepartment;
 use Modules\Organization\Actions\BuildDepartmentTree;
 use Modules\Organization\Actions\CreateDepartment;
@@ -72,12 +74,12 @@ final class DepartmentController extends Controller
     /**
      * Create a department.
      *
-     * Requires `organization.manage`. The parent must be active; the manager must be an active employee.
-     * New departments are active.
+     * Requires `organization.manage`. The parent must be active; the manager must be an active employee, never the
+     * caller (403). New departments are active.
      */
     public function store(StoreDepartmentRequest $request, CreateDepartment $action): DepartmentResource
     {
-        return new DepartmentResource($action->handle($request->validated())->load(['parent', 'manager']));
+        return new DepartmentResource($action->handle($this->actor($request), $request->validated())->load(['parent', 'manager']));
     }
 
     /**
@@ -85,11 +87,12 @@ final class DepartmentController extends Controller
      *
      * Requires `organization.manage`. Only the sent fields change. The new parent must be active and
      * cannot be the department itself or one of its descendants. Send `manager_employee_id: null` to
-     * remove the manager.
+     * remove the manager. Nobody appoints themselves manager, directly or by moving a department under one
+     * they manage (403).
      */
     public function update(UpdateDepartmentRequest $request, Department $department, UpdateDepartment $action): DepartmentResource
     {
-        return new DepartmentResource($action->handle($department, $request->validated())->load(['parent', 'manager']));
+        return new DepartmentResource($action->handle($this->actor($request), $department, $request->validated())->load(['parent', 'manager']));
     }
 
     /**
@@ -115,5 +118,14 @@ final class DepartmentController extends Controller
         Gate::authorize('update', $department);
 
         return new DepartmentResource($action->handle($department)->load(['parent', 'manager']));
+    }
+
+    private function actor(Request $request): User
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return $user;
     }
 }

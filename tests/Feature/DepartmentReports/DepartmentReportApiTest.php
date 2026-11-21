@@ -73,11 +73,15 @@ it('lets only the department\'s own manager save notes, refresh and submit; a su
     expect($this->report->refresh()->manager_notes)->toBe('Quiet month');
 });
 
-it('shows cycles and per-department status to performance.monitor only', function () {
-    $this->actingAs($this->s['hr'])->getJson('/api/v1/performance/cycles')->assertOk()
+it('shows cycles and per-department status to performance.monitor (the Deputy CEO) only', function () {
+    $deputy = w2User([Role::DeputyCeo]);
+    $this->actingAs($deputy)->getJson('/api/v1/performance/cycles')->assertOk()
         ->assertJsonPath('data.0.year', 2026)->assertJsonPath('data.0.month', 11)->assertJsonPath('data.0.deadline_on', '2026-12-03');
 
-    $this->actingAs(w2User([Role::DeputyCeo]))->getJson("/api/v1/performance/cycles/{$this->cycle->id}")->assertOk()
+    // H-10: HR no longer holds performance.monitor.
+    $this->actingAs($this->s['hr'])->getJson('/api/v1/performance/cycles')->assertForbidden();
+
+    $this->actingAs($deputy)->getJson("/api/v1/performance/cycles/{$this->cycle->id}")->assertOk()
         ->assertJsonCount(2, 'departments')
         ->assertJsonPath('departments.0.is_late', false)
         ->assertJsonPath('departments.0.completed_at', null);

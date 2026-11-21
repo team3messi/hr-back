@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'override_not_pending' => 'This override is not waiting for approval.',
     'weekend_hours' => 'Working hours cannot be placed on a weekend day.',
     'shift_times' => 'The end time must be after the start time.',
     'night_shift_times' => 'For a night shift, the end time (next day) must be before the start time.',

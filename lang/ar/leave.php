@@ -59,6 +59,8 @@ return [
     'overlap' => 'لدى الموظف إجازة في :date مسبقاً.',
 
     // Requests (wave B)
+    'generic_type' => 'إجازة', // H-17: a restricted type as shown to managers
+    'shorten_past_needs_second_person' => 'يمكنك إزالة الأيام ابتداءً من اليوم (:today) فقط. إرجاع أيام مضت يحتاج إلى شخص ثانٍ.',
     'statuses' => [
         'pending' => 'قيد الانتظار',
         'approved' => 'موافق عليها',

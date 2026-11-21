@@ -15,6 +15,19 @@ use Modules\Workflow\Models\ApprovalInstanceStep;
  */
 final class ApprovalStepResource extends JsonResource
 {
+    private bool $maskNote = false;
+
+    private ?string $noteAuthorId = null;
+
+    /** P-B09: show the note only when this user wrote it (never when null). */
+    public function noteOnlyBy(?string $userId): self
+    {
+        $this->maskNote = true;
+        $this->noteAuthorId = $userId;
+
+        return $this;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -39,7 +52,7 @@ final class ApprovalStepResource extends JsonResource
             /** Set when a delegate decided on behalf of the assigned manager (R18). */
             'on_behalf_of' => $this->whenLoaded('onBehalfOf', fn () => $this->onBehalfOf === null ? null : new EmployeeSummaryResource($this->onBehalfOf)),
             /** Approval note or rejection reason. */
-            'note' => $this->note,
+            'note' => $this->maskNote && ($this->noteAuthorId === null || $this->decided_by_user_id !== $this->noteAuthorId) ? null : $this->note,
             'decided_at' => $this->decided_at?->toIso8601String(),
             /** submitted_on_behalf | rejected | cancelled */
             'skip_reason' => $this->skip_reason,

@@ -28,6 +28,11 @@ final class ScheduleOverrideResource extends JsonResource
             /** Y-m-d */
             'ends_on' => $this->ends_on->toDateString(),
             'applies_to_everyone' => $this->applies_to_everyone,
+            /** H-31 / H-32: pending (an override covering past dates, waiting for a second person: not applied) | approved. */
+            'approval_status' => $this->approval_status,
+            'requested_by_user_id' => $this->requested_by_user_id,
+            'approved_by_user_id' => $this->approved_by_user_id,
+            'approved_at' => $this->approved_at?->toIso8601String(),
             /** Targeted departments (each covers its whole subtree). Empty when applies_to_everyone. */
             'departments' => $this->whenLoaded('targets', fn (): array => $this->targets
                 ->filter(fn (ScheduleOverrideTarget $target): bool => $target->department !== null)

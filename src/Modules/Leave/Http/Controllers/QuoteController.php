@@ -7,6 +7,7 @@ namespace Modules\Leave\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
 use Modules\Leave\Actions\QuoteLeave;
 use Modules\Leave\Enums\DayPart;
 use Modules\Leave\Http\Requests\QuoteLeaveRequest;
@@ -29,7 +30,8 @@ final class QuoteController
      *
      * The balance is always returned (200) per calendar year (per month for hourly leave), as earned at the
      * leave's first day of that year (R14): `before`, `after` and `sufficient`. `balances` is null for types
-     * without a balance (unpaid, maternity). Submitting with `sufficient = false` is refused.
+     * without a balance (unpaid, maternity), and for a restricted (medical) type quoted by anyone but the employee and
+     * `leave.view_all` (H-17). Submitting with `sufficient = false` is refused.
      *
      * @response array{data: array{employee_id: string, leave_type: array{id: string, code: string|null, name: string, unit: string}, starts_on: string, ends_on: string, day_part: string, starts_at: string|null, ends_at: string|null, unit: string, amount: float, days: list<array{date: string, part: string, amount: float}>, balances: list<array{year: int, month: int|null, date: string, before: float, after: float, sufficient: bool}>|null, sufficient: bool, attachment_required: bool}}
      */
@@ -40,6 +42,8 @@ final class QuoteController
         $anyDate = $request->user()?->can(Permission::LeaveRecordAnyDate->value) ?? false;
 
         $quote = $action->handle($employee, $type, $request->spec(), $anyDate);
+        // H-17: a manager quoting a restricted (medical) type for a subordinate never sees that balance.
+        $balances = $type->visibleTo($request->user() instanceof User ? $request->user() : null, $employee->id) ? $quote->balances : null;
 
         return response()->json(['data' => [
             'employee_id' => $employee->id,
@@ -56,14 +60,14 @@ final class QuoteController
                 'part' => $day->part,
                 'amount' => $day->amount,
             ], $quote->count->days),
-            'balances' => $quote->balances === null ? null : array_map(fn (array $b): array => [
+            'balances' => $balances === null ? null : array_map(fn (array $b): array => [
                 'year' => $b['year'],
                 'month' => $b['month'],
                 'date' => $b['at']->toDateString(),
                 'before' => $b['before'],
                 'after' => $b['after'],
                 'sufficient' => $b['sufficient'],
-            ], $quote->balances),
+            ], $balances),
             'sufficient' => $quote->sufficient(),
             'attachment_required' => $quote->attachmentRequired,
         ]]);

@@ -21,8 +21,9 @@ use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\ApprovalEngine;
 
 /**
- * HR shortens approved (or completed) day leave to a new end date on or after its start, past dates included
- * (E11): the days after it are refunded, original_ends_on keeps the first end date, the timeline gets a
+ * HR shortens approved (or completed) day leave to a new end date on or after its start (E11). H-21: one person
+ * removes only days from today on; refunding days already past is refused (it needs a second person). Termination
+ * (E6, $user null) may end it anywhere. The days after the new end are refunded, original_ends_on keeps the first end date, the timeline gets a
  * 'shortened' event and the change is audited (leave_shortened). Also used at termination (E6, $user null).
  * Extending is a new request.
  */
@@ -53,6 +54,13 @@ final readonly class ShortenLeaveRequest
                 throw ValidationException::withMessages(['ends_on' => __('leave.shorten_range', [
                     'start' => $request->starts_on->toDateString(),
                     'end' => $request->ends_on->toDateString(),
+                ])]);
+            }
+
+            // H-21: refunding days already taken is a second person's decision, never one HR user's alone.
+            if ($user instanceof User && $newEnd->lt(CarbonImmutable::today()->subDay())) {
+                throw ValidationException::withMessages(['ends_on' => __('leave.shorten_past_needs_second_person', [
+                    'today' => CarbonImmutable::today()->toDateString(),
                 ])]);
             }
 

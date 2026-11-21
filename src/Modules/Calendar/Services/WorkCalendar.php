@@ -216,6 +216,7 @@ final readonly class WorkCalendar
 
         $overrides = ScheduleOverride::query()
             ->with(['schedule.versions.days', 'targets'])
+            ->where('approval_status', ScheduleOverride::APPROVED) // H-31: a pending override never applies
             ->whereDate('starts_on', '<=', $last)
             ->whereDate('ends_on', '>=', $first)
             ->where(fn (Builder $query) => $query
@@ -444,6 +445,7 @@ final readonly class WorkCalendar
     {
         $overrides = ScheduleOverride::query()
             ->with(['schedule.versions.days', 'targets'])
+            ->where('approval_status', ScheduleOverride::APPROVED) // H-31: a pending override never applies
             ->activeOn($day)
             ->where(fn (Builder $query) => $query
                 ->where('applies_to_everyone', true)

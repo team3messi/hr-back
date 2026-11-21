@@ -35,11 +35,12 @@ final class BalanceController
      *
      * The employee, their department manager (subtree) or `leave.view_all`. One row per active type with a
      * balance, at `date` (default today; a future date includes the accrual earned by then). Pending
-     * requests are `reserved` and already deducted from `available` (R13).
+     * requests are `reserved` and already deducted from `available` (R13). Restricted (medical) types are left
+     * out for everyone but the employee and `leave.view_all` (H-17).
      */
     public function index(BalancesRequest $request, Employee $employee, ListEmployeeBalances $action): AnonymousResourceCollection
     {
-        return BalanceResource::collection($action->handle($employee, $request->atDate()));
+        return BalanceResource::collection($action->handle($employee, $request->atDate(), $this->user($request)));
     }
 
     /**
@@ -47,15 +48,20 @@ final class BalanceController
      *
      * Same access as the balances. Ledger entries (`type` = ledger: opening, accrual, grant, carry_over,
      * carry_over_forfeit, adjustment, correction_refund) merged with one `consumed` line per request that
-     * has active days that year (negative amount). Newest first.
+     * has active days that year (negative amount). Newest first. A restricted (medical) type answers 404 to
+     * everyone but the employee and `leave.view_all` (H-17).
      *
      * @response array{data: list<array<string, mixed>>, meta: array<string, mixed>, links: array<string, mixed>}
      */
     public function history(BalanceHistoryRequest $request, Employee $employee, BalanceHistory $action): JsonResponse
     {
+        $type = LeaveType::query()->findOrFail($request->string('leave_type_id')->toString());
+
+        abort_unless($type->visibleTo($this->user($request), $employee->id), 404);
+
         return response()->json($action->handle(
             $employee,
-            LeaveType::query()->findOrFail($request->string('leave_type_id')->toString()),
+            $type,
             $request->year(),
             $request->perPage(),
             max(1, $request->integer('page', 1)),

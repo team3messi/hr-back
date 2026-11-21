@@ -7,6 +7,7 @@ namespace Modules\Organization\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Organization\Models\Department;
 
@@ -16,6 +17,21 @@ final class UpdateDepartmentRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->route('department') instanceof Department && Gate::allows('update', $this->route('department'));
+    }
+
+    /**
+     * Ids are compared as strings later (self checks, cycle check): accept an upper-case uuid but store and compare
+     * it in Postgres' canonical lower case (G-07 re-verification).
+     */
+    protected function prepareForValidation(): void
+    {
+        foreach (['parent_id', 'manager_employee_id'] as $key) {
+            $value = $this->input($key);
+
+            if (is_string($value)) {
+                $this->merge([$key => Str::lower($value)]);
+            }
+        }
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

@@ -89,7 +89,7 @@ it('shows the year summary to the employee, their managers and Admin/HR only', f
     $this->getJson($uri)->assertJsonPath('data.overall_grade', 5)->assertJsonPath('data.overall_grade_label', 'Excellent');
 });
 
-it('flags an evaluator who gave 3+ employees identical grades, with the distribution (performance.monitor)', function () {
+it('flags an evaluator who gave 3+ employees identical grades, without any grade distribution (performance.monitor, G-13)', function () {
     $nov = PerfWorld::open();
     $third = PerfWorld::user($this->w->it);
     $nov = PerfWorld::open($nov); // picks up the new employee (idempotent)
@@ -102,9 +102,10 @@ it('flags an evaluator who gave 3+ employees identical grades, with the distribu
     $data = $this->getJson('/api/v1/performance/consistency?year=2026&month=11')->assertOk()->json('data');
 
     $it = collect($data['evaluators'])->firstWhere('evaluator.id', $this->w->itManager->employee_id);
-    expect($it['uniform_months'])->toBe([11])
+    expect($it['uniform_grades'])->toBeTrue()
         ->and($it['done'])->toBe(3)
-        ->and($it['grade_distribution']['3'])->toBe(15)
+        ->and($it)->not->toHaveKey('grade_distribution')->not->toHaveKey('uniform_months')
+        ->and(array_keys($it))->toEqualCanonicalizing(['evaluator', 'forms', 'done', 'completion_rate', 'uniform_grades'])
         ->and(collect($data['departments'])->firstWhere('department.id', $this->w->it->id)['forms'])->toBe(4);
 
     Sanctum::actingAs($this->w->itManager);
@@ -123,7 +124,7 @@ it('lists criteria to everyone and lets only Administration change them', functi
     $this->postJson('/api/v1/evaluation-criteria', ['code' => 'punctuality', 'name_ar' => 'x'])->assertUnprocessable();
 });
 
-it('withholds the grade distribution under 3 graded forms, and flags uniform months only once the evaluator is finished', function () {
+it('never returns a grade distribution, and flags uniform grades only once the evaluator is finished', function () {
     $nov = PerfWorld::open();
     $third = PerfWorld::user($this->w->it);
     $nov = PerfWorld::open($nov);
@@ -142,9 +143,9 @@ it('withholds the grade distribution under 3 graded forms, and flags uniform mon
     $data = $this->getJson('/api/v1/performance/consistency?year=2026&month=11')->assertOk()->json('data');
     $evaluators = collect($data['evaluators']);
 
-    expect($evaluators->firstWhere('evaluator.type', 'administration')['grade_distribution'])->toBeNull() // 1 graded form
-        ->and($evaluators->firstWhere('evaluator.id', $this->w->itManager->employee_id)['grade_distribution'])->toBeNull() // 2 graded
-        ->and($evaluators->firstWhere('evaluator.id', $this->w->itManager->employee_id)['uniform_months'])->toBe([]); // a draft is left
+    expect($evaluators->firstWhere('evaluator.type', 'administration'))->not->toHaveKey('grade_distribution')
+        ->and($evaluators->firstWhere('evaluator.type', 'administration')['uniform_grades'])->toBeFalse() // 1 graded form
+        ->and($evaluators->firstWhere('evaluator.id', $this->w->itManager->employee_id)['uniform_grades'])->toBeFalse(); // a draft is left
 });
 
 it('answers 404 to a stranger before validating the year, and drops a stale unfrozen summary', function () {

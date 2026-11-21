@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'handover_to_self' => 'You cannot hand items over to yourself: another storekeeper (or HR) must do it.',
     'units' => [
         'piece' => 'piece', 'box' => 'box', 'pack' => 'pack', 'ream' => 'ream',
         'set' => 'set', 'kg' => 'kg', 'litre' => 'litre', 'metre' => 'metre',

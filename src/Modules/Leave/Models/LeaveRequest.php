@@ -266,12 +266,16 @@ final class LeaveRequest extends Model implements Approvable, HasAttachments
     /** E5: the reason of a restricted (medical) type is only for the employee and leave.view_all. */
     public function reasonVisibleTo(?User $user): bool
     {
-        if (! $this->leaveType->attachment_restricted) {
-            return true;
-        }
+        return $this->leaveType->visibleTo($user, $this->employee_id);
+    }
 
-        return $user instanceof User
-            && ($user->employee_id === $this->employee_id || $user->can(Permission::LeaveViewAll->value));
+    /**
+     * H-17 / P-B09: the same people see a restricted type itself and the other approvers' notes; everyone else
+     * sees "leave".
+     */
+    public function typeVisibleTo(?User $user): bool
+    {
+        return $this->leaveType->visibleTo($user, $this->employee_id);
     }
 
     private function instanceOf(object $instance): ApprovalInstance

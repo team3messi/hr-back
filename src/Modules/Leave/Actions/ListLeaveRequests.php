@@ -10,11 +10,13 @@ use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Leave\Models\LeaveType;
 use Modules\Organization\Models\Department;
 
 /**
  * Leave requests the viewer may see: leave.view_all sees all; others see their own, those they submitted
- * (on behalf) and those of employees in the departments they manage (subtree). Newest first.
+ * (on behalf) and those of employees in the departments they manage (subtree). Newest first. Restricted types
+ * show as "leave" to all but the employee and leave.view_all, and can't be filtered on by others (H-17).
  */
 final class ListLeaveRequests
 {
@@ -30,8 +32,9 @@ final class ListLeaveRequests
         int $perPage,
     ): LengthAwarePaginator {
         $query = LeaveRequest::query()->with(['employee.department', 'leaveType', 'attachments', 'approvalInstance.steps']);
+        $seesAll = $viewer->can(Permission::LeaveViewAll->value);
 
-        if (! $viewer->can(Permission::LeaveViewAll->value)) {
+        if (! $seesAll) {
             $managed = $viewer->employee?->managedDepartmentSubtreeIds() ?? [];
 
             $query->where(fn (Builder $q) => $q
@@ -55,6 +58,12 @@ final class ListLeaveRequests
 
         if ($leaveTypeId !== null) {
             $query->where('leave_type_id', $leaveTypeId);
+
+            // H-17: a restricted (medical) type filter never isolates other people's leave for a viewer who sees
+            // that type only on their own requests (managers): it matches their own requests only.
+            if (! $seesAll && LeaveType::query()->whereKey($leaveTypeId)->where('attachment_restricted', true)->exists()) {
+                $query->whereIn('employee_id', $viewer->employee_id === null ? [] : [$viewer->employee_id]);
+            }
         }
 
         // Requests overlapping [from, to].

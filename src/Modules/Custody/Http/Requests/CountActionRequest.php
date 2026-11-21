@@ -8,8 +8,12 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Modules\Custody\Models\DepartmentCustodyFollower;
+use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * Count actions on the route's `count`: fill lines / submit (the follow-up person or the department's managers),
@@ -20,7 +24,23 @@ final class CountActionRequest extends FormRequest
     public function authorize(): bool
     {
         if ($this->routeIs('custody.counts.review')) {
-            return $this->user()?->can(Permission::InventoryManage->value) ?? false;
+            $user = $this->user();
+            $count = $this->route('count');
+
+            // Security audit G-43 / H-04: whoever counted never reviews their own count.
+            if (! $user instanceof User || ! $user->can(Permission::InventoryManage->value)) {
+                return false;
+            }
+
+            if (! $count instanceof InventoryCount) {
+                return true;
+            }
+
+            // Whoever counted = whoever submitted, or the department's follow-up person (who fills the lines).
+            $follower = DepartmentCustodyFollower::query()->where('department_id', $count->department_id)->value('employee_id');
+
+            return ! OwnRecordGuard::same($count->counted_by_employee_id, $user->employee_id)
+                && ! OwnRecordGuard::same(is_string($follower) ? $follower : null, $user->employee_id);
         }
 
         return Gate::allows(CustodyPolicy::FILL_COUNT, [$this->route('count')]);
