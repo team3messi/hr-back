@@ -78,6 +78,7 @@ enum Role: string
                 Permission::CircularsViewAll,
                 Permission::MemosViewAll,
                 Permission::IssuesManage,
+                Permission::ClearanceManage,
             ],
             self::Ceo => [
                 Permission::EmployeesViewAll,

@@ -78,6 +78,38 @@ confidential complaints, contracts, thank-you letters and warnings. Payroll is o
     - Temporary, draft, scratch or generated-for-one-use files (probes, dumps, logs, notes) are **never committed**:
       keep them outside the repository (the session scratchpad). `.gitignore` blocks the common ones.
 
+18. **New module / new endpoint checklist (owner, 2026-11-22) — every worker reads it before coding.**
+    The security audit's lessons, as rules. Use the shared building blocks; never re-implement them:
+
+    | Need | Use (never re-implement) |
+    |---|---|
+    | "Is this my own record / am I a party?" | `Shared\Services\OwnRecordGuard` (ids are canonical: `CanonicalizeUuids` lower-cases every UUID at the boundary; compare models with `$a->is($b)` or canonical strings, never raw `===` on input) |
+    | Who may see a list | Scope the query **first** (the viewer's own rows / managed subtree / `*.view_all`), **then** apply filters; filters only narrow. A filter id outside the scope → empty result, never extra rows and never a 403 that confirms existence. |
+    | Hidden records | **Invisibility over refusal (M-1):** a record the viewer may not know about answers **404** everywhere (show, actions, sub-resources); never a 403 or a specific 422 that reveals it. Check "may this caller ever act here?" (403) **before** state checks (422). |
+    | Sensitive fields | Omit the key (absent, not `null`) for viewers who may not see it: financial / salary through `Employees\Services\FinancialAttributeFilter`; restricted (medical) leave types through `LeaveType::visibleTo` with the one masked shape `{id: null, code: null, name: "Leave", unit}`; complaint data never leaves the Complaints module (no counts, names or ids in other modules, notifications, exports, audit logs). |
+    | Files | Private disk only; uploads through `Requests\Services\AttachmentStore` rules (content-checked MIME, size limit); downloads only through a 5-minute signed link built with `EnsureSignedRequesterUsable::LINK_MINUTES` and its password stamp (`pw`), bound to the requester, re-checked at open, `Cache-Control: no-store`. |
+    | Second-person approval | Store the proposal apart; the applied state keeps applying until approved; approver ≠ requester (`OwnRecordGuard`); CEO / Deputy only as the documented fallback; reject (with note) and withdraw; every step audited. Copy the schedule-override flow (`Calendar\Actions\{Save,Approve,DiscardPending}ScheduleOverride`). |
+    | Audit | `Shared\Concerns\Auditable` on models, `Shared\Services\AuditLogger` for actions; personal / free-text / financial values are redacted for non-HR automatically (`AuditLogResource`): name new sensitive fields so the redaction catches them. Complaints never go to `audit_logs`. |
+    | Numbers | `Shared\Services\DocumentNumber` (`PREFIX-YYYY-NNNN`, inside the transaction); never a custom counter. |
+    | Buttons | `abilities` on every record resource, computed from the **same** policy / access method as the endpoint, named per `PHASE_10_PLAN.md` §6b; never from data the viewer can't see. |
+    | Exports | Lists become exportable only through the Exports module (it runs the list's own route as the requester). |
+
+    Before reporting, a worker checks: Policy for every action; FormRequest `authorize()` before validation; no
+    `?? ''` on uuid columns (accounts without an employee record must get empty lists, never a 500); typed Resources
+    and request bodies (the OpenAPI lint test); one module tag; the permanent sweep tests green (A.19, once they exist).
+19. **Permanent sweeps (owner, 2026-11-22; PARKED until right before Phase 11 group 3, see `docs/NEXT_STEPS.md`):** tests that run on every route automatically, so a new route that
+    breaks a rule fails the gate: the per-role route probe (no 5xx for any account type, incl. accounts without an
+    employee record), the upper-case-id sweep (same answer for an upper-cased id), the OpenAPI lint (typed schemas
+    and bodies, one tag), the abilities coverage check (every resource with `abilities` is in the auditor's
+    flag-vs-endpoint harness), and the signed-route check (every signed route carries `EnsureSignedRequesterUsable`).
+    A new route or resource registers its fixture in the sweep registry; an unknown route fails the sweep.
+20. **Risk-based audit (owner, 2026-11-22):** the independent auditor still writes the tests first, but by risk:
+    **full** (matrix review, specs, re-verification with bypass attempts) for modules touching personal or financial
+    data, complaints, accounts / roles, files, approvals or two-person flows, and aggregates of those (dashboard,
+    exports); **light** (matrix review + specs for the module's own rules only, relying on the sweeps; no bypass round
+    unless the review flags a risk) for simple CRUD inside existing scope rules. The tier of each module is written in
+    its phase plan.
+
 ---
 
 ## B. Technical decisions

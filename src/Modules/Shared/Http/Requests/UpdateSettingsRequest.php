@@ -31,6 +31,7 @@ final class UpdateSettingsRequest extends FormRequest
         'performance_acknowledgment_reminder_working_days' => [Permission::SettingsManage, Permission::PerformanceManage],
         'circular_reminder_interval_working_days' => [Permission::SettingsManage, Permission::CircularsPublishOrg],
         'contract_renewal_inform_working_days' => [Permission::SettingsManage, Permission::ContractRenewalsManage],
+        'clearance_reminder_working_days' => [Permission::SettingsManage, Permission::ClearanceManage],
     ];
 
     /** Time-of-day settings (HH:MM, 24h). */
@@ -54,6 +55,7 @@ final class UpdateSettingsRequest extends FormRequest
         'performance_acknowledgment_reminder_working_days' => [1, 30],
         'circular_reminder_interval_working_days' => [1, 30],
         'contract_renewal_inform_working_days' => [1, 30],
+        'clearance_reminder_working_days' => [1, 30],
     ];
 
     public function authorize(): bool

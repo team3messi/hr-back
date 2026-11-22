@@ -35,6 +35,8 @@ return [
         'performance_acknowledgment_reminder_working_days' => 2, // one acknowledgment reminder after (M3)
         'circular_reminder_interval_working_days' => 2,    // circular acknowledgment reminders, every N working days
         'contract_renewal_inform_working_days' => 2,       // HR marks a renewal decision "informed" within (V13)
+        // Phase 11 (§3): HR is reminded of an incomplete clearance every N working days.
+        'clearance_reminder_working_days' => 3,
     ],
 
     /*

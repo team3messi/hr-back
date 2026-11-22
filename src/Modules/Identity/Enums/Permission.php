@@ -75,6 +75,8 @@ enum Permission: string
     case CircularsViewAll = 'circulars.view_all';
     case MemosViewAll = 'memos.view_all';
     case IssuesManage = 'issues.manage';
+    // Phase 11 (group 2): custody clearance and the clearance certificate (HR; never one's own).
+    case ClearanceManage = 'clearance.manage';
 
     /** V8: permission names (or `prefix.*` families) only an active CEO may add or remove from a role. */
     public const array SENSITIVE = [
@@ -88,6 +90,8 @@ enum Permission: string
         'roles.grant_storekeeper',
         // Security audit H-03 (G-05, G-07): register fingerprint devices; create department heads.
         'attendance.devices', 'organization.manage',
+        // Phase 11: closing a former employee's obligations and issuing the clearance certificate.
+        'clearance.manage',
     ];
 
     /**

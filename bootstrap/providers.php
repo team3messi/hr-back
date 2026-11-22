@@ -4,9 +4,11 @@ use App\Providers\AppServiceProvider;
 use Modules\Attendance\Providers\AttendanceServiceProvider;
 use Modules\Calendar\Providers\CalendarServiceProvider;
 use Modules\Circulars\Providers\CircularsServiceProvider;
+use Modules\Clearance\Providers\ClearanceServiceProvider;
 use Modules\Complaints\Providers\ComplaintsServiceProvider;
 use Modules\Contracts\Providers\ContractsServiceProvider;
 use Modules\Custody\Providers\CustodyServiceProvider;
+use Modules\Dashboard\Providers\DashboardServiceProvider;
 use Modules\DepartmentReports\Providers\DepartmentReportsServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
@@ -48,4 +50,6 @@ return [
     CircularsServiceProvider::class,
     MemosServiceProvider::class,
     ExportsServiceProvider::class,
+    DashboardServiceProvider::class,
+    ClearanceServiceProvider::class,
 ];
