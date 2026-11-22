@@ -181,7 +181,7 @@ it('runs the Phase 2 flow end to end through the API', function () {
 
     $managerView = lf('GET', $sickUri, $manager['token'])->assertOk();
     expect($managerView->json('data.reason'))->toBeNull()
-        ->and($managerView->json('data.attachments.0'))->toBe(['id' => $attachmentId, 'restricted' => true]);
+        ->and($managerView->json('data.attachments.0'))->toBe(['id' => $attachmentId, 'restricted' => true, 'view' => 'restricted']);
     lf('GET', "attachments/{$attachmentId}/download", $manager['token'])->assertNotFound(); // Phase 9: forbidden = unknown
     lf('GET', "attachments/{$attachmentId}/download", $employee['token'])->assertOk();
 

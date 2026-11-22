@@ -25,6 +25,8 @@ const SIGNED_API_ROUTES = [
     'GET api/v1/attachments/{attachment}/file',
     'GET api/v1/complaint-attachments/{attachment}/file',
     'GET api/v1/documents/{document}/file',
+    'GET api/v1/exports/{export}/file',          // Phase 10: the requester's export (re-checked at download)
+    'GET api/v1/handovers/{handover}/print-file', // Phase 10 A3: the handover print (re-checked at open)
     'GET api/v1/files/contracts/{contract}',
     'GET api/v1/files/employee-photos/{employee}',
     'GET api/v1/letters/{type}/{id}/pdf',

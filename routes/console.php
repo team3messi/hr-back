@@ -50,3 +50,4 @@ Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOver
 Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping(120);
 Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping(120);
 Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverlapping(120); // closes 3-working-day response windows
+Schedule::command('exports:expire')->everyFifteenMinutes()->withoutOverlapping(10); // Phase 10: deletes export files past 24 h (row kept as expired)
