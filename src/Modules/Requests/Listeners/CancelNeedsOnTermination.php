@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\Requests\Listeners;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Clearance\Enums\ClearanceItemKind;
+use Modules\Clearance\Services\ClearanceItems;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Requests\Enums\AdministrativeNeedStatus;
 use Modules\Requests\Models\AdministrativeNeed;
@@ -18,7 +20,7 @@ use Modules\Workflow\Services\ApprovalEngine;
  */
 final readonly class CancelNeedsOnTermination
 {
-    public function __construct(private ApprovalEngine $engine) {}
+    public function __construct(private ApprovalEngine $engine, private ClearanceItems $clearance) {}
 
     public function handle(EmployeeTerminated $event): void
     {
@@ -33,6 +35,7 @@ final readonly class CancelNeedsOnTermination
 
                 if ($need->status === AdministrativeNeedStatus::Pending && $instance instanceof ApprovalInstance) {
                     $this->engine->cancel($instance, null, __('requests.cancelled_terminated'));
+                    $this->clearance->recordDone($need->employee_id, ClearanceItemKind::AdministrativeNeed, $need); // Q-CL2
                 }
             });
         }

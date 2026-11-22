@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'override_withdrawn_terminated' => 'غادر مقدّم الطلب الشركة.',
     'override_changes_pending' => 'تعديل هذا الاستثناء بانتظار الموافقة.',
     'override_deletion_pending' => 'حذف هذا الاستثناء بانتظار الموافقة.',
     'override_not_pending' => 'هذا الاستثناء ليس بانتظار الموافقة.',

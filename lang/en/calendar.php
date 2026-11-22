@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'override_withdrawn_terminated' => 'The requester left the company.',
     'override_changes_pending' => 'An edit of this override is waiting for approval.',
     'override_deletion_pending' => 'A deletion of this override is waiting for approval.',
     'override_not_pending' => 'This override is not waiting for approval.',

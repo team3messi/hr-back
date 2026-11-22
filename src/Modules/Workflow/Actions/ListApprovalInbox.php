@@ -21,10 +21,16 @@ use Modules\Workflow\Models\Delegation;
  */
 final class ListApprovalInbox
 {
-    /** @return LengthAwarePaginator<int, ApprovalInstanceStep> */
-    public function handle(User $user, ?RequestType $requestType, int $perPage): LengthAwarePaginator
+    /**
+     * @param  array{0: 'person'|'role', 1: string|null}|null  $approverKind  narrows to person- or role-assigned steps
+     * @return LengthAwarePaginator<int, ApprovalInstanceStep>
+     */
+    public function handle(User $user, ?RequestType $requestType, int $perPage, ?array $approverKind = null): LengthAwarePaginator
     {
         return $this->pendingSteps($user, $requestType)
+            // Dashboard: count e.g. the HR-step approvals apart; applied after the inbox rule, so it only narrows.
+            ->when($approverKind !== null && $approverKind[0] === 'person', fn (Builder $q) => $q->whereNotNull('assigned_employee_id'))
+            ->when($approverKind !== null && $approverKind[0] === 'role', fn (Builder $q) => $q->whereNull('assigned_employee_id')->where('assigned_role', $approverKind[1] ?? null))
             ->with(['instance.requester.department', 'instance.submitter', 'assignedEmployee'])
             ->orderBy('activated_at')
             ->orderBy('id')

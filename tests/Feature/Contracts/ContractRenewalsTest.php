@@ -131,6 +131,26 @@ describe('the decision flow', function (): void {
         $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertForbidden();
     });
 
+    it('filters the list by case status, narrowing only within what the viewer may see', function (): void {
+        Contract::factory()->create(['employee_id' => $this->w->hr->employee_id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31']);
+        app(ProcessContractRenewals::class)->handle();
+        $own = ContractRenewalCase::query()->where('employee_id', $this->w->hr->employee_id)->sole();
+
+        w3ActingAs($this->w->hr);
+        $ids = fn (string $query): array => collect($this->getJson("/api/v1/contract-renewals{$query}")->assertOk()->json('data'))->pluck('id')->all();
+        expect($ids('?status=awaiting_recommendation'))->toBe([$this->case->id]) // never HR's own case
+            ->and($ids('?status=awaiting_decision'))->toBe([]);
+        $this->getJson('/api/v1/contract-renewals?status=bogus')->assertUnprocessable()->assertJsonValidationErrors('status');
+
+        $this->postJson("{$this->url}/recommend", ['recommendation' => 'renew'])->assertOk();
+        expect($ids('?status=awaiting_decision'))->toBe([$this->case->id])
+            ->and($ids('?status=awaiting_recommendation'))->toBe([]);
+
+        w3ActingAs($this->w->deputy);
+        expect($ids('?status=awaiting_recommendation'))->toBe([$own->id])
+            ->and($ids(''))->toEqualCanonicalizing([$this->case->id, $own->id]);
+    });
+
     it('runs recommend → decide → inform, linking the new contract and notifying the employee', function (): void {
         w3ActingAs($this->w->deputy);
         $this->postJson("{$this->url}/decide", ['decision' => 'renew'])->assertUnprocessable(); // no recommendation yet

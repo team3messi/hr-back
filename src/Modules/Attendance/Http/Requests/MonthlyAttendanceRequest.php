@@ -8,7 +8,9 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Modules\Attendance\Policies\AttendanceViewPolicy;
+use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
 
@@ -38,6 +40,8 @@ final class MonthlyAttendanceRequest extends FormRequest
             'department_id' => [$this->route('employee') instanceof Employee ? 'prohibited' : 'required', 'uuid'],
             'year' => ['required', 'integer', 'between:2000,2100'],
             'month' => ['required', 'integer', 'between:1,12'],
+            /** permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope). */
+            'employment_type' => ['sometimes', Rule::enum(EmploymentType::class)],
         ];
     }
 
@@ -56,5 +60,10 @@ final class MonthlyAttendanceRequest extends FormRequest
     public function month(): int
     {
         return $this->integer('month');
+    }
+
+    public function employmentType(): ?EmploymentType
+    {
+        return $this->has('employment_type') ? $this->enum('employment_type', EmploymentType::class) : null;
     }
 }

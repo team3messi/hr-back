@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Modules\Store\Actions;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Clearance\Enums\ClearanceItemKind;
+use Modules\Clearance\Services\ClearanceItems;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
 use Modules\Store\Enums\ItemRequestStatus;
 use Modules\Store\Models\ItemRequest;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -17,7 +21,7 @@ use Modules\Workflow\Services\ApprovalEngine;
  */
 final readonly class HandleRequesterTermination
 {
-    public function __construct(private ApprovalEngine $engine) {}
+    public function __construct(private ApprovalEngine $engine, private AuditLogger $audit, private ClearanceItems $clearance) {}
 
     public function handle(string $employeeId): void
     {
@@ -32,7 +36,17 @@ final readonly class HandleRequesterTermination
 
             if ($instance instanceof ApprovalInstance) {
                 DB::transaction(fn () => $this->engine->cancel($instance, null, __('store.cancelled_terminated')));
+                $this->clearance->recordDone($employeeId, ClearanceItemKind::ItemRequest, $request); // Q-CL2
+
+                continue;
             }
+
+            // Q-CL2: a pending request without an approval timeline is cancelled too (audited on the request).
+            DB::transaction(function () use ($request): void {
+                $request->forceFill(['status' => ItemRequestStatus::Cancelled])->save();
+                $this->audit->record(AuditAction::Updated, $request, old: ['status' => ItemRequestStatus::Pending->value], new: ['status' => ItemRequestStatus::Cancelled->value], meta: ['operation' => 'item_request_cancelled', 'reason' => __('store.cancelled_terminated')]);
+            });
+            $this->clearance->recordDone($employeeId, ClearanceItemKind::ItemRequest, $request); // Q-CL2
         }
     }
 }

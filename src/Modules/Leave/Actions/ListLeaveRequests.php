@@ -6,6 +6,7 @@ namespace Modules\Leave\Actions;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Modules\Employees\Enums\EmploymentType;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Leave\Enums\LeaveRequestStatus;
@@ -30,6 +31,7 @@ final class ListLeaveRequests
         ?string $from,
         ?string $to,
         int $perPage,
+        ?EmploymentType $employmentType = null,
     ): LengthAwarePaginator {
         $query = LeaveRequest::query()->with(['employee.department', 'leaveType', 'attachments', 'approvalInstance.steps']);
         $seesAll = $viewer->can(Permission::LeaveViewAll->value);
@@ -50,6 +52,10 @@ final class ListLeaveRequests
 
         if ($departmentId !== null) {
             $query->whereHas('employee', fn (Builder $e) => $e->whereIn('department_id', Department::subtreeIdsOf([$departmentId])));
+        }
+
+        if ($employmentType !== null) {
+            $query->whereHas('employee', fn (Builder $e) => $e->where('employment_type', $employmentType));
         }
 
         if ($status !== null) {

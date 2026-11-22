@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Documents\Actions\CreateDocumentDownloadLink;
 use Modules\Documents\Actions\DeleteEmployeeDocument;
 use Modules\Documents\Actions\ListEmployeeDocuments;
@@ -109,7 +110,10 @@ final class EmployeeDocumentController
     /**
      * Delete a document (soft delete).
      *
-     * Requires `documents.manage` (hr). Can be restored.
+     * Requires `documents.manage` (hr). Can be restored. A document of a system type (a code: archived letters,
+     * warnings, contract letters, clearance certificates) is never deleted: 422.
+     *
+     * @throws ValidationException the document is of a system type (422)
      */
     public function destroy(EmployeeDocument $document, DeleteEmployeeDocument $action): Response
     {

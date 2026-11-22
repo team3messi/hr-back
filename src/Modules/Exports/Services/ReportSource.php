@@ -125,13 +125,13 @@ final readonly class ReportSource
 
         return match ($report) {
             ExportList::ReportLeaveBalances => ['leave-balances', [
-                ...$only('department_id'), ...(isset($filters['at']) ? ['date' => $filters['at']] : []),
+                ...$only('department_id', 'employment_type'), ...(isset($filters['at']) ? ['date' => $filters['at']] : []),
             ]],
             ExportList::ReportContractsEnding => ['contracts', [
-                'ends_before' => now()->addDays(self::days($filters))->toDateString(),
+                ...$only('employment_type'), 'ends_before' => now()->addDays(self::days($filters))->toDateString(),
             ]],
             ExportList::ReportCustody => ['custody', [...$only('department_id', 'employee_id'), 'status' => 'open']],
-            ExportList::ReportHeadcount => ['employees', [...$only('department_id'), 'status' => 'active']],
+            ExportList::ReportHeadcount => ['employees', [...$only('department_id', 'employment_type'), 'status' => 'active']],
             ExportList::ReportRequests => ['requests/feed', [...$only('from', 'to', 'type'), 'scope' => 'team']],
             ExportList::ReportEvaluationCompletion => ['performance/consistency', $only('year', 'month')],
             default => ['complaints/stats/monthly', $only('year', 'month')],
@@ -160,7 +160,7 @@ final readonly class ReportSource
         }
 
         return $departments === [] ? 200 : $this->lists->status($user, 'attendance/monthly', [
-            ...array_intersect_key($filters, array_flip(['year', 'month'])), 'department_id' => $departments[0],
+            ...array_intersect_key($filters, array_flip(['year', 'month', 'employment_type'])), 'department_id' => $departments[0],
         ]);
     }
 
@@ -212,7 +212,7 @@ final readonly class ReportSource
             return ['status' => 403, 'rows' => [], 'overflow' => false];
         }
 
-        $period = array_intersect_key($filters, array_flip(['year', 'month']));
+        $period = array_intersect_key($filters, array_flip(['year', 'month', 'employment_type']));
         $employees = [];
         $totals = [];
 

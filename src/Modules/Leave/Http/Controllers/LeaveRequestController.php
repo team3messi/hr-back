@@ -53,6 +53,7 @@ final class LeaveRequestController
             $request->optional('from'),
             $request->optional('to'),
             $request->perPage(),
+            $request->employmentType(),
         ));
     }
 

@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
@@ -24,7 +25,7 @@ final readonly class ListTeamBalances
     public function __construct(private ListEmployeeBalances $balances) {}
 
     /** @return LengthAwarePaginator<int, array{employee: Employee, balances: list<Balance>}> */
-    public function handle(User $viewer, ?string $departmentId, CarbonImmutable $at, int $perPage): LengthAwarePaginator
+    public function handle(User $viewer, ?string $departmentId, CarbonImmutable $at, int $perPage, ?EmploymentType $employmentType = null): LengthAwarePaginator
     {
         $query = Employee::query()
             ->with('department')
@@ -39,6 +40,10 @@ final readonly class ListTeamBalances
 
         if ($departmentId !== null) {
             $query->whereIn('department_id', Department::subtreeIdsOf([$departmentId]));
+        }
+
+        if ($employmentType !== null) {
+            $query->where('employment_type', $employmentType);
         }
 
         $page = $query->paginate($perPage);

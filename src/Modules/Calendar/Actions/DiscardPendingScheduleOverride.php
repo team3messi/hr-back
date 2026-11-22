@@ -8,6 +8,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Calendar\Models\ScheduleOverride;
+use Modules\Clearance\Enums\ClearanceItemKind;
+use Modules\Clearance\Services\ClearanceItems;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
@@ -25,7 +27,7 @@ final readonly class DiscardPendingScheduleOverride
 
     public const string WITHDRAW = 'withdraw';
 
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private ClearanceItems $clearance) {}
 
     /** @return ScheduleOverride|null the override (applied version), or null when a pending create was deleted */
     public function handle(ScheduleOverride $override, User $user, string $mode, ?string $note = null): ?ScheduleOverride
@@ -46,27 +48,60 @@ final readonly class DiscardPendingScheduleOverride
                 throw new AuthorizationException;
             }
 
-            $kind = match (true) {
-                $locked->isDeletionPending() => 'deletion',
-                $locked->hasPendingChanges() => 'edit',
-                default => 'create',
-            };
-            $meta = ['operation' => $mode === self::REJECT ? 'override_rejected' : 'override_withdrawn', 'kind' => $kind, 'note' => $note, 'requested_by_user_id' => ApproveScheduleOverride::requesterOf($locked)];
-
-            if ($kind === 'create') {
-                $this->audit->record(AuditAction::Deleted, $locked, meta: $meta, actorUserId: $user->id);
-                $locked->delete();
-
-                return null;
-            }
-
-            $locked->forceFill($kind === 'deletion'
-                ? ['deletion_requested_by_user_id' => null, 'deletion_requested_at' => null]
-                : ['pending_changes' => null, 'pending_changes_requested_by_user_id' => null, 'pending_changes_requested_at' => null])->save();
-            $this->audit->record(AuditAction::Updated, $locked, meta: $meta, actorUserId: $user->id);
-
-            return $locked->load(['schedule', 'targets.department', 'targets.employee']);
+            return $this->discard($locked, $user, $mode, $note);
         });
+    }
+
+    /**
+     * Q-CL2 (owner): the requester was terminated: what they asked for and still waits is withdrawn by the system.
+     *
+     * @return list<string> the ids of the overrides touched
+     */
+    public function forTermination(User $requester, string $employeeId): array
+    {
+        $ids = ScheduleOverride::query()
+            ->where(fn ($q) => $q
+                ->where(fn ($create) => $create->where('approval_status', ScheduleOverride::PENDING)->whereNull('pending_changes_requested_at')->whereNull('deletion_requested_at')->where('requested_by_user_id', $requester->id))
+                ->orWhere('pending_changes_requested_by_user_id', $requester->id)
+                ->orWhere('deletion_requested_by_user_id', $requester->id))
+            ->pluck('id')->all();
+
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id, $employeeId): void {
+                $locked = ScheduleOverride::query()->lockForUpdate()->find($id);
+
+                if ($locked instanceof ScheduleOverride && ApproveScheduleOverride::hasPendingPart($locked)) {
+                    $this->discard($locked, null, self::WITHDRAW, __('calendar.override_withdrawn_terminated'));
+                    $this->clearance->recordDone($employeeId, ClearanceItemKind::ScheduleOverride, $locked); // Q-CL2 (joins this transaction)
+                }
+            });
+        }
+
+        return array_values(array_filter($ids, is_string(...)));
+    }
+
+    private function discard(ScheduleOverride $locked, ?User $user, string $mode, ?string $note): ?ScheduleOverride
+    {
+        $kind = match (true) {
+            $locked->isDeletionPending() => 'deletion',
+            $locked->hasPendingChanges() => 'edit',
+            default => 'create',
+        };
+        $meta = ['operation' => $mode === self::REJECT ? 'override_rejected' : 'override_withdrawn', 'kind' => $kind, 'note' => $note, 'requested_by_user_id' => ApproveScheduleOverride::requesterOf($locked)];
+
+        if ($kind === 'create') {
+            $this->audit->record(AuditAction::Deleted, $locked, meta: $meta, actorUserId: $user?->id);
+            $locked->delete();
+
+            return null;
+        }
+
+        $locked->forceFill($kind === 'deletion'
+            ? ['deletion_requested_by_user_id' => null, 'deletion_requested_at' => null]
+            : ['pending_changes' => null, 'pending_changes_requested_by_user_id' => null, 'pending_changes_requested_at' => null])->save();
+        $this->audit->record(AuditAction::Updated, $locked, meta: $meta, actorUserId: $user?->id);
+
+        return $locked->load(['schedule', 'targets.department', 'targets.employee']);
     }
 
     /**

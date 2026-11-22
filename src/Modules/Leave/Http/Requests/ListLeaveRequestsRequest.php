@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Leave\Http\Requests;
 
 use Illuminate\Validation\Rule;
+use Modules\Employees\Enums\EmploymentType;
 use Modules\Leave\Enums\LeaveRequestStatus;
 
 final class ListLeaveRequestsRequest extends ListRequest
@@ -18,6 +19,8 @@ final class ListLeaveRequestsRequest extends ListRequest
     {
         return [
             'employee_id' => ['sometimes', 'uuid'],
+            /** permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope). */
+            'employment_type' => ['sometimes', Rule::enum(EmploymentType::class)],
             /** The department and its sub-departments. */
             'department_id' => ['sometimes', 'uuid'],
             'status' => ['sometimes', Rule::enum(LeaveRequestStatus::class)],
@@ -36,5 +39,10 @@ final class ListLeaveRequestsRequest extends ListRequest
     public function statusFilter(): ?LeaveRequestStatus
     {
         return $this->has('status') ? $this->enum('status', LeaveRequestStatus::class) : null;
+    }
+
+    public function employmentType(): ?EmploymentType
+    {
+        return $this->has('employment_type') ? $this->enum('employment_type', EmploymentType::class) : null;
     }
 }

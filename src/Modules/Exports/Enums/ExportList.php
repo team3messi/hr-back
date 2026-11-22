@@ -50,11 +50,11 @@ enum ExportList: string
     public function reportFilters(): ?array
     {
         return match ($this) {
-            self::ReportAttendanceMonthly, self::ReportLateness => ['department_id', 'year', 'month'],
-            self::ReportLeaveBalances => ['department_id', 'at'],
-            self::ReportContractsEnding => ['days'],
+            self::ReportAttendanceMonthly, self::ReportLateness => ['department_id', 'year', 'month', 'employment_type'],
+            self::ReportLeaveBalances => ['department_id', 'at', 'employment_type'],
+            self::ReportContractsEnding => ['days', 'employment_type'],
             self::ReportCustody => ['department_id', 'employee_id'],
-            self::ReportHeadcount => ['department_id'],
+            self::ReportHeadcount => ['department_id', 'employment_type'],
             self::ReportRequests => ['from', 'to', 'type'],
             self::ReportEvaluationCompletion, self::ReportComplaintCounts => ['year', 'month'],
             default => null,

@@ -6,6 +6,8 @@ namespace Modules\Leave\Actions;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Modules\Clearance\Enums\ClearanceItemKind;
+use Modules\Clearance\Services\ClearanceItems;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
@@ -27,6 +29,7 @@ final readonly class HandleEmployeeTermination
         private ApprovalEngine $engine,
         private ShortenLeaveRequest $shorten,
         private AuditLogger $audit,
+        private ClearanceItems $clearance,
     ) {}
 
     public function handle(string $employeeId, CarbonImmutable $terminatedAt): void
@@ -55,6 +58,7 @@ final readonly class HandleEmployeeTermination
 
                 if ($instance instanceof ApprovalInstance) {
                     $this->engine->cancel($instance, null, __('leave.cancelled_terminated'));
+                    $this->clearance->recordDone($request->employee_id, ClearanceItemKind::LeaveRequest, $request); // Q-CL2
                 } elseif (in_array($request->status, [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved], true)) {
                     $old = $request->status->value;
                     $request->forceFill(['status' => LeaveRequestStatus::Cancelled])->save();
@@ -66,6 +70,7 @@ final readonly class HandleEmployeeTermination
                         'reason' => __('leave.cancelled_terminated'),
                         'days' => array_map(fn (LeaveRequestDay $day): string => $day->date->toDateString(), $refunded),
                     ]);
+                    $this->clearance->recordDone($request->employee_id, ClearanceItemKind::LeaveRequest, $request); // Q-CL2
                 }
             });
         }

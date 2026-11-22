@@ -67,8 +67,8 @@ final class AttendanceController
         $range = $request->range();
 
         return DepartmentDayRowResource::collection($range === null
-            ? $action->handle($department, $request->day(), $request->perPage(), $request->employeeId())
-            : $action->range($department, $range[0], $range[1], $request->perPage(), $request->employeeId()));
+            ? $action->handle($department, $request->day(), $request->perPage(), $request->employeeId(), $request->employmentType(), $request->dayStatus())
+            : $action->range($department, $range[0], $range[1], $request->perPage(), $request->employeeId(), $request->employmentType(), $request->dayStatus()));
     }
 
     /**
@@ -93,7 +93,7 @@ final class AttendanceController
         $department = $request->department();
         abort_unless($department instanceof Department, 403);
 
-        $totals = $action->handle($department, $request->year(), $request->month());
+        $totals = $action->handle($department, $request->year(), $request->month(), $request->employmentType());
 
         return response()->json(['data' => [
             'department_id' => $department->id,

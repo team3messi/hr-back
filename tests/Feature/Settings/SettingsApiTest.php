@@ -30,6 +30,7 @@ it('shows the settings to system_admin and HR', function (string $role) {
         'performance_acknowledgment_reminder_working_days' => 2,
         'circular_reminder_interval_working_days' => 2,
         'contract_renewal_inform_working_days' => 2,
+        'clearance_reminder_working_days' => 3,
     ]]);
 })->with(['system_admin', 'hr']);
 

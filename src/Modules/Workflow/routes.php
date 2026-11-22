@@ -8,9 +8,12 @@ use Modules\Workflow\Http\Controllers\ApprovalDecisionController;
 use Modules\Workflow\Http\Controllers\ApprovalInboxController;
 use Modules\Workflow\Http\Controllers\ApprovalStepController;
 use Modules\Workflow\Http\Controllers\DelegationController;
+use Modules\Workflow\Http\Controllers\PendingApprovalController;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('approvals/inbox', [ApprovalInboxController::class, 'index'])->name('approvals.inbox');
+    // Phase 11 dashboard: oversight of pending (overdue) approvals, scoped (DH subtree / requests.view_all), never one's own.
+    Route::get('approvals/pending', [PendingApprovalController::class, 'index'])->name('approvals.pending');
     // PDF §1 manager's file: the approval decisions a user made (own; others for requests.view_all or their manager).
     Route::get('approvals/decisions', [ApprovalDecisionController::class, 'index'])->name('approvals.decisions');
     Route::post('approval-steps/{approvalStep}/approve', [ApprovalStepController::class, 'approve'])->whereUuid('approvalStep')->name('approval-steps.approve');

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delegation_revoked_terminated' => 'The employee who gave this delegation left the company.',
     'delegate_self' => "You cannot make yourself another manager's delegate.",
     'no_active_chain' => 'No active approval chain is set up for this type of request.',
     'already_submitted' => 'This request has already been submitted for approval.',

@@ -28,6 +28,6 @@ final class ApprovalInboxController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        return InboxItemResource::collection($action->handle($user, $request->requestType(), $request->perPage()));
+        return InboxItemResource::collection($action->handle($user, $request->requestType(), $request->perPage(), $request->approverKind()));
     }
 }

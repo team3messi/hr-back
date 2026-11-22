@@ -7,6 +7,8 @@ namespace Modules\Attendance\Actions;
 use Illuminate\Support\Facades\DB;
 use Modules\Attendance\Enums\CorrectionStatus;
 use Modules\Attendance\Models\FingerprintCorrection;
+use Modules\Clearance\Enums\ClearanceItemKind;
+use Modules\Clearance\Services\ClearanceItems;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\ApprovalEngine;
@@ -18,7 +20,7 @@ use Modules\Workflow\Services\ApprovalEngine;
  */
 final readonly class CancelCorrectionsOnTermination
 {
-    public function __construct(private ApprovalEngine $engine) {}
+    public function __construct(private ApprovalEngine $engine, private ClearanceItems $clearance) {}
 
     public function handle(EmployeeTerminated $event): void
     {
@@ -33,6 +35,7 @@ final readonly class CancelCorrectionsOnTermination
 
                 if ($correction->status === CorrectionStatus::Pending && $instance instanceof ApprovalInstance) {
                     $this->engine->cancel($instance, null, __('attendance_corrections.cancelled_terminated'));
+                    $this->clearance->recordDone($correction->employee_id, ClearanceItemKind::FingerprintCorrection, $correction); // Q-CL2
                 }
             });
         }

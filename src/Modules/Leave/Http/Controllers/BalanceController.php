@@ -118,7 +118,7 @@ final class BalanceController
      */
     public function team(TeamBalancesRequest $request, ListTeamBalances $action): JsonResponse
     {
-        $page = $action->handle($this->user($request), $request->departmentId(), $request->atDate(), $request->perPage());
+        $page = $action->handle($this->user($request), $request->departmentId(), $request->atDate(), $request->perPage(), $request->employmentType());
 
         return response()->json($page->through(fn (array $row): array => [
             'employee' => [

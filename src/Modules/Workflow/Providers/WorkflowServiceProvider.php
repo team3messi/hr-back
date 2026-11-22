@@ -12,6 +12,7 @@ use Modules\Shared\Providers\ModuleServiceProvider;
 use Modules\Workflow\Console\ProcessApprovalDeadlinesCommand;
 use Modules\Workflow\Contracts\AbsenceChecker;
 use Modules\Workflow\Listeners\RerouteOnOrganizationChange;
+use Modules\Workflow\Listeners\RevokeDelegationsOnTermination;
 use Modules\Workflow\Models\ApprovalChain;
 use Modules\Workflow\Models\ApprovalInstanceStep;
 use Modules\Workflow\Models\Delegation;
@@ -39,6 +40,7 @@ final class WorkflowServiceProvider extends ModuleServiceProvider
         // Re-resolve pending manager steps as soon as their manager is replaced or terminated.
         Department::updated(fn (Department $department) => app(RerouteOnOrganizationChange::class)->departmentUpdated($department));
         Event::listen(EmployeeTerminated::class, [RerouteOnOrganizationChange::class, 'employeeTerminated']);
+        Event::listen(EmployeeTerminated::class, [RevokeDelegationsOnTermination::class, 'handle']); // Q-CL2
 
         if ($this->app->runningInConsole()) {
             $this->commands([ProcessApprovalDeadlinesCommand::class]);

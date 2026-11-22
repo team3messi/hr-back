@@ -16,21 +16,23 @@ final readonly class RevokeDelegation
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function handle(Delegation $delegation, User $actor): Delegation
+    /** $actor null = the system (Q-CL2: the delegator was terminated). */
+    public function handle(Delegation $delegation, ?User $actor, ?string $reason = null): Delegation
     {
-        return DB::transaction(function () use ($delegation, $actor): Delegation {
+        return DB::transaction(function () use ($delegation, $actor, $reason): Delegation {
             $delegation = Delegation::query()->whereKey($delegation->id)->lockForUpdate()->firstOrFail();
 
             if ($delegation->revoked_at !== null || $delegation->ends_on->toDateString() < now()->toDateString()) {
                 throw ValidationException::withMessages(['delegation' => __('workflow.delegation_not_revocable')]);
             }
 
-            $delegation->forceFill(['revoked_at' => now(), 'revoked_by_user_id' => $actor->id])->save();
+            $delegation->forceFill(['revoked_at' => now(), 'revoked_by_user_id' => $actor?->id])->save();
 
             $this->audit->record(AuditAction::DelegationRevoked, $delegation, meta: [
                 'delegator_employee_id' => $delegation->delegator_employee_id,
                 'delegate_employee_id' => $delegation->delegate_employee_id,
-            ], actorUserId: $actor->id);
+                'reason' => $reason,
+            ], actorUserId: $actor?->id);
 
             return $delegation->load(['delegator', 'delegate', 'createdBy', 'revokedBy']);
         });

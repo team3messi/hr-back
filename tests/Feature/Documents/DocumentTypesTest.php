@@ -16,30 +16,34 @@ beforeEach(function () {
 
 describe('GET document-types', function () {
     it('is readable by every logged-in role', function (Role $role) {
+        $seeded = DocumentType::query()->count(); // system types seeded by migrations (e.g. clearance_certificate)
         DocumentType::factory()->count(3)->create();
         w3ActingAs(w3User($role));
 
         $this->getJson('/api/v1/document-types?per_page=2')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.total', $seeded + 3)
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'visible_to_manager', 'is_financial', 'has_expiry', 'is_active']]]);
     })->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
 
     it('filters by is_active', function () {
-        DocumentType::factory()->create(['is_active' => false]);
-        DocumentType::factory()->create();
+        $inactive = DocumentType::factory()->create(['is_active' => false]);
+        $active = DocumentType::factory()->create();
         w3ActingAs(w3User());
 
-        $this->getJson('/api/v1/document-types?is_active=1')->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_active', true);
+        $rows = collect($this->getJson('/api/v1/document-types?is_active=1&per_page=100')->assertOk()->json('data'));
+        expect($rows->pluck('id')->all())->toContain($active->id)->not->toContain($inactive->id)
+            ->and($rows->pluck('is_active')->unique()->values()->all())->toBe([true]);
     });
 
     it('returns the name in the request language', function () {
-        DocumentType::factory()->create(['name_ar' => 'شهادة', 'name_en' => 'Certificate']);
+        $type = DocumentType::factory()->create(['name_ar' => 'شهادة', 'name_en' => 'Certificate']);
         w3ActingAs(w3User());
+        $name = fn (string $lang): mixed => collect($this->getJson('/api/v1/document-types?per_page=100', ['Accept-Language' => $lang])->json('data'))
+            ->firstWhere('id', $type->id)['name'] ?? null;
 
-        $this->getJson('/api/v1/document-types', ['Accept-Language' => 'en'])->assertJsonPath('data.0.name', 'Certificate');
-        $this->getJson('/api/v1/document-types', ['Accept-Language' => 'ar'])->assertJsonPath('data.0.name', 'شهادة');
+        expect($name('en'))->toBe('Certificate')->and($name('ar'))->toBe('شهادة');
     });
 
     it('requires authentication', function () {

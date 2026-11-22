@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Testing\TestResponse;
+use Modules\Clearance\Models\ClearanceItem;
 use Modules\Leave\Actions\SubmitLeaveRequest;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Models\LeaveRequest;
@@ -191,4 +192,33 @@ it('refuses a leave memo for medical leave or leave needing a document (E5), at 
 
     expect(Memo::query()->findOrFail($id)->status->value)->toBe('pending')
         ->and(LeaveRequest::query()->where('employee_id', $this->w->employee->employee_id)->exists())->toBeFalse();
+});
+
+it('cancels the employee\'s own pending memos on termination (Q-CL2); converted memos and their open issues stay', function (): void {
+    w3ActingAs($this->w->employee);
+    $problem = w3SubmitMemo(['type' => 'problem', 'subject' => 'تعطل التكييف'])->assertCreated()->json('data.id');
+    w3ApproveMemo($problem, $this->w);
+    w3ActingAs($this->w->employee);
+    $pending = w3SubmitMemo(['type' => 'leave', 'leave_type_id' => $this->unpaid->id, 'starts_on' => '2026-12-07'])->assertCreated()->json('data.id');
+    w3ActingAs($this->w->manager);
+    $other = w3SubmitMemo(['type' => 'problem', 'subject' => 'مطالعة المدير'])->assertCreated()->json('data.id');
+
+    w3ActingAs($this->w->hr);
+    $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-12-01', 'termination_reason' => 'استقالة'])->assertOk();
+
+    $cancelled = Memo::query()->findOrFail($pending);
+    $converted = Memo::query()->findOrFail($problem);
+    expect($cancelled->status->value)->toBe('cancelled')
+        ->and($cancelled->approvalInstance()->firstOrFail()->cancel_reason)->toBe(__('memos.cancelled_end_of_service'))
+        ->and($converted->status->value)->toBe('converted')
+        ->and(Issue::query()->findOrFail($converted->converted_issue_id)->status->value)->toBe('open')
+        ->and(Memo::query()->findOrFail($other)->status->value)->toBe('pending');
+
+    // Each cancelled memo is a DONE clearance item; the converted memo and its issue are not items.
+    $items = ClearanceItem::query()->where('subject_type', $cancelled->getMorphClass())->get();
+    expect($items)->toHaveCount(1)
+        ->and($items[0]->subject_id)->toBe($pending)
+        ->and($items[0]->kind->value)->toBe('memo')
+        ->and($items[0]->status->value)->toBe('done')
+        ->and(ClearanceItem::query()->where('subject_id', $converted->converted_issue_id)->exists())->toBeFalse();
 });

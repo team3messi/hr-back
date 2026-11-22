@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Clearance\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Clearance\Enums\ClearanceItemStatus;
+use Modules\Clearance\Enums\ClearanceStatus;
+use Modules\Clearance\Models\Clearance;
+use Modules\Clearance\Models\ClearanceCertificate;
+use Modules\Clearance\Models\ClearanceItem;
+use Modules\Clearance\Services\ClearanceAccess;
+use Modules\Identity\Models\User;
+
+/**
+ * A clearance with its checklist and certificates (HR only). Items name their subject by id only (the custody record,
+ * the cancelled request, …); never a complaint.
+ *
+ * @mixin Clearance
+ */
+final class ClearanceResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $user = $request->user();
+        $mayAct = $user instanceof User && app(ClearanceAccess::class)->mayAct($user, $this->resource);
+        $items = $this->items;
+        $pending = $items->contains(fn (ClearanceItem $i): bool => $i->status === ClearanceItemStatus::Pending);
+
+        return [
+            'id' => $this->id,
+            /**
+             * F3: what the viewer may do now (same rules as the endpoints).
+             *
+             * @var array{add_item: bool, issue_certificate: bool}
+             */
+            'abilities' => [
+                'add_item' => $mayAct,
+                'issue_certificate' => $mayAct && ! $pending && $this->status !== ClearanceStatus::Complete,
+            ],
+            'employee_id' => $this->employee_id,
+            'employee_name' => $this->employee->full_name_ar,
+            'employee_number' => $this->employee->employee_number,
+            'terminated_at' => $this->terminated_at->toDateString(),
+            /** open | complete | reopened (a new item after a certificate, Q-CL3) */
+            'status' => $this->status->value,
+            'opened_at' => $this->opened_at->toIso8601String(),
+            'completed_at' => $this->completed_at?->toIso8601String(),
+            /** @var list<array{id: string, kind: 'custody_record'|'item_request'|'leave_request'|'administrative_need'|'fingerprint_correction'|'memo'|'schedule_override'|'delegation'|'evaluation_as_evaluator'|'custody_follower'|'manual', title: string|null, subject_id: string|null, status: 'pending'|'done'|'written_off'|'not_applicable', note: string|null, resolved_at: string|null, abilities: array{resolve: bool}}> */
+            'items' => $items->map(fn (ClearanceItem $i): array => [
+                'id' => $i->id,
+                /** custody_record | item_request | leave_request | administrative_need | fingerprint_correction | memo | schedule_override | delegation | evaluation_as_evaluator | custody_follower | manual */
+                'kind' => $i->kind->value,
+                'title' => $i->title,
+                'subject_id' => $i->subject_id,
+                /** pending | done | written_off | not_applicable */
+                'status' => $i->status->value,
+                'note' => $i->note,
+                'resolved_at' => $i->resolved_at?->toIso8601String(),
+                'abilities' => ['resolve' => $mayAct && $i->status === ClearanceItemStatus::Pending && ! $i->kind->closedByOwnFlow()],
+            ])->values()->all(),
+            /** @var list<array{id: string, document_id: string, issued_at: string, supersedes_id: string|null}> The PDF is the employee document `document_id`. */
+            'certificates' => $this->certificates->map(fn (ClearanceCertificate $c): array => [
+                'id' => $c->id,
+                'document_id' => $c->document_id,
+                'issued_at' => $c->issued_at->toIso8601String(),
+                'supersedes_id' => $c->supersedes_id,
+            ])->values()->all(),
+        ];
+    }
+}
