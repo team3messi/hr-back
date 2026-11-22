@@ -3,6 +3,98 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-22: Phase 10: abilities, salary, feed, exports, reports, security Low items (mostly additive; BREAKING notes first)
+
+Full contracts: `docs/PHASE_10_PLAN.md` §6b–§6d; screens per account: `FRONTEND_HANDOFF.md`; regenerate the client from
+`docs/openapi.json` (every schema is now typed; one tag per module).
+
+### BREAKING
+- **`GET users/{id}`** answers **404** (not 403) to anyone not allowed to view that account.
+- **Signed file links** carry an opaque signed `pw` parameter and die when the requester's password changes, the account
+  is disabled or must change its password: **404** on documents, request attachments, employee photos, contract files,
+  complaint attachments and letter PDFs; **403** `code: signed_link_unusable` on export files and handover prints.
+  Always open the `url` the API returns; ask for a new link when it fails.
+- **Sessions** end **90 days** after the password login, however often they're used (the 30-day inactivity rule stays):
+  `POST auth/refresh` → 401, back to login.
+- **Emails** are stored trimmed and lower-cased and are unique ignoring case (422 on a case variant).
+- **Complaints:** `related_complaint_id` is `null` unless you may see that complaint; filing is limited to 10 per hour
+  and messages / attachments to 30 per hour per user (**429**); `complaint_ref` in access-log rows may be `null`
+  (delegation rows).
+- **Push subscriptions:** only the browser vendors' push services are accepted (FCM, Mozilla, Apple, Windows), HTTPS 443;
+  anything else → 422 on `endpoint`.
+- **Schedule overrides:** `DELETE` may answer **202** (pending deletion) and `PATCH` may answer **202** (pending edit);
+  see below.
+- **Reset requests:** a request is invisible (404) to a CEO / Deputy who is a party to an open complaint of that
+  employee; when both seat holders are parties, or the other seat is vacant, it stays `pending` with no reason shown.
+
+### New endpoints
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET requests/feed?scope=mine\|team\|awaiting_me` | everyone with an employee record | Leave, administrative needs, fingerprint corrections, item requests, memos, fault reports in one list; cursor (`meta.next_cursor`), no totals; `type`, `status`, `from`, `to`, `employee_id` only narrow. `team` = the departments you head, plus each type whose view-all permission you hold; the CEO / Deputy never get company-wide rows (M-9). |
+| `GET contracts?status=&ends_before=&employment_type=` | HR | All contracts; `status` active \| upcoming \| ended; HR may `sort=salary\|-salary`, `salary_min`, `salary_max`. |
+| `GET exports/catalog` | everyone | The lists and reports you may export (`kind`, `formats`, `required_filters`); the system admin gets `[]`. |
+| `POST exports {list, format: xlsx\|pdf, filters}` | per list | **202** `{data:{id, status:"queued"}}`; unknown list (incl. complaints, audit log) → 422 `list`; a list you may not open → 403; a filter the list doesn't accept, or invalid → 422 `filters.<key>`; 6th request in 10 min → 429. |
+| `GET exports`, `GET exports/{id}` | the requester | `status` queued → running → done \| failed (`error_code` forbidden \| invalid_filters \| row_limit_exceeded \| timeout \| internal) → expired (24 h); others' → 404. |
+| `GET exports/{id}/download-link`, `GET exports/{id}/file` (signed) | the requester | `{url, expires_at}` (5 min; 409 unless done); the file re-checks that you still see every exported row (else 403); expired → 410. |
+| `GET handovers/{id}/print-link` → `print-file` (signed) | who may view the handover | Open in a new tab without a token (5 min). |
+| `POST schedule-overrides/{id}/approve` | another HR member / the CEO / the Deputy | Now approves a pending create, a pending edit or a pending deletion. |
+| `POST schedule-overrides/{id}/reject {note}` · `POST schedule-overrides/{id}/withdraw` | reject: an approver (never the requester); withdraw: the requester | Discards only the pending part: a never-applied pending create is deleted (200 `{data: null}`), a pending edit's proposal or a pending deletion is cleared (200 with the applied version). 403 wrong person, 422 nothing pending / missing note. Flags `reject`, `withdraw`. |
+
+### Changed endpoints
+| Endpoint | Change |
+|---|---|
+| `GET attendance/department` | `from` + `to` (≤ 93 days, else 422 `to`), `employee_id` (narrows only); `date` still works, not together with `from`/`to`; range rows carry `days` (date order) instead of `day`. |
+| Schedule overrides | Any override covering a past date, or today after a target's workday started (judged on the base schedule) → 202 pending. `PATCH` of an applied override that needs a second person → **202** `changes_pending: true` + `pending_changes` (the top-level fields stay the applied version until approved). `DELETE` → 204, or **202** `deletion_pending: true` (it keeps applying until approved). PATCH/DELETE during a pending deletion, or DELETE during pending changes → 422. |
+| `GET schedule-overrides`, `GET attendance/devices` | The CEO / Deputy now get 200 with only what waits for their approval (approve only). |
+| `GET users/{id}` | The CEO / Deputy see, read-only, exactly the accounts they may act on (V6 / V7): `{id, view:"executive", email, roles, is_active, last_login_at, abilities}`. |
+| `GET attendance/quarantined-punches` | `meta.offline_period` is always present (`null` without `device_id`). |
+| `GET employees/{id}/request-history`, the feed | A malformed `cursor` → 422. |
+| `POST schedule-overrides`, `POST circulars` | `employee_ids` / `department_ids` capped at 1000. |
+| Item requests | `number` `IR-YYYY-NNNN`, also on the handover print. |
+| Circular lists | `my_receipt` is now filled on `box=sent` / `all` too. |
+| Delegations | Naming yourself delegate of another manager → 422 `delegate_employee_id`. |
+| Change / reset password | Passwords longer than 72 bytes → 422. |
+| `employees.employee_number` | Can't contain `@` (it would collide with an email login). |
+
+### `abilities` on every record (F3)
+Every record resource (and list row) carries `abilities: {action: bool}`: `true` ⇔ calling that action now, with a
+valid body, succeeds. It never depends on the body and never reveals a record you can't see. Names: the last path
+segment of the action route (hyphens → underscores); `PATCH` on the record → `update`, `DELETE` → `delete`, `GET` of a
+sub-resource → `view_<name>`. The full table is in `FRONTEND_HANDOFF.md`.
+
+### Salary (F6)
+- `contracts.salary` and `employees.current_salary` (the contract in force today): string decimal in IQD
+  (`"1500000.00"`) or `null`; **absent** (key missing) for everyone except the employee themself and HR.
+- HR writes `salary` on contract create / edit, never on their own contract (403; another HR member, or the CEO / Deputy
+  when no other HR member is active).
+- Salary sort / filter → 422 for anyone who can't see salaries.
+- Renewal and termination cases: the decider sees `current_salary` (renewals also HR's `proposed_salary`) **on that
+  case only, while it awaits their decision**; every view is audited. `POST contract-renewals/{id}/recommend` takes
+  `proposed_salary`. Notes that contain the employee's salary figure → 422.
+
+### Multi-view resources: `view`
+`AttachmentResource` `full` | exactly `{id, restricted: true, view: "restricted"}`; `ThankYouLetterResource`
+`summary` | `full`; `UserResource` `full` | `executive`; `WarningResource` `full` | `employee` | `recommender`;
+`POST users/{id}/temporary-password` 200: `{data:{view:"link_sent", sent:true}}` or `view: "temporary_password"`.
+Complaints use `viewer_role` (handler | complainant | disclosed).
+
+### Exports and reports
+Always queued; at most 2 running per user (a 3rd waits); 50,000 rows max; files kept 24 h; a run over 30 min fails
+(`timeout`). Values in the request language; cells starting with `= + - @`, tab or CR are prefixed with `'`.
+Notifications `export_ready` / `export_failed` (in-app + push, no email, no link in the payload; open `/exports`).
+List keys: `employees`, `attendance_daily`, `attendance_monthly`, `leave_requests`, `leave_balances`, `contracts`,
+`requests`, `item_requests`, `custody_employee` (`filters.employee_id`), `custody_department`
+(`filters.department_id`), `evaluation_summaries`, `department_reports`, `circular_acknowledgments`
+(`filters.circular_id`). Reports: `report_attendance_monthly`, `report_lateness`, `report_leave_balances`,
+`report_contracts_ending` (`filters.days` 1–365), `report_custody`, `report_headcount`, `report_requests`,
+`report_evaluation_completion` (Deputy CEO), `report_complaint_counts` (Deputy CEO, numbers only). No complaint export,
+no audit-log export.
+
+### Notifications
+Confidential kinds (complaints, warnings, evaluations, contract renewals) send generic emails and lock-screen texts.
+**iPhone / iPad:** Web Push works only when the site is added to the Home Screen (web app manifest + service worker,
+iOS 16.4+), and permission must be asked from a user tap.
+
 ## 2026-11-21: Security audit fixes (BREAKING)
 
 See **`docs/FRONTEND_SECURITY_CHANGES.md`** (the full list: auth throttling and security notice, pending email changes, reset approvals, role and self-action refusals, masked leave types, random complaint references, device approval and quarantine, `/iclock` off by default, past schedule overrides needing a second person, new env variables).

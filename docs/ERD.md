@@ -57,6 +57,7 @@ erDiagram
     }
     contracts {
         uuid id PK
+        decimal salary "IQD, nullable; employee + HR only (F6)"
         uuid employee_id FK
         string type "= employment type"
         date starts_on
@@ -69,6 +70,8 @@ erDiagram
     }
     users {
         uuid id PK
+        timestamptz password_changed_at "nullable; signed links issued before it die (L-A3)"
+        string email "lower-cased; unique ignoring case (G-24)"
         uuid employee_id FK "nullable, unique"
         string name
         string email UK "nullable"
@@ -97,6 +100,7 @@ erDiagram
     employees |o--o| users : "login account"
     refresh_tokens {
         uuid id PK
+        timestamp family_started_at "password login; session ends 90 days later (G-35)"
         uuid user_id FK
         uuid family_id "one family per login"
         string token_hash UK "sha256 only"
@@ -173,6 +177,12 @@ erDiagram
     }
     schedule_overrides {
         uuid id PK
+        string approval_status "pending|approved"
+        uuid deletion_requested_by_user_id FK "pending deletion (2nd person)"
+        timestamptz deletion_requested_at
+        jsonb pending_changes "proposed edit; the row keeps applying"
+        uuid pending_changes_requested_by_user_id FK
+        timestamptz pending_changes_requested_at
         uuid work_schedule_id FK
         string name_ar
         string name_en "nullable"
@@ -425,6 +435,7 @@ erDiagram
     }
     item_requests {
         uuid id PK
+        string number UK "IR-YYYY-NNNN (G-36)"
         uuid employee_id FK
         uuid for_department_id FK "null = personal"
         string status
@@ -519,12 +530,16 @@ erDiagram
     }
     complaint_access_logs {
         uuid id PK
+        uuid complaint_id FK "null only for delegation_granted / delegation_revoked (G-19)"
         uuid user_id FK
         string action
         jsonb meta "never content"
     }
     complaint_delegations {
         uuid id PK
+        string kind "grant|revocation; append-only (G-19)"
+        uuid revokes_delegation_id FK "UK; the grant a revocation revokes"
+        text reason "encrypted (complaints key)"
         string channel "ceo|owner"
         date starts_on
         date ends_on
@@ -622,6 +637,7 @@ erDiagram
     }
     contract_renewal_cases {
         uuid id PK
+        decimal proposed_salary "IQD; HR + the case decider only (M-6)"
         date ends_on
         date decision_due_on "alert + 5 working days"
         string hr_recommendation "renew|not_renew"
@@ -675,6 +691,32 @@ erDiagram
         uuid decided_by_user_id FK
     }
 ```
+
+
+## Exports (Phase 10)
+
+```mermaid
+erDiagram
+    users ||--o{ exports : requests
+    exports {
+        uuid id PK
+        uuid user_id FK
+        string list_key "list or report key"
+        string format "xlsx|pdf"
+        jsonb filters "the list's validated filters"
+        string status "queued|running|done|failed|expired"
+        int row_count
+        string file_path "private disk; deleted after 24 h"
+        bigint file_size
+        string error_code "forbidden|invalid_filters|row_limit_exceeded|timeout|internal"
+        timestamptz finished_at
+        timestamptz expires_at
+    }
+```
+
+Database guards added in Phase 10: `complaint_delegations` refuses UPDATE / DELETE / TRUNCATE, a new owner-channel grant,
+and a revocation that doesn't copy its grant or isn't made by its delegator; `users` and `employees` have unique
+`lower(email)` indexes.
 
 ## System
 

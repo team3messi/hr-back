@@ -54,6 +54,11 @@ How to put hr-back on a cloud server and keep it healthy. Start from **`.env.pro
 - cron: `* * * * * www-data php /srv/hr-back/artisan schedule:run >> /dev/null 2>&1`.
 - systemd `hr-queue.service`: `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600 --sleep=3`, `Restart=always`.
 - Deploy hook: `php artisan queue:restart`.
+- **Exports (Phase 10)** run on the same queue worker; `exports:expire` (every 15 min, in the scheduler) deletes files
+  after 24 h and fails exports stuck `running` over 30 min. Export files live in `storage/app/private/exports` (include
+  in the private-disk permissions, exclude from the nightly backup: they are throw-away copies).
+- New env (Phase 10): `HR_REFRESH_ABSOLUTE_DAYS` (90: session lifetime from the password login) and, only if a browser
+  push service is missing, `HR_PUSH_ALLOWED_ENDPOINT_HOSTS` (comma list; default = FCM, Mozilla, Apple, Windows).
 
 **10. Backups (M5, H2)**
 - nightly `pg_dump -Fc hr` plus `storage/app/private` (exclude mpdf-tmp) → encrypted off-site storage; keep 30 daily + 12 monthly.
@@ -65,7 +70,7 @@ How to put hr-back on a cloud server and keep it healthy. Start from **`.env.pro
 - a password-reset email arrives (and is NOT in the log);
 - a test push reaches a browser;
 - register the ZKTeco device (serial plus office IP): `last_seen_at` fills within a minute and a test punch appears;
-- `php artisan schedule:list` shows all 19 entries;
+- `php artisan schedule:list` shows all 20 entries (incl. `exports:expire`);
 - a queued email is processed (`jobs` empty, `failed_jobs` empty).
 
 **12. Monitoring**

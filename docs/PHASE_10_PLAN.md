@@ -237,12 +237,45 @@ and `export.downloaded` per download; no row values.
 |---|---|
 | M-1 flags | A flag depends **only on data the viewer can already see**. When the endpoint then refuses because of a hidden record (a pending termination, an open warning), a viewer who may not know about it gets a **generic 422** message with no mention of the hidden record. The auditor tests both the flag and the message. |
 | M-6 salary for deciders | **Narrow exception to F6:** the decider of an **open** renewal or termination case sees **that one employee's current salary on the case only, while the case awaits their decision**. Never in lists, exports or other screens; **every view is audited**; HR must not put salary figures in free-text notes (the recommendation / note fields reject them: see the auditor's spec). Auditor's tests first. |
+| M-6 notes | The 7-format check stays as a safety net and "no salary figures in notes" goes into the HR guidance. **Plus:** the renewal recommendation gets a structured **`proposed_salary`** field (IQD), protected like salary: visible to HR and the case's decider only (while it awaits their decision), absent from lists and exports, `[hidden]` in audit values for the system admin. Auditor's tests first. |
 | M-9 feed | The CEO and the Deputy see in the feed only their own requests and what awaits their decision; company-wide fingerprint corrections are **not** in their `team` scope. |
 | G-19 delegations | CEO complaint delegations (grant / revoke) are logged in the **complaint access log**, never in `audit_logs`. The `complaint_delegations` table becomes **append-only** at the database level (no UPDATE, no DELETE; a revocation is a new row), and the delegation reason is **encrypted** like other complaint text. |
 | H-33 edge | An override starting today when **no target's workday has started** (all off) applies at once, like a future override. |
 | G-26 edge | When excluding the submitter leaves nobody at a step, the step **escalates up** (the next level up the tree; at the top HR; if HR is the submitter, another HR member, else the CEO / Deputy); never back to the submitter. |
+| M-1 leak (party approver) | **Invisibility instead of a refusal:** a password-reset request is invisible to a seat holder who is a party to an open complaint of that employee (no list row, no notification, approve / reject 404); the other seat holder decides. **General rule:** wherever a refusal would reveal a hidden record, the record is invisible (404) to that viewer; the generic 422 stays only where invisibility isn't possible. If both seat holders are parties, or the other seat is vacant, the request stays pending and HR sees only "waiting for approval", with no reason (supersedes H-01 decision 2). |
+| CEO / Deputy account view | Each gets a **read-only** view (`GET users/{id}`) of exactly the accounts it may act on under V6 / V7: login, roles, active flag, last login, nothing else; every other account 404. |
+| CEO / Deputy approval lists | The CEO and the Deputy see the **pending** attendance devices and **pending** past schedule overrides that they may approve (not their own), read-only except Approve. Auditor's tests first. |
+| Account view, everyone (lead, follows the 404 rule) | `GET users/{id}` answers **404** (not 403) to anyone not allowed to view that account. **Breaking for hr-front.** |
+| Whole-company complaints vs G-38 | The **earlier decision wins:** the root department is exempt from G-38; a complaint against the whole company stays normal and waits in HR. G-38 applies to every other department whose subtree contains HR. |
+| Deleting overrides | Deleting a schedule override that covers a past date, or today after any target's workday started, needs a **second person** (202 pending), like creating one; deleting a future-only override stays immediate. |
+| M-9 heads | A CEO / Deputy who heads a department gets that subtree in the `team` feed like any head; only the company-wide (view_all) part is removed. |
+| Lead (round 2) | F4 range: a head's own row is included, as in today's single-date view. L-A3: every signed file route re-checks that the requester's account is usable and refuses a link issued before their last password change. P-A02: termination-cancelled leave and holiday refunds are audited. M-1: reset-request notices to seat holders carry no request id. G-24: emails are unique ignoring case. G-26: a step whose only possible approver is the submitter stays pending (accepted residual, as V20 vacancies). |
+| G-38 roots | The whole-company exemption applies **only when there is exactly one top-level department**; with several roots, a root containing HR is treated like any department containing HR (very confidential). |
+| Lead (round 3) | Revocation rows of complaint delegations are checked by the database (copy of the grant, by its delegator). Exports stuck `running` over 30 min fail with `timeout`. `report_contracts_ending` has exactly the approved columns. `report_requests` follows the feed's team scope (M-9). |
+| Editing applied overrides (lead, follows H-31 / H-32 and the delete rule) | An edit of an **applied** override that needs a second person never changes what applies until it is approved: the proposal is stored apart (`pending_changes`), the applied version keeps applying, approval copies it in; a never-applied pending override is still edited directly. |
+| Reject / withdraw pending overrides | For a pending create, a pending edit and a pending deletion: an approver (never the requester) may **reject** with a note, and the requester may **withdraw**; only the pending part is discarded (the applied version stays); audited. `POST schedule-overrides/{id}/reject`, `POST schedule-overrides/{id}/withdraw`. |
+| G-35 | A session ends **90 days** after the password login that started it (`HR_REFRESH_ABSOLUTE_DAYS`), however often it is used; the 30-day inactivity rule stays. |
+| Exports (lead + auditor) | An export refuses (422) any filter its list doesn't have; the attendance and lateness reports show employee number and name, resolved through `GET employees` as the requester. |
 | Accepted risks | **G-28, G-29, P-B16, P-B04, P-B06, G-30, P-A03** (P-A03 verified at the proxy as part of pre-launch checklist §7 #4). |
 | Fixed instead | **New hire straight into one's own department:** same rule as H-26 (creating is like moving): another HR member, or the CEO / Deputy, does it. **G-36:** a PDF requirement ("record … the request number"): item requests get a human-readable number **`IR-YYYY-NNNN`** (sequential per year, like the other documents), shown in the API and on the handover print. |
+
+
+## 6d. Ready-made reports: definitions (owner APPROVED all 8, 2026-11-22)
+
+A report is **an existing list run as the requester** (same scope, masking and filters as the screen), optionally
+**grouped** into counts. Who may run it = who may call its source. Nothing reads models directly.
+
+| Key | Source (as the requester) | Filters | Rows / columns | Who (follows the source) |
+|---|---|---|---|---|
+| `report_attendance_monthly` | `GET attendance/monthly` | `department_id`, `year`, `month` | per employee: present, incomplete, unexcused / excused absent, on leave (no type), worked, late, early leave, overtime (minutes / days) + the department total row | DH (subtree), `attendance.view_all` (HR, CEO, Deputy) |
+| `report_lateness` | `GET attendance/monthly` | same | only employees with lateness > 0: late days / minutes, early-leave days / minutes, total lateness; sorted by total lateness, highest first | same |
+| `report_leave_balances` | `GET leave-balances` | `department_id`, `at` | per employee × leave type: entitled, used, remaining (restricted types masked for managers, as the list) | DH (subtree), `leave.view_all` (HR) |
+| `report_contracts_ending` | `GET contracts` (F5) | `days` (default 30, max 365) → `ends_before` | employee, department, employment type, contract end, renewal case status; **no salary column** | HR (`contracts.view_all`) |
+| `report_custody` | `GET custody` | `department_id`, `employee_id`, open only | holder (employee or department), item, quantity, since, condition | `custody.view_all` (HR, storekeeper) |
+| `report_headcount` | `GET employees` (active) | `department_id` | **counts** by department × employment type, with totals | `employees.view_all` (HR, CEO, Deputy); DH its subtree |
+| `report_requests` | `GET requests/feed` (F2, `scope=team`) | `from`, `to`, `type` | **counts** by request type × status | DH (subtree), HR (all); the CEO / Deputy get only their own (M-9) |
+| `report_evaluation_completion` | `GET performance/consistency` | `year`, `month` | per evaluator: forms, done, completion rate, uniform-grades flag (no grades, H-07) | `performance.monitor` (the Deputy CEO, H-10) |
+| `report_complaint_counts` | `GET complaints/stats/monthly` | `year` | the Deputy's monthly counts, numbers only | the Deputy CEO only |
 
 ## 6c. Frontend alignment gaps (from hr-front's audit, `hr-front/docs/BACKEND_ALIGNMENT.md`, 2026-11-22)
 

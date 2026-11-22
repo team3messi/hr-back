@@ -7,8 +7,8 @@
 - **Permissions** come from `src/Modules/Identity/Enums/Role.php`; notifications from `lang/en/*.php` and their senders.
 
 Read with: `docs/FRONTEND_GUIDE.md` (per module: flows, button rules, statuses), `docs/FRONTEND_SECURITY_CHANGES.md`,
-`docs/openapi.json` (every field). **`abilities` flags don't exist yet** (Phase 10, F3): every action row says
-"pending Phase 10"; until then, show buttons from `permissions[]`, the rules below, and the API's answer.
+`docs/openapi.json` (every field). **Every record carries `abilities`** (Phase 10, F3): show each action button from its flag (table "abilities" below);
+the flag column of each account's action table names it.
 
 **Legend:** ✓ allowed · ✗ refused (403, or 404 where hidden) · ✓* the role passes, but a per-record rule runs after
 validation (e.g. not your own record, wrong status): the button can still be refused for a given record.
@@ -40,6 +40,38 @@ For `employees/{employee}/…`: **self / own team / other employee**.
 
 Sensitive permissions (only the CEO grants them): `employees.view_all`, `employees.view_financial`, `employees.manage`, `accounts.manage`, `roles.manage`, `audit.view`, `evaluations.*`, `performance.*`, `department_reports.view_all`, `warnings.*`, `thank_you.*`, `letters.templates.manage`, `contracts.*`, `documents.view_all`, `leave.view_all`, `requests.view_all`, `memos.view_all`, `circulars.view_all`, `approval_chains.manage`, `attendance.manage`, `leave.record_any_date`, `delegations.manage`, `roles.grant_storekeeper`, `attendance.devices`, `organization.manage`.
 
+
+
+## abilities (Phase 10, F3)
+
+`true` ⇔ calling that action now, with a valid body, succeeds (same rule as the endpoint; never depends on the body; no
+flag exists for a record you can't see).
+
+| Resource | Flags |
+|---|---|
+| Leave request | `withdraw`, `cancel`, `shorten`, `attachments` |
+| Approval inbox row (`approvals/inbox`) | `approve`, `reject` |
+| Requests feed row | `decide`, `withdraw`, `cancel` |
+| Administrative need | `withdraw` |
+| Fault report | `status` |
+| Fingerprint correction | `withdraw` |
+| Item request | `withdraw`, `close`, `lines`, `handovers` |
+| Handover | `acknowledge`, `attachments`, `view_print_link` |
+| Custody record | `return`, `transfer`, `write_off` |
+| Attendance device | `update`, `approve` |
+| Quarantined punch (list row) | `release`, `void` |
+| Schedule override (list row) | `update`, `delete`, `approve`, `reject`, `withdraw` |
+| Termination request (list row) | `approve`, `reject`, `cancel` |
+| Password-reset request (list row) | `approve`, `reject`, `cancel` |
+| User account | `activate`, `deactivate`, `temporary_password`, `roles` |
+| Warning | `record`, `dismiss`, `respond`, `propose`, `decide`, `inform`, `signed_copy`, `view_pdf_link` |
+| Thank-you letter | `update`, `cancel`, `approve`, `acknowledge`, `signed_copy`, `view_pdf_link` |
+| Contract renewal case | `recommend`, `decide`, `inform` |
+| Evaluation | `scores`, `submit`, `exclude`, `reopen`, `reassign`, `acknowledge`, `comment`, `hr_response` |
+| Circular | `acknowledge`, `withdraw`, `view_recipients` |
+| Memo | `withdraw` |
+| Issue | `status` |
+| Complaint (every view) | `raise`, `forward`, `take`, `assign`, `close`, `disclose`, `messages`, `attachments`, `view_messages`, `view_attachments`, `view_access_log` |
 
 ---
 
@@ -142,30 +174,30 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Delegations | `POST delegations` | ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Store | `POST item-requests` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -296,7 +328,7 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Data | For this account |
 |---|---|
 | Financial fields of staff | None exist today (`Employee::FINANCIAL_ATTRIBUTES` is empty; payroll out of scope). The filter already hides them from managers: shown only to the employee and `employees.view_financial` (HR) |
-| Salary (Phase 10, F6) | Will be hidden: employee and HR only |
+| Salary (F6) | `current_salary` / contract `salary` **absent** (employee themself and HR only). Exception (M-6): the decider of an open renewal or termination case sees that one employee's `current_salary` on the case while it awaits their decision |
 | `termination_reason` | Absent for its staff (employee and `employees.view_all` only) |
 | Restricted leave types (sick, maternity) | `leave_type` = `{id: null, code: null, name: "Leave"}`, `reason: null`, restricted attachments only `{id, restricted}`; everywhere (lists, details, balances, history, quote, department report, notifications); a restricted type filter is ignored |
 | Store item quantities | Absent (no `store.view_all`) |
@@ -304,30 +336,30 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Delegations | `POST delegations` | ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Store | `POST item-requests` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -506,103 +538,103 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Settings | `PATCH settings` | ✓ | pending Phase 10 |
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Users & roles | `PUT users/{user}/roles` | ✓ | pending Phase 10 |
-| Organization | `POST departments` | ✓ | pending Phase 10 |
-| Organization | `PATCH departments/{department}` | ✓ | pending Phase 10 |
-| Organization | `POST departments/{department}/deactivate` | ✓ | pending Phase 10 |
-| Organization | `POST departments/{department}/activate` | ✓ | pending Phase 10 |
-| Organization | `POST job-titles` | ✓ | pending Phase 10 |
-| Organization | `PATCH job-titles/{jobTitle}` | ✓ | pending Phase 10 |
-| Employees | `POST employees` | ✓ | pending Phase 10 |
-| Employees | `PATCH employees/{employee}` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/terminate` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/photo` | ✓ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/contracts` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Contracts | `PATCH contracts/{contract}` | ✓ | pending Phase 10 |
-| Documents | `POST document-types` | ✓ | pending Phase 10 |
-| Documents | `PATCH document-types/{documentType}` | ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/documents` | ✓ / ✓ / ✓ | pending Phase 10 |
-| Documents | `POST documents/{document}/restore` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedules` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedules/{schedule}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedules/{schedule}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-assignments` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedule-assignments/{assignment}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedule-assignments/{assignment}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedule-overrides/{override}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedule-overrides/{override}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST holidays` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT holidays/{holiday}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH holidays/{holiday}` | ✓ | pending Phase 10 |
-| Approval chains | `PATCH approval-chains/{approvalChain}` | ✓ | pending Phase 10 |
-| Approval chains | `PUT approval-chains/{approvalChain}/steps` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations/{delegation}/revoke` | ✓ | pending Phase 10 |
-| Leave | `POST leave-types` | ✓ | pending Phase 10 |
-| Leave | `PATCH leave-types/{leaveType}` | ✓ | pending Phase 10 |
-| Leave | `PUT leave-types/{leaveType}/entitlements` | ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-entitlements` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-balances/opening` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-balances/adjustments` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/cancel` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/shorten` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/attachments` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports/{faultReport}/status` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/punches` | ✓ | pending Phase 10 |
-| Attendance | `PATCH attendance/punches/{punch}` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/punches/{punch}/void` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices` | ✓ | pending Phase 10 |
-| Attendance | `PATCH attendance/devices/{device}` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices/{device}/approve` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/imports` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/unmatched-punches/link` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/release-batch` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/{punch}/release` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/{punch}/void` | ✓ | pending Phase 10 |
-| Store | `POST store/categories` | ✓ | pending Phase 10 |
-| Store | `PATCH store/categories/{category}` | ✓ | pending Phase 10 |
-| Store | `POST store/items` | ✓ | pending Phase 10 |
-| Store | `PATCH store/items/{item}` | ✓ | pending Phase 10 |
-| Store | `POST store/adjustments` | ✓ | pending Phase 10 |
-| Store | `POST store/write-offs` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Store | `POST item-requests/{itemRequest}/close` | ✓ | pending Phase 10 |
-| Organization | `PUT departments/{department}/custody-follower` | ✓ | pending Phase 10 |
-| Custody | `POST custody/{custody}/write-off` | ✓ | pending Phase 10 |
-| Custody | `POST custody-returns/{return}/decision` | ✓ | pending Phase 10 |
-| Inventory schedules | `POST inventory-schedules` | ✓ | pending Phase 10 |
-| Inventory schedules | `PATCH inventory-schedules/{schedule}` | ✓ | pending Phase 10 |
-| Custody | `POST inventory-counts/{count}/review` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Evaluations | `POST evaluation-criteria` | ✓ | pending Phase 10 |
-| Letters | `POST letter-templates` | ✓ | pending Phase 10 |
-| Letters | `POST thank-you-letters` | ✓ | pending Phase 10 |
-| Warnings | `POST warnings` | ✓ | pending Phase 10 |
-| Circulars | `POST circulars` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Settings | `PATCH settings` | ✓ | — |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Users & roles | `PUT users/{user}/roles` | ✓ | `roles` |
+| Organization | `POST departments` | ✓ | — |
+| Organization | `PATCH departments/{department}` | ✓ | `update` |
+| Organization | `POST departments/{department}/deactivate` | ✓ | `deactivate` |
+| Organization | `POST departments/{department}/activate` | ✓ | `activate` |
+| Organization | `POST job-titles` | ✓ | — |
+| Organization | `PATCH job-titles/{jobTitle}` | ✓ | `update` |
+| Employees | `POST employees` | ✓ | — |
+| Employees | `PATCH employees/{employee}` | ✗ / ✓ / ✓ | `update` |
+| Employees | `POST employees/{employee}/terminate` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/photo` | ✓ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/contracts` | ✗ / ✓ / ✓ | — |
+| Contracts | `PATCH contracts/{contract}` | ✓ | `update` |
+| Documents | `POST document-types` | ✓ | — |
+| Documents | `PATCH document-types/{documentType}` | ✓ | `update` |
+| Employees | `POST employees/{employee}/documents` | ✓ / ✓ / ✓ | — |
+| Documents | `POST documents/{document}/restore` | ✓ | — |
+| Schedules & calendar | `POST schedules` | ✓ | — |
+| Schedules & calendar | `PUT schedules/{schedule}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedules/{schedule}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-assignments` | ✓ | — |
+| Schedules & calendar | `PUT schedule-assignments/{assignment}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedule-assignments/{assignment}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-overrides` | ✓ | — |
+| Schedules & calendar | `PUT schedule-overrides/{override}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedule-overrides/{override}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | `approve` |
+| Schedules & calendar | `POST holidays` | ✓ | — |
+| Schedules & calendar | `PUT holidays/{holiday}` | ✓ | `update` |
+| Schedules & calendar | `PATCH holidays/{holiday}` | ✓ | `update` |
+| Approval chains | `PATCH approval-chains/{approvalChain}` | ✓ | `update` |
+| Approval chains | `PUT approval-chains/{approvalChain}/steps` | ✓ | — |
+| Delegations | `POST delegations` | ✓ | — |
+| Delegations | `POST delegations/{delegation}/revoke` | ✓ | — |
+| Leave | `POST leave-types` | ✓ | — |
+| Leave | `PATCH leave-types/{leaveType}` | ✓ | `update` |
+| Leave | `PUT leave-types/{leaveType}/entitlements` | ✓ | — |
+| Employees | `POST employees/{employee}/leave-entitlements` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/leave-balances/opening` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/leave-balances/adjustments` | ✗ / ✓ / ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Leave | `POST leave-requests/{leaveRequest}/cancel` | ✓ | `cancel` |
+| Leave | `POST leave-requests/{leaveRequest}/shorten` | ✓ | `shorten` |
+| Leave | `POST leave-requests/{leaveRequest}/attachments` | ✓ | `attachments` |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Fault reports | `POST fault-reports/{faultReport}/status` | ✓ | `status` |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/punches` | ✓ | — |
+| Attendance | `PATCH attendance/punches/{punch}` | ✓ | `update` |
+| Attendance | `POST attendance/punches/{punch}/void` | ✓ | `void` |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Attendance | `POST attendance/devices` | ✓ | — |
+| Attendance | `PATCH attendance/devices/{device}` | ✓ | `update` |
+| Attendance | `POST attendance/devices/{device}/approve` | ✓ | `approve` |
+| Attendance | `POST attendance/imports` | ✓ | — |
+| Attendance | `POST attendance/unmatched-punches/link` | ✓ | — |
+| Attendance | `POST attendance/quarantined-punches/release-batch` | ✓ | — |
+| Attendance | `POST attendance/quarantined-punches/{punch}/release` | ✓ | `release` |
+| Attendance | `POST attendance/quarantined-punches/{punch}/void` | ✓ | `void` |
+| Store | `POST store/categories` | ✓ | — |
+| Store | `PATCH store/categories/{category}` | ✓ | `update` |
+| Store | `POST store/items` | ✓ | — |
+| Store | `PATCH store/items/{item}` | ✓ | `update` |
+| Store | `POST store/adjustments` | ✓ | — |
+| Store | `POST store/write-offs` | ✓ | — |
+| Store | `POST item-requests` | ✓ | — |
+| Store | `POST item-requests/{itemRequest}/close` | ✓ | `close` |
+| Organization | `PUT departments/{department}/custody-follower` | ✓ | — |
+| Custody | `POST custody/{custody}/write-off` | ✓ | `write_off` |
+| Custody | `POST custody-returns/{return}/decision` | ✓ | — |
+| Inventory schedules | `POST inventory-schedules` | ✓ | — |
+| Inventory schedules | `PATCH inventory-schedules/{schedule}` | ✓ | `update` |
+| Custody | `POST inventory-counts/{count}/review` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Evaluations | `POST evaluation-criteria` | ✓ | — |
+| Letters | `POST letter-templates` | ✓ | — |
+| Letters | `POST thank-you-letters` | ✓ | — |
+| Warnings | `POST warnings` | ✓ | — |
+| Circulars | `POST circulars` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -765,103 +797,103 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Settings | `PATCH settings` | ✓ | pending Phase 10 |
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Users & roles | `PUT users/{user}/roles` | ✓ | pending Phase 10 |
-| Organization | `POST departments` | ✓ | pending Phase 10 |
-| Organization | `PATCH departments/{department}` | ✓ | pending Phase 10 |
-| Organization | `POST departments/{department}/deactivate` | ✓ | pending Phase 10 |
-| Organization | `POST departments/{department}/activate` | ✓ | pending Phase 10 |
-| Organization | `POST job-titles` | ✓ | pending Phase 10 |
-| Organization | `PATCH job-titles/{jobTitle}` | ✓ | pending Phase 10 |
-| Employees | `POST employees` | ✓ | pending Phase 10 |
-| Employees | `PATCH employees/{employee}` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/terminate` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/photo` | ✓ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/contracts` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Contracts | `PATCH contracts/{contract}` | ✓ | pending Phase 10 |
-| Documents | `POST document-types` | ✓ | pending Phase 10 |
-| Documents | `PATCH document-types/{documentType}` | ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/documents` | ✓ / ✓ / ✓ | pending Phase 10 |
-| Documents | `POST documents/{document}/restore` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedules` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedules/{schedule}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedules/{schedule}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-assignments` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedule-assignments/{assignment}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedule-assignments/{assignment}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT schedule-overrides/{override}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH schedule-overrides/{override}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST holidays` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PUT holidays/{holiday}` | ✓ | pending Phase 10 |
-| Schedules & calendar | `PATCH holidays/{holiday}` | ✓ | pending Phase 10 |
-| Approval chains | `PATCH approval-chains/{approvalChain}` | ✓ | pending Phase 10 |
-| Approval chains | `PUT approval-chains/{approvalChain}/steps` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations/{delegation}/revoke` | ✓ | pending Phase 10 |
-| Leave | `POST leave-types` | ✓ | pending Phase 10 |
-| Leave | `PATCH leave-types/{leaveType}` | ✓ | pending Phase 10 |
-| Leave | `PUT leave-types/{leaveType}/entitlements` | ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-entitlements` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-balances/opening` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Employees | `POST employees/{employee}/leave-balances/adjustments` | ✗ / ✓ / ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/cancel` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/shorten` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests/{leaveRequest}/attachments` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports/{faultReport}/status` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/punches` | ✓ | pending Phase 10 |
-| Attendance | `PATCH attendance/punches/{punch}` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/punches/{punch}/void` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices` | ✓ | pending Phase 10 |
-| Attendance | `PATCH attendance/devices/{device}` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices/{device}/approve` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/imports` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/unmatched-punches/link` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/release-batch` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/{punch}/release` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/quarantined-punches/{punch}/void` | ✓ | pending Phase 10 |
-| Store | `POST store/categories` | ✓ | pending Phase 10 |
-| Store | `PATCH store/categories/{category}` | ✓ | pending Phase 10 |
-| Store | `POST store/items` | ✓ | pending Phase 10 |
-| Store | `PATCH store/items/{item}` | ✓ | pending Phase 10 |
-| Store | `POST store/adjustments` | ✓ | pending Phase 10 |
-| Store | `POST store/write-offs` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Store | `POST item-requests/{itemRequest}/close` | ✓ | pending Phase 10 |
-| Organization | `PUT departments/{department}/custody-follower` | ✓ | pending Phase 10 |
-| Custody | `POST custody/{custody}/write-off` | ✓ | pending Phase 10 |
-| Custody | `POST custody-returns/{return}/decision` | ✓ | pending Phase 10 |
-| Inventory schedules | `POST inventory-schedules` | ✓ | pending Phase 10 |
-| Inventory schedules | `PATCH inventory-schedules/{schedule}` | ✓ | pending Phase 10 |
-| Custody | `POST inventory-counts/{count}/review` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Evaluations | `POST evaluation-criteria` | ✓ | pending Phase 10 |
-| Letters | `POST letter-templates` | ✓ | pending Phase 10 |
-| Letters | `POST thank-you-letters` | ✓ | pending Phase 10 |
-| Warnings | `POST warnings` | ✓ | pending Phase 10 |
-| Circulars | `POST circulars` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Settings | `PATCH settings` | ✓ | — |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Users & roles | `PUT users/{user}/roles` | ✓ | `roles` |
+| Organization | `POST departments` | ✓ | — |
+| Organization | `PATCH departments/{department}` | ✓ | `update` |
+| Organization | `POST departments/{department}/deactivate` | ✓ | `deactivate` |
+| Organization | `POST departments/{department}/activate` | ✓ | `activate` |
+| Organization | `POST job-titles` | ✓ | — |
+| Organization | `PATCH job-titles/{jobTitle}` | ✓ | `update` |
+| Employees | `POST employees` | ✓ | — |
+| Employees | `PATCH employees/{employee}` | ✗ / ✓ / ✓ | `update` |
+| Employees | `POST employees/{employee}/terminate` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/photo` | ✓ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/contracts` | ✗ / ✓ / ✓ | — |
+| Contracts | `PATCH contracts/{contract}` | ✓ | `update` |
+| Documents | `POST document-types` | ✓ | — |
+| Documents | `PATCH document-types/{documentType}` | ✓ | `update` |
+| Employees | `POST employees/{employee}/documents` | ✓ / ✓ / ✓ | — |
+| Documents | `POST documents/{document}/restore` | ✓ | — |
+| Schedules & calendar | `POST schedules` | ✓ | — |
+| Schedules & calendar | `PUT schedules/{schedule}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedules/{schedule}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-assignments` | ✓ | — |
+| Schedules & calendar | `PUT schedule-assignments/{assignment}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedule-assignments/{assignment}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-overrides` | ✓ | — |
+| Schedules & calendar | `PUT schedule-overrides/{override}` | ✓ | `update` |
+| Schedules & calendar | `PATCH schedule-overrides/{override}` | ✓ | `update` |
+| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | `approve` |
+| Schedules & calendar | `POST holidays` | ✓ | — |
+| Schedules & calendar | `PUT holidays/{holiday}` | ✓ | `update` |
+| Schedules & calendar | `PATCH holidays/{holiday}` | ✓ | `update` |
+| Approval chains | `PATCH approval-chains/{approvalChain}` | ✓ | `update` |
+| Approval chains | `PUT approval-chains/{approvalChain}/steps` | ✓ | — |
+| Delegations | `POST delegations` | ✓ | — |
+| Delegations | `POST delegations/{delegation}/revoke` | ✓ | — |
+| Leave | `POST leave-types` | ✓ | — |
+| Leave | `PATCH leave-types/{leaveType}` | ✓ | `update` |
+| Leave | `PUT leave-types/{leaveType}/entitlements` | ✓ | — |
+| Employees | `POST employees/{employee}/leave-entitlements` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/leave-balances/opening` | ✗ / ✓ / ✓ | — |
+| Employees | `POST employees/{employee}/leave-balances/adjustments` | ✗ / ✓ / ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Leave | `POST leave-requests/{leaveRequest}/cancel` | ✓ | `cancel` |
+| Leave | `POST leave-requests/{leaveRequest}/shorten` | ✓ | `shorten` |
+| Leave | `POST leave-requests/{leaveRequest}/attachments` | ✓ | `attachments` |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Fault reports | `POST fault-reports/{faultReport}/status` | ✓ | `status` |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/punches` | ✓ | — |
+| Attendance | `PATCH attendance/punches/{punch}` | ✓ | `update` |
+| Attendance | `POST attendance/punches/{punch}/void` | ✓ | `void` |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Attendance | `POST attendance/devices` | ✓ | — |
+| Attendance | `PATCH attendance/devices/{device}` | ✓ | `update` |
+| Attendance | `POST attendance/devices/{device}/approve` | ✓ | `approve` |
+| Attendance | `POST attendance/imports` | ✓ | — |
+| Attendance | `POST attendance/unmatched-punches/link` | ✓ | — |
+| Attendance | `POST attendance/quarantined-punches/release-batch` | ✓ | — |
+| Attendance | `POST attendance/quarantined-punches/{punch}/release` | ✓ | `release` |
+| Attendance | `POST attendance/quarantined-punches/{punch}/void` | ✓ | `void` |
+| Store | `POST store/categories` | ✓ | — |
+| Store | `PATCH store/categories/{category}` | ✓ | `update` |
+| Store | `POST store/items` | ✓ | — |
+| Store | `PATCH store/items/{item}` | ✓ | `update` |
+| Store | `POST store/adjustments` | ✓ | — |
+| Store | `POST store/write-offs` | ✓ | — |
+| Store | `POST item-requests` | ✓ | — |
+| Store | `POST item-requests/{itemRequest}/close` | ✓ | `close` |
+| Organization | `PUT departments/{department}/custody-follower` | ✓ | — |
+| Custody | `POST custody/{custody}/write-off` | ✓ | `write_off` |
+| Custody | `POST custody-returns/{return}/decision` | ✓ | — |
+| Inventory schedules | `POST inventory-schedules` | ✓ | — |
+| Inventory schedules | `PATCH inventory-schedules/{schedule}` | ✓ | `update` |
+| Custody | `POST inventory-counts/{count}/review` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Evaluations | `POST evaluation-criteria` | ✓ | — |
+| Letters | `POST letter-templates` | ✓ | — |
+| Letters | `POST thank-you-letters` | ✓ | — |
+| Warnings | `POST warnings` | ✓ | — |
+| Circulars | `POST circulars` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -983,7 +1015,7 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 | Data | For this account |
 |---|---|
-| Financial fields, salary (Phase 10) | Hidden: no `employees.view_financial` (none exist today) |
+| Salary (F6) | `current_salary` / contract `salary` **absent**, except on an open renewal / termination case awaiting THEIR decision (M-6, audited) |
 | `termination_reason` | Visible (`employees.view_all`) |
 | Restricted leave types | Masked as "Leave" (no `leave.view_all`) |
 | Store item quantities | Absent |
@@ -991,36 +1023,36 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Users & roles | `POST users` | ✓ | pending Phase 10 |
-| Users & roles | `PUT users/{user}/roles` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices/{device}/approve` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Complaints | `POST complaint-delegations` | ✓ | pending Phase 10 |
-| Letters | `POST thank-you-letters` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Users & roles | `POST users` | ✓ | — |
+| Users & roles | `PUT users/{user}/roles` | ✓ | `roles` |
+| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | `approve` |
+| Delegations | `POST delegations` | ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Attendance | `POST attendance/devices/{device}/approve` | ✓ | `approve` |
+| Store | `POST item-requests` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Complaints | `POST complaint-delegations` | ✓ | — |
+| Letters | `POST thank-you-letters` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -1155,7 +1187,7 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 | Data | For this account |
 |---|---|
-| Financial fields, salary (Phase 10) | Hidden: no `employees.view_financial` (none exist today) |
+| Salary (F6) | `current_salary` / contract `salary` **absent**, except on an open renewal / termination case awaiting THEIR decision (M-6, audited) |
 | `termination_reason` | Visible (`employees.view_all`) |
 | Restricted leave types | Masked as "Leave" |
 | Store item quantities | Absent |
@@ -1164,32 +1196,32 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/devices/{device}/approve` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Schedules & calendar | `POST schedule-overrides/{override}/approve` | ✓ | `approve` |
+| Delegations | `POST delegations` | ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Attendance | `POST attendance/devices/{device}/approve` | ✓ | `approve` |
+| Store | `POST item-requests` | ✓ | — |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -1300,23 +1332,23 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Settings | `PATCH settings` | ✓ | pending Phase 10 |
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Users & roles | `PUT users/{user}/roles` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
+| Settings | `PATCH settings` | ✓ | — |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Users & roles | `PUT users/{user}/roles` | ✓ | `roles` |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -1446,40 +1478,40 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 
 #### 3. Actions
 
-The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
+The `abilities` column names the flag on the record that controls the button (F3, Phase 10); "—" = no record yet (a create) or no flag. ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
 
 | Section | Endpoint | Allowed | `abilities` flag |
 |---|---|---|---|
-| Account | `POST auth/login` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout` | ✓ | pending Phase 10 |
-| Account | `POST auth/forgot-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/reset-password` | ✓ | pending Phase 10 |
-| Account | `POST auth/confirm-email` | ✓ | pending Phase 10 |
-| Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
-| Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
-| Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Delegations | `POST delegations` | ✓ | pending Phase 10 |
-| Leave | `POST leave-requests` | ✓ | pending Phase 10 |
-| Fault reports | `POST fault-reports` | ✓ | pending Phase 10 |
-| Requests | `POST administrative-needs` | ✓ | pending Phase 10 |
-| Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
-| Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
-| Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
-| Attendance | `POST attendance/corrections` | ✓ | pending Phase 10 |
-| Store | `POST store/categories` | ✓ | pending Phase 10 |
-| Store | `PATCH store/categories/{category}` | ✓ | pending Phase 10 |
-| Store | `POST store/items` | ✓ | pending Phase 10 |
-| Store | `PATCH store/items/{item}` | ✓ | pending Phase 10 |
-| Store | `POST store/receipts` | ✓ | pending Phase 10 |
-| Store | `POST item-requests` | ✓ | pending Phase 10 |
-| Store | `POST item-requests/{itemRequest}/handovers` | ✓ | pending Phase 10 |
-| Store | `POST handovers` | ✓ | pending Phase 10 |
-| Store | `POST handovers/{handover}/attachments` | ✓ | pending Phase 10 |
-| Custody | `POST custody/{custody}/return` | ✓ | pending Phase 10 |
-| Custody | `POST custody/{custody}/transfer` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints` | ✓ | pending Phase 10 |
-| Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
-| Memos | `POST memos` | ✓ | pending Phase 10 |
+| Account | `POST auth/login` | ✓ | — |
+| Account | `POST auth/logout` | ✓ | — |
+| Account | `POST auth/forgot-password` | ✓ | — |
+| Account | `POST auth/reset-password` | ✓ | — |
+| Account | `POST auth/confirm-email` | ✓ | — |
+| Account | `POST auth/logout-all` | ✓ | — |
+| Account | `PATCH auth/me/locale` | ✓ | — |
+| Account | `POST auth/change-password` | ✓ | — |
+| Delegations | `POST delegations` | ✓ | — |
+| Leave | `POST leave-requests` | ✓ | — |
+| Fault reports | `POST fault-reports` | ✓ | — |
+| Requests | `POST administrative-needs` | ✓ | — |
+| Notifications | `POST notifications/read-all` | ✓ | — |
+| Notifications | `POST push-subscriptions` | ✓ | — |
+| Notifications | `DELETE push-subscriptions` | ✓ | — |
+| Attendance | `POST attendance/corrections` | ✓ | — |
+| Store | `POST store/categories` | ✓ | — |
+| Store | `PATCH store/categories/{category}` | ✓ | `update` |
+| Store | `POST store/items` | ✓ | — |
+| Store | `PATCH store/items/{item}` | ✓ | `update` |
+| Store | `POST store/receipts` | ✓ | — |
+| Store | `POST item-requests` | ✓ | — |
+| Store | `POST item-requests/{itemRequest}/handovers` | ✓ | `handovers` |
+| Store | `POST handovers` | ✓ | — |
+| Store | `POST handovers/{handover}/attachments` | ✓ | `attachments` |
+| Custody | `POST custody/{custody}/return` | ✓ | `return` |
+| Custody | `POST custody/{custody}/transfer` | ✓ | `transfer` |
+| Complaints | `POST complaints` | ✓ | — |
+| Complaints | `POST complaints/level-preview` | ✓ | — |
+| Memos | `POST memos` | ✓ | — |
 
 #### 3b. Per-record actions, probed on real records
 
@@ -1546,17 +1578,19 @@ Each action was tried on a record in the right state and on each target account.
 
 See `docs/FRONTEND_SECURITY_CHANGES.md` (full table and UI to-dos).
 
-### Coming in Phase 10 (planned, not built)
+### Phase 10 (built, 2026-11-22) and what comes next
 
-| # | What |
+| # | Status |
 |---|---|
-| F1 | Dashboard aggregates, scoped per viewer |
-| F2 | Unified requests feed |
-| F3 | **`abilities` flags** on every main resource (replaces the "pending Phase 10" column) |
-| F4 | Cross-employee attendance ranges |
-| F5 | All-contracts list (HR) |
-| F6 | Salary on the contract; current salary read-only for the employee and HR only |
+| F2 | **Built:** `GET requests/feed` (see FRONTEND_GUIDE §3.5b) |
+| F3 | **Built:** `abilities` on every record (table above) |
+| F4 | **Built:** `GET attendance/department?from=&to=` |
+| F5 | **Built:** `GET contracts` (HR) |
+| F6 | **Built:** salary on the contract; `current_salary` for the employee and HR only (+ the M-6 decider exception) |
+| Exports | **Built:** `exports/catalog`, `exports`, 13 lists + 9 reports (FRONTEND_GUIDE §3.17) |
+| F1 | Dashboard: Phase 11 (group 2) |
 
+Full list of changes: `API_CHANGELOG.md` (2026-11-22: Phase 10).
 ---
 
 ## Report

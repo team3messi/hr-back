@@ -85,6 +85,11 @@ opening (don't cache it). Never build `files/...`, `*/file` or `letters/{type}/{
 Handover print view: `GET handovers/{id}/print` returns an Arabic HTML page (authenticated: fetch it with the Bearer
 token and show it in a print window/iframe).
 
+**Phase 10:** links carry an opaque signed `pw` parameter and die when the requester's password changes, the account is
+disabled or must change its password (404 on the "unknown" routes, 403 `signed_link_unusable` on export files and
+handover prints). Never cache or rebuild a link; ask for a new one when it fails. Export files and handover prints follow
+the same pattern (`…/download-link` / `…/print-link` → `url`).
+
 ### 1.7 Uploads
 
 `multipart/form-data`. Usual limits: PDF/JPG/PNG up to 10 MB (photos JPG/PNG ≤ 2 MB; attendance import ≤ 5 MB).
@@ -94,6 +99,14 @@ send `POST contracts/{id}` with `_method=PATCH`), complaints attachments, handov
 (evidence, response file, signed copy), thank-you signed copy, attendance import.
 
 ---
+
+### 1.8 Abilities (Phase 10, F3)
+
+Show buttons from `abilities` on the record (or the list row), not from roles. A flag is computed from the same rule the
+endpoint uses, for this viewer and this record now; it never depends on the body you'd send (a body error is still a
+422), and a record you may not see is never returned, so no flag exists for it. Idempotent repeats (acknowledge again,
+activate an active account) keep the flag `true`. The full table per resource is in `FRONTEND_HANDOFF.md`.
+
 
 ## 2. Roles → menu
 
@@ -192,6 +205,11 @@ re-checks everything, so a disabled button is only a convenience.
 | Document types | read: everyone; write: `document_types.manage` | `GET/POST document-types`, `PATCH document-types/{id}` | Never deleted: `is_active: false`. |
 | Contracts | view: the employee + `contracts.view_all`; write: `contracts.manage` | `GET/POST employees/{id}/contracts`, `PATCH contracts/{id}`, `DELETE contracts/{id}` (soft), `GET contracts/{id}/file` | `ends_on` required for `fixed_term` and `trainee`; no overlaps. Employment types: permanent, fixed_term, part_time, trainee. |
 
+**Phase 10:** HR's all-contracts screen is `GET contracts` (filters `status`, `ends_before`, `employment_type`; HR may sort
+and filter by salary). `current_salary` / `salary` are **absent** for everyone but the employee and HR: treat a missing
+key as "not shown", never as 0. On an open renewal / termination case the decider also sees that one salary while it
+awaits their decision.
+
 ### 3.4 Work calendar, schedules, holidays
 
 | Screen | Who | Endpoints | Notes |
@@ -215,6 +233,23 @@ through the **same two endpoints**.
 | Request detail (any type) | see each module | the module's `GET …/{id}` | Every detail has the approval steps + timeline. Step statuses: `waiting`, `pending` (current), `approved`, `rejected`, `skipped`. Instance statuses: `pending`, `approved`, `rejected`, `cancelled`, `completed`. |
 | Delegations | managers (own); `delegations.manage` (any manager) | `GET delegations?include_revoked=1`, `POST delegations`, `POST delegations/{id}/revoke` | A manager lets one active employee approve their steps between two dates (from today). One per manager at a time. |
 | Approval chains | `approval_chains.manage` | `GET approval-chains`, `GET/PATCH approval-chains/{id}`, `PUT approval-chains/{id}/steps` | Steps: `department_manager` or `role`. Changes apply to new requests only. An inactive chain blocks submissions of its type (422). |
+
+**Schedule overrides needing a second person (Phase 10):** a new override covering a past date (or today after a
+target's workday started), an edit of an applied override (`202`, `changes_pending: true`, the proposal in
+`pending_changes`; the top-level fields stay what applies), and a deletion (`202`, `deletion_pending: true`) all wait for
+another HR member / the CEO / the Deputy (`POST schedule-overrides/{id}/approve`). Show the pending state and who must
+approve; the CEO / Deputy see only what waits for them. An approver may instead **reject** it with a note
+(`POST …/reject`), and the requester may **withdraw** it (`POST …/withdraw`); only the pending part is discarded.
+
+### 3.5b Requests feed (Phase 10, F2)
+
+`GET requests/feed?scope=mine|team|awaiting_me`. Rows: `{type, id, employee: {id, name}, status, submitted_at,
+leave_type, abilities: {decide, withdraw, cancel}}`; `type` is `leave_request`, `administrative_need`,
+`fingerprint_correction`, `item_request`, `memo` or `fault_report`: open the row with the type's own endpoint.
+`decide: true` means a step waits for you (decide it in `approvals/inbox`). `team` = the departments you head (never your
+own requests), plus every type whose view-all permission you hold; the CEO and the Deputy get only the departments they
+head. A restricted leave type reads `{id: null, code: null, name: "Leave"}`. Paging: pass `meta.next_cursor` as
+`cursor`; no totals: don't show counts.
 
 ### 3.6 Leave
 
@@ -259,6 +294,10 @@ punch is wrong has two ways, both existing:
 Show both from the "Recorded absent" / "Missing punch" notification and from the attendance day view; the correction
 deadline from `attendance_incomplete` applies.
 
+**Phase 10:** the department grid takes a range: `from` / `to` (≤ 93 days) and optionally `employee_id`; rows per
+employee per day, paged by employee. The CEO / Deputy see the pending devices waiting for their approval in
+`GET attendance/devices`.
+
 ### 3.9 Store, item requests, handovers, custody, inventory
 
 | Screen | Who | Endpoints | Notes / buttons |
@@ -274,6 +313,9 @@ deadline from `attendance_incomplete` applies.
 | Damaged returns queue (Administration) | `custody.write_off` or `custody.view_all` | `GET custody-returns?status=pending_decision\|decided&condition=&employee_id=` | `pending_decision` = damaged, not yet decided, **oldest first** (the work queue). Each row embeds the custody record. Decide with `POST custody-returns/{id}/decision`. |
 | Custody follow-up person | the department manager or `inventory.manage` | `PUT departments/{id}/custody-follower` | |
 | Inventory counts | schedules + review: `inventory.manage`; fill/submit: the department's follow-up person or managers | `GET/POST inventory-schedules`, `PATCH inventory-schedules/{id}`, `GET inventory-counts`, `GET inventory-counts/{id}`, `PUT inventory-counts/{id}/lines`, `POST …/{id}/submit`, `POST …/{id}/review` | Statuses: open → submitted → reviewed. |
+
+**Phase 10:** item requests show `number` (`IR-YYYY-NNNN`). Print a handover in a new tab via
+`GET handovers/{id}/print-link` → open `url` (no token, 5 minutes).
 
 ### 3.10 Complaints (most sensitive)
 
@@ -367,6 +409,16 @@ Admin/HR. Anyone else (including the CEO and the Deputy CEO) gets **404**. Nobod
 
 ---
 
+### 3.17 Exports and reports (Phase 10)
+
+Show "Export" on a list when `GET exports/catalog` lists its key; an export returns exactly what that list shows you
+(same scope and masking: restricted leave as "Leave", no salary columns for non-HR). `POST exports` → poll
+`GET exports/{id}` until `done` (or `failed`: show `error_code`) → `download-link` → open `url`. Files live 24 hours;
+50,000 rows max; 5 requests per 10 minutes (then 429); a 3rd export while 2 run waits in the queue. "Your export is
+ready / failed" arrives in-app and by push only (no email, no link): open the exports page. Keys: see
+`API_CHANGELOG.md` (Phase 10). There is no complaint export and no audit-log export.
+
+
 ## 4. Notifications
 
 ### 4.1 In-app
@@ -432,6 +484,12 @@ generic title/body (nothing private on a lock screen): show them as they are, th
 
 ---
 
+**Phase 10:** only real browser push services are accepted (422 otherwise). **iPhone / iPad:** Web Push works only when
+the site is added to the Home Screen (installable site: web app manifest + service worker, iOS 16.4+), and the
+permission prompt must come from a user tap. Confidential kinds (complaints, warnings, evaluations, contract renewals)
+use generic lock-screen texts and generic emails with the "Open" button.
+
+
 ## 5. Gotchas
 
 ### 5.1 Almost nothing is deleted
@@ -458,6 +516,10 @@ never be deleted. The only `DELETE` endpoints:
 - **403** = you can see it (or the screen) but may not do this action, or you lack the permission for a whole area.
   Other modules (leave, memos, circulars, issues, renewals, …) answer 403 for records you can't see.
 - Authorization is checked **before** validation: a user who may not act gets 403/404 even for an invalid body.
+
+- **Phase 10:** signed links that may no longer be used: see §1.6. `GET users/{id}` answers 404 to anyone not allowed to
+  view that account. A reset request a seat holder may not know about is invisible (404) to them.
+
 
 ### 5.3 Status labels
 

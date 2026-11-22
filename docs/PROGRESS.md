@@ -33,7 +33,8 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](archive/PHASE_6_PLAN.md)) |
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](archive/PHASE_7_PLAN.md)) |
 | 8 | Payroll | ❌ Out of scope: not in the requirements document (owner decision, 2026-11-20) |
-| 10 | Frontend integration requests (dashboards, abilities, salary, …) | 📝 Planned ([plan](PHASE_10_PLAN.md)) |
+| 10 | Frontend essentials (abilities, salary, unified feed, attendance range, all-contracts list), Excel / PDF exports + 9 reports, typed OpenAPI, the security audit's Low items | ✅ Built, independently re-verified ([plan](PHASE_10_PLAN.md)) |
+| 11 | New modules: dashboard, custody clearance, employment-type filters (group 2); onboarding, recruitment, training, correspondence (group 3) | 📝 Planned ([plan](PHASE_11_PLAN.md)) |
 | 9 | Final review: role model v2 (CEO → Deputy CEO → HR → department head → employee) and review fixes | ✅ Built and cross-reviewed ([plan](archive/PHASE_9_PLAN.md)); independent security audit next |
 
 ---
@@ -223,6 +224,7 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-20 | Payroll is out of scope: the requirements document doesn't include it (the only financial rules, hiding financial data from managers and no personal liability for shared custody, are built). v1 = Phases 0–7. |
 | 2026-11-21 | Role model v2 (V1–V23): Administration merged into HR; no owner or auditor role; the Deputy CEO decides warnings and renewals, handles complaints against the CEO and gets the auditor's counts; one CEO and one Deputy CEO, enforced by the database; the decider is never the subject ([plan](archive/PHASE_9_PLAN.md)) |
 | 2026-11-21 | Independent security audit (SECURITY_AUDIT.md): Phase 0–2 done by an independent auditor session; every finding rated Low-Med or higher fixed and verified by 170 exploit tests (tests/Security); G-04 device connection deferred, /iclock off; Low items next round, test first; pre-launch checklist mandatory |
+| 2026-11-22 | Phase 10 built test-first (the independent auditor's specs before every item, then re-verification and bypass attempts): F2–F6, exports and 9 reports (same scope and masking as each list, queued, signed links, formula-injection safe), typed OpenAPI with one tag per module; owner decisions recorded in PHASE_10_PLAN.md (flags never reveal hidden records — invisibility (404) over refusals; salary visible to the employee and HR, plus the case decider; 90-day sessions; past schedule overrides — create, edit, delete — need a second person, with reject / withdraw); Low items fixed or accepted as risks (G-28, G-29, P-B16, P-B04, P-B06, G-30, P-A03) |
 
 ---
 
