@@ -909,6 +909,334 @@ Info residual: an override that starts **today** is applied at once, although it
 | Store and letters | HR hands over only when no storekeeper is active (never to itself). A warning's recommender can't decide it. |
 | Platform | All UUIDs are lower-cased at the boundary (no response change). New deploy check `php artisan hr:production-check`; new env `HR_COMPLAINTS_KEY` / `HR_COMPLAINTS_KEY_FILE` and `HR_DEVICE_PUSH_ENABLED`. |
 
+## 9. Phase 10 audit round (2026-11-22): matrices review and specs first
+
+**Scope:** `docs/PHASE_10_PLAN.md` §2–§7 (including §6b, the contract, and §6c) and the decisions in `PHASE_11_PLAN.md` §0, with Q2–Q6 DECIDED by the owner (§9 of the plan).
+- The features don't exist yet, so every `security-spec` test below fails today. A test was accepted only when it fails because the feature is missing (404 route, missing key or column), never because of a setup error.
+- Each test was run serially on `hr_test_w1`.
+- Four read-only helpers wrote draft spec files from the plan alone; the auditor reviewed, adjusted and ran every file.
+
+### 9.1 Permission-matrix review: gaps and points to confirm (before the specs)
+
+| # | Item | Gap / point | Proposal |
+|---|---|---|---|
+| M-1 | F3 | A flag can disclose **hidden state of another record**. For example, `terminate` false on an employee because a termination request is pending, or a recommend-warning flag false because a warning is open: a department head would learn that the case exists. | Rule: a flag may depend only on data the viewer can already see; otherwise it is computed as if the hidden record did not exist (the endpoint's later 422 is acceptable). |
+| M-2 | F3 | Five families have no show route (approval steps, termination requests, password-reset requests, quarantined punches, schedule overrides). | Pin in §6b: their `abilities` sit on the list row (steps: on the inbox row). The spec assumes this. |
+| M-3 | F3 | Body-dependent flags (complaint `raise` / `assign` / `disclose`, evaluation `reassign`, user `roles`, custody `transfer`): §6b does not say which valid body defines the flag. | Define per key (spec: "the natural next step"; false when no valid target exists). Owner/lead decision. |
+| M-4 | F3 | Idempotent no-ops answer 200 (activate an active user, re-acknowledge), so by the contract the flag is `true`. | Confirm, or answer 422 for no-ops so the flag is false. |
+| M-5 | F3 | Some actors can act on records they cannot see (the CEO approving a device or schedule override while the list is 403). | Allowed, but the frontend never sees a flag for them. Listed by the harness on STDERR; no rule change. |
+| M-6 | F6 | The Deputy CEO decides renewals and the CEO approves terminations without seeing the salary. | Confirm intended (the plan says so). Renewal-case, termination-request and contract payloads embedded in them must drop `salary` (covered by the absence specs). |
+| M-7 | F6 | §6b does not name the sort/filter parameters. | The spec assumes `sort=salary` / `sort=-salary` and `salary_min` / `salary_max`; pin in §6b. |
+| M-8 | F6 | Letter templates (`{{salary}}`) and archived letter PDFs could carry a salary to viewers of the employee file. | Rule: no salary placeholder in templates (or rendered only for HR). The spec for exports and notifications covers the other channels. |
+| M-9 | F2 | The CEO heads the root department, so `scope=team` gives the CEO every request in the company (masked). P-B13: CEO and Deputy read every fingerprint correction through `attendance.view_all`; the feed would inherit that through `isVisibleTo`. | Confirm that CEO "team" = whole company; decide whether `attendance.view_all` should still open others' correction requests (recommendation: no; decisions only). |
+| M-10 | F2 | §6b does not list the row `type` values. | Pin the enum (`leave_request`, `item_request`, `administrative_need`, `fingerprint_correction`, `memo`, …). The spec compares ids only. |
+| M-11 | F4 | The matrix has no row for a plain employee. | The spec assumes 403. |
+| M-12 | Exports | Permissions are re-checked at download, but not at **run time**: a permission removed between POST and the job run would still produce the file. | Rule: the job re-checks the requester (active, still allowed) before building. |
+| M-13 | Exports | The audit meta stores `filters`, which may hold free text (a `search` name) or employee ids. The system admin reads audit meta. | The V11 private set must cover export filters for non-HR readers. |
+| M-14 | Exports / A3 | "Another user with the link → 403" can only mean a link whose `by` names someone else, because signed links are opened without a token (as every other file route). | The auditor's reading, used in both specs. |
+| M-15 | Exports | The list key → list endpoint mapping (attendance, balances, contracts, custody, evaluations, circulars) and the file layout (header row, translated headers, flattening of nested rows) are not fixed. | Pin in §6b. The specs mark them ASSUMPTION and compare ids and name-like cells only. |
+| M-16 | G-19 | Logging CEO complaint delegations to `audit_logs` conflicts with "complaint data never in audit_logs", and the system admin would learn who the CEO's delegate is. | Owner decision: log them in `audit_logs` with the delegate hidden from the system admin (V11), or in the complaint module's own log. The spec checks `audit_logs` and stays open until decided. |
+| M-17 | H-33 | No rule when none of the override's targets works today (weekend or holiday). | The spec avoids the case; owner to rule. |
+| M-18 | G-26 / P-B14 | If excluding the submitter leaves nobody to decide, the outcome is not defined. | The spec accepts either refusing the submission or the submitter's 403. |
+| M-19 | Q5d | 2 running exports per user: the 3rd **waits queued** (auditor's choice, not 429). | Specified. |
+
+### 9.2 Specs written (all tagged `security-spec`; failing today for the stated reason)
+
+| Item | File(s) (`tests/Security/…`) | Tagged tests (cases) | Fails today because |
+|---|---|---|---|
+| F3 flag ⇔ endpoint | `Platform/F3AbilitiesContractTest.php` + support `F3AbilitiesHarness.php` | 6 tests: 21 families, 46 record states, about 2,050 actor × action probes | no `abilities` object on any resource |
+| F3 complaint disclosure | `Platform/F3ComplaintFlagDisclosureTest.php` | 3 (+1 guard: invisible complaints 404 for 8 non-viewers) | no `abilities` object |
+| F6 salary (incl. Q2, Q3) | `Employees/F6SalaryTest.php` | 8 (+2 guards: CEO/Deputy can't edit while another HR member is active; renewal notices never carry a salary) | no `salary` column or keys; sort/filter ignored (200); no audit value |
+| F2 feed, F4 range, F5 all contracts | `Workflow/F2F4F5FeedAttendanceContractsTest.php` | 8 | `requests/feed` and `GET contracts` 404; `attendance/department` accepts more than 93 days |
+| Exports (incl. Q4–Q6) | `Exports/*` (8 files + `ExportsSupport.php`) | 224 cases (list parity 18 cases × 7 viewers, scope, complaints, formula injection, download, queue and audit, catalog, notifications, limits) | `/api/v1/exports*` 404; `exports` table missing |
+| A2 count lines | `Custody/A2InventoryCountLinesValidationTest.php` | 0 (8 **guards**: already enforced by `CountActionRequest` + `SaveInventoryCountLines`) | – (A2's remaining work is the OpenAPI body, A1) |
+| A3 print link | `Store/A3HandoverPrintLinkTest.php` | 4 (+1 guard: the Bearer route keeps its policy) | `print-link` 404 |
+| Low items + H-33 + §8.3 #7 | 19 files: `Complaints/` G19, G38, PB02, PC01; `Identity/` G23, G24, G35, Info83 (renewal ids), PA04; `Leave/` PA02 (+P-B16 guard); `Letters/` G31, G32; `Platform/` G21, G30, Info83 (array-key UUIDs), PA05/PA06; `Workflow/` G26/P-B14, G27, H33 | 33 tagged (+21 guards) | each failure checked: see the per-file header ("Fails today …") |
+
+**Totals:** `tests/Security` now has **204 untagged tests, all passing**, plus the tagged group above. The tagged group has 92 tagged `it()` blocks; with dataset rows it is about 290 cases.
+
+**F3 harness caveat:** its body and setup self-checks only run once a resource carries `abilities`. A setup or body error that surfaces then is the auditor's to fix in the harness, not the workers'.
+
+### 9.3 Low items: accepted risks (**owner: ACCEPTED 2026-11-22** for G-28, G-29, P-B16 residual, P-B04, P-B06, G-30 endpoint move, P-A03 (verified at the proxy, checklist §7 #4); **G-36 and the new-hire residual: FIXED INSTEAD**, see §9.4)
+
+| Item | Residual risk | Reason | Compensating control |
+|---|---|---|---|
+| G-28 | A holder of `approval_chains.manage` can drop the manager or HR step, route a chain straight to the CEO or Deputy, or deactivate a chain. | Chain design is configuration the owner gave to HR; a structural rule would be a business decision. Self-approval through a chain without a manager step is closed by G-26 / P-B14. | Sensitive permission, HR only; every change audited; submitted requests keep their snapshot; a deactivated chain fails submissions with a clear 422. |
+| G-29 | A sick-type leave type created without `attachment_restricted` can be requested through a memo, whose text approvers read. | Whether a type is medical is configuration; the flag is the single source of truth (it also drives the E5 and E8 masking). | Seeded medical types carry the flag; memos refuse types whose attachment rule applies; `leave_types.manage` is HR only and audited; the admin guide says "set Restricted for any medical type". |
+| P-B16 (residual) | An approved leave whose last day has passed stays approved until the daily completion run, so HR can attach a file for up to about a day. | The finding is fixed (completed, cancelled and rejected leave refuse attachments: guards). The window is one scheduler cycle and HR only. | Attachments record the uploader; restricted types stay restricted. |
+| P-B04 | After a delegation is revoked, hr is removed or a manager changes, the former handler keeps the in-app notices already sent, and a queued email still goes out. Each says only "a complaint needs your attention", with the id. | Purging on three events plus a live re-check in the mail costs more than the leak, which is no content, level, number or names. | Content-free notices; opening the link gives 404 (live re-check); disabled accounts get no mail; reads go to `complaint_access_logs`. |
+| P-B06 | A signed complaint-attachment URL works as a bearer link for 5 minutes. | Requiring a token breaks plain browser downloads; the window is short and the link is bound to `by`. | 5-minute life; live re-check of `by`'s access and active state; logged per download; `no-store`, `nosniff`. |
+| G-30 (endpoint move) | Someone who knows another user's push endpoint URL can re-register it and stop that user's pushes. | The latest subscriber wins on a shared browser; the endpoint is unguessable and payloads are encrypted for the browser. | In-app and email unaffected; unsubscribe only removes one's own row. The internal-host half has a spec (`Platform/G30…`). |
+| G-36 | Item requests have no human-readable number, and the handover print does not show the request. | Record keeping, not security: handovers have a gapless number plus `item_request_id`. | Traceability through the handover number; move to the functional backlog if wanted. |
+| P-A03 | The API sends no security headers. | A JSON API with bearer tokens; the headers belong at the TLS proxy. Downloads and the print page already send `nosniff`. | Extend checklist §7 #4: the proxy adds HSTS, `nosniff`, `X-Frame-Options: DENY` (or CSP `frame-ancestors 'none'`) and `Referrer-Policy: no-referrer`. |
+| §8.3 #7: new hire into one's own department | An HR member who heads a department can hire straight into it. | No existing employee's data is reached; moving existing staff under oneself is blocked (H-26). | The creation is audited; later moves go through the H-26 / G-07 checks. |
+
+### 9.4 Specs after the owner's decisions on the review (PHASE_10_PLAN §6b: pins + "Owner decisions on the auditor's review")
+
+| Decision | Spec (`tests/Security/…`) | Tagged | Today |
+|---|---|---|---|
+| M-1: flags only from visible data; generic 422 for hidden records | `Platform/M1HiddenRecordTest.php` | 1 (flags identical for two subordinates, one with a hidden warning case) + 1 guard (a refusal caused by a hidden sick leave never names it: already generic) | (1) fails on the old code (no `abilities`); it **passes on the working tree, where F3 is being built**: kept tagged until reviewed |
+| M-6: the decider sees the salary on the open case only, audited; salary figures refused in notes | `Employees/F6M6DeciderSalaryTest.php` | 3 (the Deputy sees `current_salary` on the case while it awaits them, and the view is audited; notes with the figure in 7 formats (digits, `,` `.` space and `٬` separators, Arabic-Indic digits, decimals) → 422 on `notes` / `note`; a pending V19 termination shows the salary on the decider's list row) + 2 guards (absent before and after, and for non-deciders; ordinary notes accepted) | fail: no key; notes accepted (200) |
+| M-9: CEO / Deputy feed without company-wide corrections | `Workflow/F2F4F5…` (`F2 M-9`) | 1 | feed 404 |
+| G-19: complaint access log, append-only table, encrypted reason | `Complaints/G19DelegationLoggedTest.php` (**rewritten**) | 3 + 1 guard | no access-log row; UPDATE and DELETE allowed; reason in clear |
+| H-33 edge: all targets off → applies at once | `Workflow/H33…` (edge guard) | 0 + 1 guard | passes |
+| G-26 edge: escalate up, never the submitter, submission not refused | `Workflow/G26PB14…` (**G-26 adjusted**) | (unchanged count) | fails: the submitter decides |
+| New hire into one's own department = H-26 rule | `Organization/NewHireIntoOwnDepartmentTest.php` | 1 + 1 guard | 201 for the heading HR member |
+| G-36: `IR-YYYY-NNNN` in the API and on the handover print | `Store/G36ItemRequestNumberTest.php` | 2 | no `number`; print without it |
+
+**Pins taken into the specs:**
+- **Flags:** flags are on list rows for the five families without a show route, and never depend on the body (the harness's valid bodies only prove that `true` is reachable). A no-op that answers 200 has its flag `true`.
+- **Salary sort/filter:** `sort=salary|-salary` and `salary_min` / `salary_max` → 422 for non-viewers.
+- **Feed and F4:** feed types are the request-history names; F4 for a plain employee → 403.
+- **Exports:** the job re-checks permission at run time (`error_code: forbidden`, no file); audit filters are `[hidden]` for the system admin; the M-14 reading stands; the list key → endpoint map is as in M-15.
+
+**Still ambiguous (for the lead):**
+- **M-6:** termination requests have no show route, so "on the case only" is spec'd as the decider's **list row** for that pending request. The salary figure detector is the employee's actual current salary in the 7 formats above; other ways of writing it ("1.5M", spelled out) are not detected.
+- **M-1:** the only refusal of a hidden record found in today's code (leave overlap) is already generic. Further hidden-record refusals that come with F3 (warnings, terminations) are covered by the flag-equality test only.
+
+### 9.5 Ready-made reports (§6d, owner APPROVED)
+
+**File:** `Exports/ReportsTest.php`, 8 tagged tests (all reports × 7 account types). Each fails on the committed tree because the exports routes are missing (404).
+
+| Test | What it checks |
+|---|---|
+| Who may run each report | Allowed viewers get 202, everyone else 403, for 8 reports × 7 viewers. |
+| Attendance and lateness rows | Names in the file equal the names the `attendance/monthly` list returns, for the head and for HR; the lateness report lists only late employees. |
+| Leave balances | For a head: no restricted type and no outside names. |
+| Contracts ending | No salary header or value, even for HR. |
+| Headcount | The sum of the counts equals the head's `employees` list (N, or 2N with a totals row); no outside department. |
+| Requests | The sum of the counts equals the head's feed rows; the CEO and Deputy count only their own (0 here). |
+| Evaluation completion | Deputy only, no grade or distribution columns. |
+| All reports | No restricted type, leave reason or salary reaches a non-HR viewer. |
+
+**Note:** while it was being written, the working-tree migration `2026_11_22_110000_complaint_delegations_append_only` broke `migrate:fresh` for every test with "trigger complaint_delegations_no_truncate already exists". The spec was confirmed against an export of the committed `HEAD`, so this is a worker issue to fix.
+
+### 9.6 `proposed_salary` on renewal recommendations (owner decision, 2026-11-22)
+
+**File:** `Employees/F6M6DeciderSalaryTest.php`, which gains 3 tagged tests (6 cases).
+
+| Test | What it checks |
+|---|---|
+| Who sees it | HR sets `proposed_salary` on `recommend`; HR and the waiting decider see it on the case; it is absent from the renewals list for everyone, including HR and the Deputy, for the CEO and the manager on the case, and for the decider after the decision. |
+| Audit log | `[hidden]` for the system admin; visible to HR. |
+| Validation | Negative, non-numeric, 3-decimal and too-large amounts → 422. |
+
+**Today:** fails because the key is not stored, there is no audit value, and invalid amounts are accepted (200).
+
+**M-6 audit, tightened:** the decider's view must write an audit row with action `salary_viewed` that does not contain the salary value.
+
+### 9.7 Re-verification: slave4 (F6, M-6, `proposed_salary`, new hire), 2026-11-22
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| F6 salary (`Employees/F6SalaryTest`, 10 tests) | **ACCEPTED** | All pass. Bypass attempts: `search` matches names and the employee number only, never the salary; `sort` accepts only `salary` / `-salary`, and salary sort and filter answer 422 without `employees.view_financial`. |
+| M-6 and `proposed_salary` (`Employees/F6M6DeciderSalaryTest`, 17 tests) | **ACCEPTED** | All pass. `CaseSalary::current()` reads only the contract in force today. Each reveal writes `salary_viewed` with no value. New probes `Employees/F6Round1BypassTest.php`, both untagged guards that pass: (a) no notification or queued job carries the proposed or current salary; (b) slave4's extension to `termination_reason` (and the approve / reject note) is pinned. |
+| New hire into one's own department (`Organization/NewHireIntoOwnDepartmentTest`) | **ACCEPTED** | Passes, including the subtree case. Upper-case ids are canonicalized centrally (G-47). |
+
+**Info for the owner (the M-6 detector question):** the detector catches the 7 specified formats plus the Arabic decimal separator `٫`, but not a figure split by a zero-width space, a hyphen (`1-500-000`) or words ("1500 thousand"). That is deliberate evasion by HR, outside the 7 decided formats; the owner may extend the detector.
+
+**Tags removed:** all tests in the three files.
+
+### 9.8 M-1 and the H-01 party approver (raised by slave4 during F3)
+
+**Problem:** a seat holder who is a **party** to an open complaint of the account's employee may not approve that employee's no-email reset (H-01). Today the approve flag is false and the endpoint answers 403. For an ordinary account, being a party is the only reason a seat holder can't approve, so the refusal itself tells the accused that this employee has an open complaint against them.
+
+**Today:** the request is already absent from the party's list.
+
+**Auditor's proposal (needs owner confirmation):** treat the request as invisible to the party seat holder, like any record they may not see:
+- no list row;
+- no notice;
+- `approve` and `reject` answer **404**;
+- the other seat decides.
+
+**Spec:** `Identity/M1PartyApproverTest.php`, 1 tagged test. It fails today because approve answers 403. The earlier H-01 (1) test now accepts 403 or 404 for this step.
+
+**F3 contract consequence:** a 404 record has no flags, so the flag ⇔ endpoint rule holds. Elsewhere, M-1 ("a flag computed as if the hidden record didn't exist, then a generic 422") would break the rule "flag true ⇔ 2xx". Where possible, hidden-record cases should be handled as invisibility (404), not as a true flag followed by a 422.
+
+**M-5 note:** the CEO can't `GET` an ordinary user account but can `PUT users/{id}/roles` on it. The lead has asked the owner whether the CEO should be able to view accounts.
+
+### 9.9 CEO and Deputy read-only account view (owner decision on M-5)
+
+**Spec:** `Identity/CeoDeputyAccountViewTest.php`, 2 tagged tests plus 2 guards.
+
+| Test | What it checks |
+|---|---|
+| (1) Exactly the accounts they may act on | The **CEO** sees every other account: Deputy, HR, system admin and ordinary accounts, because the CEO grants roles on them. The **Deputy** sees only the CEO, HR and system-admin accounts. Everything else answers **404**, including their own account. |
+| (2) Only four fields | `data` keys ⊆ {`id`, `login` / `email`, `roles`, `is_active`, `last_login_at`, `abilities`}: no employee record, name, sessions or tokens. |
+| Guard: list rows | If they can list, their rows follow the same set and fields. Listing is optional, and today both get 403. |
+| Guard: HR and system admin | Their existing user views are unchanged. |
+
+**Today:** fails because they get 403 instead of 200 (or 404).
+
+**Assumption:** "may act on" uses V6 / V7 / H-09 / H-20 as built. For the CEO, an ordinary account counts because the CEO can grant it hr, system_admin or storekeeper.
+
+### 9.10 Owner decisions applied to the specs (2026-11-22, later)
+
+| Decision | Spec change |
+|---|---|
+| **Party approver = invisible (APPROVED).** General rule: wherever a refusal would reveal a hidden record, the record is invisible (404); a generic 422 only where invisibility isn't possible. | `Identity/M1PartyApproverTest` stands as written. **Decision 2 (both seats parties → 422 "contact management directly") is SUPERSEDED.** `Identity/H01ResetSafeguardsTest` now expects 202 pending, 404 for both party seats, and the HR requester's row showing `pending` with no reason. A new edge test covers the other seat being vacant. Both are tagged. The G-44 party-approver test now expects 404 (re-tagged). The H-01 (1) tests accept 403 or 404 at that step and defer to the M-1 spec. |
+| CEO / Deputy account view | Reading confirmed; no change (§9.9). |
+| Exports (slave1's conflicts) | (a) `ExportListParityTest`: the system admin gets **403** on all 13 list keys, aligned with the catalog test. (b) `ExportQueueAndAuditTest`: "no row value" is checked on `export.*` audit rows only. (c) `ExportScopeAndComplaintsTest`: **the auditor's call: a filter the list doesn't have → 422** (exports refuse unknown filter keys, so nothing is silently dropped). The in-scope check now uses `status=approved`. |
+| Reports (approved columns) | `ReportsTest`: attendance names must come from the viewer's own `GET employees`; the employee number is present. |
+| G-32 (list = show) | `Letters/G32…`: a new test requires the CEO's warning list to equal the set the CEO may open, in any status. It already passes on the working tree (slave4). |
+
+### 9.11 Re-verification round 2 (slave2 and slave4 items, 2026-11-22)
+
+**New spec (owner decision):** `Workflow/ExecPendingApprovalsViewTest.php`, 1 tagged test plus 2 guards. The CEO and the Deputy list only the pending devices and past overrides that they may approve, with the decision's fields, and can approve them. Everything else stays 403/404/405 (guard); their own requests never appear in that queue (guard). **Today:** fails because the device list answers 403.
+
+| Item | Verdict | Evidence / bypass test (`tests/Security/…`) |
+|---|---|---|
+| F4 (slave2) | **ACCEPTED** (scope) | The range is capped at 93 days, mixed or partial forms are refused, `employee_id` only narrows, and `department_id` can't reach another tree (probes pass). **Owner/lead question:** the head's **own row** appears in the range view (`Workflow/F4AttendanceRangeBypassProbeTest` "own row": fails, kept tagged). The plan says "never its own row in team views, as today", but today's single-date view also includes it. |
+| A3 (slave2) | **ACCEPTED** | The signature covers path and query; `by` and the active state are re-checked; `no-store` and `nosniff`. **New Low finding (L-A3):** a signed link minted before an admin password reset (`must_change_password`) still opens for its 5 minutes, which `account.usable` would refuse. Probe `Store/A3PrintFileBypassProbeTest` (tagged). It likely applies to every signed file route. |
+| G-36 (slave2) | **ACCEPTED** | The number is assigned in the submit transaction with a locked counter; a client-sent number is ignored; on-behalf submissions use the same counter (probes pass). |
+| G-27 (slave2) | **ACCEPTED** | `isOwn` compares canonically; there is no update route. |
+| H-33 (slave2) | **REJECTED** | `Workflow/H33OverrideMasksStartProbeTest` ×4 (all fail): "started" is computed from a schedule that already includes the override being edited or an earlier one, so (1) a PATCH of today's late-start override and (2) a second override for today both apply at once; (3) removing a started target applies at once; (4) deleting today's started override takes effect at once. The last one also concerns H-32 and needs an owner decision: should deleting a past or today override need a second person? |
+| P-A02 / P-B16 (slave2) | **ACCEPTED** for the HTTP cancel | System paths leave no trace: termination cancelling future HR-recorded leave, and a holiday refund (`Leave/PA02OtherCancelPathsProbeTest` ×2, tagged). **Owner/lead choice** (Info: system-driven; the termination is audited elsewhere). |
+| G-26 / P-B14 (slave2) | **ACCEPTED** | The submitter is always excluded, delegates too; the step escalates to the Deputy after HR and the CEO (probes pass). **Info, needs a decision:** with no other HR member, no CEO and no Deputy, the HR step is stranded on a role only the submitter holds (`Workflow/G26SubmitterBypassProbeTest` "stranded", tagged). Nobody approves their own request, but the request never completes. |
+| G-31 (slave4) | **REJECTED** (Low) | `Letters/G31PreFixAdoptedTypeProbeTest`: a database seeded before the fix keeps `warning` and `contract_letter` visible to managers. Re-seeding skips coded types, and the flags are locked. **Fix:** a data migration, or the seeder re-asserting the flags. No production data exists yet. |
+| G-35 (slave4) | **ACCEPTED** | Only password paths start a family; legacy rows without a start are refused past 90 days (probe passes). |
+| G-23, G-32, P-A04, CEO/Deputy account view (slave4) | **ACCEPTED** | Specs and probes pass; the reset path refuses passwords over 72 bytes (probe). |
+| G-24 (slave4) | **REJECTED** | `Identity/G24EmailCaseCollisionProbeTest` ×2: email uniqueness is case-sensitive, so `CEO@…` (POST /employees) or a case variant of HR's email (POST /users) creates two accounts that answer the same login. |
+| Info §8.3 #7, renewal ids (slave4) | **ACCEPTED** | Residual: the system admin can still link a case to its employee through the contract rows' `ends_on` (Contract audit rows show `employee_id` and dates in clear). Recorded as an accepted Info residual; the system admin already sees contract rows. |
+| M-1 party approver (slave4) | **REJECTED** (Low) | `Identity/M1StaleNoticeAfterFilingProbeTest`: a seat holder who becomes a party **after** the request keeps the earlier in-app notice (`subject_id` = the request id), while the request vanishes from their list, which reveals that a complaint exists. **Safe behaviour:** the notice is withdrawn when the holder becomes a party (or carries no request id). |
+| Decision 2 (slave4) | **ACCEPTED** | Pending with no reason; the HR row looks the same as any pending request. |
+
+**Tags:** removed from 34 tests of the accepted items. Kept on the originals of the rejected ones (H-33, G-31, G-24, M-1) and on every failing probe.
+
+### 9.12 Round-2 follow-ups (owner and lead decisions, 2026-11-22)
+
+| Decision | Spec change / verdict |
+|---|---|
+| **G-38:** the ROOT department (`parent_id` null) is exempt; G-38 applies to every other department whose subtree contains HR | `Complaints/G38…`: the HR department now sits under a non-root parent (ADM ⊂ CO). New guard: accusing the root stays normal. Passes. |
+| **Deleting** an override that covers a past date, or today after a target's workday started, needs a second person; deleting a future-only override stays immediate | `Workflow/H32…`: 2 new tagged tests (202 pending; the override keeps applying until another person approves; the requester's approve → 403) and 1 guard (a future-only delete is immediate). **Fails today:** 204. |
+| **M-9:** a CEO or Deputy who heads a department keeps that subtree in `team` | `Workflow/F2F4F5…` "F2 M-9 … heading a department": passes. |
+| **F4:** the head's own row is **included** | The probe is inverted into a guard; passes. |
+| **L-A3:** every signed file route re-checks `account.usable` and refuses a link issued before the last password change or reset | `Store/A3PrintFileBypassProbeTest` "must_change_password" stays as the spec (tagged). |
+| **P-A02 system paths:** termination-cancelled future leave and holiday refunds are audited | `Leave/PA02OtherCancelPathsProbeTest` ×2 stay as the spec (tagged). |
+| **G-26 stranded step** (the HR submitter is the only one left; no other HR member, no CEO, no Deputy) | **ACCEPTED residual**, consistent with V20 vacancies: the step stays pending and never goes to the submitter. The probe was removed. |
+| **M-1 notice:** reset-request notices to seat holders never carry the request id | `Identity/M1StaleNoticeAfterFilingProbeTest` stays as the spec (tagged). |
+| **G-24** (migration: unique `lower(email)`) | **Still REJECTED:** a case-variant email now answers **500** (a database unique violation) instead of 422. Validation must refuse it (422 on `email`). `Identity/G24EmailCaseCollisionProbeTest` ×2 stay tagged. |
+| **G-31** (migration 160100 re-asserts the flags) | **ACCEPTED:** the probe runs the migration as a deploy would and passes. |
+| **G-19 (c)** (slave1's note) | Refused writes are wrapped in savepoints (`DB::transaction`); the spec now passes. |
+
+**Already fixed (guards only):** P-B16 (main finding) and A2.
+
+**A1, the OpenAPI lint test:** not a security control. The auditor leaves it to the lead, as a normal feature test outside `tests/Security`.
+
+### 9.13 Full F3 round and re-verification of slave1's items (2026-11-22)
+
+**F3, all families:** the harness (`Platform/F3AbilitiesContractTest` + `F3AbilitiesHarness.php`, about 2,046 probes: requests, store, letters, renewals/evaluations/communication, identity, complaints) reports 0 contract failures and 0 self-check failures. `F3ComplaintFlagDisclosureTest` passes. **F3 is ACCEPTED** and both files are untagged, except one leak:
+
+- **L1 (new, tagged spec `Identity/M1PeerResetRequestFlagTest`):** another HR member's pending reset request, which HR member B cannot see, still changes B's `abilities.temporary_password`, and the 422 message names it (`lang/*/identity.php:48`). **Owner/lead choice:** (a) pending reset requests become visible to every `accounts.manage` holder, or (b) the flag is computed without the hidden request and the 422 message is generic.
+- Info: the CEO and the Deputy can approve devices and overrides while the list answers 403. This is covered by the tagged `Workflow/ExecPendingApprovalsViewTest`. Some `*Abilities` resources run N+1 queries (performance only).
+- One run of the harness failed for a moment with a 500 (`EnsureSignedRequesterUsable::LINK_MINUTE` undefined), because a worker was editing the L-A3 middleware at the time. On rerun it passes.
+
+**slave1's items: verdicts**
+
+| Item | Verdict |
+|---|---|
+| Exports framework + every export spec (catalog/sysadmin, download, formula injection, limits, list parity ×147, notifications, queue/audit, scope/complaints) | **ACCEPTED**, untagged. The in-scope test compares both names. The refusal case uses `not_a_list_filter`. |
+| 8 reports (`ReportsTest`) | **ACCEPTED**, untagged. Bypass `ReportBypassOutsideScopeTest` (department_id / employee_id outside the subtree; keys a report does not take → 422) passes, untagged. |
+| G-38 (root exempt; a root that is itself `is_admin_hr` still forces very_confidential) | **ACCEPTED**, untagged. |
+| P-B02 | **ACCEPTED**, untagged. |
+| P-C01 (10 filings/h, 30 messages-or-attachments/h → 429) | **ACCEPTED**, untagged. Bypass `PC01BypassSharedBudgetTest` (shared 30/h budget, IP change, handler's own budget) passes, untagged. |
+| G-19 (access-log rows, append-only incl. the replaced `no_new_owner` INSERT trigger, encrypted reason) | **ACCEPTED**, untagged. The reason does not decrypt with APP_KEY (guard untagged). |
+
+**New findings from the bypass review (tagged, failing):**
+
+| Test | Finding | Safe form |
+|---|---|---|
+| `Exports/ExportBypassScopeNarrowedAtDownloadTest` (A) | The download re-check only asks whether page 1 of the list answers 200. When the head's subtree shrank and the stored `department_id` is now outside it, the list answers 200 with 0 rows, but the file with the old rows is still served. (Scenario B, with no filter, already refuses or drops the rows. That guard is untagged.) | 403 when the stored filters no longer give the requester those rows. |
+| `Exports/ExportBypassRateLimitRaceTest` | Q5(c) race: `tooManyAttempts()` runs before the slow probe, and `hit()` runs only after the insert. In the deterministic simulation, 8 requests that overlap the probe are all accepted. The per-user guard across lists passes and is untagged. | Reserve the slot atomically (hit or lock) before the probe. |
+| `Exports/ExportBypassAuditAndLinkTest` (audit) | `export.requested` has `row_count = null`, and the count never reaches `audit_logs` (plan §6 item 1). | An `export.*` audit row carries `row_count == exports.row_count`. |
+| `Exports/ExportBypassAuditAndLinkTest` (L-A3) | An export link minted before the requester's password change still opens the file. This is part of the open L-A3 fix (lead round-2 decision 5). | 403 |
+| `Complaints/G19BypassRevocationRowsTest` ×3 | A raw INSERT can write a revocation row with another revoker, with a delegator, delegate or dates that differ from the grant, or one that revokes a revocation. This is **hardening; the lead decides** whether the database must enforce it (the app path is correct). | A database trigger or constraint refuses it. |
+
+The probe `ExportBypassInjectionVariantsTest` (leading whitespace, NBSP, LF, full-width `＝`/`＋`, `@`; PDF with HTML/mPDF tags and bidi) passes and is untagged. Values with leading whitespace may come out trimmed or `'`-prefixed. That is safe.
+
+**Info / decisions for the owner or lead:** several roots are all exempt under G-38 (is a second root expected?). An export stays `running` after a worker crash, which blocks the user (self-DoS; a timeout sweep is suggested). The catalog has no rate limit. The contracts-ending report forwards extra non-salary columns. `uniform_ratings` naming. `report_requests` with scope=team means the CEO and the Deputy do not see their own requests.
+
+**slave4's round-2 fixes: verdicts** (diff reviewed; bypass probes in `Identity/Slave4RoundTwoBypassTest` ×4 pass, untagged)
+
+| Item | Verdict |
+|---|---|
+| G-24 (trim+lower mutators, `EmailNotTaken` across users and employees incl. deleted, lower-casing in forgot/reset, unique lower(email)) | **ACCEPTED** (was REJECTED in §9.12). Case-variant emails now get 422. Bypasses tried: padded upper-case email on PATCH /employees (G-41 pending path), and a soft-deleted employee's email on POST → 422. Stored value is trimmed and lower-cased. Forgot-password in another case reaches the account. `EmailChange::confirm` re-checks with lower(). `G24*` untagged. |
+| G-31 | **ACCEPTED** (§9.12), untagged. |
+| M-1 notice (seat-holder reset notices carry no subject or id; the requester's own keep it) | **ACCEPTED**, `M1StaleNoticeAfterFilingProbeTest` untagged. |
+| L1 (`temporary_password` ignores other members' pending requests; the requester gets `reset_request_pending`, anyone else the generic `action_not_possible_now`) | **ACCEPTED**, option (b). `M1PeerResetRequestFlagTest` untagged. |
+| L-A3 half 2 (`password_changed_at` stamped by the User saving hook on every dirty `password`; middleware refuses links issued = expires − LINK_MINUTES at or before it) | Tests pass: `Store/A3PrintFileBypassProbeTest` 3/3, the export-link L-A3 test, and the forgot/reset bypass with an after-reset guard. Reviewed: every password write goes through Eloquent (change, reset, temporary, approved reset, account creation), every signed route carries the check, and every link builder uses `LINK_MINUTES`. **The L-A3 tests stay tagged until slave3 reports** (the middleware was still being edited during this round). |
+
+**Tagged tests that pass but are not re-verified yet (other workers' items; they stay tagged until reviewed):** `Identity/M1PartyApproverTest`, `Platform/M1HiddenRecordTest`, `Platform/G21…` ×2, `Platform/G30…`, `Platform/Info83…`, `Platform/PA05PA06…` ×3, `Workflow/F2F4F5…` ×10 (M-9: slave3), `Workflow/H33TodayOverrideAfterWorkStartTest` ×4, and L-A3 (`Store/A3PrintFileBypassProbeTest`, the export-link test).
+
+**Tagged and failing (open):** H-32 delete ×2, H-33 probes ×4, P-A02 ×2, ExecPendingApprovalsView ×1, the export download re-check, the Q5c race, the audit row_count, and G-19 DB hardening ×3.
+
+### 9.14 Answers to §9.13's questions, and re-verification of slave1's fixes and slave3's items (2026-11-22)
+
+| Item | Verdict |
+|---|---|
+| G-19 database hardening (lead: migration 2026_11_22_180000, BEFORE INSERT trigger) | **ACCEPTED.** `G19BypassRevocationRowsTest` ×3 passes, untagged. |
+| G-38 several roots (owner: exempt ONLY when exactly one top-level department exists) | **New spec (tagged, failing):** `G38…` "with SEVERAL top-level departments, the root that contains HR forces very confidential" (today: confidential). The world now hangs every other root under CO. Single-root guard: accusing the company is not forced very confidential (the ordinary "complainant's own department" rule may still make it confidential). Guard: a second root without HR stays normal. |
+| Stuck `running` exports (lead: `exports:expire` → failed/`timeout` after 30 min) | Spec `Exports/ExportStuckRunningTimeoutTest` (31 min → failed/timeout; 10 min stays running) and a bypass (a late job still building when the sweep runs cannot flip the export back to done; its file is not kept): both **pass, ACCEPTED**, untagged. |
+| Catalog rate limit | Accepted as is (read-only, normal API throttle). |
+| `report_contracts_ending` trimmed | **ACCEPTED.** New test: every header is an approved concept (employee identity columns, department, employment type, end date, renewal status). Passes. Info: the `renewal_status` header is not translated. |
+| `report_requests` for a CEO or Deputy who heads a department (M-9) | New test: the CEO who heads GM counts that subtree, equal to the team feed. Passes. |
+| slave1: export download re-check by stored ids | **ACCEPTED.** `ExportBypassScopeNarrowedAtDownloadTest` passes. New bypass `ExportBypassFieldVisibilityAtDownloadTest` (the same rows, but HR-only fields lost after HR is revoked) passes: the file is refused or carries no HR-only field. |
+| slave1: rate-limit slot reserved atomically | **ACCEPTED.** `ExportBypassRateLimitRaceTest` passes. |
+| slave1: `export.completed` audit row with row_count | **ACCEPTED.** The spec's message argument was fixed (Pest's `toContain` is variadic) and it passes. |
+| slave3: L-A3 complete (HMAC password stamp `pw` signed into every link, `hash_equals`, missing stamp refused; the strictly-before `password_changed_at` check; `LINK_MINUTES`) | **ACCEPTED.** Reviewed: all 8 signed routes carry the middleware, and all 7 link builders (8 routes) sign the stamp. `Store/A3PrintFileBypassProbeTest`, the export link test and the forgot/reset probe pass. Untagged. |
+| slave3: M-9 (CEO and Deputy skip only the view_all branch) | **ACCEPTED.** `Workflow/F2F4F5…` passes 11/11 and the F4 probes 7/7. Untagged. |
+| slave3: F2 feed, F5 contracts, G-21, G-30 internal host, P-A05/P-A06, Info83 | **ACCEPTED**, untagged. G-30 residual (info, lead decides): the check is syntactic, so a public DNS name that resolves to an internal address (for example `127.0.0.1.nip.io`) passes. The push body is encrypted and POST-only, so the impact is low. |
+
+**Later the same day:**
+- `Identity/M1PartyApproverTest` (slave4: `PasswordResetApproval::hiddenFromParty` in maySee, mayDecide, the list and notifications; reviewed) and `Platform/M1HiddenRecordTest` (part of the accepted F3 round): both pass. **ACCEPTED**, untagged.
+- G-30 residual: the lead chose a fix, an allowlist of push-service hosts (`hr.push.allowed_endpoint_hosts`; an exact host, or `*.suffix` matched on a label boundary). Spec `Platform/G30PushEndpointAllowlistTest`: a nip.io name, an attacker host, prefix, look-alike and userinfo tricks → 422; FCM, Mozilla and Apple accepted. It passes (slave3 had already built it). **ACCEPTED**, untagged.
+- `H33TodayOverrideAfterWorkStartTest` ×4: slave2, still in rework.
+- G-38 with several roots (slave1: the exemption applies only to a root when it is the only top-level department, by a count of `parent_id IS NULL`): the spec and guards pass (`tests/Security/Complaints` 62/62). **ACCEPTED**, untagged. Note: every root row counts, inactive ones included (departments have no soft deletes), which is the safer direction.
+
+**Still tagged:**
+- Failing: H-32 delete ×2, H-33 probes ×4, P-A02 ×2, ExecPendingApprovalsView ×1.
+- Passing, not yet re-verified (slave2 still in rework): `Workflow/H33TodayOverrideAfterWorkStartTest` ×4.
+
+### 9.15 Re-verification of slave2's round 3 (H-32/H-33 rework, P-A02 system paths, executive approval view), 2026-11-22
+
+| Item | Verdict |
+|---|---|
+| H-33 rework (`OverrideWorkdayStart` judges "started" on the BASE schedule; targets = new ∪ removed; editing today's override counts) | **ACCEPTED.** `H33OverrideMasksStartProbeTest` 4/4 and `H33TodayOverrideAfterWorkStartTest` 7/7 pass, untagged. |
+| H-32 delete (past, or today after start → 202 `deletion_pending`, keeps applying, another person approves; PATCH/DELETE while pending → 422) | **ACCEPTED.** `H32PastOverrideAnyTargetTest` 7/7 passes, untagged. Bypass probe (PATCH or a second DELETE while pending → 422; the requester cannot approve; the override keeps applying) passes. |
+| P-A02 system paths (termination and holiday refunds audited) | **ACCEPTED.** `PA02OtherCancelPathsProbeTest` 2/2 passes, untagged. |
+| Executive approval queue (CEO/Deputy: pending and approvable only; never their own; create/edit 403) | **ACCEPTED.** `ExecPendingApprovalsViewTest` 3/3 passes, untagged. |
+
+**New finding (tagged, `Workflow/H32DeletePendingBypassTest` ×2): an edit removes past coverage at once.** `SaveScheduleOverride` writes the new values onto the row and marks the WHOLE override `pending` (line 115-116). An applied past override therefore stops applying the moment one HR member PATCHes it, for example by moving `starts_on` to the future or by swapping the department target. That is the effect the H-32 delete rule now forbids ("keeps applying until a second person approves"), reached through PATCH instead of DELETE. The 202 answer is correct, but the past dates lose their override with no second person. If the edit is then rejected, the old values are already gone.
+**Safe form:** the applied version keeps applying until the edit is approved. Store the proposed changes separately (as `deletion_pending` does), and apply them only on approval. **Owner/lead:** confirm that edits follow the delete rule.
+
+**Fixed later the same day (slave2, migration 2026_11_22_200000):** an edit of an APPLIED override that touches worked hours is stored in `pending_changes`. The row and its targets keep applying, the answer is 202 `changes_pending`, and another approver copies the change in. **ACCEPTED**, untagged; `H32DeletePendingBypassTest` passes 5/5. New guards: the change applies only on another person's approval, a DELETE while changes are pending gets 422, and a proposal replaced by a second HR member cannot be approved by that member. No spec pins the absence of `meta.offline_period` on quarantined punches (the A1 additive change is fine).
+
+**Group-1 security-spec count: 0.**
+
+**New spec (owner decision, lead contract): reject and withdraw for the three pending kinds of override.** `Workflow/OverrideRejectWithdrawTest`, 17 tests, tagged and failing today (the endpoints and abilities do not exist yet).
+- POST `schedule-overrides/{id}/reject {note}`: an approver per mayApprove (another HR member, or the CEO through the queue); the note is required (422 without it).
+- POST `schedule-overrides/{id}/withdraw`: the requester of that pending part only.
+- Effects:
+  - a pending create is DELETED, with an audit row as the trace (404 afterwards);
+  - a pending edit has only its proposal cleared; the applied version keeps applying;
+  - a pending deletion is cancelled; the override stays.
+- Bypasses: the requester cannot reject their own (403); an approver or the CEO cannot withdraw someone else's (403); nothing pending → 422 for both.
+- `abilities.reject` / `abilities.withdraw` follow the same rules. The item leaves the CEO's queue.
+- Both actions are audited, and the system admin never reads the note text.
+
+**Built (slave2, `DiscardPendingScheduleOverride`):** 17/17 pass. **ACCEPTED**, untagged. Code reviewed:
+- a row lock;
+- reject uses `mayApprove`, withdraw only the requester (and active);
+- a pending create is deleted, with an audit `Deleted` row (meta: operation, kind, note, requester);
+- for an edit or a deletion, only the pending fields are cleared (audit `Updated`).
+
+**New finding, Low (tagged, `OverrideRejectWithdrawTest` "ordering"):** the action answers 422 `override_not_pending` BEFORE the rights check. Someone with no right in any state therefore learns which override has a pending part: 422 means nothing is pending, 403 means something is. Example: a plain employee who sees the applied override's id in their own schedule can tell whether HR has asked to delete or edit it. Today the answers are [422, 422, 403, 403] where [403, 403, 403, 403] is expected.
+**Safe form:** a viewer who could act in no state (no `schedules.manage`, not the CEO or Deputy, not a requester of the row) gets 403 first. The 422 stays for those who can see pending state anyway. `approve` already answers 403 first.
+
+**Fixed (slave2):** `mayEverAct()` runs under the row lock before the pending check. It passes for an active user with `schedules.manage`, the CEO or Deputy, or one of the row's requesters. Everyone else gets 403 in every state; outsiders now get [403, 403, 403, 403]. **ACCEPTED**, untagged (18/18). Accepted residual: a former requester who lost the HR role can still tell pending from not pending on the row they created.
+
+**Phase 10 end state: the `security-spec` group is EMPTY (0 tagged tests in `tests/Security`).**
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.

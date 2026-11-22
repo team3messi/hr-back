@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * BYPASS PROBE (re-verification of A3). Target: tests/Security/Store/.
+ * Fix: Store/routes/requests.php:31 (signed route outside auth:sanctum), Store/Actions/RenderSignedHandoverPrint.php:22
+ * (re-checks only `is_active` + Gate view for the `by` user).
+ * Scenarios:
+ *  1. The link is minted, then the account gets a temporary password (admin reset → must_change_password): every
+ *     Bearer route answers 403 password_change_required (account.usable), but print-file only checks is_active.
+ *     SAFE: 403 (the account is not usable). Hardening / parity with account.usable; other file routes may share this.
+ *  2. A Bearer token alone (no signature) on print-file → 403 (the signature is the only key).
+ *  3. A valid signature for handover A replayed on handover B's path → 403 (the signature covers the path).
+ */
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Modules\Store\Enums\RecipientType;
+use Modules\Store\Models\StoreItem;
+use Modules\Store\Services\HandoverService;
+
+require_once dirname(__DIR__, 2).'/Feature/Store/StoreHelpers.php';
+
+beforeEach(function () {
+    expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
+    Storage::fake('local');
+    $this->travelTo('2026-11-20 10:00:00');
+    $this->s = stSetup();
+    $paper = StoreItem::factory()->create(['name_ar' => 'ورق']);
+    stStock($paper, '10');
+    $this->handover = app(HandoverService::class)->direct(RecipientType::Employee, $this->s['employee']->id, null, [['item_id' => $paper->id, 'quantity' => '2', 'unit_ids' => []]], $this->s['keeper'], 'Kit', null);
+    $this->other = app(HandoverService::class)->direct(RecipientType::Employee, $this->s['manager']->id, null, [['item_id' => $paper->id, 'quantity' => '1', 'unit_ids' => []]], $this->s['keeper'], 'Kit', null);
+});
+
+function a3bLink($test, $user, string $handoverId): string
+{
+    Sanctum::actingAs($user);
+    $url = (string) $test->getJson("/api/v1/handovers/{$handoverId}/print-link")->assertOk()->json('data.url');
+    app('auth')->forgetGuards();
+
+    return $url;
+}
+
+it('A3 bypass: a link minted before a password reset (must_change_password) stops working', function () {
+    $url = a3bLink($this, $this->s['keeper'], $this->handover->id);
+    $this->s['keeper']->forceFill(['must_change_password' => true])->save();
+
+    $this->get($url)->assertForbidden();
+});
+
+it('A3 bypass: print-file with a Bearer token but no signature is refused', function () {
+    Sanctum::actingAs($this->s['keeper']);
+    $this->get("/api/v1/handovers/{$this->handover->id}/print-file?by={$this->s['keeper']->id}")->assertForbidden();
+});
+
+it('A3 bypass: a signature for one handover does not open another', function () {
+    $url = a3bLink($this, $this->s['keeper'], $this->handover->id);
+
+    $this->get(str_replace($this->handover->id, $this->other->id, $url))->assertForbidden();
+});

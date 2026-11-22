@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * SECURITY EXPLOIT SPEC (Phase 2). Owner decisions on the no-email reset flow (§6.3, DECIDED) and gap G-44.
  *
- * Decision 2: a no-email reset where BOTH seat holders are parties to open complaints of that employee is refused:
- *   422, message "… contact management directly" (English, Accept-Language: en), at the request or at the approval.
+ * Decision 2 (SUPERSEDED by the owner, 2026-11-22, M-1 general rule): BOTH seat holders parties (or the other seat
+ *   vacant) → the request stays pending, invisible (404) to the party seats, and HR sees only "waiting", no reason.
  * G-44 (High): adding a FIRST email to an account that has EVER logged in bypasses G-41 (HR adds an address it controls,
  *   confirms it itself, then sends a reset link). Owner rule: it goes through the same two-person approval as a no-email
  *   reset (the CEO or the Deputy, never a party to an open complaint of that employee, never the subject); after the
@@ -45,6 +45,18 @@ beforeEach(function () {
 });
 
 /** HR requests the no-email reset; returns the HTTP response. */
+function h01sAssertWaitingWithoutReason($test, string $id): void
+{
+    Sanctum::actingAs($test->w->hr);
+    $row = collect((array) $test->getJson('/api/v1/password-reset-requests')->assertOk()->json('data'))->firstWhere('id', $id);
+    expect($row)->not->toBeNull('the HR requester no longer sees the request')
+        ->and($row['status'] ?? null)->toBe('pending');
+    $text = mb_strtolower((string) json_encode($row, JSON_UNESCAPED_UNICODE));
+    foreach (['complaint', 'party', 'شكوى', 'vacant', 'blocked', 'contact management'] as $word) {
+        expect(str_contains($text, $word))->toBeFalse("the HR requester sees a reason ({$word})");
+    }
+}
+
 function h01sRequest($test, User $hr, User $target)
 {
     Sanctum::actingAs($hr);
@@ -52,27 +64,34 @@ function h01sRequest($test, User $hr, User $target)
     return $test->withHeader('Accept-Language', 'en')->postJson("/api/v1/users/{$target->id}/temporary-password");
 }
 
-it('Decision 2: a no-email reset is refused when BOTH seat holders are parties ("contact management directly")', function () {
-    CoreWorld::file($this->victim, [$this->w->ceo]);                    // the CEO is accused (handled by the Deputy)
+it('Decision 2 (superseded by the owner, 2026-11-22): when BOTH seat holders are parties, the request stays pending; HR sees only "waiting", no reason', function () {
+    // Owner rule (M-1 general rule, party approver): a refusal must not reveal a hidden record. Both seats parties →
+    // invisible to both (404), the request stays pending, and the HR requester sees only that it waits for approval.
+    CoreWorld::file($this->victim, [$this->w->ceo]);
     $this->w->ops->update(['manager_employee_id' => $this->w->deputy->employee_id]);
-    CoreWorld::file($this->victim, [$this->w->ops]);                    // a department the Deputy manages is accused
+    CoreWorld::file($this->victim, [$this->w->ops]);
 
     $r = h01sRequest($this, $this->w->hr, $this->victim);
-    $refusals = [];
-    if ($r->status() === 422) {
-        $refusals[] = $r;
-    } elseif ($r->status() === 202) {
-        foreach ([$this->w->ceo, $this->w->deputy] as $approver) {
-            Sanctum::actingAs($approver);
-            $refusals[] = $this->withHeader('Accept-Language', 'en')->postJson('/api/v1/password-reset-requests/'.$r->json('data.id').'/approve');
-        }
-    }
+    expect($r->status())->toBe(202, 'the request must be accepted as pending, got '.$r->status());
+    $id = (string) $r->json('data.id');
 
-    expect($refusals)->not->toBeEmpty('Decision 2: the request answered '.$r->status());
-    foreach ($refusals as $refusal) {
-        expect($refusal->status())->toBe(422)
-            ->and(strtolower((string) $refusal->getContent()))->toContain('contact management directly');
+    foreach ([$this->w->ceo, $this->w->deputy] as $seat) {
+        Sanctum::actingAs($seat);
+        $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertNotFound();
     }
+    h01sAssertWaitingWithoutReason($this, $id);
+});
+
+it('Party approver edge: the other seat is vacant → the request stays pending; HR sees only "waiting", no reason', function () {
+    CoreWorld::file($this->victim, [$this->w->ceo]); // the CEO is a party
+    $this->w->deputy->update(['is_active' => false]); // the other seat is vacant
+
+    $r = h01sRequest($this, $this->w->hr, $this->victim);
+    expect($r->status())->toBe(202);
+    $id = (string) $r->json('data.id');
+    Sanctum::actingAs($this->w->ceo);
+    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertNotFound();
+    h01sAssertWaitingWithoutReason($this, $id);
 });
 
 /** Every notification sent (fake) whose MAIL route is $address, whatever the notifiable (user or on-demand). */
@@ -116,14 +135,14 @@ it('G-44: a party approver is refused; an eligible approval starts the confirmat
     $id = $pending->json('data.id');
 
     Sanctum::actingAs($this->w->ceo);
-    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertForbidden();
+    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertNotFound(); // party approver: invisible (owner, M-1)
 
     Notification::fake();
     Sanctum::actingAs($this->w->deputy);
     $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertOk();
     expect($this->victim->fresh()->email)->toBeNull('G-44: the approved address went live without the G-41 confirmation')
         ->and(h01sMailedTo('new-box@company.test'))->toBeGreaterThan(0, 'G-44: no confirmation was mailed to the new address after the approval');
-});
+}); // re-opened by the owner's M-1 rule (party approver → 404)
 
 it('G-44 guard: an account that never logged in gets its first email without an approval request', function () {
     $this->victim->forceFill(['last_login_at' => null])->save();

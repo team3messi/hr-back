@@ -58,7 +58,7 @@ it('H-01 (1): the CEO cannot approve the reset of a complainant whose open compl
     $id = h01Request($this, $this->w->hr, $this->victim);
 
     Sanctum::actingAs($this->w->ceo);
-    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertForbidden();
+    expect($this->postJson("/api/v1/password-reset-requests/{$id}/approve")->status())->toBeIn([403, 404]); // M-1: see Identity/M1PartyApproverTest
 
     Sanctum::actingAs($this->w->deputy); // not a party: may approve, and alone sees the one-time password
     expect($this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertOk()->json('data.temporary_password'))->toBeString();
@@ -70,7 +70,7 @@ it('H-01 (1): the Deputy CEO cannot approve when they manage a department the co
     $id = h01Request($this, $this->w->hr, $this->victim);
 
     Sanctum::actingAs($this->w->deputy);
-    $this->postJson("/api/v1/password-reset-requests/{$id}/approve")->assertForbidden();
+    expect($this->postJson("/api/v1/password-reset-requests/{$id}/approve")->status())->toBeIn([403, 404]); // M-1: invisible (404) is the decided form; see Identity/M1PartyApproverTest
 });
 
 it('H-01 (2): the first login after an approved reset shows who requested, who approved and the recent logins', function () {

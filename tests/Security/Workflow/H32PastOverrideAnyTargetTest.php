@@ -84,3 +84,44 @@ it('H-32 guard: a future-only departmental override applies at once', function (
 
     expect(h32OverrideOn($this, '2026-11-25'))->toBe($id);
 });
+
+/*
+ * Owner decision (2026-11-22): DELETING a schedule override that covers a past date, or today after any target's
+ * workday started, needs a second person (202 pending) like creating one; deleting a future-only override stays
+ * immediate. While the deletion is pending the override keeps applying; another HR member / CEO / Deputy approves it
+ * (POST schedule-overrides/{id}/approve), never the requester.
+ */
+it('H-32 delete: deleting an applied past override waits for a second person; the override keeps applying meanwhile', function () {
+    w3ActingAs($this->hr1);
+    $id = $this->postJson('/api/v1/schedule-overrides', h32Payload($this, ['department_ids' => [$this->department->id]], '2026-11-15', '2026-11-20'))->assertStatus(202)->json('data.id');
+    w3ActingAs($this->hr2);
+    $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
+    expect(h32OverrideOn($this, '2026-11-16'))->toBe($id);
+
+    w3ActingAs($this->hr1);
+    expect($this->deleteJson("/api/v1/schedule-overrides/{$id}")->status())->toBe(202, 'H-32: deleting a past override took effect at once');
+    expect(h32OverrideOn($this, '2026-11-16'))->toBe($id, 'H-32: the pending deletion already removed the override');
+
+    w3ActingAs($this->hr1);
+    $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertForbidden();
+    w3ActingAs($this->hr2);
+    $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
+    expect(h32OverrideOn($this, '2026-11-16'))->toBeNull('H-32: the approved deletion did not remove the override');
+});
+
+it('H-32 delete: deleting an override of today after a target\'s workday started waits for a second person', function () {
+    $this->travelTo('2026-11-22 07:00:00'); // before the 08:00 start: applies at once
+    w3ActingAs($this->hr1);
+    $id = $this->postJson('/api/v1/schedule-overrides', h32Payload($this, ['department_ids' => [$this->department->id]], '2026-11-22', '2026-11-22'))->assertCreated()->json('data.id');
+
+    $this->travelTo('2026-11-22 10:00:00'); // the workday started at 08:00
+    w3ActingAs($this->hr1);
+    expect($this->deleteJson("/api/v1/schedule-overrides/{$id}")->status())->toBe(202);
+});
+
+it('H-32 delete guard: deleting a future-only override stays immediate', function () {
+    w3ActingAs($this->hr1);
+    $id = $this->postJson('/api/v1/schedule-overrides', h32Payload($this, ['department_ids' => [$this->department->id]], '2026-11-25', '2026-11-30'))->assertCreated()->json('data.id');
+
+    expect($this->deleteJson("/api/v1/schedule-overrides/{$id}")->status())->toBeIn([200, 204]);
+});
