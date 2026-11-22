@@ -1237,6 +1237,174 @@ The probe `ExportBypassInjectionVariantsTest` (leading whitespace, NBSP, LF, ful
 
 **Phase 10 end state: the `security-spec` group is EMPTY (0 tagged tests in `tests/Security`).**
 
+## 10. Phase 11 group 2 (2026-11-22): dashboard, custody clearance, employment type
+
+The specs were written from `docs/PHASE_11_PLAN.md` §0, §2, §3 and §4, the owner's decisions (Q-C1, Q-CL2, Q-CL3, Q-D1, Q-E1) and the lead's pins D1–D6, C1–C9 and E1. No worker code was read for them. Before writing, the matrix review raised the gaps answered by those pins (widget keys and kinds, link and total rules, union of roles, cache invalidation scope, the C1 fallback, the Q-CL2 type list, the custody actor rule, certificate history, rehire, filter lists).
+
+| File | Tests | What it pins | Today |
+|---|---|---|---|
+| `Dashboard/DashboardCountersTest` | 8 (tagged) | the widget keys per account type (union for several); every `count` == `meta.total` of its page-paginated `link` as the viewer (never the feed or a request history); headcount groups add up and the attendance rate is a percentage; no restricted leave type or reason for a head, the CEO or the Deputy (widgets and linked lists); no salary for anyone; the CEO's complaint counter == its list and ignores complaints naming the CEO; the Deputy's monthly counts link to `complaints/stats/monthly` (numbers only); the system admin gets 200 and no widget; the heading CEO's team widgets stay in its subtree (M-9) | fails: 404 |
+| `Dashboard/DashboardCacheTest` | 6 (tagged) | per-user cache (two heads, same second); immediate clearing on a role change, a direct permission change, a permission edit on a ROLE (every holder), a manager change (old and new head) and a re-parent into a head's subtree | fails: 404 |
+| `Clearance/ClearanceSpecTest` | 12 (tagged) | opened at termination with a pending custody item; Q-CL2 (pending leave and item requests cancelled → done items; fault reports stay open, no item); HR only (others 403 or 404); protected termination → only after the CEO's approval; C1 (the CEO acts only when no other active HR member exists); certificate 422 while anything is pending, custody items only through the custody flows, archived as `clearance_certificate`; the concurrent-reopen invariant (never "complete" with a pending item); C3 (write-off by the holder → 403, by another HR member → `written_off`); Q-CL3 (a late custody record or a manual item → `reopened`; the new certificate's `supersedes_id`; the old document stays); no complaint data in items or notifications, the subject never notified, no custody detail; audit of add and resolve, the note hidden from the system admin; abilities | fails: the endpoints and table are missing; Q-CL2 item requests are not cancelled |
+| `Employees/EmploymentTypeFilterScopeTest` | 3 tagged + 1 guard | the filter never widens a head's list and is actually applied; an invalid value → 422 on every list; the export and the headcount report with the filter stay in scope. Guard: HR's `employees?employment_type=trainee` returns exactly the trainees (passes already) | fails: attendance lists ignore the filter and the report refuses it |
+
+**Tagged: 29.**
+
+**Lead updates after the first draft (applied):**
+- Grouped widgets carry entries `{key, value, link}`, and each entry == `meta.total` of its own link (new test).
+- `my_pending_requests` and `decisions_waiting` are grouped. `decisions_waiting` links to `approvals/inbox`, `termination-requests` and `password-reset-requests`.
+- `my_leave_balance` and `my_attendance_today` are `value` widgets with NO link (new test).
+- `DashboardCountersTest` is now **10 tagged**.
+
+**New list spec (lead item 4):** `Workflow/OverdueApprovalsListTest`, **5 tagged**. The contract is the auditor's proposal, waiting for the lead to confirm the path: GET `approvals/pending?overdue=1`, page-paginated; overdue = the pending step's `escalate_at` is in the past.
+- A head sees its subtree only, never its own request.
+- HR sees all except its own.
+- Without `overdue` the list also shows steps that are not yet due.
+- No restricted type or reason for a manager.
+- No team and no `requests.view_all` → 403.
+- Fails today: 404. The setup (API leave submissions, deadlines set on `approval_instance_steps`) works.
+
+**Tagged total now: 36** (Dashboard 10 + 6, Clearance 12, Employment type 3, Overdue list 5).
+
+### 10.1 HANDOVER (auditor, 2026-11-22: Phase 11 continues with a fresh auditor)
+
+**State:** everything through Phase 2 and Phase 10 is closed. Phase 10 ended with an EMPTY `security-spec` group (§9.15). Phase 11 group 2 is specced. Every tagged test fails for the right reason: the feature is missing (404, missing table, a filter not applied); the setup steps were checked separately and pass. Nothing is half-written.
+
+**Specced and tagged (36):**
+- `tests/Security/Dashboard/DashboardCountersTest.php` (10): widgets, counters == linked list totals, grouped entries, link-less value widgets, D6 restricted types, no salary, CEO and Deputy complaint counters, the system admin, M-9.
+- `tests/Security/Dashboard/DashboardCacheTest.php` (6): per-user cache and immediate invalidation (role, direct permission, a role permission edit, manager change, re-parent).
+- `tests/Security/Clearance/ClearanceSpecTest.php` (12): see the table above.
+- `tests/Security/Employees/EmploymentTypeFilterScopeTest.php` (3 tagged + 1 untagged guard).
+- `tests/Security/Workflow/OverdueApprovalsListTest.php` (5).
+
+**Open / not started:**
+- (a) The lead must confirm the overdue-list path and the "overdue = `escalate_at` < now" rule. If it changes, adjust only `ovdList` / `ovdDeadline`.
+- (b) After that list is built, add a dashboard assertion that `team_overdue_requests` / `overdue_requests` link to it. Not written yet.
+- (c) The new narrowing filters (`attendance/department` status, `approvals/inbox` approver kind, `contract-renewals` status) are for normal tests (lead), not security specs.
+- (d) Possible contract-name drift in `ClearanceSpecTest`: `subject_id` on items, the `manual` kind with a `title` column, `certificates[].supersedes_id`, `employee_documents.deleted_at`. If the builder's names differ, adjust the spec, not the rule.
+- (e) Clearance export: plan step 10 (no spec yet).
+- (f) The group-3 modules (onboarding, recruitment, training, correspondence) are not reviewed.
+
+**Verification method:**
+1. The auditor keeps a sha256 snapshot of every `tests/Security/*.php`. The current copy is `/tmp/claude-1000/-home-moh-Projects/e9f59253-7700-4084-8bf2-2bbcfe588945/scratchpad/security-snapshot.sha`. It is temporary; a new auditor should create its own with `find tests/Security -name '*.php' | sort | xargs sha256sum > <snapshot>`.
+2. Before untagging anything, run `sha256sum -c <snapshot> | grep -v ': OK$'`, and list new files not in the snapshot. Any difference not made by the auditor is a worker edit, which must be reviewed (workers must not edit `tests/Security`, CLAUDE.md A.15).
+3. Refresh the snapshot after every auditor edit.
+4. A test leaves the group only after: its spec passes, a review of the fix's diff, and bypass probes. Probes that pass become untagged guards; failing probes stay tagged as new findings.
+
+**Conventions relied on:**
+- Tests run SERIALLY: `TEST_TOKEN=w1 DB_DATABASE=hr_test_w1 php artisan test <path>`. TEST_TOKEN gives a separate fake disk; without it, signed-file tests flake. The DB is `hr_test_w1` only, and never `migrate:fresh` elsewhere.
+- Every test file starts with `expect(DB::connection()->getDatabaseName())->toStartWith('hr_test')`.
+- On PostgreSQL, a write that is expected to be refused is wrapped in a savepoint (`DB::transaction(fn …)` or `DB::beginTransaction()/rollBack()`). Otherwise the outer test transaction is aborted.
+- Hidden records answer 404 ("as unknown", M-1 rule): a refusal never reveals that a hidden record or hidden state exists. Rights are checked before state checks (see the override reject/withdraw ordering finding, §9.15).
+- Shared fixtures:
+  - `Tests\Feature\Complaints\Core\Support\CoreWorld`;
+  - `tests/Security/Exports/ExportsSupport.php`: `expWorld`, `expViewer`, `expApi`, `expRun`, `expDownload`, `expSensitiveNeedles`, `expSentNotifications`;
+  - the w3 helpers (`tests/Feature/Calendar/w3_helpers.php`, `Custody/CustodyFixtures.php`);
+  - the Leave helpers (`lvType`, `lvRequest`).
+- The Export rate limit is 5 per 10 minutes: travel 11 minutes between export runs in one test.
+- One CEO seat: remove the role from the CEO before giving it to another user.
+- Probe and debug files live only in the scratchpad and are never committed. Reports go to `main` via SendMessage.
+
+### 10.2 Takeover check (auditor 2, 2026-11-22)
+
+**Read in full** before any test run: this file (§4, §6.3, the residuals, §7, §8, §9.x, §10, §10.1), CLAUDE.md A.14/A.15, `docs/PHASE_11_PLAN.md` §0, §2–§4 and `docs/PHASE_10_PLAN.md` §6b–§6d.
+
+**Snapshot:** the predecessor's snapshot matched every `tests/Security/*.php` (137 files) and listed no new file, so no worker had edited `tests/Security`. The new auditor's own snapshot is `/tmp/claude-1000/-home-moh-Projects/e9f59253-7700-4084-8bf2-2bbcfe588945/scratchpad/auditor2-snapshot.sha`. It is refreshed after every auditor edit.
+
+**The 36 tagged tests on a clean export of `HEAD` (`e406a0e`) + the live `tests/Security`:** all 36 fail because the feature is missing. Dashboard and Clearance: 404, or the `clearances` table is missing. Q-CL2: the pending item request is not cancelled. Employment type: the attendance filter is ignored, an invalid value answers 200, and the report refuses the filter key (422). Overdue list: 404. No failure comes from the setup.
+
+**The live working tree (workers building, not reported):** 17 of the 36 pass already: Dashboard cache ×6, Dashboard counters ×8 and employment type ×3. These are not verdicts; the tags stay until the worker reports and the auditor reviews. The 19 that fail: overdue list ×5 (404), Clearance ×12 (404), and 2 Dashboard counters. Those 2 are the head's missing `team_overdue_requests` and the CEO's headcount adding up to 19 when its employee list has 11.
+
+**Lead pin confirmed:** the overdue list is `GET approvals/pending?overdue=1`, with overdue = `escalate_at` < now. The spec is unchanged.
+
+**New spec (handover item (b)):** `Dashboard/DashboardOverdueLinkTest.php`, 2 tagged tests.
+- The head's `team_overdue_requests` and HR's `overdue_requests` are `count` widgets linking to `approvals/pending` with `overdue=1`, and their value equals that list's `meta.total` as the viewer.
+- The head's counter is exactly 1: its subtree's overdue request only. Its own overdue request, an OPS request and a step not yet due are not counted.
+- HR's counter is exactly 3: every overdue request of others; the step not yet due is not counted.
+- **Fails today:** 404 on `HEAD`; on the live tree the widgets are missing. The setup (API leave submissions, deadlines) passes.
+
+**Tagged total: 38.**
+
+### 10.3 Audit tiers for Phase 11 (owner, CLAUDE.md A.20, 2026-11-22)
+
+| Tier | Modules | What the auditor does |
+|---|---|---|
+| **FULL** | Custody clearance, Dashboard, Recruitment, Correspondence, exports of the new lists | Matrix review, specs first, re-verification of the fix's diff, and a bypass round (failing probes become tagged findings) |
+| **LIGHT** | Employment-type filters, Onboarding, Training | Matrix review and specs for the module's own rules only, relying on the permanent sweeps (A.19). A bypass round runs only if the review flags a risk. |
+
+**Group-2 review (owner, later instruction):** the review is FULL for **clearance only**. The dashboard and the filters (employment type, the dashboard's narrowing filters, the overdue list) are reviewed LIGHT: the spec passes and the diff is checked, with no bypass round unless something looks wrong. slave2 finishes group 2 alone; slave3's sweeps are stopped.
+
+**Parked (owner):** the abilities-coverage check, which would require every Resource with `abilities` to be a family in the F3 harness. No draft was written and the harness is unchanged. Two notes for when it resumes:
+- `ClearanceResource` already exposes abilities and has no harness family yet.
+- The pinned clearance keys `add_item`, `issue_certificate` and `resolve` differ from the §6b derived names (`items`, `certificate`). The harness would need an explicit-key option.
+
+**Parked with them (CLAUDE.md A.19, until right before Phase 11 group 3):** the permanent sweeps. These are route × account type with no 5xx, upper-case ids, typed OpenAPI request bodies, and the signed-route check. The auditor reviews them when slave3 reports.
+
+### 10.4 Group-2 LIGHT review: dashboard, employment-type filters, overdue list, helper filters (2026-11-22)
+
+**Method:** the snapshot showed no worker edit in `tests/Security`. Every spec was run on `hr_test_w1`: 27/27 pass. The diffs were then reviewed. Under the owner's rule there was no bypass round, because nothing in the review looked wrong.
+
+| Item (worker) | Verdict | Evidence |
+|---|---|---|
+| Dashboard (slave1) | **ACCEPTED** | `DashboardCountersTest` 10, `DashboardCacheTest` 6 and `DashboardOverdueLinkTest` 2 pass, untagged. Every count and entry is the `meta.total` of the list's own route run as the viewer (`ListGateway`), so it can't count a hidden row. A list the viewer can't open leaves the widget out. The value widgets (own annual balance, own day status, attendance rate) read the viewer's own lists and carry no leave type. The system admin (no employee record) gets `[]`. |
+| Dashboard cache (Q-D1) | **ACCEPTED** | No listeners are used. The key is `dashboard:{user}:{locale}:{fingerprint}`, and the fingerprint hashes the active flag, roles, effective permissions (direct and through roles), employee id, department, status, headed top departments and the headed subtree. A change of rights makes a new key, so it is never served stale. That is equivalent to "cleared immediately". **Accepted residual (Q-D1):** visibility changes that aren't rights changes (a delegation granted or revoked, a new complaint) show up within 60 s, counts only. |
+| Overdue list `GET approvals/pending` (slave2) | **ACCEPTED** | `OverdueApprovalsListTest` 5/5 pass, untagged. `authorize()` (`requests.view_all` or a managed subtree; inactive → false) runs before validation. Scope comes first: view_all sees all, a head the requester's department in its managed subtree, and the requester is never the viewer. Then `overdue=1` narrows (`escalate_at` not null and < now). Rows carry the request type and id, the requester and the step, with no leave type or reason. A CEO who heads the root sees the whole company here, consistent with the M-9 decision (a heading executive keeps its subtree). |
+| Employment-type filters (slave2 attendance/leave; slave3 employees/contracts; slave1 reports) | **ACCEPTED** | `EmploymentTypeFilterScopeTest` 3 tagged + 1 guard pass, untagged. `Rule::enum` gives 422 on invalid values. The filter is applied after the scope in `ShowAttendanceDepartmentDay` / `Monthly` (after the department rows), `ListLeaveRequests` and `ListTeamBalances`. Employees and contracts already had it (F5). The reports pass `employment_type` through to the source list, which validates it as the requester. |
+| Helper filters (`attendance/department` `status`, `approvals/inbox` `approver_kind`, `contract-renewals` `status`) | **ACCEPTED** | `status` is a `Rule::in` of the day statuses plus `late` and narrows the already-scoped rows; `on_leave` does not separate leave types. `approver_kind` is `person` or `role:<role>` (`Rule::in`) and is applied after the inbox rule. Contract-renewals `status` already existed. |
+
+**Spec gap found and closed (auditor's own test):** the first dashboard test only required the keys of the viewer's LAST account type, so the HR widgets of an HR member who also heads a department were never required. New test `DashboardCountersTest` "D3, union": every key of every account type the viewer holds. It is **tagged and failing** only on `clearances_open`, which comes with the clearance module.
+
+**Info:** a head's `team_on_leave_today` follows `leave-requests`, which also lists the head's own leave and leave it submitted on behalf of someone. The counter equals the list, so this is not a leak; at most a label question for the frontend.
+
+**Tags removed: 26.** Still tagged: Clearance ×12 (under review) and the D3 union test.
+
+### 10.5 Group-2 FULL review: custody clearance (slave4, with the termination listeners of slave2 and slave3), 2026-11-22
+
+**Method:**
+1. The snapshot showed no worker edit in `tests/Security`.
+2. `ClearanceSpecTest` was run on `hr_test_w1`: 12/12 pass.
+3. The module was reviewed: `src/Modules/Clearance/**`, migrations 210000/210100/210200, the permission and settings changes, and the recordDone contract.
+4. Bypass probes in `Clearance/ClearanceBypassTest.php` (new).
+
+**Verdict: ACCEPTED** (12 tests untagged), with one new Low finding below.
+
+| Area | What the code does (reviewed) |
+|---|---|
+| Access (C1, H-04) | `clearance.manage` is new, SENSITIVE and HR-only. `ClearanceAccess`: an active holder acts on every clearance except its own (`employee_id`). The CEO or the Deputy acts only when no OTHER active holder exists. The list query is scoped first. 403 for anyone with no access, 404 for a hidden clearance such as one's own (M-1). Every write's FormRequest `authorize()` runs before validation. |
+| Items | Every write locks the clearance row. A resolve re-reads the item by (id, clearance_id), so an item of another clearance gets 404 (probe). The flow-closed kinds (custody_record, custody_follower, evaluation_as_evaluator) answer 422 to a manual resolve. Resolve accepts only `done` / `not_applicable`. Q-CL2 `recordDone` is idempotent per subject and a no-op without a termination. |
+| Certificate | Under the row lock, it re-checks "nothing pending" before and after rendering the PDF. A complete clearance gets 422. `supersedes_id` is unique. The PDF escapes every value (`e()`). It is archived as the `clearance_certificate` system type, `visible_to_manager=false`. The migration re-asserts the flags when it adopts an existing type by name (the G-31 lesson). |
+| Reopen (Q-CL3) | A late personal custody (`custodyOpened`) or a manual item on a complete clearance → `reopened`. The old certificate row stays. |
+| Notifications and reminders | Sent to the actors (`ClearanceAccess::actors`): other holders, else the CEO or Deputy, never the subject. They carry the employee's name only, with no custody detail. `clearance:remind` is idempotent through `last_reminded_at` under a row lock. The setting `clearance_reminder_working_days` is 1–30 and editable with `settings.manage` or `clearance.manage`; that is harmless, since only the reminder interval changes. |
+| Audit | The models are not Auditable. Add, resolve and issue are written explicitly. Probes: the system admin reads neither an item's `title` nor its `note`, and no row shows the `clearance_certificate` type id (P-B11 parity); HR still reads them (guard). |
+| No delete | No DELETE route. Triggers block DELETE and TRUNCATE on the clearance tables. |
+
+**Bypass probes** (`Clearance/ClearanceBypassTest.php`): 5 pass, untagged. They cover V11 title and note, P-B11 type id, G-31 (HR cannot flip the type visible to managers), the certificate never in the department head's document list, and an item of another clearance → 404.
+
+**New finding L-CL1 (Low, tagged, failing): the archived certificate can be deleted.** Another HR member (`documents.manage`) calls `DELETE documents/{certificate document}` and gets **204**: the archived certificate is soft-deleted from the employee file. That conflicts with the plan's "nothing is ever deleted" and Q-CL3's "the certificate stays in the file as history". It is restorable (`POST documents/{id}/restore`) and the delete is audited, which keeps it Low. It probably applies to every system-generated document (archived warnings and thank-you letters) as well.
+- **Safe form:** documents of a coded system type (`document_types.code` not null) cannot be deleted through the API (403/422).
+- **Owner/lead:** confirm whether the rule covers every coded type or only the clearance certificate.
+
+**Dashboard follow-up:** slave1 added `clearances_open` (grouped: `clearances?status=open` and `?status=reopened`, each as the viewer). The D3 union test passes and is untagged.
+
+**Tagged now: 1** (L-CL1).
+
+**L-CL1 scope (lead, 2026-11-22):** EVERY document of a coded system type cannot be deleted through the API, for everyone including HR: 422 `documents.system_type_locked`. Today the coded types are thank_you_letter, warning, contract_letter and clearance_certificate, plus any future coded type. Restore stays as is.
+- New spec `ClearanceBypassTest` "L-CL1 scope": for every coded type in `document_types`, a document deleted by either HR member → 422 and `deleted_at` stays null. Tagged.
+- New guard: an ordinary (uncoded) document is still deletable by HR. It passes.
+- **State while slave4 builds:** 3 of the 4 coded types already answer 422, and the original certificate probe passes. The clearance-certificate case answers **500**, because `lang/en/documents.php` line 8 fails to parse (a worker edit in progress). Re-verification waits for slave4's report.
+
+**Tagged now: 2** (L-CL1 certificate probe, L-CL1 scope).
+
+**L-CL1 re-verified (slave4): ACCEPTED.**
+- `DeleteEmployeeDocument` refuses any document whose type has a code: 422 `documents.system_type_locked`, for everyone, and the document stays. That is the single API delete path. Both lang files parse.
+- Both L-CL1 tests pass and are untagged.
+- New bypass guard (untagged, passes): HR cannot strip, blank or rename a coded type's `code`, or deactivate the type, to unlock its documents. After `PATCH document-types` the code is unchanged and the DELETE still gets 422.
+- `tests/Security/Clearance`: 21/21 pass.
+
+**Phase 11 group 2 end state: the `security-spec` group is EMPTY (0 tagged tests in `tests/Security`).** No worker edit was found in `tests/Security` at any review.
+
+**Snapshot note:** the lead ran Pint on `Clearance/ClearanceBypassTest.php` as part of the gate. The changes were style only: an unused import removed and fully-qualified class names turned into imports. Only that file differed from the auditor's snapshot. Pint `--test` now passes on the auditor's files, and the file passes 9/9. The snapshot is refreshed. From now on the auditor runs Pint on its own files before handing over.
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.
