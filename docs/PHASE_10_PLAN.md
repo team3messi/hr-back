@@ -1,42 +1,253 @@
-# Phase 10 Plan: Frontend Integration Requests
+# Phase 10 Plan: Frontend Essentials, Exports and the Low Security Items
 
-**Status:** 📝 Planned, not started (after the security audit's Phase 2). Nothing here is built yet.
-**Source:** the frontend teammate's requests (`hr-front/docs/backend-integration-audit.md`, not yet pushed to GitHub) and
-the owner's decisions of 2026-11-21. The detailed request list will be checked against that file once it's available.
+**Status:** 🚧 **Approved 2026-11-22; started** (auditor's tests first). All Phase 10 questions are decided (Q1–Q6, 2026-11-22); the full list is in `PHASE_11_PLAN.md` §0.
+**Scope (owner, 2026-11-21, priority group 1):** F2–F8 (the frontend integration requests), **Excel / PDF export and
+ready-made reports**, and the remaining **Low** security items. F1 (dashboard) is planned in `PHASE_11_PLAN.md` §2
+(owner's priority group 2; see conflict C3). The new business modules are in `PHASE_11_PLAN.md`.
+**Process (unchanged from the security audit, CLAUDE.md A.15):** before each item is built, the independent auditor
+reviews its permission matrix and writes the failing security tests (tagged `security-spec`); workers fix until they pass;
+the auditor re-verifies and tries to bypass; the group must be empty (or justified) before the phase closes.
 
-## 1. Owner decisions
+**Out of scope (owner):** payroll, salary certificates and other self-service letters, loans and advances, a separate
+follow-up department, a mobile app, WhatsApp, SMS. **F9** (complaints at end of service) is dropped: complaints continue
+normally with their handler. The fingerprint device connection stays deferred to go-live (`/iclock` off).
+
+**Security model every item follows:** a Policy for every action; list queries scoped **before** filters; `abilities`
+flags on every resource (F3); nobody acts on their own record; audit logging; complaint data never leaves the complaint
+module.
+
+---
+
+## 1. Owner decisions (2026-11-21), unchanged
 
 | # | Request | Decision |
 |---|---|---|
-| F1 | Dashboard aggregates | **Yes.** Every number is scoped server-side per viewer; complaint counters follow `ComplaintVisibilityService` exactly (the same rules as lists). Security tests required. |
-| F2 | Unified requests feed | **Yes**, reusing each model's `isVisibleTo` and the H-17 masking (managers see "leave", never a restricted type). |
-| F3 | Ability flags | **Yes, strongly preferred.** Each resource exposes `abilities` (decide, approve, edit, …) computed from the **same policies** the endpoints use. The frontend must not re-derive rules from roles. Flags are UX only; the backend still enforces everything. |
-| F4 | Cross-employee attendance range | Extend the existing endpoints, with the same scope rules. |
+| F1 | Dashboard aggregates | **Yes.** Planned in `PHASE_11_PLAN.md` §2 (with the owner's new "Dashboard" feature, which is the same thing). |
+| F2 | Unified requests feed | **Yes**, reusing each model's `isVisibleTo` and the H-17 masking. |
+| F3 | Ability flags | **Yes, strongly preferred.** Computed from the **same policies** the endpoints use. UX only; the backend still enforces everything. |
+| F4 | Cross-employee attendance range | Extend the existing endpoints, same scope rules. |
 | F5 | All-contracts list | HR only (`contracts.view_all`). |
-| F6 | Salary | **Decided (2026-11-21):** stored **on the contract** (keeps the history); the employee resource shows the **current** salary, read-only, from the active contract. Readable by the **employee and HR only** (not managers, the CEO or the Deputy CEO); written by HR, **never their own**; hidden from the system admin in audit logs. |
-| F7 | Cookies | Fine on localhost. In production the frontend and the API must be on the **same site** (e.g. `hr.company.com` + `api.company.com`), or the `SameSite=Strict` refresh cookie isn't sent (added to the pre-launch checklist in `SECURITY_AUDIT.md`). |
-| F8 | Complaints removed from the employee record | Correct (privacy rule). |
+| F6 | Salary | Stored **on the contract** (history kept); the employee resource shows the **current** salary, read-only, from the active contract. Readable by the **employee and HR only** (not managers, the CEO or the Deputy CEO); written by HR, **never their own**; hidden from the system admin in audit logs. |
+| F7 | Cookies | Frontend and API on the **same site** in production (pre-launch checklist #13). Nothing to build. |
+| F8 | Complaints removed from the employee record | Correct (privacy rule). Nothing to build. |
+| — | No account-wide login lockout | Agreed (G-14): spraying is throttled per IP. |
+| — | Notifications | Browser push and email only. **Document for hr-front:** on iPhone, Web Push works only when the site is added to the Home Screen (installable site: web app manifest + service worker, iOS 16.4+), and permission must be asked from a user tap. Backend: nothing to build (VAPID push exists). |
 
-## 1b. Pending owner decision
+---
 
-| # | Topic | Proposal (not decided) |
+## 2. F3: `abilities` flags (foundation: build first)
+
+1. **Data model:** none.
+2. **Endpoints:** every main resource gains `abilities: {action: bool}` (requests, leave, approvals, complaints,
+   evaluations, letters, warnings, renewals, store, custody, circulars, memos, issues, terminations, users, devices,
+   quarantined punches, schedule overrides, password-reset requests, and every Phase 11 resource). Lists compute them per
+   row without extra queries (eager loads).
+3. **Permission matrix:** a flag is `true` exactly when the endpoint would answer 2xx for this viewer and this record now
+   (role, scope, self rule, record status, seat rule). It is computed by calling the same policy / access-service method.
+4. **Risks:** drift (a flag says yes, the endpoint refuses: UX bug; a flag says no, the endpoint accepts: the button is
+   hidden but the hole is open); **disclosure through flags** (e.g. a `can_handle` flag on a complaint revealing the
+   channel or level; a flag on another employee's record revealing that a warning exists). Complaint resources expose only
+   flags the viewer could learn anyway; records the viewer may not see are never returned, so no flag exists for them.
+5. **Auditor tests first:** a permanent **flag = endpoint** contract test: for each resource and each account type (the
+   role-probe pattern already used for `FRONTEND_HANDOFF.md`), build a record in each relevant state, read its
+   `abilities`, call every action, and assert `flag ⇔ 2xx/422-business-rule`. Plus: no flag on complaint resources reveals
+   level, channel or party status beyond what the viewer already sees.
+6. **Notifications:** none.
+7. **Open question:** none (decided).
+
+**Frontend:** replace the "pending Phase 10" column of `FRONTEND_HANDOFF.md` with the flag names; show buttons from flags.
+
+## 3. F6: Salary
+
+1. **Data model:** `contracts.salary numeric(12,2) NULL`, in IQD (Q3: one currency, no currency column);
+   `Employee::FINANCIAL_ATTRIBUTES` gains the derived `current_salary` (from the active contract). Audit redaction: salary
+   fields are financial (values `[hidden]` except for HR, V11).
+2. **Endpoints:** `POST/PATCH contracts` accept `salary` (HR); `GET employees/{id}` shows `current_salary` (employee, HR);
+   `GET employees/{id}/contracts` and `GET contracts` show `salary` per contract to the same viewers only.
+3. **Permission matrix:**
+
+| Resource / action | Emp | DH | HR | CEO | Dep | SA | SK | Rule |
+|---|---|---|---|---|---|---|---|---|
+| Read own `current_salary` / own contracts' salary | own | own | own | own | own | — | own | F6 |
+| Read others' salary | — | — | all | — | — | — | — | F6 (`employees.view_financial`) |
+| Write salary (contract create / edit) | — | — | all **except own** | an HR member's, only when no other HR member is active | same as CEO | — | — | F6 + H-04 (Q2 decided) |
+| Audit values of salary changes | — | — | ✔ | — | — | `[hidden]` | — | V11 |
+
+4. **Risks:** leakage through the contract list (managers can read their staff's contracts today), the audit log, exports,
+   notifications (renewal), letter templates (a `{{salary}}` placeholder), sorting or filtering by salary (order reveals
+   values), request history, OpenAPI examples. Self-raise by HR.
+5. **Auditor tests first:** salary absent (not `null`: absent) for DH / CEO / Deputy / SA / SK on employee, contract and
+   contract-list resources, exports and notifications; `sort`/`filter` on salary refused for non-HR; HR editing its own
+   contract's salary → 403, another HR member → 200; system admin sees `[hidden]` in audit values; an employee sees only
+   their own.
+6. **Notifications:** none new. Existing renewal notifications never carry the salary.
+7. **Open questions:** Q2, Q3 (below).
+
+## 4. F2: Unified requests feed
+
+1. **Data model:** none (a UNION query over the request types, like `employees/{id}/request-history`).
+2. **Endpoints:** `GET requests/feed?scope=mine|team|awaiting_me&type=&status=&from=&to=` (cursor-paginated).
+3. **Permission matrix:** `mine` = own requests (everyone with an employee record); `team` = requests of the viewer's
+   managed subtree (DH) or all (`requests.view_all`, HR); `awaiting_me` = steps the viewer may decide now (incl.
+   delegations). Each row passes the type's own `isVisibleTo`. System admin: empty (no employee record), never a 5xx.
+4. **Risks:** a union that skips one type's visibility rule; restricted leave types leaking in the feed (`type: sick_leave`);
+   counts in `meta` revealing hidden rows; filters applied before the scope.
+5. **Auditor tests first:** per account type, feed ids == the union of the per-type lists the viewer may see; restricted
+   types masked for managers and the CEO / Deputy; `awaiting_me` never contains the viewer's own request; filters can't
+   widen the scope.
+6. **Notifications:** none.
+
+## 5. F4: Cross-employee attendance range · F5: All-contracts list
+
+| | F4 | F5 |
 |---|---|---|
-| F9 | Complaints at the end of service | **Never auto-close** them. Risk: an accused HR member terminates the complainant to close the complaint. Proposed: the handler closes it with the reason "end of service"; and if the person terminating the employee is a **party** to an open complaint of that employee, the termination needs approval by the CEO or the Deputy CEO. |
+| Endpoints | `GET attendance?from=&to=&department_id=&employee_id=` (max 93 days, paginated by employee) | `GET contracts?status=&ends_before=&employment_type=` |
+| Matrix | DH: its subtree (never its own row in "team" views, as today); HR, CEO, Deputy: all (`attendance.view_all`) | HR only (`contracts.view_all`); salary per §3 |
+| Risks | Range or department filter widening the scope; restricted leave visible through attendance status (`on_leave: sick`) | Managers reaching other departments' contracts |
+| Auditor tests | Scope per role; leave status masked as "leave" for managers / CEO / Deputy | Non-HR 403; salary rules of §3 |
 
-Also agreed (security audit, 2026-11-21): **no account-wide login lockout** across IPs (anyone could lock out the CEO);
-login spraying is throttled per IP instead (G-14).
+## 6. Excel / PDF export and ready-made reports (HIGH priority)
 
-## 2. Work outline
+1. **Data model:** `exports` (id uuid, `user_id`, `list_key` (enum), `format` (xlsx | pdf), `filters` jsonb (validated,
+   normalized), `status` (queued | running | done | failed | expired), `row_count`, `file_path`, `file_size`, `error_code`,
+   `created_at`, `finished_at`, `expires_at`). Files on the private disk under `exports/{user}/{uuid}.{ext}`, deleted when
+   expired (the row is kept). Every export is audit-logged: who, which list, filters, row count (never row values).
+2. **Endpoints:**
 
-- **F1 dashboards:** one endpoint per role area (my, team, HR, executive), each number computed with the same scope
-  service as the matching list; tests that prove every counter equals the count of the matching visible list, for every
-  role, including complaint counters across the visibility matrix.
-- **F2 feed:** generalize `GET employees/{id}/request-history` into a viewer-scoped feed (my requests, my team's
-  requests, what awaits me), cursor-paginated.
-- **F3 abilities:** an `abilities` object on the main resources (requests, leave, approvals, complaints, evaluations,
-  letters, warnings, renewals, store, custody, circulars, memos, termination requests), built from the policies /
-  access services; a test per resource that every ability equals the endpoint's real answer (no drift).
-- **F4–F5:** endpoint extensions with scope tests.
-- **F6 salary:** a salary column on contracts (migration), the contract and employee resources (current salary from the
-  active contract), the visibility / self-write rules above, audit redaction, tests for every role.
-- Docs: API changelog, frontend guide, OpenAPI export.
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `exports/catalog` | List keys and reports this viewer may export (with allowed filters and formats) |
+| POST | `exports` `{list, format, filters}` | 202 `{id, status: queued}`; validated with the **list's own request rules** |
+| GET | `exports`, `exports/{id}` | My exports and their status (only mine) |
+| GET | `exports/{id}/download-link` | 5-minute signed link (`by` = requester), like other files |
+| GET | `exports/{id}/file` (signed) | Re-checks at download: requester active, still allowed to that list, export mine and not expired |
+
+   **List keys (first cut):** employees, attendance (daily and monthly), leave requests, leave balances, contracts,
+   requests (feed), item requests, custody (employee and department), evaluations year summaries, department reports,
+   circulars acknowledgments, plus Phase 11 lists as they are built. **Ready-made reports:** monthly attendance summary per
+   department, lateness and absence, leave balances, contracts ending in N days, custody per employee / department,
+   headcount by department and employment type, requests by type and status, evaluation completion; and for the **Deputy
+   CEO only**, the existing monthly complaint counts (numbers only, as on screen).
+3. **Permission matrix:** an export is allowed exactly when the viewer may call the list, with the same filters.
+
+| Resource / action | Emp | DH | HR | CEO | Dep | SA | SK | Rule |
+|---|---|---|---|---|---|---|---|---|
+| Export a list | own rows | subtree rows | all rows | the rows they see | the rows they see | settings / audit lists only (see Q6) | store / custody rows | same scope + masking as the list |
+| Export complaint data | — | — | — | — | counts only | — | — | owner rule |
+| See / download an export | own | own | own | own | own | own | own | requester only, re-checked |
+
+4. **Security risks:** a builder that reads models directly and bypasses the list's scope or masking; filters widening
+   the scope (`employee_id` outside the subtree); **formula injection** (`=`, `+`, `-`, `@`, tab, carriage return at the
+   start of a cell: values are written as strings and such values are prefixed with `'`); a leaked or forwarded link;
+   permissions removed between request and download; data in queue payloads or `failed_jobs`; huge exports (memory, disk,
+   denial of service); file metadata (author name) and file names built from user input; PDF injection (every value
+   escaped, no remote resources, as in `MpdfLetterRenderer`).
+   **Design rule:** each export calls the **same list Action** (scope + filters) and the **same API Resource** (masking),
+   then flattens the resource output to columns. Nothing reads the model directly.
+5. **Auditor tests first:**
+   - For every list key × account type: exported row ids and cell values == what the list API returns (restricted leave as
+     "Leave"; no financial or salary columns for non-HR; salary only for HR and for the employee's own row).
+   - A filter outside the scope (`employee_id` of another department) → empty or 403, never extra rows.
+   - Complaint lists → 422 / 403 for every role; the Deputy's counts → only the Deputy, numbers only.
+   - Formula injection: an employee name / leave reason / note equal to `=HYPERLINK(...)`, `+1`, `-1+1`, `@SUM(A1)`,
+     `\t=1`, `\r=1` comes out as literal text.
+   - Download: another user with the link → 403; after expiry → 410; the requester lost the permission or was deactivated
+     → 403; a tampered signature → 403.
+   - The queued job payload and `failed_jobs` hold only the export id; the audit row holds who / list / filters / count,
+     no values.
+   - Rate limit and row cap; the system admin without an employee record gets 403 on employee lists, never a 5xx.
+6. **Notifications:** "Your export is ready" / "Your export failed": in-app and push to the **requester only**, no data and
+   no link in the payload (the app opens the exports page). Not emailed (no download links in mailboxes).
+7. **Open questions:** Q1, Q4, Q5, Q6 (below).
+
+**Frontend:** an "Export" button on each list (shown when `exports/catalog` lists it), an "Exports" page polling
+`exports/{id}` until `done`, then `download-link` → `file`.
+
+
+## 6b. API contract details (fixed before the auditor writes the tests)
+
+**`abilities` naming (F3).** Each record resource carries `abilities: {key: bool}`. The key is derived from the route:
+the last path segment of an action route on that record (`POST leave-requests/{id}/withdraw` → `withdraw`,
+`POST warnings/{id}/decide` → `decide`, `POST users/{id}/temporary-password` → `temporary_password`, hyphens become
+underscores); `PATCH`/`PUT` on the record itself → `update`; `DELETE` → `delete`; `GET` of a sub-resource the record
+owns (e.g. `GET complaints/{id}/access-log`) → `view_access_log`. A key is present on every row of that resource type,
+for every viewer (`false` when not allowed). **Contract:** `abilities.k === true` ⇔ calling the matching route **now, with a valid body**, succeeds (2xx); `false` ⇔ it answers 403 or 404, or a 422 from the record's state (wrong status, own record, seat rule). A 422 caused only by an invalid body never makes a flag `false`.
+
+**Salary (F6).** `contracts.salary` (string decimal, e.g. `"1500000.00"`, or `null`); `employees.current_salary`
+(same format, from the active contract). For viewers who may not see them the keys are **absent**. Sorting or filtering
+by `salary` for those viewers → 422.
+
+**Feed (F2).** `GET requests/feed?scope=mine|team|awaiting_me&type=&status=&from=&to=` · cursor pagination
+(`meta.next_cursor`). Rows: `{type, id, employee: {id, name}, status, submitted_at, leave_type?, abilities}`; a restricted
+leave type for a viewer who may not see it is `{id: null, code: null, name: "Leave"}` (same as H-17).
+
+**Attendance range (F4).** `GET attendance?from=&to=&department_id=&employee_id=` (max 93 days → 422 beyond), rows per
+employee per day, paginated by employee. **All contracts (F5).** `GET contracts?status=&ends_before=&employment_type=`.
+
+**Exports.** `POST exports {list, format: xlsx|pdf, filters: {...}}` → **202** `{data: {id, status: "queued"}}`;
+unknown or forbidden `list` → **422** (`list`) for an unknown key and **403** for a known list the viewer may not open;
+`filters` validated with the list's own request rules (422). `GET exports/{id}` → `{id, list, format, status, row_count,
+created_at, finished_at, expires_at}` (404 if not mine). `GET exports/{id}/download-link` → `{url, expires_at}` (5 min,
+409 while not `done`). `GET exports/{id}/file` (signed): another user → 403, expired → 410, requester lost the list
+permission or deactivated → 403, bad signature → 403. **List keys:** `employees`, `attendance_daily`,
+`attendance_monthly`, `leave_requests`, `leave_balances`, `contracts`, `requests`, `item_requests`, `custody_employee`,
+`custody_department`, `evaluation_summaries`, `department_reports`, `circular_acknowledgments`. **Report keys:**
+`report_attendance_monthly`, `report_lateness`, `report_leave_balances`, `report_contracts_ending`, `report_custody`,
+`report_headcount`, `report_requests`, `report_evaluation_completion`, `report_complaint_counts` (Deputy CEO only).
+There is **no** complaint list key (`complaints` → 422 unknown). **Cells:** every text cell is written as a string; a
+value starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`. Numbers and dates are typed cells.
+Columns = the list resource's fields (flattened `a.b`), in the viewer's language; masked or absent fields are absent
+columns. **Audit:** one `audit_logs` row per export, event `export.requested` (meta: list, format, filters, row_count),
+and `export.downloaded` per download; no row values.
+
+## 7. Remaining Low security items
+
+The auditor writes a `security-spec` test for each open Low item before it is fixed (or proposes an "accepted risk" line
+with its reason; the owner decides): **G-19, G-21, G-23, G-24, G-26–G-32, G-35, G-36, G-38, P-B02, P-B04, P-B06, P-B14,
+P-B16, P-A02–P-A06, P-C01**, plus **H-33** (today's overrides, decided) and the Info residuals of `SECURITY_AUDIT.md`
+§8.3 #7. G-34 and P-A08 / P-A09 stay in the pre-launch checklist. Size: M (mostly small fixes).
+
+---
+
+## 8. Conflicts with existing decisions (not chosen silently)
+
+| # | Conflict | Recommendation |
+|---|---|---|
+| C3 | **DECIDED (2026-11-22): as recommended.** The owner lists the **Dashboard** in priority group 2, while F1 (dashboard aggregates) is in the group-1 list "F1–F8". They are the same feature. | Build it once, in group 2 (`PHASE_11_PLAN.md` §2), so its counters can include clearance and onboarding; group 1 delivers everything else of F1–F8. |
+| C5 | **DECIDED (2026-11-22): as recommended.** "Salary only for HR" in exports vs F6 "visible to the employee and HR". | Follow F6 everywhere: the employee's **own** rows include their own salary (e.g. their own contracts export); everyone else's only for HR. |
+
+## 9. Open questions (each with a recommendation)
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | The Excel library is a **new Composer package** (CLAUDE.md A.5 needs your approval). | **DECIDED (2026-11-22): OpenSpout** (latest stable), `composer audit` after adding it. PDF keeps using mPDF. |
+| Q2 | HR's own salary: "never their own" (another HR member). If there is no other HR member? | **DECIDED (2026-11-22):** as H-04, the CEO or the Deputy CEO may edit it (they still can't read other salaries). |
+| Q3 | Currency. | **DECIDED:** IQD only, `numeric(12,2)`, no currency column. |
+| Q4 | Small exports: synchronous or always queued? | **DECIDED:** always queued. |
+| Q5 | Export file lifetime and limits. | **DECIDED:** files kept 24 hours, then deleted; max 50,000 rows per export; 5 exports per user per 10 minutes, 2 running at a time. |
+| Q6 | May the audit log be exported (HR, and the system admin with values hidden)? | **DECIDED:** not in the first cut. |
+
+## 10. Build order and sizes (group 1)
+
+| Step | Item | Size | Depends on |
+|---|---|---|---|
+| 1 | Auditor: matrices + `security-spec` tests for steps 2–6 | M | plan approval |
+| 2 | F3 abilities flags (all existing resources) + the flag = endpoint contract test | L | — |
+| 3 | F6 salary | M | Q2, Q3 |
+| 4 | **Exports framework** + the first list keys (employees, attendance, leave, contracts, requests, custody, evaluations) | L | Q1, Q4–Q6 |
+| 5 | Ready-made reports + the Deputy's counts export | M | step 4 |
+| 6 | F2 feed, F4 attendance range, F5 all-contracts list | M | step 2 |
+| 7 | Low security items (auditor specs first) | M | — (parallel) |
+| 8 | Docs: API changelog, `FRONTEND_HANDOFF.md` (flag names), FRONTEND_GUIDE (exports, iPhone push note), OpenAPI | S | all |
+
+Sizes: **S** ≈ under a day, **M** ≈ 2–3 worker-days, **L** ≈ 4–6 worker-days; workers run in parallel on separate modules.
+
+## 11. What the frontend gets
+
+| Item | Endpoints | `abilities` |
+|---|---|---|
+| F3 | every resource | `abilities` object on each record (names listed in `FRONTEND_HANDOFF.md`) |
+| F6 | `employees/{id}` (`current_salary`), contracts (`salary`) | `contract.abilities.edit_salary` |
+| F2 | `requests/feed` | per row: `decide`, `withdraw`, `cancel` |
+| F4 / F5 | `attendance`, `contracts` | — |
+| Exports | `exports/catalog`, `exports`, `exports/{id}`, `download-link`, `file` | `catalog` drives the buttons |
