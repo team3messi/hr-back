@@ -101,7 +101,7 @@ module.
 
 | | F4 | F5 |
 |---|---|---|
-| Endpoints | `GET attendance?from=&to=&department_id=&employee_id=` (max 93 days, paginated by employee) | `GET contracts?status=&ends_before=&employment_type=` |
+| Endpoints | `GET attendance/department?department_id=&from=&to=&employee_id=` (extends today's single-`date` endpoint; max 93 days, paginated by employee) | `GET contracts?status=&ends_before=&employment_type=` |
 | Matrix | DH: its subtree (never its own row in "team" views, as today); HR, CEO, Deputy: all (`attendance.view_all`) | HR only (`contracts.view_all`); salary per §3 |
 | Risks | Range or department filter widening the scope; restricted leave visible through attendance status (`on_leave: sick`) | Managers reaching other departments' contracts |
 | Auditor tests | Scope per role; leave status masked as "leave" for managers / CEO / Deputy | Non-HR 403; salary rules of §3 |
@@ -181,8 +181,7 @@ by `salary` for those viewers → 422.
 (`meta.next_cursor`). Rows: `{type, id, employee: {id, name}, status, submitted_at, leave_type?, abilities}`; a restricted
 leave type for a viewer who may not see it is `{id: null, code: null, name: "Leave"}` (same as H-17).
 
-**Attendance range (F4).** `GET attendance?from=&to=&department_id=&employee_id=` (max 93 days → 422 beyond), rows per
-employee per day, paginated by employee. **All contracts (F5).** `GET contracts?status=&ends_before=&employment_type=`.
+**Attendance range (F4).** Extends the existing team endpoint (F4 decision): `GET attendance/department?department_id=&from=&to=&employee_id=` (today it takes one `date`; `date` stays accepted). Max 93 days → 422 beyond; rows per employee per day, paginated by employee. **All contracts (F5).** `GET contracts?status=&ends_before=&employment_type=`.
 
 **Exports.** `POST exports {list, format: xlsx|pdf, filters: {...}}` → **202** `{data: {id, status: "queued"}}`;
 unknown or forbidden `list` → **422** (`list`) for an unknown key and **403** for a known list the viewer may not open;
@@ -199,6 +198,20 @@ value starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with 
 Columns = the list resource's fields (flattened `a.b`), in the viewer's language; masked or absent fields are absent
 columns. **Audit:** one `audit_logs` row per export, event `export.requested` (meta: list, format, filters, row_count),
 and `export.downloaded` per download; no row values.
+
+
+## 6c. Frontend alignment gaps (from hr-front's audit, `hr-front/docs/BACKEND_ALIGNMENT.md`, 2026-11-22)
+
+The frontend developer is rebuilding hr-front on the real API and generates its client from `docs/openapi.json`. Their
+later requests arrive in `hr-front/docs/BACKEND_REQUESTS.md` and are planned when they arrive.
+
+| # | Gap | Today (checked in the code) | Work | Size |
+|---|---|---|---|---|
+| A1 | **Fully typed OpenAPI schemas** for every Resource | `EmployeeResource` is untyped (`additionalProperties: {}`: its `toArray` returns the financial-filter result, which Scramble can't read); `ComplaintResource` and `WarningResource` are `anyOf` unions of several "views" with **no discriminator**; 3 responses are untyped (`employees/{id}/evaluations/summary`, `letters/{type}/{id}/pdf`, `complaint-attachments/{id}/file`); line / history shapes inherit from these. | Typed `@return array{...}` shapes or explicit Scramble schemas for every Resource; a **discriminator** field (`view`, already present) on the multi-view resources; typed list/line/history items. Plus a permanent **OpenAPI lint test**: every Resource schema has typed properties (no `additionalProperties: {}`, no untyped arrays), every union has a discriminator. The salary and financial fields are documented as **optional** (absent for most viewers). | M |
+| A2 | `PUT inventory-counts/{id}/lines` request body undocumented | It reuses the generic `CountActionRequest` and reads `lines.*.{id, counted_quantity, condition, note}` without validation rules, so OpenAPI shows no body. | A dedicated request with validation rules (`lines` required array; `id` uuid of a line of **this** count; `counted_quantity` decimal ≥ 0; `condition` enum; `note` ≤ 2000) → typed body in OpenAPI. Security: a line id from another count → 422 (auditor spec). | S |
+| A3 | `handovers/{id}/print` through a signed link | Bearer-authenticated HTML (`Gate::authorize('view')`, `nosniff`): a new browser tab has no token, so it can't be opened. | `GET handovers/{id}/print-link` → `{url, expires_at}` (5 min, `by` = requester, like the other files); the signed route re-checks at open that the requester is active and may still view the handover; `Cache-Control: no-store`. The Bearer route stays for the API. **Auditor spec first** (bound, expired, permission lost, another user). | S |
+| A4 | `GET item-requests` 500 for accounts without an employee record | **Fixed and pushed** (`554b4c7`, 2026-11-22), with a sweep test: every list route, every account type, no 5xx. | — | — |
+| A5 | "Disputed absence" | No new flow (owner): a fingerprint correction with a reason, or a `problem` memo. | Documented in `FRONTEND_GUIDE.md` §3.8. | — |
 
 ## 7. Remaining Low security items
 
@@ -238,6 +251,7 @@ P-B16, P-A02–P-A06, P-C01**, plus **H-33** (today's overrides, decided) and th
 | 5 | Ready-made reports + the Deputy's counts export | M | step 4 |
 | 6 | F2 feed, F4 attendance range, F5 all-contracts list | M | step 2 |
 | 7 | Low security items (auditor specs first) | M | — (parallel) |
+| 7b | Frontend alignment A1–A3 (A1 lint test first; A2, A3 after the auditor's specs) | M | — (parallel) |
 | 8 | Docs: API changelog, `FRONTEND_HANDOFF.md` (flag names), FRONTEND_GUIDE (exports, iPhone push note), OpenAPI | S | all |
 
 Sizes: **S** ≈ under a day, **M** ≈ 2–3 worker-days, **L** ≈ 4–6 worker-days; workers run in parallel on separate modules.
@@ -249,5 +263,5 @@ Sizes: **S** ≈ under a day, **M** ≈ 2–3 worker-days, **L** ≈ 4–6 worke
 | F3 | every resource | `abilities` object on each record (names listed in `FRONTEND_HANDOFF.md`) |
 | F6 | `employees/{id}` (`current_salary`), contracts (`salary`) | `contract.abilities.edit_salary` |
 | F2 | `requests/feed` | per row: `decide`, `withdraw`, `cancel` |
-| F4 / F5 | `attendance`, `contracts` | — |
+| F4 / F5 | `attendance/department` (range), `contracts` | — |
 | Exports | `exports/catalog`, `exports`, `exports/{id}`, `download-link`, `file` | `catalog` drives the buttons |

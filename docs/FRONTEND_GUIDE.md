@@ -248,6 +248,17 @@ through the **same two endpoints**.
 | Unmatched punches (HR) | `attendance.manage` | `GET attendance/unmatched-punches`, `POST attendance/unmatched-punches/link` | Links a fingerprint ID to an employee and recalculates. |
 | Devices | `attendance.devices` (hr) | `GET/POST attendance/devices`, `GET/PATCH attendance/devices/{id}`, `POST attendance/devices/{id}/approve` | Never deleted: `is_active: false`. Serial can't change. A new device or an IP change is `approval_status: pending` until **another** person approves it (not its registrant / last IP changer); its punches stay quarantined meanwhile (G-46). |
 
+**Disputed absence (owner decision, 2026-11-22: no separate flow).** An employee who thinks an absence or a missing
+punch is wrong has two ways, both existing:
+
+| Case | What the employee does | Endpoint |
+|---|---|---|
+| The day is wrong (absent, or one punch missing) and they were at work | Submit a **fingerprint correction** for that date with the times they were there (`requested_in` and/or `requested_out`) and a **reason** (required); it goes through the normal approval chain and, once approved, the day is recalculated | `POST attendance/corrections` `{date, requested_in?, requested_out?, requested_out_next_day?, reason}` |
+| Anything else (e.g. the device was down, a wrong rule) | Write a **memo of type `problem`**; it becomes a tracked issue for HR | `POST memos` `{type: "problem", subject, body}` |
+
+Show both from the "Recorded absent" / "Missing punch" notification and from the attendance day view; the correction
+deadline from `attendance_incomplete` applies.
+
 ### 3.9 Store, item requests, handovers, custody, inventory
 
 | Screen | Who | Endpoints | Notes / buttons |
