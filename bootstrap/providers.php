@@ -10,6 +10,7 @@ use Modules\Custody\Providers\CustodyServiceProvider;
 use Modules\DepartmentReports\Providers\DepartmentReportsServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
+use Modules\Exports\Providers\ExportsServiceProvider;
 use Modules\Identity\Providers\IdentityServiceProvider;
 use Modules\Leave\Providers\LeaveServiceProvider;
 use Modules\Letters\Providers\LettersServiceProvider;
@@ -46,4 +47,5 @@ return [
     ContractsServiceProvider::class,
     CircularsServiceProvider::class,
     MemosServiceProvider::class,
+    ExportsServiceProvider::class,
 ];

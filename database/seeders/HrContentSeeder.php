@@ -43,6 +43,12 @@ class HrContentSeeder extends Seeder
 
         foreach ($documentTypes as [$code, $ar, $en, $visibleToManager]) {
             if (DB::table('document_types')->where('code', $code)->exists()) {
+                // G-31: on every run a system letter type keeps the system flags (never visible to managers, never
+                // financial), even when an earlier run adopted an HR row with other flags.
+                DB::table('document_types')->where('code', $code)
+                    ->where(fn ($q) => $q->where('visible_to_manager', '!=', $visibleToManager)->orWhere('is_financial', true))
+                    ->update(['visible_to_manager' => $visibleToManager, 'is_financial' => false, 'updated_at' => $now]);
+
                 continue;
             }
 
@@ -50,7 +56,8 @@ class HrContentSeeder extends Seeder
             $existing = DB::table('document_types')->where('name_ar', $ar)->whereNull('code')->value('id');
 
             if (is_string($existing)) {
-                DB::table('document_types')->where('id', $existing)->update(['code' => $code, 'updated_at' => $now]);
+                // G-31: an adopted HR type takes the system flags too (a system letter type is never visible to managers / financial).
+                DB::table('document_types')->where('id', $existing)->update(['code' => $code, 'visible_to_manager' => $visibleToManager, 'is_financial' => false, 'updated_at' => $now]);
 
                 continue;
             }

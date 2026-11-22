@@ -75,12 +75,21 @@ return [
         'vapid_public_key' => env('VAPID_PUBLIC_KEY'),
         'vapid_private_key' => env('VAPID_PRIVATE_KEY'),
         'vapid_subject' => env('VAPID_SUBJECT', env('APP_URL')),
+        // G-30: POST push-subscriptions accepts only endpoints on the browser vendors' push services (HTTPS, port 443).
+        // An exact host, or "*." + a suffix (subdomains only). Comma-separated in HR_PUSH_ALLOWED_ENDPOINT_HOSTS.
+        'allowed_endpoint_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'HR_PUSH_ALLOWED_ENDPOINT_HOSTS',
+            'fcm.googleapis.com,updates.push.services.mozilla.com,*.push.apple.com,*.notify.windows.com,android.googleapis.com',
+        ))))),
     ],
 
     'auth' => [
         'access_token_minutes' => (int) env('HR_ACCESS_TOKEN_MINUTES', 15),
         // Refresh tokens expire after this many days without use (keeps Q12's 30-day inactivity rule).
         'refresh_inactivity_days' => (int) env('HR_REFRESH_INACTIVITY_DAYS', 30),
+        // G-35 (owner, 2026-11-22): a session (refresh family) ends this many days after the password login that started
+        // it, however often it is used; then the user logs in again.
+        'refresh_absolute_days' => (int) env('HR_REFRESH_ABSOLUTE_DAYS', 90),
         // Re-sending a just-rotated refresh token within this window is treated as a harmless race
         // (two tabs refreshing together), not as theft.
         'refresh_reuse_grace_seconds' => (int) env('HR_REFRESH_REUSE_GRACE_SECONDS', 30),

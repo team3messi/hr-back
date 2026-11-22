@@ -7,6 +7,7 @@ namespace Modules\Shared\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
+use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Employees\Models\EmployeeTerminationRequest;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
@@ -39,8 +40,12 @@ final class AuditLogResource extends JsonResource
         'punched', 'fingerprint',
     ];
 
-    /** V21: exact keys (a fragment would hide too much): a person's name. */
-    private const array PRIVATE_KEYS = ['name', 'restricted'];
+    /**
+     * V21: exact keys (a fragment would hide too much): a person's name. Phase 10 (M-13): an export's `filters` (search
+     * text, employee ids, …) are hidden as a whole for non-HR readers. G-23: the raw attempted `login` of a failed or
+     * throttled login (it can be a password typed into the wrong field) and a downloaded contract's original `file` name.
+     */
+    private const array PRIVATE_KEYS = ['name', 'restricted', 'filters', 'login', 'file'];
 
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
@@ -57,10 +62,16 @@ final class AuditLogResource extends JsonResource
             'actor' => $actor === null ? null : ['id' => $actor->id, 'name' => $actor->name],
             'subject_type' => $this->subject_type,
             'subject_id' => $this->subject_id,
-            /** Values of personal / free-text / financial fields are "[hidden]" unless you are HR (V11). */
+            /**
+             * Values of personal / free-text / financial fields are "[hidden]" unless you are HR (V11).
+             *
+             * @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null
+             */
             'old_values' => $full ? $this->old_values : $this->redact($this->old_values, $this->subjectKeys()),
+            /** @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null */
             'new_values' => $full ? $this->new_values : $this->redact($this->new_values, $this->subjectKeys()),
-            'meta' => $full ? $this->meta : $this->redact($this->meta),
+            /** @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null */
+            'meta' => $full ? $this->meta : $this->redact($this->meta, $this->subjectKeys()), // M-6: e.g. the employee of a salary_viewed row
             'ip_address' => $this->ip_address,
             'user_agent' => $this->user_agent,
         ];
@@ -132,6 +143,8 @@ final class AuditLogResource extends JsonResource
         return match (true) {
             in_array($type, ['employee_termination_request', EmployeeTerminationRequest::class], true) => ['employee_id', 'status', 'terminated_at', 'decided_at'],
             in_array($type, ['warning', 'thank_you_letter'], true) => ['employee_id', 'recommended_by_employee_id', 'status', 'number', 'issued_at', 'informed_at'],
+            // Info §8.3 #7: whose contract is reviewed, and whether it was renewed (the new contract / the letter).
+            in_array($type, ['contract_renewal_case', ContractRenewalCase::class], true) => ['employee_id', 'contract_id', 'new_contract_id', 'letter_document_id'],
             default => [],
         };
     }

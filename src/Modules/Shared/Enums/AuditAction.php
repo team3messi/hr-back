@@ -29,4 +29,13 @@ enum AuditAction: string
     case BalanceAdjusted = 'balance_adjusted';
     case LeaveRecorded = 'leave_recorded';
     case LeaveShortened = 'leave_shortened';
+
+    // Phase 10 exports: who exported which list (meta: list, format, filters, row_count; never row values).
+    case ExportRequested = 'export.requested';
+    case ExportDownloaded = 'export.downloaded';
+    // Written by the export job when the file is built (meta: list, format, filters, row_count) or fails (row_count null, error_code).
+    case ExportCompleted = 'export.completed';
+
+    // Phase 10 M-6: a renewal / termination decider viewed the employee's salary on the case (meta: case type, employee_id; never the value).
+    case SalaryViewed = 'salary_viewed';
 }

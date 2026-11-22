@@ -57,7 +57,8 @@ confidential complaints, contracts, thank-you letters and warnings. Payroll is o
     - Only split work that is truly independent; dependent work runs sequentially.
     - Workers run Pint, PHPStan and Pest **only on an explicit list of their own files/test paths**, never on a shared
       folder: a formatter run over a folder rewrites files other workers are editing at the same moment.
-    - Each worker runs tests on its own database (`DB_DATABASE=hr_test_wN`) so parallel runs don't collide.
+    - Each worker runs tests on its own database (`DB_DATABASE=hr_test_wN`) **and its own fake disk (`TEST_TOKEN=wN`)**
+      so parallel runs don't collide (every `Storage::fake('local')` wipes the shared fake-disk folder otherwise).
 15. **Security audits (owner rules, 2026-11-21):**
     - The audit runs in an independent session that didn't write the code; it never fixes its own findings.
     - Its exploit tests live in `tests/Security/` and **belong to the auditor**: workers must not change their

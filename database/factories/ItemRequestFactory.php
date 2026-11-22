@@ -19,6 +19,8 @@ class ItemRequestFactory extends Factory
     public function definition(): array
     {
         return [
+            // G-36: IR-YYYY-NNNN; factory numbers use the 9### range so they never collide with DocumentNumber's 0001…
+            'number' => 'IR-'.now()->format('Y').'-'.fake()->unique()->numerify('9###'),
             'employee_id' => Employee::factory(),
             'for_department_id' => null,
             'reason' => null,
