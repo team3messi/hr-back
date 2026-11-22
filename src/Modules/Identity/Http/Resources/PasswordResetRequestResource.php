@@ -6,7 +6,11 @@ namespace Modules\Identity\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Enums\PasswordResetRequestStatus;
 use Modules\Identity\Models\PasswordResetRequest;
+use Modules\Identity\Models\User;
+use Modules\Identity\Services\PasswordResetApproval;
+use Modules\Identity\Services\RoleGrantGuard;
 
 /** @mixin PasswordResetRequest */
 final class PasswordResetRequestResource extends JsonResource
@@ -16,9 +20,25 @@ final class PasswordResetRequestResource extends JsonResource
     {
         /** @var PasswordResetRequest $reset */
         $reset = $this->resource;
+        $viewer = $request->user();
+        $open = $viewer instanceof User && $reset->status === PasswordResetRequestStatus::Pending
+            && PasswordResetApproval::maySee($viewer, $reset);
+        $decider = $open && PasswordResetApproval::mayDecide($viewer, $reset);
+        // H-29 at approval time: a target that became sensitive is refused (422), so the approve flag is false.
+        $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($reset->user->getRoleNames()->all(), is_string(...))))['added'] !== [];
 
         return [
             'id' => $reset->id,
+            /**
+             * F3: what the viewer may do now (same rules as the endpoints).
+             *
+             * @var array{approve: bool, reject: bool, cancel: bool}
+             */
+            'abilities' => [
+                'approve' => $decider && ! $sensitive,
+                'reject' => $decider,
+                'cancel' => $open && $reset->requested_by_user_id === $viewer->id,
+            ],
             'user' => ['id' => $reset->user->id, 'name' => $reset->user->name],
             'requested_by' => ['id' => $reset->requestedBy->id, 'name' => $reset->requestedBy->name],
             /** reset | first_email (G-44) */

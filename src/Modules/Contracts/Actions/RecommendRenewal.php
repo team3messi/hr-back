@@ -18,9 +18,9 @@ final readonly class RecommendRenewal
 {
     public function __construct(private RenewalAccess $access) {}
 
-    public function handle(ContractRenewalCase $case, User $hr, string $recommendation, ?string $notes): ContractRenewalCase
+    public function handle(ContractRenewalCase $case, User $hr, string $recommendation, ?string $notes, ?string $proposedSalary = null): ContractRenewalCase
     {
-        return DB::transaction(function () use ($case, $hr, $recommendation, $notes): ContractRenewalCase {
+        return DB::transaction(function () use ($case, $hr, $recommendation, $notes, $proposedSalary): ContractRenewalCase {
             $locked = ContractRenewalCase::query()->lockForUpdate()->findOrFail($case->id);
 
             if (! $this->access->canPrepare($hr, $locked)) {
@@ -34,6 +34,7 @@ final readonly class RecommendRenewal
             $locked->update([
                 'hr_recommendation' => $recommendation,
                 'hr_notes' => $notes,
+                'proposed_salary' => $proposedSalary, // a revision replaces it, like the notes
                 'recommended_by_user_id' => $hr->id,
                 'recommended_at' => now(),
                 'status' => RenewalStatus::AwaitingDecision,

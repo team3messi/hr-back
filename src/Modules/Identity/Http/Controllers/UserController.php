@@ -47,11 +47,13 @@ final class UserController
     /**
      * Show an account.
      *
-     * Same audience as the list: `roles.manage` (system admin) or `accounts.manage` (HR).
+     * The list's audience: `roles.manage` (system admin) or `accounts.manage` (HR). The CEO and the Deputy CEO see a
+     * read-only view (id, email, roles, is_active, last_login_at, abilities) of exactly the accounts they may act on.
+     * Any other account answers 404 (never 403: its existence is not confirmed).
      */
     public function show(User $user): UserResource
     {
-        Gate::authorize('view', $user);
+        abort_unless(Gate::allows('view', $user), 404);
 
         return new UserResource($user->load(['roles', 'employee']));
     }
@@ -112,7 +114,7 @@ final class UserController
      *
      * H-01: the password is returned ONLY for a brand-new ordinary account that has never logged in (the holder is
      * told). Every other account, and every sensitive one (ceo, deputy_ceo, hr, system_admin; V7 decides who may ask),
-     * gets a reset link at its own address: the answer is `{"data": {"sent": true}}`, 422 when it has no email
+     * gets a reset link at its own address: the answer is `{"data": {"view": "link_sent", "sent": true}}`, 422 when it has no email
      * address. Sensitive accounts notify the CEO and the Deputy CEO. An account WITHOUT an email: 202 with a
      * pending reset request that an active CEO / Deputy CEO approves (`password-reset-requests/{id}/approve`).
      */
@@ -123,7 +125,7 @@ final class UserController
         $result = $issue->handle($user, $this->actor($request));
 
         if ($result['sent']) {
-            return response()->json(['data' => ['sent' => true]]);
+            return response()->json(['data' => ['view' => 'link_sent', 'sent' => true]]);
         }
 
         if (isset($result['request'])) {

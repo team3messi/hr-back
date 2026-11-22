@@ -16,7 +16,7 @@ final class ListTerminationRequests
     public function handle(User $viewer, ?TerminationRequestStatus $status, int $perPage): LengthAwarePaginator
     {
         return EmployeeTerminationRequest::query()
-            ->with(['employee', 'requestedBy'])
+            ->with(['employee.user.roles', 'requestedBy'])
             ->when($viewer->employee_id !== null, fn ($q) => $q->where('employee_id', '!=', $viewer->employee_id))
             ->when($status !== null, fn ($q) => $q->where('status', $status))
             ->orderByDesc('created_at')

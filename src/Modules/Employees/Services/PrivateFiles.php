@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,7 +22,7 @@ final class PrivateFiles
 {
     public const string DISK = 'local';
 
-    public const int URL_MINUTES = 5;
+    public const int URL_MINUTES = EnsureSignedRequesterUsable::LINK_MINUTES;
 
     public function disk(): Filesystem
     {

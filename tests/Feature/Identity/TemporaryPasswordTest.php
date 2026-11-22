@@ -8,11 +8,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
 use Modules\Notifications\Notifications\InAppNotification;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
+use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
@@ -133,7 +135,7 @@ describe('sensitive accounts never get a readable password (review fix, two-pers
         $hash = $deputy->password;
 
         Sanctum::actingAs($ceo);
-        $response = $this->postJson("/api/v1/users/{$deputy->id}/temporary-password")->assertOk()->assertExactJson(['data' => ['sent' => true]]);
+        $response = $this->postJson("/api/v1/users/{$deputy->id}/temporary-password")->assertOk()->assertExactJson(['data' => ['view' => 'link_sent', 'sent' => true]]);
 
         expect(json_encode($response->json()))->not->toContain('temporary_password')
             ->and($deputy->fresh()->password)->toBe($hash)
@@ -232,4 +234,16 @@ it('re-checks H-29 at approval: a pending reset is refused once its account beca
     Sanctum::actingAs($ceo);
     $this->putJson("/api/v1/users/{$other->id}/roles", ['roles' => ['employee', 'hr']])->assertOk();
     expect(PasswordResetRequest::query()->findOrFail($id2)->status->value)->toBe('cancelled');
+});
+
+it('M-1: reset-request notices to the seat holders carry no request id (they link to the list)', function () {
+    $this->travelTo('2026-11-22 10:00:00');
+    $w = CoreWorld::build();
+    $account = tap(User::factory()->forEmployee(Employee::factory()->inDepartment($w->it)->create(['email' => null]))->create(['last_login_at' => now()->subDay()]))->assignRole('employee');
+
+    Sanctum::actingAs($w->hr);
+    $id = $this->postJson("/api/v1/users/{$account->id}/temporary-password")->assertStatus(202)->json('data.id');
+
+    $row = DB::table('notifications')->where('notifiable_id', $w->ceo->id)->where('data', 'like', '%reset_request_requested%')->sole();
+    expect($row->data)->not->toContain($id)->toContain('/password-reset-requests');
 });

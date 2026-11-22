@@ -29,9 +29,10 @@ use Modules\Shared\Concerns\Auditable;
  * @property string|null $file_path
  * @property string|null $file_original_name
  * @property string|null $notes
+ * @property string|null $salary F6: IQD, numeric(12,2), as a string decimal
  * @property string|null $created_by_user_id
  */
-#[Fillable(['employee_id', 'type', 'starts_on', 'ends_on', 'file_path', 'file_original_name', 'notes', 'created_by_user_id'])]
+#[Fillable(['employee_id', 'type', 'starts_on', 'ends_on', 'file_path', 'file_original_name', 'notes', 'salary', 'created_by_user_id'])]
 #[UseFactory(ContractFactory::class)]
 final class Contract extends Model
 {
@@ -61,6 +62,7 @@ final class Contract extends Model
             'type' => EmploymentType::class,
             'starts_on' => 'date',
             'ends_on' => 'date',
+            'salary' => 'decimal:2',
         ];
     }
 }

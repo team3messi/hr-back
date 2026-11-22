@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Modules\Employees\Http\Controllers\AllContractsController;
 use Modules\Employees\Http\Controllers\ContractController;
 use Modules\Employees\Http\Controllers\EmployeeController;
 use Modules\Employees\Http\Controllers\SignedFileController;
 use Modules\Employees\Http\Controllers\TerminationRequestController;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 /*
 | Employees module: profiles, job history, photos and contracts. Mounted under /api/v1 with the `api` middleware group.
@@ -37,6 +39,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('termination-requests/{terminationRequest}/cancel', [TerminationRequestController::class, 'cancel'])->name('termination-requests.cancel');
     });
 
+    Route::get('contracts', AllContractsController::class)->name('contracts.index'); // F5: HR only
     Route::whereUuid('contract')->group(function (): void {
         Route::patch('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
         Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
@@ -48,8 +51,10 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 Route::middleware('signed')->group(function (): void {
     Route::get('files/employee-photos/{employee}', [SignedFileController::class, 'photo'])
         ->whereUuid('employee')
+        ->middleware(EnsureSignedRequesterUsable::class.':by,404')
         ->name('employees.photo.download');
     Route::get('files/contracts/{contract}', [SignedFileController::class, 'contract'])
         ->whereUuid('contract')
+        ->middleware(EnsureSignedRequesterUsable::class.':user,404')
         ->name('contracts.file.download');
 });

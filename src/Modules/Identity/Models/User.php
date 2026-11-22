@@ -9,6 +9,7 @@ use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Modules\Employees\Models\Employee;
 use Modules\Shared\Concerns\Auditable;
@@ -38,6 +40,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $pending_email_token_hash sha256 of the one-time confirmation token
  * @property Carbon|null $pending_email_expires_at
  * @property Carbon|null $email_changed_at G-41: reset links are blocked for 72 h after a confirmed change
+ * @property Carbon|null $password_changed_at L-A3: every password write (change, reset, temporary, rotation); older signed links are refused
  * @property-read Employee|null $employee
  */
 #[Fillable(['employee_id', 'name', 'email', 'locale', 'password', 'must_change_password', 'is_active', 'last_login_at',
@@ -87,10 +90,37 @@ final class User extends Authenticatable implements HasLocalePreference
         return ['last_login_at', 'pending_email_token_hash']; // G-41: the confirmation token never reaches the audit log
     }
 
+    /** L-A3: EVERY password write stamps password_changed_at (change, reset link, temporary / approved reset, rotation). */
+    protected static function booted(): void
+    {
+        self::saving(function (self $user): void {
+            if ($user->isDirty('password')) {
+                $user->password_changed_at = now();
+            }
+        });
+    }
+
+    /**
+     * G-24: emails (login and pending) are stored trimmed and lower-cased: a case variant is the same address.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => $value === null ? null : Str::lower(trim($value)));
+    }
+
+    /** @return Attribute<string|null, string|null> */
+    protected function pendingEmail(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => $value === null ? null : Str::lower(trim($value)));
+    }
+
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
+            'password_changed_at' => 'datetime',
             'must_change_password' => 'boolean',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',

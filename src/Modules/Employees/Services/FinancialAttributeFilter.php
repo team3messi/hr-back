@@ -7,6 +7,7 @@ namespace Modules\Employees\Services;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * Financial-field hiding (Q26 / S5, decision e):
@@ -24,7 +25,7 @@ final class FinancialAttributeFilter
             return false;
         }
 
-        if ($subjectEmployeeId !== null && $viewer->employee_id === $subjectEmployeeId) {
+        if (OwnRecordGuard::isOwn($viewer, $subjectEmployeeId)) {
             return true;
         }
 

@@ -370,7 +370,7 @@ it('asking a reset for a used account only emails a link (H-01): its sessions en
     $admin = tap(User::factory()->create())->assignRole('system_admin');
 
     Sanctum::actingAs($admin);
-    $this->postJson("/api/v1/users/{$this->user->id}/temporary-password")->assertOk()->assertExactJson(['data' => ['sent' => true]]);
+    $this->postJson("/api/v1/users/{$this->user->id}/temporary-password")->assertOk()->assertExactJson(['data' => ['view' => 'link_sent', 'sent' => true]]);
     Notification::assertSentTo($this->user, ResetPassword::class);
 
     app('auth')->forgetGuards();

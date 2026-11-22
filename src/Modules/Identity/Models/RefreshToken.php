@@ -24,13 +24,14 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_used_at
  * @property Carbon|null $rotated_at
  * @property Carbon|null $revoked_at
+ * @property Carbon|null $family_started_at G-35: the password login that started the family (null: legacy, use created_at)
  * @property string|null $ip_address
  * @property string|null $user_agent
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $user
  */
-#[Fillable(['user_id', 'family_id', 'token_hash', 'last_used_at', 'rotated_at', 'revoked_at', 'ip_address', 'user_agent'])]
+#[Fillable(['user_id', 'family_id', 'token_hash', 'last_used_at', 'rotated_at', 'revoked_at', 'ip_address', 'user_agent', 'family_started_at'])]
 final class RefreshToken extends Model
 {
     use HasUuids;
@@ -40,6 +41,12 @@ final class RefreshToken extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** G-35: when the family's password login happened (legacy rows: this row's creation). */
+    public function familyStart(): Carbon
+    {
+        return $this->family_started_at ?? $this->created_at ?? now();
     }
 
     /** Last activity: the last refresh, or the creation for a token never used. */
@@ -67,6 +74,7 @@ final class RefreshToken extends Model
             'last_used_at' => 'datetime',
             'rotated_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'family_started_at' => 'datetime',
         ];
     }
 }

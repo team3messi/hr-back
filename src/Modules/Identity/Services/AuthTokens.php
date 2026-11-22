@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Services;
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -19,12 +20,17 @@ final class AuthTokens
     public const string ACCESS_TOKEN_PREFIX = 'access:';
 
     /**
-     * Issues a new refresh token in the family (a new family when null) and a new access token.
+     * Issues a new refresh token in the family (a new family when null) and a new access token. G-35: a new family
+     * starts now (the password login); a rotation carries the family's start time on.
      *
      * @return array{token: string, expires_in: int, refresh_token: string}
      */
-    public function issue(User $user, ?string $familyId, ?string $ip, ?string $userAgent): array
+    public function issue(User $user, ?string $familyId, ?string $ip, ?string $userAgent, ?CarbonInterface $familyStartedAt = null): array
     {
+        if ($familyId === null) {
+            $familyStartedAt = null;
+        }
+
         $familyId ??= (string) Str::uuid7();
         $refreshToken = Str::random(80);
 
@@ -32,6 +38,7 @@ final class AuthTokens
             'user_id' => $user->id,
             'family_id' => $familyId,
             'token_hash' => self::hash($refreshToken),
+            'family_started_at' => $familyStartedAt ?? now(),
             'ip_address' => $ip,
             'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 1000, ''),
         ]);

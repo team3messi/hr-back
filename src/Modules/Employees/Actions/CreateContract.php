@@ -29,8 +29,9 @@ final readonly class CreateContract
         ?string $endsOn,
         ?string $notes,
         ?UploadedFile $file,
+        ?string $salary = null,
     ): Contract {
-        return DB::transaction(function () use ($employee, $type, $startsOn, $endsOn, $notes, $file): Contract {
+        return DB::transaction(function () use ($employee, $type, $startsOn, $endsOn, $notes, $file, $salary): Contract {
             // Serialize contract writes per employee so two requests cannot create overlapping contracts.
             Employee::query()->whereKey($employee->id)->lockForUpdate()->first();
 
@@ -51,6 +52,7 @@ final readonly class CreateContract
                     'starts_on' => $startsOn,
                     'ends_on' => $endsOn,
                     'notes' => $notes,
+                    'salary' => $salary,
                     'file_path' => $path,
                     'file_original_name' => $file?->getClientOriginalName(),
                     'created_by_user_id' => is_string($actorId) ? $actorId : null,

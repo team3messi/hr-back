@@ -7,6 +7,7 @@ namespace Modules\Employees\Actions;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Services\PrivateFiles;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -24,6 +25,6 @@ final readonly class CreateEmployeePhotoUrl
         }
 
         // The signer is re-checked at download (Phase 9).
-        return $this->files->temporaryUrl('employees.photo.download', ['employee' => $employee->id, 'by' => $requester->id]);
+        return $this->files->temporaryUrl('employees.photo.download', ['employee' => $employee->id, 'by' => $requester->id, EnsureSignedRequesterUsable::STAMP_PARAMETER => EnsureSignedRequesterUsable::passwordStamp($requester)]);
     }
 }

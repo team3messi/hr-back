@@ -15,7 +15,8 @@ use Modules\Shared\Services\AuditLogger;
 /**
  * Exchanges a refresh token (cookie) for a new access token and ROTATES the refresh token
  * inside its family. The refresh token must exist, not be rotated or revoked, have been used
- * (or created) less than `hr.auth.refresh_inactivity_days` ago, and belong to an active user.
+ * (or created) less than `hr.auth.refresh_inactivity_days` ago, belong to a family whose password login is less than
+ * `hr.auth.refresh_absolute_days` old (G-35), and belong to an active user.
  *
  * Everything is decided under a lock on the user's row (see AuthTokens::lockUser), so concurrent
  * refreshes and revocations of the same user run one after the other.
@@ -87,12 +88,15 @@ final readonly class RefreshSession
 
         $expiresAt = $current->lastActivity()->addDays(config()->integer('hr.auth.refresh_inactivity_days'));
 
-        if ($current->revoked_at !== null || ! $user->is_active || ! $expiresAt->isFuture()) {
+        // G-35: an absolute lifetime from the password login that started the family, however often it refreshed.
+        $endsAt = $current->familyStart()->addDays(config()->integer('hr.auth.refresh_absolute_days', 90));
+
+        if ($current->revoked_at !== null || ! $user->is_active || ! $expiresAt->isFuture() || ! $endsAt->isFuture()) {
             return self::INVALID;
         }
 
         $current->forceFill(['rotated_at' => now(), 'last_used_at' => now()])->save();
 
-        return ['user' => $user] + $this->tokens->issue($user, $current->family_id, $ip, $userAgent);
+        return ['user' => $user] + $this->tokens->issue($user, $current->family_id, $ip, $userAgent, $current->familyStart());
     }
 }

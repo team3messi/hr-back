@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Modules\Employees\Models\Employee;
@@ -29,13 +30,15 @@ it('lets the CEO create a system admin account: 201, no password in the body, a 
 
     $response = $this->postJson('/api/v1/users', ['name' => 'Second Admin', 'email' => 'admin2@x.test', 'roles' => ['system_admin']])
         ->assertCreated()
-        ->assertJsonPath('data.name', 'Second Admin')
+        // The CEO has no account-list right: the reduced executive view (login, roles, active flag, last login).
+        ->assertJsonPath('data.email', 'admin2@x.test')
         ->assertJsonPath('data.roles', ['system_admin'])
-        ->assertJsonPath('data.employee', null)
+        ->assertJsonMissingPath('data.employee')
         ->assertJsonPath('meta.reset_link_sent', true);
 
     expect($response->json())->not->toHaveKey('data.temporary_password')
-        ->and(json_encode($response->json()))->not->toContain('temporary_password');
+        // F3: `abilities.temporary_password` is a flag name, not a password; nothing else may mention one.
+        ->and(json_encode(Arr::except($response->json(), 'data.abilities')))->not->toContain('temporary_password');
 
     $user = User::query()->where('email', 'admin2@x.test')->sole();
     Notification::assertSentTo($user, ResetPassword::class);

@@ -40,7 +40,8 @@ it('shows one account to roles.manage and accounts.manage holders only', functio
     $this->getJson("/api/v1/users/{$this->admin->id}")->assertOk()->assertJsonPath('data.employee', null);
 
     asUser($this->staff);
-    $this->getJson("/api/v1/users/{$this->hr->id}")->assertForbidden();
+    // An account one may not view answers like an unknown one (owner, 2026-11-22: its existence is not confirmed).
+    $this->getJson("/api/v1/users/{$this->hr->id}")->assertNotFound();
     $this->getJson('/api/v1/users/01a1f3cc-0000-7000-8000-000000000000')->assertNotFound();
 });
 

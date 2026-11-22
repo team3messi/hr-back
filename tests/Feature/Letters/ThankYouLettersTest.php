@@ -94,7 +94,7 @@ it('lets the employee see and acknowledge an issued letter once; the manager see
     ltrAs($this->u['M']);
     $summary = $this->getJson("/api/v1/thank-you-letters/{$id}")->assertOk()->assertJsonPath('data.is_full_view', false)->json('data');
     expect($summary)->not->toHaveKeys(['body', 'number', 'status'])
-        ->and(array_keys($summary))->toBe(['id', 'employee_id', 'employee_name', 'subject', 'issued_at', 'is_full_view']);
+        ->and(array_keys($summary))->toBe(['id', 'abilities', 'view', 'employee_id', 'employee_name', 'subject', 'issued_at', 'is_full_view']);
     $this->getJson('/api/v1/thank-you-letters')->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.body');
     $this->getJson("/api/v1/thank-you-letters/{$id}/pdf-link")->assertForbidden();
     $this->postJson("/api/v1/thank-you-letters/{$id}/acknowledge")->assertForbidden();
@@ -107,7 +107,7 @@ it('lets the employee see and acknowledge an issued letter once; the manager see
     }
 
     ltrAs($this->u['E']);
-    $this->getJson("/api/v1/thank-you-letters/{$id}")->assertOk()->assertJsonPath('data.is_full_view', true)->assertJsonPath('data.number', 'TL-2026-0001');
+    $this->getJson("/api/v1/thank-you-letters/{$id}")->assertOk()->assertJsonPath('data.is_full_view', true)->assertJsonPath('data.view', 'full')->assertJsonPath('data.number', 'TL-2026-0001');
     $this->postJson("/api/v1/thank-you-letters/{$id}/acknowledge")->assertOk()->assertJsonPath('data.acknowledged_at', now()->toIso8601String());
     $this->postJson("/api/v1/thank-you-letters/{$id}/acknowledge")->assertUnprocessable();
 });

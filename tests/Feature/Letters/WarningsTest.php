@@ -104,7 +104,7 @@ it('shows the recommending manager status + final level only', function () {
 
     ltrAs($this->u['M']);
     $data = $this->getJson("/api/v1/warnings/{$id}")->assertOk()->json('data');
-    expect(array_keys($data))->toBe(['id', 'view', 'employee_id', 'employee_name', 'status', 'final_level'])
+    expect(array_keys($data))->toBe(['id', 'abilities', 'view', 'employee_id', 'employee_name', 'status', 'final_level'])
         ->and($data['view'])->toBe('recommender');
     $this->getJson('/api/v1/warnings')->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.description');
 

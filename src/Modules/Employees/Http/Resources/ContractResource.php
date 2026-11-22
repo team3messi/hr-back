@@ -7,6 +7,8 @@ namespace Modules\Employees\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Employees\Models\Contract;
+use Modules\Employees\Services\FinancialAttributeFilter;
+use Modules\Identity\Models\User;
 
 /**
  * @mixin Contract
@@ -17,6 +19,7 @@ final class ContractResource extends JsonResource
     public function toArray(Request $request): array
     {
         $contract = $this->resource;
+        $viewer = $request->user();
 
         return [
             'id' => $contract->id,
@@ -30,6 +33,16 @@ final class ContractResource extends JsonResource
             'has_file' => $contract->file_path !== null,
             'file_original_name' => $contract->file_original_name,
             'notes' => $contract->notes,
+            /**
+             * F6: salary in IQD (string decimal, e.g. "1500000.00", or null). Present only for the employee
+             * themself and HR (`employees.view_financial`); ABSENT for every other viewer.
+             *
+             * @var string|null
+             */
+            'salary' => $this->when(
+                app(FinancialAttributeFilter::class)->canView($viewer instanceof User ? $viewer : null, $contract->employee_id),
+                fn (): ?string => $contract->salary,
+            ),
             'created_by_user_id' => $contract->created_by_user_id,
             'created_at' => $contract->created_at?->toIso8601String(),
             'updated_at' => $contract->updated_at?->toIso8601String(),

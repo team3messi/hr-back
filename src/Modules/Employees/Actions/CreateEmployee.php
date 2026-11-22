@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Employees\Actions;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Modules\Employees\Enums\EmployeeStatus;
@@ -12,6 +13,7 @@ use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Employees\Services\AssignmentRules;
 use Modules\Identity\Actions\CreateEmployeeAccount;
 use Modules\Identity\Models\User;
+use Modules\Organization\Services\DepartmentRules;
 
 /**
  * Creates the employee, the first job-history period (from the hire date) and the login account
@@ -22,6 +24,7 @@ final readonly class CreateEmployee
     public function __construct(
         private AssignmentRules $rules,
         private CreateEmployeeAccount $createAccount,
+        private DepartmentRules $departments,
     ) {}
 
     /**
@@ -36,6 +39,17 @@ final readonly class CreateEmployee
 
             $this->rules->assertActiveDepartment($employee->department_id);
             $this->rules->assertActiveJobTitle($employee->job_title_id);
+
+            // Phase 10 (owner, like H-26: creating is like moving): nobody hires straight into a department they head
+            // (or its subtree); another HR member, or the CEO / Deputy CEO, does it.
+            $actor = Auth::user();
+            if ($actor instanceof User) {
+                try {
+                    $this->departments->assertNoSelfReachOverEmployee($actor, $employee->department_id, null);
+                } catch (AuthorizationException) {
+                    throw new AuthorizationException(__('employees.self_manager_new_hire'));
+                }
+            }
 
             $employee->save();
 

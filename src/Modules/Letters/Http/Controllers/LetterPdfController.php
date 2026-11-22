@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Letters\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\Request;
 use Modules\Letters\Actions\StreamLetterPdf;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +20,10 @@ final class LetterPdfController
      * Only reachable through a pdf-link endpoint. The signed user's access is re-checked.
      *
      * @unauthenticated
+     *
+     * @response \Symfony\Component\HttpFoundation\BinaryFileResponse
      */
+    #[OpenApiResponse(200, 'The letter PDF (inline).', mediaType: 'application/pdf', type: 'string', format: 'binary')]
     public function file(Request $request, string $type, string $id, StreamLetterPdf $action): Response
     {
         $by = $request->query('by');

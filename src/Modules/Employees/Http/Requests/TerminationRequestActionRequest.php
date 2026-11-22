@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Employees\Http\Requests;
 
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Modules\Employees\Actions\DecideTerminationRequest;
 use Modules\Employees\Models\EmployeeTerminationRequest;
 use Modules\Employees\Policies\TerminationRequestAccess;
+use Modules\Employees\Services\CaseSalary;
 use Modules\Identity\Models\User;
 
 /**
@@ -47,5 +50,22 @@ final class TerminationRequestActionRequest extends FormRequest
     private function action(): string
     {
         return (string) str($this->route()?->getName() ?? '')->afterLast('.');
+    }
+
+    /**
+     * M-6: a termination case's free text never carries the employee's salary figure.
+     *
+     * @return list<Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $text = $this->input('note');
+            $employeeId = $this->route('terminationRequest') instanceof EmployeeTerminationRequest ? $this->route('terminationRequest')->employee_id : null;
+
+            if (is_string($text) && $employeeId !== null && app(CaseSalary::class)->mentions($text, [app(CaseSalary::class)->current($employeeId)])) {
+                $validator->errors()->add('note', __('employees.salary_in_note'));
+            }
+        }];
     }
 }

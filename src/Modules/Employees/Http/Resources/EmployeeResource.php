@@ -24,8 +24,11 @@ final class EmployeeResource extends JsonResource
     {
         $employee = $this->resource;
         $viewer = $request->user();
+        $viewer = $viewer instanceof User ? $viewer : null;
+        // Employee::FINANCIAL_ATTRIBUTES (= current_salary): the employee themself and `employees.view_financial` only.
+        $financial = app(FinancialAttributeFilter::class)->canView($viewer, $employee->id);
 
-        $data = [
+        return [
             'id' => $employee->id,
             'employee_number' => $employee->employee_number,
             /** ID of the employee on the fingerprint device. */
@@ -61,15 +64,19 @@ final class EmployeeResource extends JsonResource
             'terminated_at' => $employee->terminated_at?->toDateString(),
             /** Only for the employee themself and users with `employees.view_all` (not for department managers). */
             'termination_reason' => $this->when(
-                $viewer instanceof User
+                $viewer !== null
                     && ($viewer->employee_id === $employee->id || $viewer->can(Permission::EmployeesViewAll->value)),
                 $employee->termination_reason,
             ),
             'created_at' => $employee->created_at?->toIso8601String(),
             'updated_at' => $employee->updated_at?->toIso8601String(),
-            ...$employee->only(Employee::FINANCIAL_ATTRIBUTES),
+            /**
+             * F6: the salary of the active contract (IQD string decimal, e.g. "1500000.00"), or null. OPTIONAL: present
+             * only for the employee themself and HR (`employees.view_financial`), absent for every other viewer.
+             *
+             * @var string|null
+             */
+            'current_salary' => $this->when($financial, fn (): ?string => $employee->activeContract?->salary),
         ];
-
-        return app(FinancialAttributeFilter::class)->filter($data, $viewer instanceof User ? $viewer : null, $employee->id);
     }
 }

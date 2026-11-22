@@ -8,6 +8,7 @@ use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\RoleGrantGuard;
+use Modules\Identity\Services\UserAbilities;
 
 final class UserPolicy
 {
@@ -17,10 +18,10 @@ final class UserPolicy
         return $actor->can(Permission::RolesManage->value) || $actor->can(Permission::AccountsManage->value);
     }
 
-    /** One account: same audience as the list. */
+    /** One account: the list's audience, plus the CEO / Deputy CEO for the accounts they may act on (read-only view). */
     public function view(User $actor, User $target): bool
     {
-        return $this->viewAny($actor);
+        return $this->viewAny($actor) || app(UserAbilities::class)->executiveMayView($actor, $target);
     }
 
     /** V7: activate / deactivate (see AccountAuthority). */

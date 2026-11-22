@@ -23,7 +23,7 @@ final class ChangeEmailCommand extends Command
 
     public function handle(EmailChange $emailChange): int
     {
-        $user = User::query()->where('email', (string) $this->argument('email'))->first();
+        $user = User::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim((string) $this->argument('email')))])->first();
         $new = (string) $this->argument('new');
 
         if (! $user instanceof User) {

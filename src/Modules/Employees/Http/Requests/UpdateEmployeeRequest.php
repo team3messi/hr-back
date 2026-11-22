@@ -13,6 +13,7 @@ use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Identity\Rules\EmailNotTaken;
 use Modules\Identity\Services\AccountAuthority;
 use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Shared\Support\FingerprintId;
@@ -44,13 +45,19 @@ final class UpdateEmployeeRequest extends FormRequest
         return true;
     }
 
-    /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), before the uniqueness check (owner decision). */
+    /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), emails are lower-cased: before the uniqueness checks. */
     protected function prepareForValidation(): void
     {
         $id = $this->input('fingerprint_id');
 
         if (is_string($id)) {
             $this->merge(['fingerprint_id' => FingerprintId::normalizeNullable($id)]);
+        }
+
+        $email = $this->input('email');
+
+        if (is_string($email)) {
+            $this->merge(['email' => mb_strtolower(trim($email))]); // G-24: one spelling per address
         }
     }
 
@@ -64,7 +71,8 @@ final class UpdateEmployeeRequest extends FormRequest
         $notStartedYet = $employee instanceof Employee && $employee->hire_date->gt(Carbon::today());
 
         return [
-            'employee_number' => ['sometimes', 'required', 'string', 'max:32', Rule::unique('employees', 'employee_number')->ignore($employeeId)],
+            /** Never contains "@" (G-24: a login is an email or an employee number; they must never collide). */
+            'employee_number' => ['sometimes', 'required', 'string', 'max:32', 'not_regex:/@/', Rule::unique('employees', 'employee_number')->ignore($employeeId)],
             'fingerprint_id' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('employees', 'fingerprint_id')->ignore($employeeId)],
             'full_name_ar' => ['sometimes', 'required', 'string', 'max:255'],
             'full_name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -75,8 +83,7 @@ final class UpdateEmployeeRequest extends FormRequest
             /** Changing it also changes the login email of the linked account (S2). */
             'email' => [
                 'sometimes', 'nullable', 'email', 'max:255',
-                Rule::unique('employees', 'email')->ignore($employeeId),
-                Rule::unique('users', 'email')->ignore($userId),
+                new EmailNotTaken(is_string($userId) ? $userId : null, is_string($employeeId) ? $employeeId : null),
             ],
             'address' => ['sometimes', 'nullable', 'string', 'max:2000'],
             /** Must be an active department. A change closes the current job-history period and opens a new one. */

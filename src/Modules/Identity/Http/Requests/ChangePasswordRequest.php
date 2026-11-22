@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Actions\Login;
+use Modules\Identity\Rules\PasswordMaxBytes;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -18,13 +19,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class ChangePasswordRequest extends FormRequest
 {
-    /** @return array<string, list<string|Password>> */
+    /** @return array<string, list<string|Password|PasswordMaxBytes>> */
     public function rules(): array
     {
         return [
             'current_password' => ['required', 'string', 'current_password:sanctum'],
             /** New password: 8+ characters, at least one letter and one number; must differ from the current one. */
-            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults()],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults(), new PasswordMaxBytes],
         ];
     }
 

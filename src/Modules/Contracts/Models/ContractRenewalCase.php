@@ -28,6 +28,7 @@ use Modules\Shared\Concerns\Auditable;
  * @property RenewalStatus $status
  * @property string|null $hr_recommendation renew | not_renew
  * @property string|null $hr_notes
+ * @property string|null $proposed_salary M-6: HR's proposed salary (IQD string decimal); protected like the salary
  * @property string|null $recommended_by_user_id
  * @property Carbon|null $recommended_at
  * @property string|null $decision renew | not_renew
@@ -44,7 +45,7 @@ use Modules\Shared\Concerns\Auditable;
  * @property-read Employee $employee
  */
 #[Fillable([
-    'contract_id', 'employee_id', 'ends_on', 'alerted_at', 'decision_due_on', 'status', 'hr_recommendation', 'hr_notes',
+    'contract_id', 'employee_id', 'ends_on', 'alerted_at', 'decision_due_on', 'status', 'hr_recommendation', 'hr_notes', 'proposed_salary',
     'recommended_by_user_id', 'recommended_at', 'decision', 'decision_note', 'decided_by_user_id', 'decided_at',
     'informed_at', 'informed_by_user_id', 'informed_note', 'new_contract_id', 'letter_document_id', 'last_reminded_on',
 ])]
@@ -87,6 +88,7 @@ final class ContractRenewalCase extends Model
             'decided_at' => 'datetime',
             'informed_at' => 'datetime',
             'last_reminded_on' => 'date',
+            'proposed_salary' => 'decimal:2',
         ];
     }
 }

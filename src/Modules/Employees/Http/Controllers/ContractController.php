@@ -48,12 +48,14 @@ final class ContractController extends Controller
      *
      * Requires `contracts.manage`. `type` is an employment type. `ends_on` is required for `fixed_term` and
      * `trainee`. Contracts of one employee may not overlap (an open-ended contract runs forever).
-     * The optional signed `file` (PDF/JPG/PNG, max 10 MB) needs multipart/form-data.
+     * The optional signed `file` (PDF/JPG/PNG, max 10 MB) needs multipart/form-data. `salary` (F6, IQD) is shown
+     * only to the employee and HR; never on one's own contract (H-04).
      */
     public function store(StoreContractRequest $request, Employee $employee, CreateContract $action): ContractResource
     {
         $endsOn = $request->filled('ends_on') ? $request->string('ends_on')->toString() : null;
         $notes = $request->filled('notes') ? $request->string('notes')->toString() : null;
+        $salary = $request->filled('salary') ? $request->string('salary')->toString() : null;
 
         return new ContractResource($action->handle(
             $employee,
@@ -62,6 +64,7 @@ final class ContractController extends Controller
             $endsOn,
             $notes,
             $this->uploadedFile($request),
+            $salary,
         ));
     }
 

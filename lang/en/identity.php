@@ -48,7 +48,6 @@ return [
     'reset_request_pending' => 'A reset request for this account is already waiting for the CEO or the Deputy CEO.',
     'reset_request_not_pending' => 'This reset request has already been decided or cancelled.',
     'new_account_needs_email' => 'An email address is required: every new account needs one (it is the only way to reset its password).',
-    'reset_contact_management' => 'Nobody can approve this: both the CEO and the Deputy CEO are parties to an open complaint of this employee. Please contact management directly.',
     'sensitive_needs_email' => 'This CEO, Deputy CEO, HR or system admin account has no email address: set one on the server (identity:change-email), then send a reset link.',
     'roles_combination' => 'The CEO and Deputy CEO roles can not be combined with HR.',
     'sensitive_account_rule' => 'You can not act on this account: the CEO\'s account belongs to the Deputy CEO, the Deputy CEO\'s to the CEO, HR and system admin accounts to the CEO or Deputy CEO.',
@@ -134,4 +133,6 @@ return [
         'email_change_requested' => ['subject' => 'Your login email is about to change', 'body' => 'Someone asked to change the login email of your account to :email. It changes only when that address confirms.', 'warning' => 'If you did not ask for this, contact HR or the CEO\'s office now.'],
         'confirm_email_change' => ['subject' => 'Confirm your new login email', 'body' => 'Use the button below within 24 hours to make this your login email.', 'action' => 'Confirm this email'],
     ],
+    'password_too_long' => 'The password may be at most :bytes bytes long (about 36 Arabic or 72 Latin characters).',
+    'action_not_possible_now' => 'This action is not possible right now.',
 ];

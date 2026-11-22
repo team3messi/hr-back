@@ -10,7 +10,7 @@ use RuntimeException;
 /** The system document types letters are archived as (seeded by HrContentSeeder, looked up by code). */
 final class LetterDocuments
 {
-    public const string THANK_YOU = 'thank_you_letter'; // visible to managers
+    public const string THANK_YOU = 'thank_you_letter'; // hidden from managers (they see title + date via the letter)
 
     public const string WARNING = 'warning';            // hidden from managers
 

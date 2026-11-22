@@ -27,4 +27,6 @@ return [
         'termination_decided' => ['title' => 'Termination request :decision', 'body' => 'Your request to terminate :employee was :decision by :decider.'],
     ],
     'termination_decisions' => ['approved' => 'approved', 'rejected' => 'rejected'],
+    'salary_in_note' => 'Do not put the employee\'s salary figure in a note.',
+    'self_manager_new_hire' => 'You cannot hire an employee straight into a department you head. Ask another HR member.',
 ];

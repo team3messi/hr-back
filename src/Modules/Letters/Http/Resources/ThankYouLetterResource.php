@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Models\User;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Letters\Policies\LetterAccess;
+use Modules\Letters\Services\LetterAbilities;
 
 /**
  * A thank-you letter. The employee's manager only learns that one was issued (#7): id, subject, issued date.
@@ -23,8 +24,18 @@ final class ThankYouLetterResource extends JsonResource
         $user = $request->user();
         $full = $user instanceof User && app(LetterAccess::class)->thankYouFull($user, $this->resource);
 
-        $summary = [
+        $head = [
             'id' => $this->id,
+            /**
+             * F3: what the viewer may do on this letter now (same rules as the endpoints).
+             *
+             * @var array{update: bool, cancel: bool, approve: bool, acknowledge: bool, signed_copy: bool, view_pdf_link: bool}
+             */
+            'abilities' => $user instanceof User
+                ? app(LetterAbilities::class)->thankYou($user, $this->resource)
+                : array_fill_keys(['update', 'cancel', 'approve', 'acknowledge', 'signed_copy', 'view_pdf_link'], false),
+        ];
+        $summary = [
             'employee_id' => $this->employee_id,
             'employee_name' => $this->employee->full_name_ar,
             'subject' => $this->subject,
@@ -33,11 +44,14 @@ final class ThankYouLetterResource extends JsonResource
             'is_full_view' => $full,
         ];
 
+        // `view` (the OpenAPI discriminator): summary (the employee's manager: title + date) | full.
         if (! $full) {
-            return $summary;
+            return [...$head, 'view' => 'summary', ...$summary];
         }
 
         return [
+            ...$head,
+            'view' => 'full',
             ...$summary,
             /** TL-YYYY-NNNN, null until issued. */
             'number' => $this->number,

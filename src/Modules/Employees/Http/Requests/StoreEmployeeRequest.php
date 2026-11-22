@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Rules\EmailNotTaken;
 use Modules\Shared\Support\FingerprintId;
 
 /**
@@ -25,7 +26,7 @@ final class StoreEmployeeRequest extends FormRequest
         return Gate::allows('create', Employee::class);
     }
 
-    /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), before the uniqueness check (owner decision). */
+    /** Numeric fingerprint IDs ignore leading zeros ('0007' = '7'), emails are lower-cased: before the uniqueness checks. */
     protected function prepareForValidation(): void
     {
         $id = $this->input('fingerprint_id');
@@ -33,13 +34,20 @@ final class StoreEmployeeRequest extends FormRequest
         if (is_string($id)) {
             $this->merge(['fingerprint_id' => FingerprintId::normalizeNullable($id)]);
         }
+
+        $email = $this->input('email');
+
+        if (is_string($email)) {
+            $this->merge(['email' => mb_strtolower(trim($email))]); // G-24: one spelling per address
+        }
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {
         return [
-            'employee_number' => ['required', 'string', 'max:32', Rule::unique('employees', 'employee_number')],
+            /** Never contains "@" (G-24: a login is an email or an employee number; they must never collide). */
+            'employee_number' => ['required', 'string', 'max:32', 'not_regex:/@/', Rule::unique('employees', 'employee_number')],
             /** ID of the employee on the fingerprint device. */
             'fingerprint_id' => ['nullable', 'string', 'max:32', Rule::unique('employees', 'fingerprint_id')],
             'full_name_ar' => ['required', 'string', 'max:255'],
@@ -50,7 +58,7 @@ final class StoreEmployeeRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32'],
             /** Also the login email of the employee's account (kept in sync). */
             // Owner (H-01): every new employee gets a login account, and every new account needs an email.
-            'email' => ['required', 'email', 'max:255', Rule::unique('employees', 'email'), Rule::unique('users', 'email')],
+            'email' => ['required', 'email', 'max:255', new EmailNotTaken],
             'address' => ['nullable', 'string', 'max:2000'],
             /** Must be an active department. */
             'department_id' => ['required', 'bail', 'uuid', Rule::exists('departments', 'id')],

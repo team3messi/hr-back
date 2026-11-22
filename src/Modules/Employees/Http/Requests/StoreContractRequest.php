@@ -36,6 +36,8 @@ final class StoreContractRequest extends FormRequest
             /** Required for fixed_term and trainee; optional (open-ended) for permanent and part_time. Must be >= starts_on. */
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            /** F6: salary in IQD, up to 2 decimals (numeric(12,2)); null = not recorded. */
+            'salary' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             /** Optional signed contract: PDF, JPG or PNG, max 10 MB. Send as multipart/form-data. */
             'file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ];

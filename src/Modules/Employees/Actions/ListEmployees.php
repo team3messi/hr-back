@@ -6,6 +6,8 @@ namespace Modules\Employees\Actions;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
@@ -19,12 +21,18 @@ use Modules\Identity\Models\User;
 final class ListEmployees
 {
     /**
-     * @param  array{department_id: ?string, status: ?EmployeeStatus, employment_type: ?EmploymentType, search: ?string}  $filters
+     * @param  array{department_id: ?string, status: ?EmployeeStatus, employment_type: ?EmploymentType, search: ?string, sort: ?string, salary_min: ?string, salary_max: ?string}  $filters
      * @return LengthAwarePaginator<int, Employee>
      */
     public function handle(User $viewer, array $filters, int $perPage): LengthAwarePaginator
     {
         $query = Employee::query()->with(['department', 'jobTitle']);
+
+        // F6: the salary columns are loaded / used only for salary viewers (the request refuses the rest).
+        $financial = $viewer->can(Permission::EmployeesViewFinancial->value);
+        if ($financial) {
+            $query->with('activeContract');
+        }
 
         if (! $viewer->can(Permission::EmployeesViewAll->value)) {
             $query->whereIn('department_id', $viewer->employee?->managedDepartmentSubtreeIds() ?? []);
@@ -41,7 +49,30 @@ final class ListEmployees
                     ->orWhere('full_name_en', 'ilike', $pattern)
                     ->orWhere('employee_number', 'ilike', $pattern));
             })
+            ->when($financial && $filters['salary_min'] !== null, fn (Builder $q) => $q->whereIn('id', $this->activeContracts()->where('salary', '>=', $filters['salary_min'])->select('employee_id')))
+            ->when($financial && $filters['salary_max'] !== null, fn (Builder $q) => $q->whereIn('id', $this->activeContracts()->where('salary', '<=', $filters['salary_max'])->select('employee_id')))
+            ->when($financial && $filters['sort'] !== null, fn (Builder $q) => $q
+                // Employees without an active salary come last in both directions.
+                ->orderByDesc($this->activeSalary()->selectRaw('count(*)'))
+                ->orderBy($this->activeSalary()->orderByDesc('starts_on')->limit(1)->select('salary'), $filters['sort'] === '-salary' ? 'desc' : 'asc'))
             ->orderBy('employee_number')
             ->paginate($perPage);
+    }
+
+    /** F6: the outer employee's contract in force today that carries a salary. */
+    private function activeSalary(): QueryBuilder
+    {
+        return $this->activeContracts()->whereColumn('contracts.employee_id', 'employees.id')->whereNotNull('salary');
+    }
+
+    /** F6: the contracts in force today (not deleted). */
+    private function activeContracts(): QueryBuilder
+    {
+        $today = now()->toDateString();
+
+        return DB::table('contracts')
+            ->whereNull('deleted_at')
+            ->whereDate('starts_on', '<=', $today)
+            ->where(fn (QueryBuilder $q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today));
     }
 }

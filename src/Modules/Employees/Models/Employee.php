@@ -7,6 +7,7 @@ namespace Modules\Employees\Models;
 use Database\Factories\EmployeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Modules\Documents\Models\EmployeeDocument;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
@@ -69,13 +71,12 @@ final class Employee extends Model
     use SoftDeletes;
 
     /**
-     * Financial attributes: never shown to department managers, only to users with the
-     * `employees.view_financial` permission. Empty until payroll is specified (open question C1);
-     * add attribute names here when financial fields are introduced.
+     * Financial attributes: shown only to the employee themself and to users with `employees.view_financial` (HR);
+     * for every other viewer the keys are ABSENT. F6: `current_salary` = the salary of the active contract.
      *
      * @var list<string>
      */
-    public const array FINANCIAL_ATTRIBUTES = [];
+    public const array FINANCIAL_ATTRIBUTES = ['current_salary'];
 
     /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
@@ -115,6 +116,22 @@ final class Employee extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class)->orderByDesc('starts_on');
+    }
+
+    /**
+     * F6: the contract in force today (started, not ended, not deleted); the latest start wins.
+     *
+     * @return HasOne<Contract, $this>
+     */
+    public function activeContract(): HasOne
+    {
+        $today = now()->toDateString();
+
+        // Contracts of one employee never overlap (P6); the ordering is only a tie-breaker.
+        return $this->hasOne(Contract::class)
+            ->whereDate('starts_on', '<=', $today)
+            ->where(fn (Builder $inner) => $inner->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
+            ->orderByDesc('starts_on');
     }
 
     /** @return HasMany<EmployeeDocument, $this> */
@@ -169,6 +186,17 @@ final class Employee extends Model
     public function isActive(): bool
     {
         return $this->status === EmployeeStatus::Active;
+    }
+
+    /**
+     * G-24: emails are stored trimmed and lower-cased (logins compare them case-insensitively; a case variant is the
+     * same address).
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => $value === null ? null : Str::lower(trim($value)));
     }
 
     /**

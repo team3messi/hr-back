@@ -7,6 +7,7 @@ namespace Modules\Employees\Actions;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Services\PrivateFiles;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -27,6 +28,7 @@ final readonly class CreateContractFileUrl
         return $this->files->temporaryUrl('contracts.file.download', [
             'contract' => $contract->id,
             'user' => $requester->id,
+            EnsureSignedRequesterUsable::STAMP_PARAMETER => EnsureSignedRequesterUsable::passwordStamp($requester),
         ]);
     }
 }

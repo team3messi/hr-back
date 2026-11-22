@@ -11,6 +11,7 @@ use Modules\Letters\Enums\WarningDecision;
 use Modules\Letters\Enums\WarningStatus;
 use Modules\Letters\Models\Warning;
 use Modules\Letters\Policies\LetterAccess;
+use Modules\Letters\Services\LetterAbilities;
 
 /**
  * A warning case, in one of three views (G4 #11):
@@ -41,10 +42,19 @@ final class WarningResource extends JsonResource
             : $this->status->value;
         $final = $this->decision === WarningDecision::Approved && ($view === 'full' || $informed);
 
-        $base = [
+        $head = [
             'id' => $this->id,
-            /** full | employee | recommender */
-            'view' => $view,
+            /**
+             * F3: what the viewer may do on this case now (same rules as the endpoints).
+             *
+             * @var array{record: bool, dismiss: bool, respond: bool, propose: bool, decide: bool, inform: bool, signed_copy: bool, view_pdf_link: bool}
+             */
+            'abilities' => $user instanceof User
+                ? app(LetterAbilities::class)->warning($user, $this->resource)
+                : array_fill_keys(['record', 'dismiss', 'respond', 'propose', 'decide', 'inform', 'signed_copy', 'view_pdf_link'], false),
+        ];
+        // Each view returns a literal `view` (the OpenAPI discriminator): full | employee | recommender.
+        $base = [
             'employee_id' => $this->employee_id,
             'employee_name' => $this->employee->full_name_ar,
             /** recommended | recorded | awaiting_proposal | proposed | approved | rejected | informed | dismissed; outside the full view, proposed / approved / rejected show as `under_review` until the employee is informed. */
@@ -54,12 +64,20 @@ final class WarningResource extends JsonResource
         ];
 
         if ($view === 'recommender') {
-            // A dismissed recommendation: the manager learns why.
-            return $this->status === WarningStatus::Dismissed ? [...$base, 'dismiss_reason' => $this->dismiss_reason] : $base;
+            return [
+                ...$head,
+                'view' => 'recommender',
+                ...$base,
+                /**
+                 * Only on a dismissed recommendation: the manager learns why.
+                 *
+                 * @var string|null
+                 */
+                'dismiss_reason' => $this->when($this->status === WarningStatus::Dismissed, fn (): ?string => $this->dismiss_reason),
+            ];
         }
 
         $employeeView = [
-            ...$base,
             'number' => $view === 'full' || $informed ? $this->number : null,
             'incident_date' => $this->incident_date->toDateString(),
             'description' => $this->description,
@@ -73,10 +91,13 @@ final class WarningResource extends JsonResource
         ];
 
         if ($view === 'employee') {
-            return $employeeView;
+            return [...$head, 'view' => 'employee', ...$base, ...$employeeView];
         }
 
         return [
+            ...$head,
+            'view' => 'full',
+            ...$base,
             ...$employeeView,
             /** manager | hr */
             'source' => $this->source->value,

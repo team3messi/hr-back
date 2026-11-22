@@ -28,6 +28,8 @@ final class UpdateContractRequest extends FormRequest
             /** Required for fixed_term and trainee. Checked against the resulting type and start date. */
             'ends_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            /** F6: salary in IQD, up to 2 decimals (numeric(12,2)); null clears it. Never on one's own contract. */
+            'salary' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             /**
              * Replaces the signed file (PDF, JPG or PNG, max 10 MB). Files need multipart/form-data:
              * send POST with `_method=PATCH`.

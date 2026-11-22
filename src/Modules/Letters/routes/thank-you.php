@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Letters\Http\Controllers\LetterPdfController;
 use Modules\Letters\Http\Controllers\ThankYouLetterController;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('thank-you-letters', [ThankYouLetterController::class, 'index'])->name('thank-you-letters.index');
@@ -25,5 +26,5 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 Route::get('letters/{type}/{id}/pdf', [LetterPdfController::class, 'file'])
     ->whereIn('type', ['thank-you', 'warning'])
     ->whereUuid('id')
-    ->middleware('signed')
+    ->middleware(['signed', EnsureSignedRequesterUsable::class.':by,404'])
     ->name('letters.pdf');

@@ -27,4 +27,6 @@ return [
         'termination_decided' => ['title' => 'طلب إنهاء الخدمة :decision', 'body' => 'طلبك بإنهاء خدمة :employee :decision من قبل :decider.'],
     ],
     'termination_decisions' => ['approved' => 'تمت الموافقة عليه', 'rejected' => 'تم رفضه'],
+    'salary_in_note' => 'لا تضع رقم راتب الموظف في الملاحظة.',
+    'self_manager_new_hire' => 'لا يمكنك تعيين موظف مباشرة في قسم ترأسه. اطلب ذلك من عضو آخر في الموارد البشرية.',
 ];

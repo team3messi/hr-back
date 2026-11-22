@@ -25,31 +25,12 @@ final class PasswordResetApproval
             return false;
         }
 
-        // Owner (H-01): someone accused in an open complaint of this employee never approves their reset.
-        $employee = $account->employee;
-        if ($employee !== null && app(ComplaintVisibility::class)->isPartyToOpenComplaintOf($decider, $employee)) {
+        // Owner (H-01, M-1): someone accused in an open complaint of this employee never approves their reset.
+        if (self::hiddenFromParty($decider, $account)) {
             return false;
         }
 
         return AccountAuthority::sensitiveRequirement($account) === null || AccountAuthority::may($decider, $account);
-    }
-
-    /**
-     * Owner decision 2: when EVERY active seat holder is accused in an open complaint of this employee, nobody may
-     * approve, so the request is refused at once ("contact management directly"). Vacant seats just leave it waiting.
-     */
-    public static function allSeatHoldersAreParties(User $account): bool
-    {
-        $employee = $account->employee;
-
-        if ($employee === null) {
-            return false;
-        }
-
-        $holders = User::role([Role::Ceo->value, Role::DeputyCeo->value])->where('is_active', true)->get();
-        $visibility = app(ComplaintVisibility::class);
-
-        return $holders->isNotEmpty() && $holders->every(fn (User $holder): bool => $visibility->isPartyToOpenComplaintOf($holder, $employee));
     }
 
     /** The CEO / Deputy CEO and the requester; never a request about yourself. */
@@ -59,6 +40,18 @@ final class PasswordResetApproval
             return false;
         }
 
-        return $viewer->id === $request->requested_by_user_id || $viewer->hasRole([Role::Ceo->value, Role::DeputyCeo->value]);
+        return $viewer->id === $request->requested_by_user_id
+            || ($viewer->hasRole([Role::Ceo->value, Role::DeputyCeo->value]) && ! self::hiddenFromParty($viewer, $request->user));
+    }
+
+    /**
+     * M-1 (owner): a request about an employee with an open complaint naming $viewer as a party does not exist for
+     * $viewer (no row, no notification, 404): a refusal alone would tell the accused that the complaint exists.
+     */
+    public static function hiddenFromParty(User $viewer, User $account): bool
+    {
+        $employee = $account->employee;
+
+        return $employee !== null && app(ComplaintVisibility::class)->isPartyToOpenComplaintOf($viewer, $employee);
     }
 }
