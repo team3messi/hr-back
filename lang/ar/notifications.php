@@ -231,4 +231,7 @@ return [
             'body_with_note' => 'أصبحت حالة المشكلة :number ":title": :status. ملاحظة: :note',
         ],
     ],
+
+    // G-30: a push endpoint on an internal host is refused.
+    'push_endpoint_internal' => 'يجب أن يكون عنوان الإشعارات عنوان خدمة إشعارات عامة (بلا عنوان IP أو خادم داخلي أو منفذ مخصص).',
 ];

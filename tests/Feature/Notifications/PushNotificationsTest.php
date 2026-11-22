@@ -66,6 +66,7 @@ beforeEach(function () {
     $this->push = new FakePushSender;
     app()->instance(PushSender::class, $this->push);
     $this->user = w2User();
+    config(['hr.push.allowed_endpoint_hosts' => [...config()->array('hr.push.allowed_endpoint_hosts'), 'push.example.test']]); // G-30 allowlist: the test push service
     $this->subscription = ['endpoint' => 'https://push.example.test/abc', 'keys' => ['p256dh' => 'BPk3x_-Q', 'auth' => 'aXr0=']];
 });
 

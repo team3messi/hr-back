@@ -22,7 +22,12 @@ final class DepartmentReportResource extends JsonResource
             'department' => $this->whenLoaded('department', fn (): array => ['id' => $report->department->id, 'code' => $report->department->code, 'name' => $report->department->name]),
             /** draft | submitted */
             'status' => $report->status,
-            /** Sections: attendance, leave, pending_requests, evaluations, custody, circulars (snapshot at compile). */
+            /**
+             * Sections: attendance, leave, pending_requests, evaluations, custody, circulars (snapshot at compile; `order`
+             * lists them in report order). Restricted leave types appear as one plain "leave" entry (leave_type_id null).
+             *
+             * @var array{year: int, month: int, department_id: string, order: list<string>, sections: array{attendance?: array{employees: list<array{employee: array{id: string, employee_number: string|null, name_ar: string|null, name_en: string|null}, present_days: int, unexcused_absent_days: int, incomplete_days: int, on_leave_days: int, late_minutes: int, early_leave_minutes: int, overtime_minutes: int, worked_minutes: int}>, totals: array{present_days: int, unexcused_absent_days: int, incomplete_days: int, on_leave_days: int, late_minutes: int, early_leave_minutes: int, overtime_minutes: int, worked_minutes: int}}, leave?: array{employees: list<array{employee: array{id: string, employee_number: string|null, name_ar: string|null, name_en: string|null}, by_type: list<array{leave_type_id: string|null, amount: float}>}>, totals: list<array{leave_type_id: string|null, code: string|null, name_ar: string, name_en: string|null, unit: string, amount: float}>}, pending_requests?: array{by_type: list<array{request_type: string, count: int, oldest_submitted_at: string|null}>, total: int}, evaluations?: array{total: int, submitted: int, excluded: int, remaining: int}, custody?: array{open_records: int, items: list<array{item_id: string, name_ar: string, name_en: string|null, records: int}>, last_count: array{id: string, due_on: string, status: string, submitted_at: string|null, reviewed_at: string|null}|null}, circulars?: array{available: bool, circulars?: int, sent?: int, acknowledged?: int, pending?: int}}}|null
+             */
             'data' => $report->data,
             'compiled_at' => $report->compiled_at?->toIso8601String(),
             'manager_notes' => $report->manager_notes,

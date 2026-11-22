@@ -25,4 +25,7 @@ return [
         'item_request_title' => '{0} No items|{1} 1 item|[2,*] :count items',
         'fingerprint_title' => 'Fingerprint correction for :date',
     ],
+
+    // P-A06: a malformed keyset cursor.
+    'invalid_cursor' => 'The page cursor is not valid.',
 ];

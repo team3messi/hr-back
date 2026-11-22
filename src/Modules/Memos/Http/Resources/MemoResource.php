@@ -6,7 +6,9 @@ namespace Modules\Memos\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Memos\Models\Memo;
+use Modules\Memos\Services\MemoAbilities;
 use Modules\Requests\Http\Resources\AttachmentResource;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
@@ -19,6 +21,8 @@ final class MemoResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST memos/{id}/withdraw answers 2xx now. */
+            'abilities' => MemoAbilities::forMemo($request->user() instanceof User ? $request->user() : null, $this->resource),
             'number' => $this->number,
             'employee' => $this->whenLoaded('employee', fn () => new EmployeeSummaryResource($this->employee)),
             /** leave | problem */

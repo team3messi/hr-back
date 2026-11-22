@@ -216,7 +216,7 @@ describe('GET fault-reports/{id}', function () {
 
         w3ActingAs(w3ManagerOf($this->child));
         expect($this->getJson("/api/v1/fault-reports/{$report->id}")->assertOk()->json('data.photo'))
-            ->toBe(['id' => $attachment->id, 'restricted' => true]);
+            ->toBe(['id' => $attachment->id, 'restricted' => true, 'view' => 'restricted']);
 
         w3ActingAs($this->reporter);
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertJsonPath('data.photo.original_name', 'report.pdf');

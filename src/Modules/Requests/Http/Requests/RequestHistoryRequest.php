@@ -12,6 +12,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Requests\Enums\RequestHistoryType;
+use Modules\Requests\Rules\KeysetCursor;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -68,7 +69,8 @@ final class RequestHistoryRequest extends FormRequest
             /** Submitted on or before (Y-m-d). */
             'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'string'],
+            /** The opaque meta.next_cursor of the previous page. */
+            'cursor' => ['sometimes', 'string', 'max:1024', new KeysetCursor],
         ];
     }
 

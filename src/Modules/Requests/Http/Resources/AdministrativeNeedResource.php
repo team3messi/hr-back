@@ -6,7 +6,9 @@ namespace Modules\Requests\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Requests\Models\AdministrativeNeed;
+use Modules\Requests\Services\RequestAbilities;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
 
@@ -18,6 +20,8 @@ final class AdministrativeNeedResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST administrative-needs/{id}/withdraw answers 2xx now. */
+            'abilities' => RequestAbilities::forNeed($request->user() instanceof User ? $request->user() : null, $this->resource),
             'employee' => $this->whenLoaded('employee', fn () => new EmployeeSummaryResource($this->employee)),
             'title' => $this->title,
             'description' => $this->description,

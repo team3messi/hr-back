@@ -6,8 +6,10 @@ namespace Modules\Memos\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Memos\Models\Issue;
 use Modules\Memos\Models\IssueStatusChange;
+use Modules\Memos\Services\MemoAbilities;
 
 /** @mixin Issue */
 final class IssueResource extends JsonResource
@@ -17,6 +19,8 @@ final class IssueResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST issues/{id}/status answers 2xx now (with an allowed next status). */
+            'abilities' => MemoAbilities::forIssue($request->user() instanceof User ? $request->user() : null, $this->resource),
             'number' => $this->number,
             'reporter' => $this->whenLoaded('reporter', fn (): array => ['id' => $this->reporter->id, 'name' => $this->reporter->translatedName()]),
             'memo_id' => $this->memo_id,

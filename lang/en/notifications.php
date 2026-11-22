@@ -231,4 +231,7 @@ return [
             'body_with_note' => 'Issue :number ":title" is now: :status. Note: :note',
         ],
     ],
+
+    // G-30: a push endpoint on an internal host is refused.
+    'push_endpoint_internal' => 'The push endpoint must be a public push service address (no IP address, internal host or custom port).',
 ];

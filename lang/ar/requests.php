@@ -25,4 +25,7 @@ return [
         'item_request_title' => '{0} لا مواد|{1} مادة واحدة|[2,*] :count مواد',
         'fingerprint_title' => 'تصحيح بصمة ليوم :date',
     ],
+
+    // P-A06: a malformed keyset cursor.
+    'invalid_cursor' => 'مؤشر الصفحة غير صالح.',
 ];

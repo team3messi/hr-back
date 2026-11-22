@@ -19,6 +19,7 @@ use Modules\Identity\Models\User;
 use Modules\Requests\Contracts\HasAttachments;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 use Modules\Shared\Services\AuditLogger;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -42,7 +43,7 @@ final readonly class AttachmentStore
 {
     public const string DISK = 'local';
 
-    public const int URL_MINUTES = 5;
+    public const int URL_MINUTES = EnsureSignedRequesterUsable::LINK_MINUTES;
 
     public const int MAX_KILOBYTES = 10240;
 
@@ -129,7 +130,7 @@ final readonly class AttachmentStore
         $expiresAt = Carbon::now()->addMinutes(self::URL_MINUTES);
 
         return [
-            'url' => URL::temporarySignedRoute('attachments.file', $expiresAt, ['attachment' => $attachment->id, 'by' => $requester->id]),
+            'url' => URL::temporarySignedRoute('attachments.file', $expiresAt, ['attachment' => $attachment->id, 'by' => $requester->id, EnsureSignedRequesterUsable::STAMP_PARAMETER => EnsureSignedRequesterUsable::passwordStamp($requester)]),
             'expires_at' => $expiresAt->toIso8601String(),
         ];
     }

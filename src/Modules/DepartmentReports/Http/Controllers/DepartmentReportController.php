@@ -106,7 +106,7 @@ final class DepartmentReportController
      * `performance.monitor`: per department, evaluations done / total, the report, completion and the Late flag
      * (the review report).
      *
-     * @response array{data: array<string, mixed>, departments: list<array<string, mixed>>}
+     * @response array{data: PerformanceCycleResource, departments: list<DepartmentCycleResource>}
      */
     public function cycle(MonitorRequest $request, PerformanceCycle $cycle, ShowCycleStatus $action): JsonResponse
     {

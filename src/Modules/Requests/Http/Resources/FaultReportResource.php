@@ -6,9 +6,11 @@ namespace Modules\Requests\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Requests\Models\FaultReport;
 use Modules\Requests\Models\FaultReportStatusChange;
 use Modules\Requests\Models\RequestAttachment;
+use Modules\Requests\Services\RequestAbilities;
 
 /** @mixin FaultReport */
 final class FaultReportResource extends JsonResource
@@ -18,6 +20,8 @@ final class FaultReportResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST fault-reports/{id}/status answers 2xx now (with an allowed next status). */
+            'abilities' => RequestAbilities::forFaultReport($request->user() instanceof User ? $request->user() : null, $this->resource),
             'reporter' => $this->whenLoaded('reporter', fn (): array => [
                 'id' => $this->reporter->id,
                 'name' => $this->reporter->translatedName(),

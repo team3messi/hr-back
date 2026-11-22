@@ -40,8 +40,8 @@ final class PublishCircularRequest extends FormRequest
             /** scope department: the department (a manager: one they manage). */
             'department_id' => ['required_if:scope,department', 'nullable', 'uuid'],
             /** scope departments: the chosen departments (their subtrees receive it). */
-            'department_ids' => ['required_if:scope,departments', 'array', 'min:1'],
-            'department_ids.*' => ['uuid', 'distinct', Rule::exists('departments', 'id')],
+            'department_ids' => ['required_if:scope,departments', 'array', 'min:1', 'max:1000'],
+            'department_ids.*' => $this->elementRules('department_ids', ['uuid', 'distinct', Rule::exists('departments', 'id')]),
             /** Ask recipients to acknowledge receipt (always required for department_heads). */
             'requires_acknowledgment' => ['sometimes', 'boolean'],
             'title' => ['required', 'string', 'max:255'],
@@ -73,5 +73,19 @@ final class PublishCircularRequest extends FormRequest
     public function files(): array
     {
         return array_values(array_filter((array) $this->file('attachments', []), fn ($f): bool => $f instanceof UploadedFile));
+    }
+
+    /**
+     * P-A05: an id array is capped at 1000 elements; past the cap the per-element rules (one `exists` query each,
+     * a quadratic `distinct`) are not run at all: the size error on the array key is the answer.
+     *
+     * @param  list<mixed>  $rules
+     * @return list<mixed>
+     */
+    private function elementRules(string $key, array $rules): array
+    {
+        $value = $this->input($key);
+
+        return is_array($value) && count($value) > 1000 ? [] : $rules;
     }
 }

@@ -33,7 +33,11 @@ final class DepartmentTreeResource extends JsonResource
                 'id' => $department->manager->id,
                 'name' => $department->manager->translatedName(),
             ],
-            /** @var list<array<string, mixed>> */
+            /**
+             * Sub-departments, same shape, any depth.
+             *
+             * @var list<DepartmentTreeResource>
+             */
             'children' => self::collection($department->children),
         ];
     }

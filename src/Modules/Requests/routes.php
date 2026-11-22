@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Requests\Http\Controllers\AdministrativeNeedController;
 use Modules\Requests\Http\Controllers\AttachmentController;
 use Modules\Requests\Http\Controllers\FaultReportController;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('fault-reports', [FaultReportController::class, 'index'])->name('fault-reports.index');
@@ -23,7 +24,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 
 // Signed, short-lived URL from attachments/{id}/download: no auth header, the signature is the access check.
 Route::get('attachments/{attachment}/file', [AttachmentController::class, 'file'])
-    ->middleware('signed')
+    ->middleware(['signed', EnsureSignedRequesterUsable::class.':by,404'])
     ->name('attachments.file');
 
 require __DIR__.'/routes/request-history.php';

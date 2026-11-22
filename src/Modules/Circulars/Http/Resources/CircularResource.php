@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Circulars\Models\Circular;
 use Modules\Circulars\Models\CircularRecipient;
+use Modules\Circulars\Services\CircularAbilities;
+use Modules\Identity\Models\User;
 use Modules\Requests\Http\Resources\AttachmentResource;
 
 /** @mixin Circular */
@@ -20,6 +22,8 @@ final class CircularResource extends JsonResource
 
         return [
             'id' => $this->id,
+            /** F3: acknowledge (POST …/acknowledge), withdraw (POST …/withdraw), view_recipients (GET …/recipients): true ⇔ 2xx now. */
+            'abilities' => CircularAbilities::for($request->user() instanceof User ? $request->user() : null, $this->resource),
             /** CR-YYYY-NNNN */
             'number' => $this->number,
             /** department | department_heads | all_employees | departments */

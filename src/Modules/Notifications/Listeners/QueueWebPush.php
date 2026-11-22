@@ -13,12 +13,12 @@ use Modules\Notifications\Push\PushSender;
 /**
  * Web Push follows every in-app notification (M10): when the database channel stored an InAppNotification, a queued
  * job pushes its title / body / link to the user's browsers. Nothing happens while VAPID keys are not configured.
- * Pushes show on lock screens: confidential kinds (complaints, warnings, evaluations) carry a generic text only.
+ * Pushes show on lock screens: confidential kinds (complaints, warnings, evaluations, contract renewals: G-21) carry a generic text only.
  */
 final readonly class QueueWebPush
 {
     /** Kind prefixes whose text never leaves the app. */
-    public const array SENSITIVE_PREFIXES = ['complaint_', 'warning_', 'performance.evaluation_'];
+    public const array SENSITIVE_PREFIXES = ['complaint_', 'warning_', 'performance.evaluation_', 'contract_renewal.'];
 
     public function __construct(private PushSender $sender) {}
 
