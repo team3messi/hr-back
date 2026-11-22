@@ -1,7 +1,7 @@
 # Phase 2 Plan: Approval Workflow, Leave and Requests
 
 **Status:** ✅ Built and integrated (2026-11-19). 1365 tests passing.
-**Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 2: R1–R21, D1–D11) plus the design decisions in section 1 below.
+**Business decisions:** `docs/archive/ROADMAP_DECISIONS.md` (Phase 2: R1–R21, D1–D11) plus the design decisions in section 1 below.
 **Technical design:** proposed by worker 3, reviewed by the lead.
 
 ---

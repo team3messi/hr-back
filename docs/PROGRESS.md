@@ -25,16 +25,16 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project setup & foundations | ✅ Done |
-| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](PHASE_1_PLAN.md)) |
-| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ✅ Built and integrated ([plan](PHASE_2_PLAN.md)); final docs pass pending |
-| 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | ✅ Built ([plan](PHASE_3_PLAN.md)) |
-| 4 | Store (inventory) & custody | ✅ Built and cross-reviewed ([plan](PHASE_4_PLAN.md)) |
-| 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](PHASE_5_PLAN.md)) |
-| 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](PHASE_6_PLAN.md)) |
-| 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](PHASE_7_PLAN.md)) |
+| 1 | Organization & hierarchy, users & roles, employee profiles & documents, work calendar, audit log, settings | ✅ Done ([plan](archive/PHASE_1_PLAN.md)) |
+| 2 | Approval workflow engine, leave & hourly-leave requests with balances, delegation, notifications, administrative-need requests, fault reports | ✅ Built and integrated ([plan](archive/PHASE_2_PLAN.md)); final docs pass pending |
+| 3 | Attendance: fingerprint import, lateness/absence calculation, fingerprint-correction requests | ✅ Built ([plan](archive/PHASE_3_PLAN.md)) |
+| 4 | Store (inventory) & custody | ✅ Built and cross-reviewed ([plan](archive/PHASE_4_PLAN.md)) |
+| 5 | Complaints (3 confidentiality levels + owner channel) | ✅ Built and cross-reviewed ([plan](archive/PHASE_5_PLAN.md)) |
+| 6 | Monthly evaluations, monthly department reports, reminders & escalation | ✅ Built and cross-reviewed ([plan](archive/PHASE_6_PLAN.md)) |
+| 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](archive/PHASE_7_PLAN.md)) |
 | 8 | Payroll | ❌ Out of scope: not in the requirements document (owner decision, 2026-11-20) |
 | 10 | Frontend integration requests (dashboards, abilities, salary, …) | 📝 Planned ([plan](PHASE_10_PLAN.md)) |
-| 9 | Final review: role model v2 (CEO → Deputy CEO → HR → department head → employee) and review fixes | ✅ Built and cross-reviewed ([plan](PHASE_9_PLAN.md)); independent security audit next |
+| 9 | Final review: role model v2 (CEO → Deputy CEO → HR → department head → employee) and review fixes | ✅ Built and cross-reviewed ([plan](archive/PHASE_9_PLAN.md)); independent security audit next |
 
 ---
 
@@ -206,22 +206,22 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 | 2026-11-18 | Ask-first rule: no business rule, edge case or design detail is decided without the project owner's answer |
 | 2026-11-18 | Work may be split across up to 3 parallel AI workers; one lead owns shared files, the quality gate and pushes |
 | 2026-11-18 | Always use the latest stable versions of Laravel, PHP, PostgreSQL and all packages |
-| 2026-11-18 | Phase 1 planned through 45 questions + 11 edge cases, all answered by the project owner ([plan](PHASE_1_PLAN.md)) |
+| 2026-11-18 | Phase 1 planned through 45 questions + 11 edge cases, all answered by the project owner ([plan](archive/PHASE_1_PLAN.md)) |
 | 2026-11-19 | Remaining phases: build Phase 1 first, then one 'big picture' question round for Phases 2–8 before Phase 2 |
-| 2026-11-19 | Phase 1 completed: 23 additional decisions recorded during the build (S1–S23 in the [plan](PHASE_1_PLAN.md)) |
-| 2026-11-19 | Roadmap round for Phases 2–8 completed: leave rules, attendance (ZKTeco, cloud), store, complaints, evaluations, letters; payroll deferred ([decisions](ROADMAP_DECISIONS.md)) |
+| 2026-11-19 | Phase 1 completed: 23 additional decisions recorded during the build (S1–S23 in the [plan](archive/PHASE_1_PLAN.md)) |
+| 2026-11-19 | Roadmap round for Phases 2–8 completed: leave rules, attendance (ZKTeco, cloud), store, complaints, evaluations, letters; payroll deferred ([decisions](archive/ROADMAP_DECISIONS.md)) |
 | 2026-11-18 | Timezone `Asia/Baghdad`; default weekend Friday only; weekend days and official holidays fully configurable |
 | 2026-11-18 | Scale: ~40 employees, 2 departments today; designed to grow |
 | 2026-11-18 | Git: work directly on `main`; push only when the quality gate passes |
 | 2026-11-18 | API documentation via OpenAPI (Scramble) is the contract with the frontend |
 
-| 2026-11-20 | Phase 4 decisions K1–K11 (store and custody) ([plan](PHASE_4_PLAN.md)) |
-| 2026-11-20 | Phase 5 complaint levels, visibility and privacy controls agreed ([plan](PHASE_5_PLAN.md)) |
-| 2026-11-20 | Phase 6 decisions M1–M10 (evaluations, reports, schedule, Web Push) ([plan](PHASE_6_PLAN.md)) |
-| 2026-11-20 | Phase 7 decisions G1–G7 (letters, renewals, circulars, memos, numbering) ([plan](PHASE_7_PLAN.md)); owner: nobody acts on their own renewal case |
+| 2026-11-20 | Phase 4 decisions K1–K11 (store and custody) ([plan](archive/PHASE_4_PLAN.md)) |
+| 2026-11-20 | Phase 5 complaint levels, visibility and privacy controls agreed ([plan](archive/PHASE_5_PLAN.md)) |
+| 2026-11-20 | Phase 6 decisions M1–M10 (evaluations, reports, schedule, Web Push) ([plan](archive/PHASE_6_PLAN.md)) |
+| 2026-11-20 | Phase 7 decisions G1–G7 (letters, renewals, circulars, memos, numbering) ([plan](archive/PHASE_7_PLAN.md)); owner: nobody acts on their own renewal case |
 | 2026-11-20 | Owner: role-grant lock-down (only the owner grants ceo/owner; no self-promotion); an accused department also counts its manager; thank-you letters to the CEO approved by the owner; warning evidence hidden from the employee; evaluation reopen history and year-end freeze rule |
 | 2026-11-20 | Payroll is out of scope: the requirements document doesn't include it (the only financial rules, hiding financial data from managers and no personal liability for shared custody, are built). v1 = Phases 0–7. |
-| 2026-11-21 | Role model v2 (V1–V23): Administration merged into HR; no owner or auditor role; the Deputy CEO decides warnings and renewals, handles complaints against the CEO and gets the auditor's counts; one CEO and one Deputy CEO, enforced by the database; the decider is never the subject ([plan](PHASE_9_PLAN.md)) |
+| 2026-11-21 | Role model v2 (V1–V23): Administration merged into HR; no owner or auditor role; the Deputy CEO decides warnings and renewals, handles complaints against the CEO and gets the auditor's counts; one CEO and one Deputy CEO, enforced by the database; the decider is never the subject ([plan](archive/PHASE_9_PLAN.md)) |
 | 2026-11-21 | Independent security audit (SECURITY_AUDIT.md): Phase 0–2 done by an independent auditor session; every finding rated Low-Med or higher fixed and verified by 170 exploit tests (tests/Security); G-04 device connection deferred, /iclock off; Low items next round, test first; pre-launch checklist mandatory |
 
 ---
@@ -232,5 +232,5 @@ deactivated is not serialized. Very unlikely at the current scale; can be tighte
 |---|---|---|
 | C1 | Payroll | **Out of scope** (owner, 2026-11-20): the requirements document doesn't include it. |
 | C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
-| C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
+| C3 | Leave rules | Answered: see `docs/archive/ROADMAP_DECISIONS.md`, Phase 2. |
 | C7 | Hosting | **Cloud / external server.** |

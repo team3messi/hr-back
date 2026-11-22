@@ -1,7 +1,7 @@
 # Phase 3 Plan: Attendance
 
 **Status:** ✅ Built (2026-11-20).
-**Business decisions:** `docs/ROADMAP_DECISIONS.md` (Phase 3: A1–A6) plus section 1 below.
+**Business decisions:** `docs/archive/ROADMAP_DECISIONS.md` (Phase 3: A1–A6) plus section 1 below.
 
 ---
 

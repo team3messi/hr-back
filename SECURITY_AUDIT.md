@@ -7,7 +7,7 @@
 
 | Item | Detail |
 |---|---|
-| Intent sources | `docs/PHASE_9_PLAN.md` (V1–V23, authoritative), `SYSTEM_STUDY.md`, `PHASE_4/5/6/7_PLAN.md`, `ROADMAP_DECISIONS.md`, `FRONTEND_GUIDE.md`, the Arabic PDF (text extract), and the owner's business rules from the audit brief. PHASE_9 wins over the PDF. |
+| Intent sources | `docs/archive/PHASE_9_PLAN.md` (V1–V23, authoritative), `SYSTEM_STUDY.md`, `PHASE_4/5/6/7_PLAN.md`, `ROADMAP_DECISIONS.md`, `FRONTEND_GUIDE.md`, the Arabic PDF (text extract), and the owner's business rules from the audit brief. PHASE_9 wins over the PDF. |
 | Code sources | `src/Modules/*` (1,087 PHP files), `app/`, `config/`, `bootstrap/app.php`, `routes/*.php`, `database/migrations` (37), `database/seeders` (7), `vendor/laravel/framework` (ServeFile/ReceiveFile only). |
 | Method | 1. `php artisan route:list --json` (all routes, incl. vendor). 2. Read every policy, gate, FormRequest `authorize()`, visibility service and resource per module. Five module areas were read in parallel by separate read-only reviewers. I re-read the headline findings against the code myself (see "verified by" in §3). 3. Two throwaway Pest probes on `hr_test_w1` (kept outside the repo, in the session scratchpad) for complaint findings G-01 and G-02. 4. One `tinker` query on `hr_test_w1` (G-27). 5. `composer audit`. |
 | Not done | No full test suite, no concurrency run, no production `.env` review, no frontend (not in this repo), no dynamic exploitation (Phase 1). |

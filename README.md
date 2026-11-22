@@ -8,6 +8,13 @@ architecture** using the **Action pattern**. The React frontend lives in the sib
 
 | Document | Purpose |
 |---|---|
+| [`docs/README.md`](docs/README.md) | **Index of all documentation** |
+| [`docs/FRONTEND_HANDOFF.md`](docs/FRONTEND_HANDOFF.md) | **Start here (hr-front):** per account type, generated from the code |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Server setup, backups, keys, monitoring (with `.env.production.example`) |
+| [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) | Security audit; **§7 is the mandatory pre-launch checklist** |
+| [`CLAUDE.md`](CLAUDE.md) | Agreed engineering rules and architecture |
+
+---|---|
 | [`docs/SYSTEM_STUDY.md`](docs/SYSTEM_STUDY.md) | System study: roles, modules and business rules |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Progress tracker: phases, status, decisions, open questions |
 | [`docs/ERD.md`](docs/ERD.md) | Database diagram (Mermaid), kept in sync with migrations |
@@ -80,10 +87,14 @@ choose the response language.
 Every change must pass the gate before it is pushed:
 
 ```bash
-composer check      # Pint (style) → Larastan level 8 (static analysis) → Pest (all tests, 8 parallel processes)
-composer fix        # auto-fix code style
-composer test       # tests only
+composer check          # Pint (style) → Larastan level 8 (static analysis) → Pest (all tests, 8 parallel processes)
+composer fix            # auto-fix code style
+composer test           # tests only (excludes the open security specs)
+composer test:security  # the auditor's exploit tests still tagged `security-spec` (open findings; empty when all are fixed)
+composer docs:openapi   # refresh docs/openapi.json
 ```
+
+If the database runs out of lock memory with other test runs in parallel, use `php artisan test --parallel --processes=4`.
 
 Test suites (Pest):
 
@@ -92,6 +103,7 @@ Test suites (Pest):
 | `Feature` | API endpoints, workflows and business logic, using Laravel factories (most tests live here) | PostgreSQL `hr_test` |
 | `Unit` | Pure calculations, only where helpful | none |
 | `Architecture` | Lightweight code conventions | none |
+| `Security` | The independent auditor's exploit tests (`tests/Security/`, owned by the auditor: see CLAUDE.md A.15) | PostgreSQL `hr_test` |
 
 Run one suite: `./vendor/bin/pest --testsuite=Feature`.
 
@@ -136,6 +148,9 @@ Full rules: [`CLAUDE.md`](CLAUDE.md), section C.
 - Weekend days and official holidays are **system settings**, never hardcoded (default weekend: Friday).
 
 ## Deployment notes
+
+Full guide: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Before go-live, **every item of the pre-launch checklist in
+[`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) §7 must be done** (it is mandatory), and `php artisan hr:production-check` must pass.
 
 Decisions to make when the server is set up (hosting: cloud, decision C7):
 

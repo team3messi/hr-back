@@ -70,6 +70,13 @@ confidential complaints, contracts, thank-you letters and warnings. Payroll is o
 16. **Latest stable versions only:** always install the latest stable versions of Laravel, PHP, PostgreSQL and every
     Composer package/tool. Check the current version before installing.
 
+17. **Where docs live; no temporary files (owner, 2026-11-21):**
+    - Documentation lives in `docs/` with its index `docs/README.md`; only `README.md`, `CLAUDE.md` and
+      `SECURITY_AUDIT.md` stay at the root. Plans of built phases move to `docs/archive/` (same file names).
+    - Doc file names are `UPPER_SNAKE_CASE.md`.
+    - Temporary, draft, scratch or generated-for-one-use files (probes, dumps, logs, notes) are **never committed**:
+      keep them outside the repository (the session scratchpad). `.gitignore` blocks the common ones.
+
 ---
 
 ## B. Technical decisions
@@ -163,11 +170,11 @@ hr-back/
 
 ## F. Former open questions (all answered 2026-11-19)
 
-Phase-by-phase business decisions for Phases 2–8: `docs/ROADMAP_DECISIONS.md`.
+Phase-by-phase business decisions for Phases 2–8: `docs/archive/ROADMAP_DECISIONS.md`.
 
 | # | Topic | Answer |
 |---|---|---|
 | C1 | Payroll | **Out of scope** (owner, 2026-11-20): not in the requirements document. |
 | C2 | Fingerprint device | **ZKTeco**, ADMS push to the server, file import as fallback. ⚠️ Verify ADMS support on the device. |
-| C3 | Leave rules | Answered: see `docs/ROADMAP_DECISIONS.md`, Phase 2. |
+| C3 | Leave rules | Answered: see `docs/archive/ROADMAP_DECISIONS.md`, Phase 2. |
 | C7 | Hosting | **Cloud / external server.** |
