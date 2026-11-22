@@ -24,6 +24,20 @@ final class ListApprovalInbox
     /** @return LengthAwarePaginator<int, ApprovalInstanceStep> */
     public function handle(User $user, ?RequestType $requestType, int $perPage): LengthAwarePaginator
     {
+        return $this->pendingSteps($user, $requestType)
+            ->with(['instance.requester.department', 'instance.submitter', 'assignedEmployee'])
+            ->orderBy('activated_at')
+            ->orderBy('id')
+            ->paginate($perPage);
+    }
+
+    /**
+     * The inbox rule itself (D3 / D4 / E1, delegations), unordered: also used by the requests feed (F2 awaiting_me).
+     *
+     * @return Builder<ApprovalInstanceStep>
+     */
+    public function pendingSteps(User $user, ?RequestType $requestType): Builder
+    {
         $employeeId = $user->employee_id;
         $roles = $user->getRoleNames()->all();
         $delegatorIds = $employeeId === null ? [] : Delegation::query()
@@ -64,10 +78,6 @@ final class ListApprovalInbox
                                         ->whereColumn('own.id', 'earlier.approval_instance_id')
                                         ->where('own.submitted_by_user_id', $user->id)));
                         });
-                }))
-            ->with(['instance.requester.department', 'instance.submitter', 'assignedEmployee'])
-            ->orderBy('activated_at')
-            ->orderBy('id')
-            ->paginate($perPage);
+                }));
     }
 }

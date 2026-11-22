@@ -11,7 +11,9 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Modules\Identity\Models\User;
 use Modules\Requests\Services\AttachmentStore;
+use Modules\Store\Actions\CreateHandoverPrintLink;
 use Modules\Store\Actions\ListHandovers;
+use Modules\Store\Actions\RenderSignedHandoverPrint;
 use Modules\Store\Enums\RecipientType;
 use Modules\Store\Http\Requests\DirectHandoverRequest;
 use Modules\Store\Http\Requests\HandoverScanRequest;
@@ -116,6 +118,39 @@ final class HandoverController
         return response($view->render($handover), 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Get a link to the printable record.
+     *
+     * Same visibility as the record. Signed, valid for 5 minutes, bound to you: open it in a new browser tab (no token
+     * needed). The link stops working if you are deactivated or may no longer view the handover.
+     *
+     * @response array{data: array{url: string, expires_at: string}}
+     */
+    public function printLink(Request $request, Handover $handover, CreateHandoverPrintLink $action): JsonResponse
+    {
+        Gate::authorize('view', $handover);
+
+        return response()->json(['data' => $action->handle($handover, $this->user($request))]);
+    }
+
+    /**
+     * Printable record (signed link).
+     *
+     * Only reachable through `print-link`; the user named in the link is re-checked when it opens.
+     *
+     * @unauthenticated
+     */
+    public function printFile(Request $request, Handover $handover, RenderSignedHandoverPrint $action): Response
+    {
+        $by = $request->query('by');
+
+        return response($action->handle($handover, is_string($by) ? $by : null), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private',
         ]);
     }
 

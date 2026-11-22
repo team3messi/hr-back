@@ -28,8 +28,10 @@ final class DepartmentDayRowResource extends JsonResource
                 'name' => $this->translatedName(),
                 'department_id' => $this->department_id,
             ],
-            /** Null when the day has not been computed yet. */
-            'day' => $day instanceof AttendanceDay ? new AttendanceDayResource($day) : null,
+            /** Single-date form: null when the day has not been computed yet. */
+            'day' => $this->when(! $this->resource->relationLoaded('attendanceDaysIn'), fn (): ?AttendanceDayResource => $day instanceof AttendanceDay ? new AttendanceDayResource($day) : null),
+            /** F4 range form (`from`/`to`): the computed days in the range, date order (missing dates: not computed yet). */
+            'days' => $this->when($this->resource->relationLoaded('attendanceDaysIn'), fn () => AttendanceDayResource::collection($this->resource->getRelationValue('attendanceDaysIn'))),
         ];
     }
 }

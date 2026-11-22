@@ -42,6 +42,7 @@ final class ApprovalEventResource extends JsonResource
             'from_employee_id' => $this->from_employee_id,
             'to_employee_id' => $this->to_employee_id,
             'note' => $this->maskNote && ($this->noteAuthorId === null || $this->actor_user_id !== $this->noteAuthorId) ? null : $this->note,
+            /** @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null */
             'meta' => $this->meta,
             'occurred_at' => $this->occurred_at->toIso8601String(),
         ];

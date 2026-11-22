@@ -6,7 +6,10 @@ namespace Modules\Attendance\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+use Modules\Attendance\Enums\CorrectionStatus;
 use Modules\Attendance\Models\FingerprintCorrection;
+use Modules\Identity\Models\User;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
 
@@ -18,6 +21,8 @@ final class FingerprintCorrectionResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST attendance/corrections/{id}/withdraw answers 2xx now. */
+            'abilities' => ['withdraw' => $this->canWithdraw($request)],
             'employee' => $this->whenLoaded('employee', fn () => new EmployeeSummaryResource($this->employee)),
             /** Y-m-d */
             'date' => $this->date->toDateString(),
@@ -42,5 +47,17 @@ final class FingerprintCorrectionResource extends JsonResource
                 fn () => $this->approvalInstance === null ? null : new ApprovalInstanceResource($this->approvalInstance),
             ),
         ];
+    }
+
+    /** WithdrawCorrectionRequest + WithdrawFingerprintCorrection: the employee or submitter, while pending on the engine. */
+    private function canWithdraw(Request $request): bool
+    {
+        $user = $request->user();
+        $correction = $this->resource;
+
+        return $user instanceof User
+            && $correction->status === CorrectionStatus::Pending
+            && Gate::forUser($user)->allows('withdraw', $correction)
+            && $correction->approvalInstance()->exists();
     }
 }

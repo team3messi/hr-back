@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Models\User;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
+use Modules\Leave\Services\LeaveRequestAbilities;
 use Modules\Requests\Http\Resources\AttachmentResource;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -33,6 +34,8 @@ final class LeaveRequestResource extends JsonResource
 
         return [
             'id' => $leave->id,
+            /** F3: what you may do on this request now (true ⇔ the action route answers 2xx). */
+            'abilities' => LeaveRequestAbilities::for($viewer, $leave),
             'employee' => $this->whenLoaded('employee', fn (): array => [
                 'id' => $leave->employee->id,
                 'employee_number' => $leave->employee->employee_number,

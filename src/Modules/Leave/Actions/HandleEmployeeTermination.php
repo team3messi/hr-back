@@ -8,7 +8,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Services\LeaveLock;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\ApprovalEngine;
 
@@ -23,6 +26,7 @@ final readonly class HandleEmployeeTermination
         private LeaveLock $lock,
         private ApprovalEngine $engine,
         private ShortenLeaveRequest $shorten,
+        private AuditLogger $audit,
     ) {}
 
     public function handle(string $employeeId, CarbonImmutable $terminatedAt): void
@@ -52,8 +56,16 @@ final readonly class HandleEmployeeTermination
                 if ($instance instanceof ApprovalInstance) {
                     $this->engine->cancel($instance, null, __('leave.cancelled_terminated'));
                 } elseif (in_array($request->status, [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved], true)) {
+                    $old = $request->status->value;
                     $request->forceFill(['status' => LeaveRequestStatus::Cancelled])->save();
-                    $request->refundDays();
+                    $refunded = $request->refundDays();
+
+                    // P-A02: recorded leave has no timeline; the system cancellation is audited on the leave itself.
+                    $this->audit->record(AuditAction::Updated, $request, old: ['status' => $old], new: ['status' => LeaveRequestStatus::Cancelled->value], meta: [
+                        'operation' => 'leave_cancelled',
+                        'reason' => __('leave.cancelled_terminated'),
+                        'days' => array_map(fn (LeaveRequestDay $day): string => $day->date->toDateString(), $refunded),
+                    ]);
                 }
             });
         }

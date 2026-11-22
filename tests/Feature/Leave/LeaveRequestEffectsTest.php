@@ -86,7 +86,7 @@ describe('sick leave: report, privacy and copy (E5, D5, D6)', function () {
             ->assertOk()
             ->assertJsonPath('data.reason', null)
             ->assertJsonPath('data.has_attachment', true)
-            ->assertJsonPath('data.attachments.0', ['id' => $request->attachments()->firstOrFail()->id, 'restricted' => true]);
+            ->assertJsonPath('data.attachments.0', ['id' => $request->attachments()->firstOrFail()->id, 'restricted' => true, 'view' => 'restricted']);
 
         foreach ([$this->team['user'], $this->team['hr']] as $viewer) {
             Sanctum::actingAs($viewer);

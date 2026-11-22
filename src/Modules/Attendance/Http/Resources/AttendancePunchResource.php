@@ -6,7 +6,11 @@ namespace Modules\Attendance\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Attendance\Models\AttendanceDevice;
 use Modules\Attendance\Models\AttendancePunch;
+use Modules\Identity\Enums\Permission;
+use Modules\Identity\Models\User;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * A punch, voided ones included (flagged): punches are never deleted (T5). The raw device record is not exposed.
@@ -20,6 +24,8 @@ final class AttendancePunchResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** F3 (quarantine list rows, M-2): true ⇔ POST attendance/quarantined-punches/{id}/release | void answers 2xx now. */
+            'abilities' => $this->quarantineAbilities($request),
             'employee_id' => $this->employee_id,
             /** ISO 8601 (Asia/Baghdad). */
             'punched_at' => $this->punched_at->toIso8601String(),
@@ -49,5 +55,29 @@ final class AttendancePunchResource extends JsonResource
             'fingerprint_id' => $this->fingerprint_id,
             'device_id' => $this->device_id,
         ];
+    }
+
+    /**
+     * QuarantineRequest + ReviewQuarantinedPunch: attendance.manage, never one's own punch (H-04) nor a punch of a device
+     * one set up (G-46); a 'device_pending' punch is released only by approving its device.
+     *
+     * @return array{release: bool, void: bool}
+     */
+    private function quarantineAbilities(Request $request): array
+    {
+        $user = $request->user();
+        $punch = $this->resource;
+
+        if (! $user instanceof User || ! $punch instanceof AttendancePunch || ! $punch->isInQuarantine()) {
+            return ['release' => false, 'void' => false];
+        }
+
+        $device = $punch->device_id === null ? null : AttendanceDevice::query()->find($punch->device_id);
+        $allowed = ! ($device instanceof AttendanceDevice && $device->isSetUpBy($user))
+            && ($punch->employee_id === null
+                ? $user->can(Permission::AttendanceManage->value)
+                : OwnRecordGuard::mayActOn($user, $punch->employee_id, Permission::AttendanceManage));
+
+        return ['release' => $allowed && $punch->quarantine_reason !== 'device_pending', 'void' => $allowed];
     }
 }

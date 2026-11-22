@@ -7,6 +7,8 @@ namespace Modules\Attendance\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Modules\Attendance\Models\AttendanceDevice;
+use Modules\Attendance\Policies\AttendanceDevicePolicy;
+use Modules\Identity\Models\User;
 use Modules\Shared\Http\Requests\Concerns\HasPagination;
 
 final class ListAttendanceDevicesRequest extends FormRequest
@@ -26,6 +28,14 @@ final class ListAttendanceDevicesRequest extends FormRequest
             'is_active' => ['sometimes', 'boolean'],
             ...$this->paginationRules(),
         ];
+    }
+
+    /** The CEO / Deputy approval queue (pending and approvable by them), or null for the full list. */
+    public function approvalQueueFor(): ?User
+    {
+        $user = $this->user();
+
+        return $user instanceof User && AttendanceDevicePolicy::approvalQueueOnly($user) ? $user : null;
     }
 
     public function activeFilter(): ?bool

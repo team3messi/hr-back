@@ -33,6 +33,11 @@ use Modules\Shared\Concerns\HasTranslatedName;
  * @property string|null $requested_by_user_id
  * @property string|null $approved_by_user_id
  * @property Carbon|null $approved_at
+ * @property string|null $deletion_requested_by_user_id H-32 delete: who asked to delete it (pending a second person)
+ * @property Carbon|null $deletion_requested_at
+ * @property array{work_schedule_id: string, name_ar: string, name_en: string|null, starts_on: string, ends_on: string, applies_to_everyone: bool, department_ids: list<string>, employee_ids: list<string>}|null $pending_changes H-32 edit: the proposed version of an APPLIED override, waiting for a second person (the stored version keeps applying)
+ * @property string|null $pending_changes_requested_by_user_id
+ * @property Carbon|null $pending_changes_requested_at
  * @property Carbon|null $created_at
  * @property-read WorkSchedule $schedule
  */
@@ -47,6 +52,18 @@ final class ScheduleOverride extends Model
     public function isPending(): bool
     {
         return $this->approval_status === self::PENDING;
+    }
+
+    /** H-32 edit: a proposed edit of this applied override waits for a second person (the stored version still applies). */
+    public function hasPendingChanges(): bool
+    {
+        return $this->pending_changes_requested_at !== null;
+    }
+
+    /** H-32 delete: a deletion waits for a second person (the override keeps applying meanwhile). */
+    public function isDeletionPending(): bool
+    {
+        return $this->deletion_requested_at !== null;
     }
 
     use Auditable;
@@ -85,6 +102,9 @@ final class ScheduleOverride extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'approved_at' => 'datetime',
+            'deletion_requested_at' => 'datetime',
+            'pending_changes' => 'array',
+            'pending_changes_requested_at' => 'datetime',
             'applies_to_everyone' => 'boolean',
         ];
     }

@@ -56,7 +56,14 @@ describe('GET schedule-overrides', function () {
         w3ActingAs(w3User($role));
 
         $this->getJson('/api/v1/schedule-overrides')->assertForbidden();
-    })->with(w3PlainRoles());
+    })->with(['employee' => [Role::Employee], 'system_admin' => [Role::SystemAdmin]]);
+
+    it('shows the CEO only the overrides waiting for their approval (owner, 2026-11-22)', function () {
+        ScheduleOverride::factory()->create(); // applied: not in the CEO's queue
+        w3ActingAs(w3User(Role::Ceo));
+
+        $this->getJson('/api/v1/schedule-overrides')->assertOk()->assertJsonCount(0, 'data');
+    });
 
     it('requires authentication', function () {
         $this->getJson('/api/v1/schedule-overrides')->assertUnauthorized();

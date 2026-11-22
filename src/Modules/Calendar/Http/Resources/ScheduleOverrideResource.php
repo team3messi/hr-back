@@ -6,8 +6,12 @@ namespace Modules\Calendar\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+use Modules\Calendar\Actions\ApproveScheduleOverride;
+use Modules\Calendar\Actions\DiscardPendingScheduleOverride;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Models\ScheduleOverrideTarget;
+use Modules\Identity\Models\User;
 
 /** @mixin ScheduleOverride */
 final class ScheduleOverrideResource extends JsonResource
@@ -15,8 +19,21 @@ final class ScheduleOverrideResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $viewer = $request->user();
+        $gate = $viewer instanceof User ? Gate::forUser($viewer) : null;
+        $pending = $viewer instanceof User && $this->resource->exists && ApproveScheduleOverride::hasPendingPart($this->resource);
+
         return [
             'id' => $this->id,
+            /** F3 (list rows, M-2): true ⇔ PATCH | DELETE schedule-overrides/{id} or POST …/approve | reject | withdraw answers 2xx now. */
+            'abilities' => [
+                'update' => $gate !== null && $gate->allows('update', $this->resource),
+                'delete' => $gate !== null && $gate->allows('delete', $this->resource),
+                // ApproveScheduleOverride: pending, never by its requester (H-31 / H-32).
+                'approve' => $pending && ApproveScheduleOverride::mayApprove($viewer, $this->resource),
+                'reject' => $pending && DiscardPendingScheduleOverride::may($viewer, $this->resource, DiscardPendingScheduleOverride::REJECT),
+                'withdraw' => $pending && DiscardPendingScheduleOverride::may($viewer, $this->resource, DiscardPendingScheduleOverride::WITHDRAW),
+            ],
             /** Name in the request locale (falls back to Arabic). */
             'name' => $this->name,
             'name_ar' => $this->name_ar,
@@ -30,6 +47,12 @@ final class ScheduleOverrideResource extends JsonResource
             'applies_to_everyone' => $this->applies_to_everyone,
             /** H-31 / H-32: pending (an override covering past dates, waiting for a second person: not applied) | approved. */
             'approval_status' => $this->approval_status,
+            /** H-32 delete: a deletion waits for a second person (POST …/approve); the override still applies meanwhile. */
+            'deletion_pending' => $this->resource->isDeletionPending(),
+            /** H-32 edit: a proposed edit of this applied override waits for a second person (POST …/approve); the version above still applies. */
+            'changes_pending' => $this->resource->hasPendingChanges(),
+            /** The proposed version (null when nothing waits). */
+            'pending_changes' => $this->resource->pending_changes,
             'requested_by_user_id' => $this->requested_by_user_id,
             'approved_by_user_id' => $this->approved_by_user_id,
             'approved_at' => $this->approved_at?->toIso8601String(),

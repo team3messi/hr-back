@@ -12,7 +12,10 @@ use Modules\Identity\Models\User;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Events\LeaveCancelled;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Services\LeaveLock;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\ApprovalEngine;
 
@@ -26,6 +29,7 @@ final readonly class CancelLeaveRequest
     public function __construct(
         private LeaveLock $lock,
         private ApprovalEngine $engine,
+        private AuditLogger $audit,
     ) {}
 
     public function handle(LeaveRequest $request, User $user, ?string $reason): LeaveRequest
@@ -48,7 +52,14 @@ final readonly class CancelLeaveRequest
                 $this->engine->cancel($instance, $user, $reason);
             } else {
                 $request->forceFill(['status' => LeaveRequestStatus::Cancelled])->save();
-                $request->refundDays();
+                $refunded = $request->refundDays();
+
+                // P-A02: HR-recorded leave has no approval timeline, so the cancellation is audited here (actor, reason, days).
+                $this->audit->record(AuditAction::Updated, $request, old: ['status' => LeaveRequestStatus::Approved->value], new: ['status' => LeaveRequestStatus::Cancelled->value], meta: [
+                    'operation' => 'leave_cancelled',
+                    'reason' => $reason,
+                    'days' => array_map(fn (LeaveRequestDay $day): string => $day->date->toDateString(), $refunded),
+                ], actorUserId: $user->id);
             }
 
             $id = $request->id;

@@ -6,10 +6,12 @@ namespace Modules\Store\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Store\Models\Handover;
 use Modules\Store\Models\ItemRequest;
 use Modules\Store\Models\ItemRequestLine;
 use Modules\Store\Services\Decimal;
+use Modules\Store\Services\ItemRequestAbilities;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Models\ApprovalInstance;
 
@@ -23,6 +25,10 @@ final class ItemRequestResource extends JsonResource
 
         return [
             'id' => $itemRequest->id,
+            /** G-36: the request number, IR-YYYY-NNNN (sequential per year). */
+            'number' => $itemRequest->number,
+            /** F3: what you may do on this request now (true ⇔ the action route answers 2xx). */
+            'abilities' => ItemRequestAbilities::for($request->user() instanceof User ? $request->user() : null, $itemRequest),
             'employee' => $this->whenLoaded('employee', fn (): array => [
                 'id' => $itemRequest->employee->id,
                 'employee_number' => $itemRequest->employee->employee_number,

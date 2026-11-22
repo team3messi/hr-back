@@ -21,7 +21,7 @@ use Modules\Shared\Services\AuditLogger;
  */
 final readonly class ApproveScheduleOverride
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private SaveScheduleOverride $save) {}
 
     public function handle(ScheduleOverride $override, User $approver): ScheduleOverride
     {
@@ -30,6 +30,19 @@ final readonly class ApproveScheduleOverride
 
             if (! self::mayApprove($approver, $locked)) {
                 throw new AuthorizationException;
+            }
+
+            if ($locked->isDeletionPending()) {
+                // H-32 delete: the second person confirms the deletion.
+                $this->audit->record(AuditAction::Deleted, $locked, meta: ['operation' => 'override_deletion_approved', 'requested_by_user_id' => $locked->deletion_requested_by_user_id], actorUserId: $approver->id);
+                $locked->load(['schedule', 'targets.department', 'targets.employee']);
+                $locked->delete();
+
+                return $locked;
+            }
+
+            if ($locked->hasPendingChanges()) {
+                return $this->save->applyPendingChanges($locked, $approver); // H-32 edit
             }
 
             if (! $locked->isPending()) {
@@ -43,9 +56,28 @@ final readonly class ApproveScheduleOverride
         });
     }
 
+    /** Who asked for what waits: a deletion, an edit proposal, or the override itself (pending create / edit). */
+    public static function requesterOf(ScheduleOverride $override): ?string
+    {
+        return match (true) {
+            $override->isDeletionPending() => $override->deletion_requested_by_user_id,
+            $override->hasPendingChanges() => $override->pending_changes_requested_by_user_id,
+            default => $override->requested_by_user_id,
+        };
+    }
+
+    /** Something waits for a second person (a pending create / edit, a proposed edit, or a deletion). */
+    public static function hasPendingPart(ScheduleOverride $override): bool
+    {
+        return $override->isPending() || $override->hasPendingChanges() || $override->isDeletionPending();
+    }
+
     public static function mayApprove(User $user, ScheduleOverride $override): bool
     {
-        if (! $user->is_active || ($override->requested_by_user_id !== null && $override->requested_by_user_id === $user->id)) {
+        // Never the person who asked: the creator / editor of a pending override, or the requester of a pending deletion.
+        $requester = self::requesterOf($override);
+
+        if (! $user->is_active || ($requester !== null && $requester === $user->id)) {
             return false;
         }
 

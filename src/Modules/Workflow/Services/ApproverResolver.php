@@ -63,12 +63,24 @@ final readonly class ApproverResolver
      * Last resort when role() finds nobody (owner decision): HR, then the CEO, excluding ONLY the
      * requester, so the same person may approve two steps (E1 relaxed) rather than leave the step stranded.
      */
-    public function lastResortRole(Employee $requester): ?Assignment
+    public function lastResortRole(Employee $requester, ?Exclusions $exclusions = null): ?Assignment
     {
+        // The submitter stays excluded even here (G-26 / P-B14): only earlier approvers are relaxed (E1).
+        $exclusions ??= new Exclusions;
+
         foreach ([Role::Hr->value, Role::Ceo->value] as $role) {
-            if ($this->roleHasCandidates($role, $requester, new Exclusions)) {
+            if ($this->roleHasCandidates($role, $requester, $exclusions)) {
                 return Assignment::role($role, 'no_other_approver');
             }
+        }
+
+        // G-26 edge (owner): ONLY when excluding the submitter is what left HR / the CEO empty, the Deputy CEO decides
+        // (never back to the submitter). Otherwise the general last resort stays HR → CEO (nobody → no approver).
+        $submitterWasTheOnlyOne = $this->roleHasCandidates(Role::Hr->value, $requester, new Exclusions)
+            || $this->roleHasCandidates(Role::Ceo->value, $requester, new Exclusions);
+
+        if ($submitterWasTheOnlyOne && $this->roleHasCandidates(Role::DeputyCeo->value, $requester, $exclusions)) {
+            return Assignment::role(Role::DeputyCeo->value, 'no_other_approver');
         }
 
         return null;
@@ -143,7 +155,7 @@ final readonly class ApproverResolver
      */
     public function exclusionsForStep(ApprovalInstanceStep $step): Exclusions
     {
-        return $this->isLastResort($step) ? new Exclusions : $this->exclusionsFor($step->instance, $step->position);
+        return $this->isLastResort($step) ? $this->submitterExclusions($step->instance) : $this->exclusionsFor($step->instance, $step->position);
     }
 
     /** Whether the step was assigned as a last resort (meta reason no_other_approver). */
@@ -160,9 +172,23 @@ final readonly class ApproverResolver
      * Earlier approvers of the instance (steps before $position), and the manager whose step was skipped
      * because they submitted on behalf of the requester (E1, D4).
      */
+    /** The person who submitted the request (on someone's behalf or not): never decides any of its steps. */
+    public function submitterExclusions(ApprovalInstance $instance): Exclusions
+    {
+        if ($instance->submitted_by_user_id === null) {
+            return new Exclusions;
+        }
+
+        $submitter = User::query()->find($instance->submitted_by_user_id);
+
+        return (new Exclusions)->with($instance->submitted_by_user_id, $submitter?->employee_id);
+    }
+
     public function exclusionsFor(ApprovalInstance $instance, int $position): Exclusions
     {
-        $exclusions = new Exclusions;
+        // P-B14 (SECURITY_AUDIT §6.1): the submitter is ALWAYS excluded from the steps, not only when their own manager
+        // step was skipped.
+        $exclusions = $this->submitterExclusions($instance);
 
         foreach ($instance->steps()->where('position', '<', $position)->get() as $step) {
             if ($step->status === StepStatus::Approved) {
@@ -172,10 +198,6 @@ final readonly class ApproverResolver
                 $exclusions = $exclusions->with(null, $decider?->employee_id);
             }
 
-            if ($step->status === StepStatus::Skipped && $step->skip_reason === 'submitted_on_behalf' && $instance->submitted_by_user_id !== null) {
-                $submitter = User::query()->find($instance->submitted_by_user_id);
-                $exclusions = $exclusions->with($instance->submitted_by_user_id, $submitter?->employee_id);
-            }
         }
 
         return $exclusions;

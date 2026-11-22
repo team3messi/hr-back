@@ -55,13 +55,20 @@ final class AttendanceController
      *
      * The department and its whole subtree: active employees (and anyone with a computed day on that date), each
      * with their day (null when not computed yet). Managers: departments they manage (subtree). Paginated.
+     *
+     * Range form (F4): `from` and `to` (at most 93 days, else 422) instead of `date`: each row carries `days` (the
+     * computed days in the range) instead of `day`. `employee_id` narrows to one person of the subtree.
      */
     public function department(DepartmentDayRequest $request, ShowAttendanceDepartmentDay $action): AnonymousResourceCollection
     {
         $department = $request->department();
         abort_unless($department instanceof Department, 403);
 
-        return DepartmentDayRowResource::collection($action->handle($department, $request->day(), $request->perPage()));
+        $range = $request->range();
+
+        return DepartmentDayRowResource::collection($range === null
+            ? $action->handle($department, $request->day(), $request->perPage(), $request->employeeId())
+            : $action->range($department, $range[0], $range[1], $request->perPage(), $request->employeeId()));
     }
 
     /**
@@ -79,7 +86,7 @@ final class AttendanceController
      *
      * Per employee of the department subtree, plus the department total.
      *
-     * @response array{data: array{employees: list<array<string, mixed>>, total: array<string, mixed>}}
+     * @response array{data: array{department_id: string, employees: list<MonthTotalsResource>, total: MonthTotalsResource}}
      */
     public function departmentMonthly(MonthlyAttendanceRequest $request, ShowAttendanceDepartmentMonthly $action): JsonResponse
     {

@@ -9,7 +9,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyWriteOff;
 use Modules\Custody\Models\InventoryCountLine;
+use Modules\Custody\Services\CustodyAbilities;
 use Modules\Custody\Services\CustodyRecords;
+use Modules\Identity\Models\User;
 use Modules\Store\Services\Decimal;
 
 /** @mixin CustodyRecord */
@@ -21,8 +23,14 @@ final class CustodyRecordResource extends JsonResource
         $returned = $this->resource->getAttribute('returns_sum_quantity');
         $writtenOff = $this->resource->getAttribute('write_offs_sum_quantity');
 
+        $viewer = $request->user();
+
         return [
             'id' => $this->id,
+            /** F3: true ⇔ POST custody/{id}/return | transfer | write-off answers 2xx now. */
+            'abilities' => app(CustodyAbilities::class)->for($viewer instanceof User ? $viewer : null, $this->resource, $this->resource->hasAttribute('returns_sum_quantity')
+                ? Decimal::sub(Decimal::sub(CustodyRecords::decimal($this->quantity), CustodyRecords::decimal($returned)), CustodyRecords::decimal($writtenOff))
+                : null),
             'item' => $this->whenLoaded('item', fn (): array => [
                 'id' => $this->item->id,
                 'code' => $this->item->code,

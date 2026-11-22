@@ -39,6 +39,7 @@ use Modules\Workflow\Services\StepAuthority;
  * lower line quantities before approving; nothing leaves the stock until a handover.
  *
  * @property string $id
+ * @property string|null $number G-36: IR-YYYY-NNNN (sequential per year)
  * @property string $employee_id
  * @property string|null $for_department_id
  * @property string|null $reason
@@ -50,7 +51,7 @@ use Modules\Workflow\Services\StepAuthority;
  * @property-read Department|null $forDepartment
  * @property-read ApprovalInstance|null $approvalInstance
  */
-#[Fillable(['employee_id', 'for_department_id', 'reason', 'status', 'submitted_by_user_id', 'close_note'])]
+#[Fillable(['number', 'employee_id', 'for_department_id', 'reason', 'status', 'submitted_by_user_id', 'close_note'])]
 #[UseFactory(ItemRequestFactory::class)]
 #[UsePolicy(ItemRequestPolicy::class)]
 final class ItemRequest extends Model implements Approvable

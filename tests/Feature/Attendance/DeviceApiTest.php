@@ -117,7 +117,10 @@ it('is forbidden without attendance.devices, before validation', function (strin
     deviceUser($role);
     $device = AttendanceDevice::factory()->create();
 
-    $this->getJson('/api/v1/attendance/devices')->assertForbidden();
+    // Owner, 2026-11-22: the CEO lists only the pending devices waiting for their approval (none here: approved).
+    $role === 'ceo'
+        ? $this->getJson('/api/v1/attendance/devices')->assertOk()->assertJsonCount(0, 'data')
+        : $this->getJson('/api/v1/attendance/devices')->assertForbidden();
     $this->getJson("/api/v1/attendance/devices/{$device->id}")->assertForbidden();
     $this->postJson('/api/v1/attendance/devices', [])->assertForbidden();
     $this->patchJson("/api/v1/attendance/devices/{$device->id}", ['allowed_ips' => ['nope']])->assertForbidden();

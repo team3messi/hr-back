@@ -31,7 +31,7 @@ final class AttendanceDeviceController extends Controller
      */
     public function index(ListAttendanceDevicesRequest $request, ListAttendanceDevices $action): AnonymousResourceCollection
     {
-        return AttendanceDeviceResource::collection($action->handle($request->activeFilter(), $request->perPage()));
+        return AttendanceDeviceResource::collection($action->handle($request->activeFilter(), $request->perPage(), $request->approvalQueueFor()));
     }
 
     /**

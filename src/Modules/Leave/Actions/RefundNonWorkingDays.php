@@ -14,6 +14,8 @@ use Modules\Leave\Events\LeaveRefunded;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Services\LeaveLock;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
 use Modules\Workflow\Enums\ApprovalEventType;
 use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Services\ApprovalEngine;
@@ -33,6 +35,7 @@ final readonly class RefundNonWorkingDays
         private WorkCalendar $calendar,
         private LeaveLock $lock,
         private ApprovalEngine $engine,
+        private AuditLogger $audit,
     ) {}
 
     /**
@@ -112,6 +115,9 @@ final readonly class RefundNonWorkingDays
 
             if ($instance instanceof ApprovalInstance) {
                 $this->engine->recordEvent($instance, ApprovalEventType::Refunded, null, meta: ['dates' => $dates, 'amount' => $amount, 'reason' => $reason]);
+            } else {
+                // P-A02: recorded leave has no timeline; the refund is audited on the leave itself.
+                $this->audit->record(AuditAction::Updated, $request, meta: ['operation' => 'leave_refunded', 'days' => $dates, 'amount' => $amount, 'reason' => $reason]);
             }
 
             $id = $request->id;

@@ -446,7 +446,7 @@ final readonly class ApprovalEngine
      */
     private function lastResort(ApprovalInstance $instance, ApprovalInstanceStep $step, Employee $requester): Assignment
     {
-        $assignment = $this->resolver->lastResortRole($requester);
+        $assignment = $this->resolver->lastResortRole($requester, $this->resolver->submitterExclusions($instance));
 
         if ($assignment !== null) {
             return $assignment;
@@ -571,8 +571,9 @@ final readonly class ApprovalEngine
                 $assignment = $this->resolver->role($this->roleOf($step), $requester, $exclusions);
             }
 
-            // Same last resort as at activation: only when not even HR / the CEO (requester excluded) exist.
-            $assignment ??= $this->resolver->lastResortRole($requester);
+            // Same last resort as at activation: only when not even HR / the CEO / the Deputy (requester and on-behalf
+            // submitter excluded, G-26) exist.
+            $assignment ??= $this->resolver->lastResortRole($requester, $onBehalfManager === null ? null : (new Exclusions)->with($onBehalfManager->id, $onBehalfManager->employee_id));
 
             if ($assignment === null) {
                 throw ValidationException::withMessages(['request' => __('workflow.no_eligible_approver')]);

@@ -70,11 +70,11 @@ final class SaveOverrideRequest extends FormRequest
             'ends_on' => [$required, 'date_format:Y-m-d'],
             'applies_to_everyone' => [$required, 'boolean'],
             /** Departments covered (each with its whole subtree). Only when applies_to_everyone = false. */
-            'department_ids' => ['sometimes', 'array'],
-            'department_ids.*' => ['uuid', 'distinct', Rule::exists('departments', 'id')],
+            'department_ids' => ['sometimes', 'array', 'max:1000'],
+            'department_ids.*' => $this->elementRules('department_ids', ['uuid', 'distinct', Rule::exists('departments', 'id')]),
             /** Employees covered. Only when applies_to_everyone = false. */
-            'employee_ids' => ['sometimes', 'array'],
-            'employee_ids.*' => ['uuid', 'distinct', Rule::exists('employees', 'id')->whereNull('deleted_at')],
+            'employee_ids' => ['sometimes', 'array', 'max:1000'],
+            'employee_ids.*' => $this->elementRules('employee_ids', ['uuid', 'distinct', Rule::exists('employees', 'id')->whereNull('deleted_at')]),
         ];
     }
 
@@ -92,5 +92,19 @@ final class SaveOverrideRequest extends FormRequest
         }
 
         return array_values(array_filter($this->array($key), is_string(...)));
+    }
+
+    /**
+     * P-A05: an id array is capped at 1000 elements; past the cap the per-element rules (one `exists` query each,
+     * a quadratic `distinct`) are not run at all: the size error on the array key is the answer.
+     *
+     * @param  list<mixed>  $rules
+     * @return list<mixed>
+     */
+    private function elementRules(string $key, array $rules): array
+    {
+        $value = $this->input($key);
+
+        return is_array($value) && count($value) > 1000 ? [] : $rules;
     }
 }

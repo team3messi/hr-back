@@ -6,7 +6,10 @@ namespace Modules\Attendance\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+use Modules\Attendance\Actions\ApproveAttendanceDevice;
 use Modules\Attendance\Models\AttendanceDevice;
+use Modules\Identity\Models\User;
 
 /** @mixin AttendanceDevice */
 final class AttendanceDeviceResource extends JsonResource
@@ -14,8 +17,17 @@ final class AttendanceDeviceResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $viewer = $request->user();
+        $viewer = $viewer instanceof User ? $viewer : null;
+
         return [
             'id' => $this->id,
+            /** F3: true ⇔ PATCH attendance/devices/{id} | POST …/approve answers 2xx now. */
+            'abilities' => [
+                'update' => $viewer !== null && Gate::forUser($viewer)->allows('update', $this->resource),
+                // Approving an approved device is an idempotent 200 (M-4); never the registrant / last IP changer (G-46).
+                'approve' => $viewer !== null && ApproveAttendanceDevice::mayApprove($viewer, $this->resource),
+            ],
             'serial_number' => $this->serial_number,
             'name' => $this->name,
             'location' => $this->location,

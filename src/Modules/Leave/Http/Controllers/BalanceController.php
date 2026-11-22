@@ -51,7 +51,9 @@ final class BalanceController
      * has active days that year (negative amount). Newest first. A restricted (medical) type answers 404 to
      * everyone but the employee and `leave.view_all` (H-17).
      *
-     * @response array{data: list<array<string, mixed>>, meta: array<string, mixed>, links: array<string, mixed>}
+     * Laravel's page shape: `data` + `current_page`, `per_page`, `total`, `last_page`, `from`, `to`, the page URLs and `links`.
+     *
+     * @response array{data: list<array{type: 'ledger'|'consumed', id: string, kind: string, date: string, amount: float, created_at: string|null, month?: int|null, reason?: string|null, leave_request_id?: string|null, created_by_user_id?: string|null, ends_on?: string, status?: string}>, current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null, path: string, first_page_url: string, last_page_url: string, next_page_url: string|null, prev_page_url: string|null, links: list<array{url: string|null, label: string, active: bool}>}
      */
     public function history(BalanceHistoryRequest $request, Employee $employee, BalanceHistory $action): JsonResponse
     {
@@ -110,7 +112,9 @@ final class BalanceController
      * `leave.view_all` (everyone) or a department manager (their subtree, without themselves), D4. Active
      * employees ordered by employee number, each with their balances at `date` (default today).
      *
-     * @response array{data: list<array{employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, balances: list<array<string, mixed>>}>, meta: array<string, mixed>, links: array<string, mixed>}
+     * Laravel's page shape: `data` + `current_page`, `per_page`, `total`, `last_page`, `from`, `to`, the page URLs and `links`.
+     *
+     * @response array{data: list<array{employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, balances: list<BalanceResource>}>, current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null, path: string, first_page_url: string, last_page_url: string, next_page_url: string|null, prev_page_url: string|null, links: list<array{url: string|null, label: string, active: bool}>}
      */
     public function team(TeamBalancesRequest $request, ListTeamBalances $action): JsonResponse
     {

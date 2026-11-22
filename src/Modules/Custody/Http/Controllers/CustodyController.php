@@ -133,7 +133,7 @@ final class CustodyController
      * The employee's open personal custody, shown before confirming a termination (a warning, not a block; K9).
      * `employees.manage` (hr) or `custody.view_all`.
      *
-     * @response array{data: array{open_custody_count: int, records: list<array<string, mixed>>}}
+     * @response array{data: array{open_custody_count: int, records: list<\Modules\Custody\Http\Resources\CustodyRecordResource>}}
      */
     public function terminationChecks(Request $request, Employee $employee, GetTerminationChecks $action): JsonResponse
     {

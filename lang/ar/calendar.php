@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'override_changes_pending' => 'تعديل هذا الاستثناء بانتظار الموافقة.',
+    'override_deletion_pending' => 'حذف هذا الاستثناء بانتظار الموافقة.',
     'override_not_pending' => 'هذا الاستثناء ليس بانتظار الموافقة.',
     'weekend_hours' => 'لا يمكن تحديد ساعات عمل في يوم عطلة أسبوعية.',
     'shift_times' => 'يجب أن يكون وقت الانتهاء بعد وقت البدء.',

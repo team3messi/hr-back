@@ -10,6 +10,7 @@ use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
+use Modules\Shared\Services\DocumentNumber;
 use Modules\Store\Enums\ItemRequestStatus;
 use Modules\Store\Models\ItemRequest;
 use Modules\Store\Models\ItemRequestLine;
@@ -29,7 +30,7 @@ use Modules\Workflow\Services\ApprovalEngine;
  */
 final readonly class SubmitItemRequest
 {
-    public function __construct(private ApprovalEngine $engine) {}
+    public function __construct(private ApprovalEngine $engine, private DocumentNumber $numbers) {}
 
     /** @param  list<array{item_id: string, quantity: string}>  $lines */
     public function handle(User $submitter, Employee $employee, ?string $forDepartmentId, array $lines, ?string $reason): ItemRequest
@@ -56,6 +57,8 @@ final readonly class SubmitItemRequest
 
         $request = DB::transaction(function () use ($submitter, $employee, $forDepartmentId, $prepared, $reason): ItemRequest {
             $request = ItemRequest::query()->create([
+                // G-36 (PDF: "record … the request number"): IR-YYYY-NNNN, sequential per year, inside this transaction.
+                'number' => $this->numbers->next('item_request', 'IR'),
                 'employee_id' => $employee->id,
                 'for_department_id' => $forDepartmentId,
                 'reason' => $reason,

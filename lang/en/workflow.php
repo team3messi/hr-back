@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delegate_self' => "You cannot make yourself another manager's delegate.",
     'no_active_chain' => 'No active approval chain is set up for this type of request.',
     'already_submitted' => 'This request has already been submitted for approval.',
     'no_eligible_approver' => 'Nobody can approve this request: the requester cannot approve their own request.',

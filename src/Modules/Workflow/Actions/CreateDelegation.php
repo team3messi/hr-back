@@ -11,6 +11,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
+use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Workflow\Models\Delegation;
 
 /**
@@ -24,6 +25,11 @@ final readonly class CreateDelegation
 
     public function handle(User $actor, Employee $delegator, Employee $delegate, CarbonInterface $startsOn, CarbonInterface $endsOn, ?string $reason): Delegation
     {
+        // G-27 / H-04: nobody makes THEMSELVES another manager's delegate (canonical ids, G-47).
+        if (! OwnRecordGuard::isOwn($actor, $delegator->id) && OwnRecordGuard::isOwn($actor, $delegate->id)) {
+            throw ValidationException::withMessages(['delegate_employee_id' => __('workflow.delegate_self')]);
+        }
+
         return DB::transaction(function () use ($actor, $delegator, $delegate, $startsOn, $endsOn, $reason): Delegation {
             Employee::query()->whereKey($delegator->id)->lockForUpdate()->first();
 

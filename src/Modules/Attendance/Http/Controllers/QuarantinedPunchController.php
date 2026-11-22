@@ -32,8 +32,9 @@ final class QuarantinedPunchController
         $deviceId = $request->deviceId();
         $collection = AttendancePunchResource::collection($action->handle($request->viewer(), $deviceId, $request->perPage()));
 
-        // H-16: with a device filter, the device's offline period behind the waiting batch (null when nothing waits).
-        return $deviceId === null ? $collection : $collection->additional(['meta' => ['offline_period' => $action->offlinePeriod($deviceId)]]);
+        // H-16: with a device filter, the device's offline period behind the waiting batch (null when nothing waits, and
+        // always null without a device filter: one response shape).
+        return $collection->additional(['meta' => ['offline_period' => $deviceId === null ? null : $action->offlinePeriod($deviceId)]]);
     }
 
     /**

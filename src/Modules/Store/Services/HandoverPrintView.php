@@ -38,6 +38,7 @@ final class HandoverPrintView
             .'th{background:#eee}.meta td{border:none;padding:2px 0}.sign{display:flex;justify-content:space-between;margin-top:48px}'
             .'@media print{body{margin:12mm}}</style></head><body>'
             .'<h1>محضر استلام</h1><div>رقم المحضر: <strong>'.$this->e($handover->number).'</strong></div>'
+            .($handover->itemRequest?->number === null ? '' : '<div>رقم الطلب: <strong>'.$this->e($handover->itemRequest->number).'</strong></div>') // G-36
             .'<table class="meta">'
             .'<tr><td>التاريخ: '.$this->e($handover->handed_over_at->format('Y-m-d H:i')).'</td></tr>'
             .'<tr><td>الجهة المستلمة: '.$this->e($recipient ?? '').'</td></tr>'

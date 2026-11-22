@@ -6,6 +6,8 @@ namespace Modules\Store\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+use Modules\Identity\Models\User;
 use Modules\Requests\Http\Resources\AttachmentResource;
 use Modules\Store\Models\Handover;
 use Modules\Store\Models\HandoverLine;
@@ -19,8 +21,19 @@ final class HandoverResource extends JsonResource
     {
         $handover = $this->resource;
 
+        $viewer = $request->user();
+        $gate = $viewer instanceof User ? Gate::forUser($viewer) : null;
+
         return [
             'id' => $handover->id,
+            /** F3: true ⇔ POST handovers/{id}/acknowledge | attachments answers 2xx now. */
+            'abilities' => [
+                // HandoverService::acknowledge: the receiver, once (a second acknowledgment is refused).
+                'acknowledge' => $gate !== null && $handover->acknowledged_at === null && $gate->allows('acknowledge', $handover),
+                'attachments' => $gate !== null && $gate->allows('attach', $handover),
+                // A3: GET handovers/{id}/print-link (same visibility as the record).
+                'view_print_link' => $gate !== null && $gate->allows('view', $handover),
+            ],
             /** HO-YYYY-NNNN */
             'number' => $handover->number,
             'item_request_id' => $handover->item_request_id,
