@@ -79,7 +79,14 @@ final readonly class LevelResolver
      */
     private function forDepartment(Employee $complainant, Department $department, bool $complainantIsCeo): array
     {
-        if ($this->isAdminHrDepartment($department)) {
+        // G-38: also a department ABOVE Administration & HR (its subtree contains a flagged one): it is accused too.
+        // Owner decisions: except the whole company, i.e. the root when it is the ONLY top-level department, which stays
+        // normal and waits in HR (owner #1). With several roots a root is just a department.
+        $wholeCompany = $department->parent_id === null && Department::query()->whereNull('parent_id')->count() === 1;
+        $containsAdminHr = ! $wholeCompany
+            && array_intersect($department->subtreeIds(), $this->adminHrDepartmentIds()) !== [];
+
+        if ($this->isAdminHrDepartment($department) || $containsAdminHr) {
             $own = $this->result($complainantIsCeo ? ComplaintLevel::CeoAccused : ComplaintLevel::VeryConfidential, ForcedLevelReason::AdministrationHrDepartment);
         } elseif (in_array($complainant->department_id, $department->subtreeIds(), true)) {
             $own = $this->result(ComplaintLevel::Confidential, ForcedLevelReason::ComplainantsDepartment);

@@ -6,11 +6,14 @@ namespace Modules\Complaints\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Enums\ComplaintPartyType;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintLevelChange;
 use Modules\Complaints\Models\ComplaintParty;
+use Modules\Complaints\Services\ComplaintAbilities;
+use Modules\Identity\Models\User;
 
 /**
  * One complaint, shaped by the viewer role (Phase 5 plan §2):
@@ -39,6 +42,12 @@ final class ComplaintResource extends JsonResource
             'status' => $complaint->status,
             'closing_note' => $complaint->isClosed() ? $complaint->closing_note : null,
             'closed_at' => $complaint->closed_at?->toIso8601String(),
+            /**
+             * F3: what this viewer may do on it now (UX only; every endpoint still checks). All false for `disclosed`.
+             *
+             * @var array{raise: bool, forward: bool, take: bool, assign: bool, close: bool, disclose: bool, messages: bool, attachments: bool, view_messages: bool, view_attachments: bool, view_access_log: bool}
+             */
+            'abilities' => ComplaintAbilities::for($complaint, $role),
         ];
 
         if ($role === ViewerRole::Disclosed) {
@@ -54,7 +63,8 @@ final class ComplaintResource extends JsonResource
             'subject' => $complaint->subject,
             'description' => $complaint->description,
             'accused' => $complaint->parties->map(fn (ComplaintParty $party): array => $this->party($party, $role === ViewerRole::Handler))->values()->all(),
-            'related_complaint_id' => $complaint->related_complaint_id,
+            /** P-B02: null unless you may see the related complaint too. */
+            'related_complaint_id' => $this->visibleRelatedId($request, $complaint),
             'submitted_at' => $complaint->submitted_at->toIso8601String(),
         ];
 
@@ -99,5 +109,16 @@ final class ComplaintResource extends JsonResource
             : ['type' => $party->party_type, 'id' => $party->department_id, 'name' => $party->department?->name];
 
         return $forHandler ? [...$data, 'forced_level' => $party->forced_level, 'forced_reason' => $party->forced_reason] : $data;
+    }
+
+    /** P-B02: the related complaint's id only for a viewer who may see that complaint (else even its existence leaks). */
+    private function visibleRelatedId(Request $request, Complaint $complaint): ?string
+    {
+        $viewer = $request->user();
+        $related = $complaint->related_complaint_id === null ? null : $complaint->relatedComplaint;
+
+        return $viewer instanceof User && $related instanceof Complaint && app(ComplaintVisibility::class)->canSee($viewer, $related)
+            ? $related->id
+            : null;
     }
 }

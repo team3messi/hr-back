@@ -16,9 +16,17 @@ final class ComplaintDashboardResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            /** Complaints you currently handle. */
+            /**
+             * Complaints you currently handle.
+             *
+             * @var array{open: int, in_progress: int, overdue: int}
+             */
             'handling' => $this->resource['handling'],
-            /** Your own complaints. */
+            /**
+             * Your own complaints.
+             *
+             * @var array{open: int, closed: int}
+             */
             'mine' => $this->resource['mine'],
         ];
     }

@@ -127,7 +127,8 @@ it('shows the Deputy CEO nothing of the complaints they don\'t handle but the co
     $rows = collect($this->getJson('/api/v1/complaint-access-logs')->assertOk()->json('data'));
     expect($rows)->not->toBeEmpty()
         ->and($rows->pluck('complaint_id')->filter()->all())->toBe([])
-        ->and($rows->pluck('complaint_ref')->unique()->all())->toBe([app(ComplaintReference::class)->of($complaint->id)]);
+        ->and($rows->pluck('complaint_ref')->filter()->unique()->values()->all())->toBe([app(ComplaintReference::class)->of($complaint->id)])
+        ->and($rows->whereNull('complaint_ref')->pluck('action')->unique()->values()->all())->toBe(['delegation_granted']); // G-19
 });
 
 it('refuses a complaint naming both the CEO and the Deputy CEO', function (array $accused) {

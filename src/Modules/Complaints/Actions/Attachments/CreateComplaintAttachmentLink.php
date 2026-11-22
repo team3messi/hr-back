@@ -10,6 +10,7 @@ use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintAttachment;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -18,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class CreateComplaintAttachmentLink
 {
-    public const int URL_MINUTES = 5;
+    public const int URL_MINUTES = EnsureSignedRequesterUsable::LINK_MINUTES;
 
     public function __construct(private CanAccessComplaintAttachment $access) {}
 
@@ -32,7 +33,7 @@ final readonly class CreateComplaintAttachmentLink
         $expiresAt = Carbon::now()->addMinutes(self::URL_MINUTES);
 
         return [
-            'url' => URL::temporarySignedRoute('complaints.attachments.file', $expiresAt, ['attachment' => $attachment->id, 'by' => $requester->id]),
+            'url' => URL::temporarySignedRoute('complaints.attachments.file', $expiresAt, ['attachment' => $attachment->id, 'by' => $requester->id, EnsureSignedRequesterUsable::STAMP_PARAMETER => EnsureSignedRequesterUsable::passwordStamp($requester)]),
             'expires_at' => $expiresAt->toIso8601String(),
         ];
     }

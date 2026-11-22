@@ -61,6 +61,8 @@ final class PerformanceController extends Controller
      * An employee's year-end summary.
      *
      * The employee, their manager(s) and Admin/HR (others: 404). `data` is null while there is no summary yet.
+     *
+     * @response array{data: YearSummaryResource|null}
      */
     public function yearSummary(YearSummaryRequest $request, Employee $employee, ShowEmployeeYearSummary $action): JsonResponse
     {
@@ -75,11 +77,11 @@ final class PerformanceController extends Controller
     /**
      * Consistency report.
      *
-     * `performance.monitor` (HR and the Deputy CEO): completion per department and per evaluator, the grade
-     * distribution per evaluator, and the months where an evaluator gave 3+ employees identical grades on every criterion.
-     * Never anyone's individual grades.
+     * `performance.monitor` (HR and the Deputy CEO): completion per department and per evaluator, and per evaluator a
+     * flag when they gave 3+ employees identical grades on every criterion in a month (G-13 / H-07: no grade
+     * distribution, no month list). Never anyone's individual grades.
      *
-     * @response array{data: array{year: int, month: int|null, departments: list<array<string, mixed>>, evaluators: list<array<string, mixed>>}}
+     * @response array{data: array{year: int, month: int|null, departments: list<array{department: array{id: string, name: string|null}, forms: int, done: int, completion_rate: float}>, evaluators: list<array{evaluator: array{type: 'administration'|'manager', id: string|null, name: string|null}, forms: int, done: int, completion_rate: float, uniform_grades: bool}>}}
      */
     public function consistency(MonitorPerformanceRequest $request, ShowConsistencyReport $action): JsonResponse
     {

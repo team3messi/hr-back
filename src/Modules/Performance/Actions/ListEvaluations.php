@@ -28,7 +28,7 @@ final readonly class ListEvaluations
      */
     public function handle(User $user, string $scope, array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = $this->access->visibleTo(EmployeeEvaluation::query(), $user)->with(['cycle', 'employee', 'department', 'evaluator']);
+        $query = $this->access->visibleTo(EmployeeEvaluation::query(), $user)->with(['cycle', 'employee', 'department', 'evaluator', 'scores']);
 
         $employeeId = $user->employee_id;
 

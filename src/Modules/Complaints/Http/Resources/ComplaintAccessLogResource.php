@@ -34,7 +34,7 @@ final class ComplaintAccessLogResource extends JsonResource
     public function toArray(Request $request): array
     {
         $masks = $request->attributes->get(self::MASKS);
-        $mask = is_array($masks) ? ($masks[$this->complaint_id] ?? null) : null;
+        $mask = is_array($masks) && $this->complaint_id !== null ? ($masks[$this->complaint_id] ?? null) : null;
 
         $as = is_array($this->meta) ? ($this->meta['as'] ?? null) : null;
 
@@ -54,8 +54,8 @@ final class ComplaintAccessLogResource extends JsonResource
             'id' => $this->id,
             /** Null for oversight readers (use complaint_ref). */
             'complaint_id' => $mask === null ? $this->complaint_id : null,
-            /** Opaque, stable reference of the complaint (groups entries; reveals no time, order or number). */
-            'complaint_ref' => app(ComplaintReference::class)->of($this->complaint_id),
+            /** Opaque, stable reference of the complaint (groups entries; reveals no time, order or number); null for a delegation entry. */
+            'complaint_ref' => $this->complaint_id === null ? null : app(ComplaintReference::class)->of($this->complaint_id),
             /** user | system, or (oversight readers only) complainant | disclosed | accused | assigned_handler when the person is masked. */
             'actor' => $actor,
             /** Null for system actions and masked people. */
@@ -64,7 +64,7 @@ final class ComplaintAccessLogResource extends JsonResource
             /** The actor's main role (ceo, deputy_ceo, hr, system_admin, storekeeper, employee); null when masked. */
             'user_role' => $hidden ? null : $this->mainRole(),
             /**
-             * viewed | listed | filed | attachment_uploaded | attachment_downloaded | attachments_listed | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed;
+             * viewed | listed | filed | delegation_granted | delegation_revoked | attachment_uploaded | attachment_downloaded | attachments_listed | message_posted | level_raised | forwarded | taken | assigned | escalated | closed | disclosed | access_log_viewed;
              * for oversight readers only the generic `viewed` (any read) or `updated` (any write), so no action reveals the level or channel.
              */
             'action' => $mask === null ? $this->action->value : $this->action->oversightCategory(),

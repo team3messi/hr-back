@@ -25,6 +25,7 @@ final class YearSummaryResource extends JsonResource
             'employee_id' => $this->employee_id,
             'year' => $this->year,
             'months_evaluated' => $this->months_evaluated,
+            /** @var list<array{criterion_id: string, code: string, name: string, average: float, grade: int, grade_label: string}> */
             'criteria' => array_map(fn (array $c): array => [
                 'criterion_id' => $c['criterion_id'],
                 'code' => $c['code'],

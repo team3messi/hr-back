@@ -16,7 +16,7 @@ use Modules\Identity\Models\User;
  * Append-only record of every authorized read or action on a complaint (§13.2-7). Metadata only, never content.
  *
  * @property string $id
- * @property string $complaint_id
+ * @property string|null $complaint_id null only for delegation grants / revocations (G-19)
  * @property string|null $user_id
  * @property ComplaintAccessAction $action
  * @property array<string, mixed>|null $meta

@@ -10,6 +10,7 @@ use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintAccessLog;
+use Modules\Complaints\Models\ComplaintDelegation;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
@@ -39,6 +40,25 @@ final readonly class ComplaintAccessLogger
         }
 
         return $role->value;
+    }
+
+    /** G-19: a CEO complaint delegation granted / revoked, in the complaint access log (never audit_logs, never the reason). */
+    public function recordDelegation(ComplaintDelegation $delegation, User $actor, ComplaintAccessAction $action): ComplaintAccessLog
+    {
+        return ComplaintAccessLog::query()->create([
+            'complaint_id' => null,
+            'user_id' => $actor->id,
+            'action' => $action,
+            'meta' => [
+                'delegation_id' => $delegation->id,
+                'delegate_user_id' => $delegation->delegate_user_id,
+                'starts_on' => $delegation->starts_on->toDateString(),
+                'ends_on' => $delegation->ends_on->toDateString(),
+            ],
+            'ip_address' => $this->request->ip(),
+            'user_agent' => $this->request->userAgent(),
+            'occurred_at' => now(),
+        ]);
     }
 
     /** @param  array<string, scalar|null|list<string>>  $meta  ids / labels only, never content */

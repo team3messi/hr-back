@@ -17,6 +17,7 @@ return [
     'no_handler' => 'Nobody can handle this complaint right now. Please contact management directly.',
     'contact_management' => 'This complaint can not be handled in the system (the Deputy CEO is concerned too). Please contact management directly.',
     'not_allowed' => 'You can not do this on this complaint.',
+    'too_many_requests' => 'Too many requests. Please try again later.',
     'closed' => 'This complaint is closed and can not be changed (a new complaint may refer to it).',
     'raise_only' => 'The level can only be raised, never lowered.',
     'ceo_accused_only' => 'The Deputy CEO channel is only for complaints against the CEO.',

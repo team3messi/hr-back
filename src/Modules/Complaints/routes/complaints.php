@@ -6,12 +6,13 @@ use Illuminate\Support\Facades\Route;
 use Modules\Complaints\Http\Controllers\AccusedPickerController;
 use Modules\Complaints\Http\Controllers\ComplaintController;
 use Modules\Complaints\Http\Controllers\ComplaintDelegationController;
+use Modules\Complaints\Providers\Registrars\CoreRegistrar;
 
 // Core complaints (slave1): filing, routing, handling, closing, delegations. Every {id} is a UUID, so the static
 // paths of other files (complaints/dashboard, complaints/stats/...) are never captured.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('complaints', [ComplaintController::class, 'index'])->name('complaints.index');
-    Route::post('complaints', [ComplaintController::class, 'store'])->name('complaints.store');
+    Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:'.CoreRegistrar::FILING_LIMITER)->name('complaints.store');
     Route::post('complaints/level-preview', [ComplaintController::class, 'preview'])->name('complaints.level-preview');
     Route::get('complaints/accused-options', [AccusedPickerController::class, 'index'])->name('complaints.accused-options');
 

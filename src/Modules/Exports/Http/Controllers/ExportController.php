@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Exports\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Dedoc\Scramble\Attributes\Response as ResponseAttribute;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Modules\Exports\Actions\CreateExportDownloadLink;
+use Modules\Exports\Actions\ListExports;
+use Modules\Exports\Actions\RequestExport;
+use Modules\Exports\Actions\ServeExportFile;
+use Modules\Exports\Actions\ShowExportCatalog;
+use Modules\Exports\Http\Requests\ListExportsRequest;
+use Modules\Exports\Http\Requests\StoreExportRequest;
+use Modules\Exports\Http\Resources\ExportResource;
+use Modules\Exports\Models\Export;
+use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+final class ExportController extends Controller
+{
+    /**
+     * The lists and reports the current user may export (drives the "Export" buttons).
+     *
+     * @response array{data: list<array{key: string, kind: 'report'|'list', name: string, formats: list<'xlsx'|'pdf'>, required_filters: list<string>}>}
+     */
+    public function catalog(Request $request, ShowExportCatalog $action): JsonResponse
+    {
+        return response()->json(['data' => $action->handle($this->user($request))]);
+    }
+
+    /**
+     * Request an export (always queued). 403 when the list is closed to you with these filters; 429 after 5 in 10 minutes.
+     */
+    public function store(StoreExportRequest $request, RequestExport $action): JsonResponse
+    {
+        $export = $action->handle($this->user($request), $request->exportList(), $request->exportFormat(), $request->filters());
+
+        return response()->json(['data' => ['id' => $export->id, 'status' => $export->status->value]], 202);
+    }
+
+    /** My exports, newest first. */
+    public function index(ListExportsRequest $request, ListExports $action): AnonymousResourceCollection
+    {
+        return ExportResource::collection($action->handle($this->user($request), $request->perPage()));
+    }
+
+    /** One of my exports (404 for anyone else's). */
+    public function show(Request $request, string $export): ExportResource
+    {
+        return new ExportResource($this->mine($request, $export));
+    }
+
+    /**
+     * A 5-minute signed link to the file. 409 while the export is not done (or expired).
+     *
+     * @response array{data: array{url: string, expires_at: string}}
+     */
+    public function downloadLink(Request $request, string $export, CreateExportDownloadLink $action): JsonResponse
+    {
+        $user = $this->user($request);
+
+        return response()->json(['data' => $action->handle($this->mine($request, $export), $user)]);
+    }
+
+    /** The file (signed link). Another user's link, a lost permission or a deactivated requester → 403; expired → 410. */
+    #[ResponseAttribute(200, 'The export file (xlsx)', mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', type: 'string', format: 'binary')]
+    #[ResponseAttribute(200, 'The export file (pdf)', mediaType: 'application/pdf', type: 'string', format: 'binary')]
+    public function file(Request $request, string $export, ServeExportFile $action): Response
+    {
+        $model = Export::query()->find($export);
+
+        if (! $model instanceof Export) {
+            throw new NotFoundHttpException;
+        }
+
+        $by = $request->query('by');
+
+        if (! is_string($by)) {
+            throw new AccessDeniedHttpException;
+        }
+
+        return $action->handle($model, $by);
+    }
+
+    private function mine(Request $request, string $id): Export
+    {
+        $export = Export::query()->whereKey($id)->where('user_id', $this->user($request)->id)->first();
+
+        if (! $export instanceof Export) {
+            throw new NotFoundHttpException;
+        }
+
+        return $export;
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            throw new AccessDeniedHttpException;
+        }
+
+        return $user;
+    }
+}

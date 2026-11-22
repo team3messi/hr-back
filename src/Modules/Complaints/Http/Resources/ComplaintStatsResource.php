@@ -18,11 +18,21 @@ final class ComplaintStatsResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            /** @var int */
             'year' => $this->resource['year'],
+            /** @var int */
             'month' => $this->resource['month'],
-            /** Confidential + very confidential complaints filed in the month (combined). */
+            /**
+             * Confidential + very confidential complaints filed in the month (combined).
+             *
+             * @var array{count: int|null, display: string}
+             */
             'confidential' => $this->resource['confidential'],
-            /** Complaints (every level but complaints against the CEO) whose deadline passed in the month without closing. */
+            /**
+             * Complaints (every level but complaints against the CEO) whose deadline passed in the month without closing.
+             *
+             * @var array{count: int|null, display: string}
+             */
             'overdue' => $this->resource['overdue'],
         ];
     }

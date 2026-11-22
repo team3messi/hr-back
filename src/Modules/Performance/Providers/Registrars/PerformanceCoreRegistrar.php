@@ -6,6 +6,7 @@ namespace Modules\Performance\Providers\Registrars;
 
 use Illuminate\Contracts\Foundation\Application;
 use Modules\Performance\Contracts\EvaluationProgress;
+use Modules\Performance\OpenApi\PerformanceOpenApi;
 use Modules\Performance\Services\EvaluationProgressService;
 use Modules\Shared\Providers\Registrars\Registrar;
 
@@ -17,5 +18,9 @@ final class PerformanceCoreRegistrar implements Registrar
         $app->bind(EvaluationProgress::class, EvaluationProgressService::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        // Phase 10 A1: one typed evaluation shape for the generated frontend client (docs only).
+        PerformanceOpenApi::register();
+    }
 }

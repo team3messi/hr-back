@@ -21,7 +21,9 @@ final class ShowConsistencyReport
 {
     public const int UNIFORM_MIN_EVALUATIONS = 3;
 
-    /** @return array{year: int, month: int|null, departments: list<array<string, mixed>>, evaluators: list<array<string, mixed>>} */
+    /**
+     * @return array{year: int, month: int|null, departments: list<array{department: array{id: string, name: string|null}, forms: int, done: int, completion_rate: float}>, evaluators: list<array{evaluator: array{type: string, id: string|null, name: string|null}, forms: int, done: int, completion_rate: float, uniform_grades: bool}>}
+     */
     public function handle(int $year, ?int $month): array
     {
         $forms = EmployeeEvaluation::query()
@@ -39,7 +41,7 @@ final class ShowConsistencyReport
 
     /**
      * @param  Collection<int, EmployeeEvaluation>  $forms
-     * @return list<array<string, mixed>>
+     * @return list<array{department: array{id: string, name: string|null}, forms: int, done: int, completion_rate: float}>
      */
     private function departments(Collection $forms): array
     {
@@ -53,7 +55,7 @@ final class ShowConsistencyReport
 
     /**
      * @param  Collection<int, EmployeeEvaluation>  $forms
-     * @return list<array<string, mixed>>
+     * @return list<array{evaluator: array{type: string, id: string|null, name: string|null}, forms: int, done: int, completion_rate: float, uniform_grades: bool}>
      */
     private function evaluators(Collection $forms): array
     {

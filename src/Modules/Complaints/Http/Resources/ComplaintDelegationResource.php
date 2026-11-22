@@ -25,8 +25,8 @@ final class ComplaintDelegationResource extends JsonResource
             'starts_on' => $this->starts_on->toDateString(),
             'ends_on' => $this->ends_on->toDateString(),
             'reason' => $this->reason,
-            'is_active' => $this->revoked_at === null && $this->starts_on->toDateString() <= $today && $this->ends_on->toDateString() >= $today,
-            'revoked_at' => $this->revoked_at?->toIso8601String(),
+            'is_active' => $this->revokedAt() === null && $this->starts_on->toDateString() <= $today && $this->ends_on->toDateString() >= $today,
+            'revoked_at' => $this->revokedAt()?->toIso8601String(),
         ];
     }
 }

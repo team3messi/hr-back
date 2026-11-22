@@ -13,11 +13,17 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Modules\Complaints\Casts\ComplaintEncrypted;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Identity\Models\User;
 
 /**
+ * G-19 (owner, 2026-11-22): the table is APPEND-ONLY (the database refuses UPDATE / DELETE). A grant row never changes;
+ * revoking it inserts a `revocation` row (revokes_delegation_id = the grant). Every query of this model sees GRANTS only
+ * (global scope); a grant is revoked when its revocation row exists. The reason is encrypted with the complaints key.
+ *
  * A recorded delegation of the CEO channel (by a CEO; owner delegations were removed in Phase 9): the delegate handles
  * that channel's complaints while active. Created and revoked only by the delegator; HR's delegations never apply.
  *
@@ -27,6 +33,8 @@ use Modules\Identity\Models\User;
  * @property string $delegate_user_id
  * @property Carbon $starts_on
  * @property Carbon $ends_on
+ * @property string $kind grant | revocation
+ * @property string|null $revokes_delegation_id
  * @property string|null $reason
  * @property Carbon|null $revoked_at
  * @property string|null $revoked_by_user_id
@@ -34,11 +42,18 @@ use Modules\Identity\Models\User;
  * @property Carbon|null $updated_at
  * @property-read User $delegator
  * @property-read User $delegate
+ * @property-read ComplaintDelegation|null $revocation
  */
-#[Fillable(['channel', 'delegator_user_id', 'delegate_user_id', 'starts_on', 'ends_on', 'reason', 'revoked_at', 'revoked_by_user_id'])]
+#[Fillable(['kind', 'revokes_delegation_id', 'channel', 'delegator_user_id', 'delegate_user_id', 'starts_on', 'ends_on', 'reason', 'revoked_at', 'revoked_by_user_id'])]
 #[UseFactory(ComplaintDelegationFactory::class)]
 final class ComplaintDelegation extends Model
 {
+    public const string KIND_GRANT = 'grant';
+
+    public const string KIND_REVOCATION = 'revocation';
+
+    private const string GRANTS = 'grants';
+
     /** @use HasFactory<ComplaintDelegationFactory> */
     use HasFactory;
 
@@ -48,6 +63,22 @@ final class ComplaintDelegation extends Model
     protected static function booted(): void
     {
         self::addGlobalScope('ceo_channel', fn (Builder $query) => $query->where('channel', ComplaintChannel::Ceo->value));
+        self::addGlobalScope(self::GRANTS, fn (Builder $query) => $query->where('kind', self::KIND_GRANT));
+    }
+
+    /**
+     * The revocation row of this grant, if it was revoked.
+     *
+     * @return HasOne<self, $this>
+     */
+    public function revocation(): HasOne
+    {
+        return $this->hasOne(self::class, 'revokes_delegation_id')->withoutGlobalScope(self::GRANTS);
+    }
+
+    public function revokedAt(): ?CarbonInterface
+    {
+        return $this->revocation?->revoked_at;
     }
 
     /** @return BelongsTo<User, $this> */
@@ -63,7 +94,7 @@ final class ComplaintDelegation extends Model
     }
 
     /**
-     * Not revoked and covering the date.
+     * A grant without a revocation row, covering the date.
      *
      * @param  Builder<self>  $query
      */
@@ -71,7 +102,7 @@ final class ComplaintDelegation extends Model
     {
         $day = $date->toDateString();
 
-        $query->whereNull('revoked_at')->whereDate('starts_on', '<=', $day)->whereDate('ends_on', '>=', $day);
+        $query->whereDoesntHave('revocation')->whereDate('starts_on', '<=', $day)->whereDate('ends_on', '>=', $day);
     }
 
     protected function casts(): array
@@ -81,6 +112,7 @@ final class ComplaintDelegation extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'revoked_at' => 'datetime',
+            'reason' => ComplaintEncrypted::class, // G-19: the dedicated complaints key, like other complaint text
         ];
     }
 }

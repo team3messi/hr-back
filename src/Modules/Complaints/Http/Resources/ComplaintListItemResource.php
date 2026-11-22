@@ -6,7 +6,9 @@ namespace Modules\Complaints\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
+use Modules\Complaints\Services\ComplaintAbilities;
 use Modules\Identity\Models\User;
 
 /**
@@ -34,6 +36,12 @@ final class ComplaintListItemResource extends JsonResource
             'subject' => $this->subject,
             'submitted_at' => $this->submitted_at->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),
+            /**
+             * F3: the same flags as GET complaints/{id}.
+             *
+             * @var array{raise: bool, forward: bool, take: bool, assign: bool, close: bool, disclose: bool, messages: bool, attachments: bool, view_messages: bool, view_attachments: bool, view_access_log: bool}
+             */
+            'abilities' => ComplaintAbilities::for($this->resource, $mine ? ViewerRole::Complainant : ViewerRole::Handler),
         ];
 
         if ($mine) {

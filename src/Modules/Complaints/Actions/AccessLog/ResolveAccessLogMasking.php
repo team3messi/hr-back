@@ -31,6 +31,10 @@ final readonly class ResolveAccessLogMasking
         $userIds = [];
 
         foreach ($entries as $entry) {
+            if ($entry->complaint_id === null) {
+                continue; // a delegation entry (G-19): no complaint, nothing to mask
+            }
+
             $actors[$entry->complaint_id] ??= [];
 
             if ($entry->user_id !== null) {

@@ -8,8 +8,10 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Complaints\Enums\ComplaintAccessAction;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Models\ComplaintDelegation;
+use Modules\Complaints\Services\ComplaintAccessLogger;
 use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
@@ -21,6 +23,8 @@ use Modules\Identity\Models\User;
  */
 final class CreateComplaintDelegation
 {
+    public function __construct(private ComplaintAccessLogger $log) {}
+
     public function handle(User $delegator, ComplaintChannel $channel, User $delegate, CarbonInterface $startsOn, CarbonInterface $endsOn, ?string $reason = null): ComplaintDelegation
     {
         if ($channel !== ComplaintChannel::Ceo) {
@@ -56,7 +60,7 @@ final class CreateComplaintDelegation
             $overlaps = ComplaintDelegation::query()
                 ->where('delegator_user_id', $delegator->id)
                 ->where('channel', $channel->value)
-                ->whereNull('revoked_at')
+                ->whereDoesntHave('revocation')
                 ->whereDate('starts_on', '<=', $endsOn->toDateString())
                 ->whereDate('ends_on', '>=', $startsOn->toDateString())
                 ->exists();
@@ -65,14 +69,18 @@ final class CreateComplaintDelegation
                 throw ValidationException::withMessages(['starts_on' => __('complaints.delegation_overlap')]);
             }
 
-            return ComplaintDelegation::query()->create([
+            $delegation = ComplaintDelegation::query()->create([
                 'channel' => $channel,
                 'delegator_user_id' => $delegator->id,
                 'delegate_user_id' => $delegate->id,
                 'starts_on' => $startsOn->toDateString(),
                 'ends_on' => $endsOn->toDateString(),
                 'reason' => $reason,
-            ])->load(['delegator', 'delegate']);
+            ])->load(['delegator', 'delegate', 'revocation']);
+
+            $this->log->recordDelegation($delegation, $delegator, ComplaintAccessAction::DelegationGranted);
+
+            return $delegation;
         });
     }
 }

@@ -16,7 +16,7 @@ final class ListComplaintDelegations
     {
         return ComplaintDelegation::query()
             ->where(fn ($query) => $query->where('delegator_user_id', $user->id)->orWhere('delegate_user_id', $user->id))
-            ->with(['delegator', 'delegate'])
+            ->with(['delegator', 'delegate', 'revocation'])
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
             ->paginate($perPage);

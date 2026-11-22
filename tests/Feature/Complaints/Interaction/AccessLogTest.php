@@ -168,7 +168,10 @@ it('shows the Deputy CEO only "viewed" / "updated" for complaints they don\'t ha
     expect($real)->toContain('escalated', 'forwarded', 'level_raised', 'closed', 'disclosed', 'filed', 'attachments_listed');
 
     cmxActingAs($this->u['DEP']);
-    $rows = collect($this->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk()->json('data'));
+    $all = collect($this->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk()->json('data'));
+    // G-19: the fixture's CEO delegation is logged too; it belongs to no complaint and keeps its real action.
+    expect($all->whereNull('complaint_ref')->pluck('action')->unique()->values()->all())->toBe(['delegation_granted']);
+    $rows = $all->whereNotNull('complaint_ref')->values();
     expect($rows->pluck('action')->unique()->sort()->values()->all())->toBe(['updated', 'viewed']);
 
     foreach ($rows as $row) {
@@ -206,7 +209,8 @@ it('shows handlers at that moment as "assigned_handler" in the Deputy CEO\'s ove
     $this->getJson("/api/v1/complaints/{$n->id}")->assertOk();
 
     cmxActingAs($this->u['DEP']);
-    $rows = collect($this->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk()->json('data'));
+    // Complaint entries only (G-19 delegation entries name the CEO who granted, as approved, and belong to no complaint).
+    $rows = collect($this->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk()->json('data'))->whereNotNull('complaint_ref')->values();
     $body = json_encode($rows);
 
     expect($body)->not->toContain($this->u['CEO']->id)->not->toContain($this->u['CEO']->name)

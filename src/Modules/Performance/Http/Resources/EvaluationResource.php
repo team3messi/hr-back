@@ -6,9 +6,11 @@ namespace Modules\Performance\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Models\User;
 use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Performance\Models\EmployeeEvaluationScore;
+use Modules\Performance\Services\EvaluationAbilities;
 
 /**
  * An evaluation as seen by someone allowed (EvaluationAccess): the employee, their manager(s) or Admin/HR. Grades are
@@ -40,6 +42,12 @@ final class EvaluationResource extends JsonResource
             'acknowledged_at' => $evaluation->acknowledged_at?->toIso8601String(),
             'has_comment' => $evaluation->commented_at !== null,
             'is_objection' => $evaluation->is_objection,
+            /**
+             * F3: what this viewer may do on it now (UX only; every endpoint still checks). Same on the list row.
+             *
+             * @var array{scores: bool, submit: bool, exclude: bool, reopen: bool, reassign: bool, acknowledge: bool, comment: bool, hr_response: bool}
+             */
+            'abilities' => $this->abilities($request, $evaluation),
         ];
 
         if (! $detail) {
@@ -87,5 +95,14 @@ final class EvaluationResource extends JsonResource
                 'reopened_at' => $entry['reopened_at'],
             ], $evaluation->comment_history ?? []),
         ];
+    }
+
+    /** @return array{scores: bool, submit: bool, exclude: bool, reopen: bool, reassign: bool, acknowledge: bool, comment: bool, hr_response: bool} */
+    private function abilities(Request $request, EmployeeEvaluation $evaluation): array
+    {
+        $viewer = $request->user();
+        $flags = $viewer instanceof User ? app(EvaluationAbilities::class)->for($viewer, $evaluation) : null;
+
+        return $flags ?? array_fill_keys(['scores', 'submit', 'exclude', 'reopen', 'reassign', 'acknowledge', 'comment', 'hr_response'], false);
     }
 }

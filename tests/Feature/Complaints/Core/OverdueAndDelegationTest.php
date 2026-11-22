@@ -146,11 +146,15 @@ it('never delegates complaints against the CEO: only the CEO channel can be dele
     expect($this->vis->viewerRole($this->w->opsWorker, $c))->toBe(ViewerRole::None);
 });
 
-it('ignores legacy owner-channel delegation rows (revoked by the migration)', function () {
-    DB::table('complaint_delegations')->insert([
-        'id' => (string) Str::uuid7(), 'channel' => 'owner', 'delegator_user_id' => $this->w->ceo->id, 'delegate_user_id' => $this->w->opsWorker->id,
-        'starts_on' => '2026-11-01', 'ends_on' => '2026-12-31', 'revoked_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-    ]);
+it('can no longer hold an owner-channel delegation (Phase 9 + G-19 constraints)', function () {
+    // Owner rows had to be revoked (Phase 9); a revoked GRANT row cannot exist since G-19 (revocations are own rows).
+    foreach ([null, now()] as $revokedAt) {
+        expect(fn () => DB::transaction(fn () => DB::table('complaint_delegations')->insert([
+            'id' => (string) Str::uuid7(), 'channel' => 'owner', 'delegator_user_id' => $this->w->ceo->id, 'delegate_user_id' => $this->w->opsWorker->id,
+            'starts_on' => '2026-11-01', 'ends_on' => '2026-12-31', 'revoked_at' => $revokedAt, 'revoked_by_user_id' => $revokedAt === null ? null : $this->w->ceo->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ])))->toThrow(QueryException::class);
+    }
 
     Sanctum::actingAs($this->w->opsWorker);
     $this->getJson('/api/v1/complaint-delegations')->assertOk()->assertJsonCount(0, 'data');

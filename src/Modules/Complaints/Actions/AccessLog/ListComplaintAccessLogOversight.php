@@ -30,7 +30,8 @@ final readonly class ListComplaintAccessLogOversight
 
         return ComplaintAccessLog::query()
             ->with('user')
-            ->whereNotIn('complaint_id', $this->visibility->partyComplaintIds($reader))
+            // Delegation entries (G-19) belong to no complaint: kept (NOT IN would drop their NULL complaint_id).
+            ->where(fn ($q) => $q->whereNull('complaint_id')->orWhereNotIn('complaint_id', $this->visibility->partyComplaintIds($reader)))
             ->when($complaintId !== null, fn ($q) => $complaintId === '' ? $q->whereRaw('false') : $q->where('complaint_id', $complaintId))
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
