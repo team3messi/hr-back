@@ -15,7 +15,7 @@ How to put hr-back on a cloud server and keep it healthy. Start from **`.env.pro
 
 ## Step by step
 
-**0. Decisions before the server exists:** API host (`hr-api.<domain>`) and front host (same registrable domain, because the refresh cookie is SameSite=Strict), the TLS terminator, the static office IP, the SMTP provider, the backup target, and who holds the APP_KEY copy.
+**0. Decisions before the server exists** (the fingerprint device connection is decided last, before go-live: no VPN, relay box or static IP; see `SECURITY_AUDIT.md` §7 #14): API host (`hr-api.<domain>`) and front host (same registrable domain, because the refresh cookie is SameSite=Strict), the TLS terminator, the SMTP provider, the backup target, and who holds the APP_KEY copy.
 
 **1. Server**
 - Ubuntu LTS (or similar) with PHP 8.5 FPM (extensions: pgsql, mbstring, intl, gd, bcmath, gmp or bcmath for web-push, openssl, zip) and PostgreSQL 18 (managed, or local with a strong password).

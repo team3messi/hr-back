@@ -158,14 +158,14 @@ Decisions to make when the server is set up (hosting: cloud, decision C7):
 - **Reverse proxy / TLS terminator:** trust it (`$middleware->trustProxies(at: [...])` with `X-Forwarded-For`), otherwise
   `$request->ip()` is the proxy's address and the fingerprint device's IP allow-list (T8) won't work.
 - **ZKTeco device (ADMS push):** many models can only push over plain HTTP. Expose `/iclock/*` accordingly and protect it
-  with the registered serial number + the office's public IP in the device's allow-list (T8).
+  with the registered serial number and the device's allow-list (T8); how the device reaches the server is decided before go-live.
 - **Scheduler:** run `php artisan schedule:run` every minute (approval reminders/escalations, leave accrual, attendance
   computation, token pruning). **Queue worker:** run `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600` (emails, Web Push, attendance recalculation); see `docs/DEPLOYMENT.md`.
 
 ### ZKTeco device setup (ADMS push)
 
 1. Register the device in the HR system first (`POST /api/v1/attendance/devices`, system_admin or HR): its **serial
-   number** (device: Menu → System Info → Device Info), a name/location, and `allowed_ips` = the office's public IP.
+   number** (device: Menu → System Info → Device Info), a name/location, and `allowed_ips` as required by the connection method chosen before go-live.
 2. On the device (Menu → COMM. → Cloud Server Setting; names vary slightly by model):
    - Server Mode = **ADMS**, Enable Domain Name = **ON**
    - Server Address = the API host name only (e.g. `hr-api.<company-domain>`, no `http://`, no path)
@@ -180,8 +180,8 @@ follow redirects).
 
 ### Go-live checklist
 
-- [ ] Confirm the office has a **static public IP** and enter it as the device's `allowed_ips` (required; owner decision
-      2026-11-20). If the IP changes, update the device record or punches are refused (the device retries).
+- [ ] **Device connection decided and tested on the real iFace950 Plus** (owner, 2026-11-22: no VPN on the router, no relay
+      box, no static IP; the method is decided at the end), including offline buffering; only then `HR_DEVICE_PUSH_ENABLED=true`.
 - [ ] Verify the ZKTeco model supports ADMS and whether it can push over HTTPS.
 - [ ] Set `HR_ADMIN_EMAIL` / `HR_ADMIN_PASSWORD`, run `php artisan migrate --force && php artisan db:seed --force`.
 - [ ] HR enters opening leave balances (D9) and links any unmatched fingerprint IDs.

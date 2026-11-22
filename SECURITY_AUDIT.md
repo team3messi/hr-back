@@ -799,10 +799,10 @@ All of these were decided by the owner on 2026-11-21 (Phase 2 approval). **Owner
 | 13 | Device connection decided and tested on the real iFace950 Plus, including offline buffering; `HR_DEVICE_PUSH_ENABLED` switched on only then. | G-04 (DEFERRED), ICLK | **Open** |
 | 12 | Frontend: `npm audit`, raw-HTML sinks, token storage. | §3 | **Awaiting frontend input** |
 | 13 | **Same site for the frontend and the API** (added by the lead, owner decision 2026-11-21): in production `hr-front` and the API must share one registrable site (e.g. `hr.company.com` + `api.company.com`), otherwise the `SameSite=Strict` refresh cookie is never sent and sessions can't be refreshed. Localhost is fine. | F7 (`docs/PHASE_10_PLAN.md`) | Manual |
-| 14 | **Hosting is external (cloud), owner 2026-11-21:** `/iclock` reachable **only through a VPN** (e.g. WireGuard) from the office router, or from a single static office IP if one exists (to confirm with the ISP). | G-04, H-16 | Manual |
+| 14 | **Device connection decided and tested on the real iFace950 Plus before go-live** (owner, 2026-11-22: hosting is external; there is no VPN on the router, no relay box and no static IP; the connection method is decided at the end). | G-04, H-16 | **Open** |
 | 15 | **Daily database backups** (plus `storage/app/private`), off-server and encrypted; quarterly restore drill. | `docs/DEPLOYMENT.md` | Manual |
 | 16 | **Offline backups of APP_KEY and of the dedicated complaint key** (H-22), kept separately from the data backups. | R-02, H-22 | Manual |
-| 17 | **HTTPS everywhere** (HSTS), except `/iclock` on plain HTTP only if the device can't do HTTPS, then only over the VPN. | §7 | Manual |
+| 17 | **HTTPS everywhere** (HSTS), except `/iclock` on plain HTTP only if the device can't do HTTPS (its protection is part of the device connection decided in #14). | §7 | Manual |
 | 18 | Owner decision 2026-11-21: **no account-wide login lockout** across IPs (it would let anyone lock out the CEO); spraying is throttled per IP (G-14). | G-14 | Decided |
 | 19 | **Never use the test complaint key** from `phpunit.xml` (it is public in the repository history): `hr:production-check` refuses it (lead, owner request 2026-11-21). Generate a fresh key for production. | H-22 | `hr:production-check` |
 
@@ -884,7 +884,7 @@ Info residual: an override that starts **today** is applied at once, although it
 | # | Item |
 |---|---|
 | 1 | (b) The Deputy CEO deciding warnings, renewals and terminations about the CEO. **Owner ruling: keep the current default (the Deputy CEO decides about the CEO); the owner confirms later. NOT blocking.** |
-| 2 | G-04: the device connection method (VPN or reverse proxy, server location), tested on the real iFace950 Plus including offline buffering, before `HR_DEVICE_PUSH_ENABLED` is switched on. **Owner ruling: deferred to the end; `/iclock` stays off until then. NOT blocking.** |
+| 2 | G-04: the device connection method (decided at the end; no VPN on the router, no relay box, no static IP), tested on the real iFace950 Plus including offline buffering, before `HR_DEVICE_PUSH_ENABLED` is switched on. **Owner ruling: deferred to the end; `/iclock` stays off until then. NOT blocking.** |
 | 3 | H-30: the lead's interpretation, a conditional CHECK that also exempts closed rows, instead of the owner's literal "NOT NULL". **Pending owner decision** (the owner is deciding after an explanation). |
 | 4 | ~~H-32~~ **RESOLVED** (owner, DECIDED §6.3): any override covering a past date waits for a second person. Spec `Workflow/H32PastOverrideAnyTargetTest.php` (3 tagged + 1 guard). Today it fails: 201 or 200 instead of 202. |
 | 5 | H-01: the approver of a no-email reset receives the one-time password and could log in first, which clears the security notice. The mitigation is weak, but the contract is met. |
