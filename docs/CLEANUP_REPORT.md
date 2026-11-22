@@ -37,6 +37,6 @@ are (owner).
 | Unused classes | None: all 1090 classes in `src/` are referenced by other application code (not only comments or tests) | — |
 | Dead routes | None: every `/api/v1` route points to an existing controller method, every public controller method has a route, and every route is called by at least one test | — |
 | Unused `config/hr.php` keys | None | — |
-| **Bug: `GET item-requests` → 500** | For an account **without an employee record** (the system admin): `invalid input syntax for type uuid: ""`. Found by the role probe | Fix in the next round (one-line guard, like the earlier `leave-requests` / `handovers` fixes), with a test |
+| **Bug: `GET item-requests` → 500** | For an account **without an employee record** (the system admin): `invalid input syntax for type uuid: ""`. Found by the role probe | **Fixed** (2026-11-22, test first): the same `?? ''` pattern also fixed in the team leave calendar and team balances. A sweep test now checks every list route for every account type (no 5xx); a wider probe of every route (reads and writes, on real records incl. complaints, warnings, renewals, terminations and resets) found no other 5xx |
 | Old doc paths in code comments | 4 migrations, `routes/console.php` and `tests/Feature/Complaints/Matrix/MatrixDataset.php` cite `docs/PHASE_N_PLAN.md` | Leave (the files keep their names in `docs/archive/`) or update the comments in a later code change |
 | `public/favicon.ico` | 0 bytes (Laravel default) | Keep (avoids 404s) or replace with the company icon |

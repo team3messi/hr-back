@@ -39,7 +39,8 @@ final class LeaveCalendar
 
         if (! $seesAll) {
             $query->whereHas('employee', fn (Builder $e) => $e->whereIn('department_id', $viewer->employee?->managedDepartmentSubtreeIds() ?? []))
-                ->where('employee_id', '!=', $viewer->employee_id ?? '');
+                // Never compare a uuid column with '' (an account without an employee record: PostgreSQL rejects it).
+                ->when($viewer->employee_id !== null, fn (Builder $q) => $q->where('employee_id', '!=', $viewer->employee_id));
         }
 
         if ($departmentId !== null) {

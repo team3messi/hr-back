@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Leave\Actions;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
@@ -31,8 +32,9 @@ final readonly class ListTeamBalances
             ->orderBy('employee_number');
 
         if (! $viewer->can(Permission::LeaveViewAll->value)) {
+            // Never compare a uuid column with '' (an account without an employee record: PostgreSQL rejects it).
             $query->whereIn('department_id', $viewer->employee?->managedDepartmentSubtreeIds() ?? [])
-                ->whereKeyNot($viewer->employee_id ?? '');
+                ->when($viewer->employee_id !== null, fn (Builder $q) => $q->whereKeyNot($viewer->employee_id));
         }
 
         if ($departmentId !== null) {

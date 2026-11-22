@@ -25,8 +25,10 @@ final class ListItemRequests
 
         if (! $viewer->can(Permission::StoreViewAll->value)) {
             $managed = $viewer->employee?->managedDepartmentSubtreeIds() ?? [];
+            // An account without an employee record (the system admin) sees only what it submitted: never compare a
+            // uuid column with '' (PostgreSQL rejects it: 500).
             $query->where(fn (Builder $q) => $q
-                ->where('employee_id', $viewer->employee_id ?? '')
+                ->when($viewer->employee_id !== null, fn (Builder $own) => $own->orWhere('employee_id', $viewer->employee_id))
                 ->orWhere('submitted_by_user_id', $viewer->id)
                 ->orWhereHas('employee', fn (Builder $e) => $e->whereIn('department_id', $managed)));
         }
