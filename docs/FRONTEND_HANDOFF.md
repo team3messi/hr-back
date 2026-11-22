@@ -47,11 +47,29 @@ Sensitive permissions (only the CEO grants them): `employees.view_all`, `employe
 
 Every account linked to an employee record has the `employee` role. No permissions; self-service only.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Account, Users & roles, Organization, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Fault reports, Requests, Notifications, Attendance, Store, Custody, Complaints, Evaluations, Department reports, Letters, Warnings, Circulars, Memos, Issues | Settings, Audit log, Terminations, Contracts, Approval chains, Leave calendar, Files, Inventory schedules, Complaint access logs, Contract renewals |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| My profile, my file (documents, contracts, job history) | ✔ | Self only (`me/profile`, `employees/{own id}/…`) | 200 |
+| My attendance | ✔ | Own punches, days, monthly summary; fingerprint corrections | 200 |
+| My leave and balances | ✔ | Own requests and balances | 200 |
+| My requests (needs, item requests, memos, fault reports) | ✔ | Own records only | 200 |
+| Store catalog and my item requests | ✔ | Availability only (no quantities) | 200 |
+| My custody | ✔ | Own custody; inventory counts only when assigned as counter | 200 |
+| Complaints (file, mine) | ✔ | Own complaints only | 200 |
+| My evaluations | ✔ | Own monthly forms (acknowledge, comment) | 200 |
+| My letters (thank-you, warning cases about me) | ✔ | Own only | 200 |
+| Circulars received, issues | ✔ |  | 200 |
+| Notifications | ✔ |  | 200 |
+| Approvals inbox | ✔ | Usually empty: approval steps target managers / HR; show it, let it be empty (chains are configurable) | 200 |
+| Delegations | – | Nothing to delegate without approvals (the API accepts the call, the UI shouldn't offer it) | 200 |
+| Users & roles, password resets | – | No permission; the reset list answers an empty list | 200 |
+| Department reports | – | Managers and HR only (the list answers empty) | 200 |
+| Complaint delegations | – | CEO only (the list answers empty) | 200 |
+| Organization admin, team, employees admin, schedules, attendance admin, settings, audit log, terminations, contract renewals | – | No permission (403/404); the departments tree is used only in pickers | 200, 403/404 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -113,6 +131,15 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Employee file of others | Not readable at all (403) |
+| Restricted leave types | Visible on its own leave (it is the employee) |
+| Store item quantities | `current_stock`, `min_stock`, `below_min` absent; only `availability` |
+| Complaints | Only its own; never the handler notes or the access log (404) |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -139,6 +166,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Complaints | `POST complaints` | ✓ | pending Phase 10 |
 | Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
+
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✗ 403 · decide (proposed) ✗ 403 · read ✓ |
+| Renewal case (about an employee) | recommend (opened) ✗ 404 · decide (recommended) ✗ 404 · read ✗ 404 |
+| Termination request (pending, of an HR member) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Password reset request (pending, ordinary account without email) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✓ · take ✗ 403 · forward ✗ 403 · raise ✓ (422: The level field is required.) · assign ✗ 403 · close ✗ 403 · disclose ✗ 403 · read messages ✓ · post message ✓ (422: The body field is required.) · attachments ✓ · access-log ✗ 404 |
 
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
@@ -167,11 +211,22 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Not a role: any account whose employee manages a department (`managed_department_ids` non-empty, **including sub-departments**). Usually `employee` only. Probe account: the IT manager; "own team" = an IT employee.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Account, Users & roles, Organization, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Leave calendar, Fault reports, Requests, Notifications, Attendance, Store, Custody, Complaints, Evaluations, Department reports, Letters, Warnings, Circulars, Memos, Issues | Settings, Audit log, Terminations, Contracts, Approval chains, Files, Inventory schedules, Complaint access logs, Contract renewals |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Everything an employee sees | ✔ |  | — |
+| My team: employees, attendance, leave calendar, team balances, request history | ✔ | Subtree of `managed_department_ids` only | 200 |
+| Approvals inbox and my decisions | ✔ | Its approval steps | 200 |
+| Delegations | ✔ | Delegate its approvals while away | 200 |
+| Evaluations to fill, department reports | ✔ | Monthly forms of its team; the department report | 200 |
+| Warnings: recommend for the team | ✔ | Recommend only; HR records, the Deputy decides | 200 |
+| Complaints: handling (manager channel) | ✔ | Complaints routed to it as the frozen manager | 200 |
+| Store: team item requests, department custody follow-up, counts | ✔ |  | 200 |
+| Circulars: publish to my department | ✔ |  | 200 |
+| Users & roles, complaint delegations, settings, audit log, terminations, contract renewals, schedules / attendance admin | – | No permission | 200, 403/404 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -236,6 +291,17 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Financial fields of staff | None exist today (`Employee::FINANCIAL_ATTRIBUTES` is empty; payroll out of scope). The filter already hides them from managers: shown only to the employee and `employees.view_financial` (HR) |
+| Salary (Phase 10, F6) | Will be hidden: employee and HR only |
+| `termination_reason` | Absent for its staff (employee and `employees.view_all` only) |
+| Restricted leave types (sick, maternity) | `leave_type` = `{id: null, code: null, name: "Leave"}`, `reason: null`, restricted attachments only `{id, restricted}`; everywhere (lists, details, balances, history, quote, department report, notifications); a restricted type filter is ignored |
+| Store item quantities | Absent (no `store.view_all`) |
+| Complaints | Only those routed to it (manager channel, frozen at filing) or that it filed (404 otherwise) |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -262,6 +328,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Complaints | `POST complaints` | ✓ | pending Phase 10 |
 | Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
+
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✗ 403 · decide (proposed) ✗ 403 · read ✓ |
+| Renewal case (about an employee) | recommend (opened) ✗ 404 · decide (recommended) ✗ 404 · read ✗ 404 |
+| Termination request (pending, of an HR member) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Password reset request (pending, ordinary account without email) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✓ · take ✓ · forward ✓ · raise ✓ (422: The level field is required.) · assign ✓ (422: The user id field is required.) · close ✓ (422: The closing note field is required.) · disclose ✓ (422: The disclose to field is required.) · read messages ✓ · post message ✓ (422: The body field is required.) · attachments ✓ · access-log ✓ |
 
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
@@ -291,11 +374,27 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Role `hr`. Probe account: an HR member in a department it does **not** manage. Default permissions: `employees.view_all`, `employees.manage`, `employees.view_financial`, `accounts.manage`, `organization.manage`, `contracts.view_all`, `contracts.manage`, `documents.view_all`, `documents.manage`, `document_types.manage`, `schedules.view_all`, `schedules.manage`, `settings.manage`, `audit.view`, `leave_types.manage`, `leave.view_all`, `leave_balances.manage`, `leave.record_any_date`, `approval_chains.manage`, `delegations.manage`, `requests.view_all`, `fault_reports.manage`, `attendance.view_all`, `attendance.manage`, `attendance.devices`, `store.manage_catalog`, `store.adjust_stock`, `store.view_all`, `custody.view_all`, `custody.write_off`, `inventory.manage`, `roles.grant_storekeeper`, `evaluations.view_all`, `evaluations.respond`, `performance.manage`, `department_reports.view_all`, `letters.templates.manage`, `thank_you.draft`, `warnings.manage`, `contracts.renewals.manage`, `circulars.publish_org`, `circulars.view_all`, `memos.view_all`, `issues.manage`.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Settings, Audit log, Account, Users & roles, Organization, Terminations, Documents, Schedules & calendar, Approvals inbox, Approval chains, Delegations, Leave, Leave calendar, Fault reports, Requests, Files, Notifications, Attendance, Store, Custody, Inventory schedules, Complaints, Evaluations, Department reports, Letters, Warnings, Contract renewals, Circulars, Memos, Issues | Contracts, Complaint access logs |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Everything an employee sees | ✔ |  | — |
+| Employees admin (create, edit, terminate, contracts, documents) | ✔ | Never its own records | 200, 403/404 |
+| Organization (departments, job titles) | ✔ |  | 200 |
+| Schedules, holidays, overrides, leave types, entitlements, approval chains, delegations (all) | ✔ | Past overrides need a second person | 200 |
+| Leave admin (all requests, record any date, balances) | ✔ | Sees restricted types | 200 |
+| Attendance admin (imports, unmatched, punches, devices, quarantine) | ✔ | Devices need a second person's approval | 200 |
+| Store and custody admin (catalog, stock, write-offs, counts) | ✔ |  | 200 |
+| Complaints (HR channel) | ✔ | Except where it is a party | 200 |
+| Evaluations (all, criteria, reopen / reassign, HR responses), department reports | ✔ |  | 200 |
+| Letters: templates, thank-you drafts; warnings (record, propose); contract renewals (recommend, inform) | ✔ | Never decides | 200 |
+| Circulars (publish org-wide), memos, issues (manage), fault reports (manage) | ✔ |  | 200 |
+| Terminations (submit; cancel its own) | ✔ | Protected accounts wait for the CEO / Deputy | 200 |
+| Users & roles: accounts of ordinary employees, grant storekeeper; password reset requests (submit, cancel) | ✔ | Never sensitive accounts | 200 |
+| Settings, audit log (all values) | ✔ |  | 200 |
+| Complaint delegations | – | CEO only | — |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -394,6 +493,16 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Circulars | `circulars` | ✓ |  |
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
+
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Financial fields, salary | Visible (`employees.view_financial`) |
+| Restricted leave types | Visible (`leave.view_all`) |
+| `termination_reason` | Visible |
+| Complaints where it is a party | Invisible (404) |
+| Audit log values | Visible |
 
 #### 3. Actions
 
@@ -494,6 +603,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Warnings | `POST warnings` | ✓ | pending Phase 10 |
 | Circulars | `POST circulars` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
+
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✓ (422: This step is not possible in the case's current status.) · decide (proposed) ✗ 403 · read ✓ |
+| Renewal case (about an employee) | recommend (opened) ✓ · decide (recommended) ✗ 403 · read ✓ |
+| Termination request (pending, of an HR member) | approve ✗ 403 · reject ✗ 403 · cancel ✓ |
+| Password reset request (pending, ordinary account without email) | approve ✗ 403 · reject ✗ 403 · cancel ✓ |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
 
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
@@ -525,11 +651,13 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 An HR member who also manages a department (probe: the HR department's manager). Union of both sections, with the self rules applying on both sides.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Settings, Audit log, Account, Users & roles, Organization, Terminations, Documents, Schedules & calendar, Approvals inbox, Approval chains, Delegations, Leave, Leave calendar, Fault reports, Requests, Files, Notifications, Attendance, Store, Custody, Inventory schedules, Complaints, Evaluations, Department reports, Letters, Warnings, Contract renewals, Circulars, Memos, Issues | Contracts, Complaint access logs |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Union of **HR** and **Department head** | ✔ |  | — |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -628,6 +756,12 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Circulars | `circulars` | ✓ |  |
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
+
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Union | HR visibility applies; as a party to a complaint it still sees nothing (404) |
 
 #### 3. Actions
 
@@ -729,6 +863,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Circulars | `POST circulars` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
 
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✓ (422: This step is not possible in the case's current status.) · decide (proposed) ✗ 403 · read ✓ |
+| Renewal case (about an employee) | recommend (opened) ✓ · decide (recommended) ✗ 403 · read ✓ |
+| Termination request (pending, of an HR member) | approve ✗ 403 · reject ✗ 403 · cancel ✗ 403 |
+| Password reset request (pending, ordinary account without email) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
+
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
 | Area | Kinds | Content |
@@ -747,11 +898,20 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Role `ceo` (one active seat, DB-enforced; never with `hr`; requires an employee record). Default permissions: `employees.view_all`, `attendance.view_all`, `thank_you.draft`, `thank_you.approve`. Plus role-based rights: very confidential complaints, complaint delegations, granting protected roles, V7 account actions.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Account, Users & roles, Organization, Terminations, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Fault reports, Requests, Notifications, Attendance, Store, Custody, Complaints, Evaluations, Department reports, Letters, Warnings, Contract renewals, Circulars, Memos, Issues | Settings, Audit log, Contracts, Approval chains, Leave calendar, Files, Inventory schedules, Complaint access logs |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Everything an employee sees | ✔ |  | — |
+| Employees (view all), attendance (view all) | ✔ | No financial fields | 200 |
+| Complaints: very confidential channel, complaint delegations | ✔ | Never complaints against itself | 200 |
+| Thank-you letters: draft and approve | ✔ | A letter to the CEO is approved by the Deputy | 200 |
+| Warnings and contract renewals: decide cases about the Deputy CEO | ✔ | Only those cases (V18); the list is otherwise empty | 200 |
+| Terminations (decide protected accounts) | ✔ | Never its own | 200 |
+| Users & roles: grant protected roles; accounts of the Deputy, HR and system admins; create system-admin accounts; approve password resets | ✔ | V6 / V7 / V20b | 200 |
+| Settings, audit log, organization / schedules / leave / store / attendance admin, evaluations, department reports | – | No permission | 200, 403/404 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -819,6 +979,16 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Financial fields, salary (Phase 10) | Hidden: no `employees.view_financial` (none exist today) |
+| `termination_reason` | Visible (`employees.view_all`) |
+| Restricted leave types | Masked as "Leave" (no `leave.view_all`) |
+| Store item quantities | Absent |
+| Normal / confidential complaints; complaints against the CEO | Invisible (404) |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -852,6 +1022,25 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Letters | `POST thank-you-letters` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
 
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Account: system admin | deactivate ✓ (422: The last active system administrator cannot be deactivated.) · activate (disabled) ✓ · temporary-password ✓ |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Warning about an employee | propose (recorded) ✗ 404 · decide (proposed) ✗ 404 · read ✗ 404 |
+| Renewal case (about an employee) | recommend (opened) ✗ 404 · decide (recommended) ✗ 404 · read ✗ 404 |
+| Termination request (pending, of an HR member) | approve ✓ · reject ✓ · cancel ✗ 403 |
+| Password reset request (pending, ordinary account without email) | approve ✓ · reject ✓ · cancel ✗ 403 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
+
+`POST users` (create an account without an employee record) is allowed **only for an active CEO and only as a `system_admin` account** (V20b, `UserPolicy::create`, `CreateUserAccount`): the form must offer no other role. Employee accounts are created from the employee record by HR.
+
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
 | Area | Kinds | Content |
@@ -878,11 +1067,20 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Role `deputy_ceo` (one active seat; never the CEO's person). Default permissions: `employees.view_all`, `attendance.view_all`, `warnings.decide`, `contracts.renewals.decide`, `performance.monitor`. Plus: complaints against the CEO, the monthly complaint counts, the access-log oversight, approving letters to the CEO.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Account, Users & roles, Organization, Terminations, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Fault reports, Requests, Notifications, Attendance, Store, Custody, Complaints, Complaint access logs, Evaluations, Department reports, Letters, Warnings, Contract renewals, Circulars, Memos, Issues | Settings, Audit log, Contracts, Approval chains, Leave calendar, Files, Inventory schedules |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Everything an employee sees | ✔ |  | — |
+| Employees (view all), attendance (view all) | ✔ | No financial fields | 200 |
+| Warnings and contract renewals: final decision | ✔ | Cases about the Deputy go to the CEO | 200 |
+| Evaluations monitor (cycles, consistency report) | ✔ | No individual grades | 200 |
+| Complaints: against the CEO; monthly counts; access-log oversight | ✔ | Never complaints against itself | 200 |
+| Thank-you letters to the CEO: approve | ✔ |  | 200 |
+| Terminations (decide protected accounts), password resets (approve), accounts of the CEO, HR and system admins | ✔ | V7 / V19 | 200 |
+| Settings, audit log, admin screens, complaint delegations | – | No permission | 403/404 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -953,6 +1151,17 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Financial fields, salary (Phase 10) | Hidden: no `employees.view_financial` (none exist today) |
+| `termination_reason` | Visible (`employees.view_all`) |
+| Restricted leave types | Masked as "Leave" |
+| Store item quantities | Absent |
+| Access-log oversight | Complainant, disclosed people, accused, level, channel, number and id hidden; an opaque reference; handlers shown as "assigned handler" |
+| Complaints against the Deputy | Invisible (404) |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -982,6 +1191,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
 
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Account: system admin | deactivate ✓ (422: The last active system administrator cannot be deactivated.) · activate (disabled) ✓ · temporary-password ✓ |
+| Account: ceo | deactivate ✓ · activate (disabled) ✓ · temporary-password ✓ |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✗ 403 · decide (proposed) ✓ (422: There is no active letter template for this kind. Ask HR) · read ✓ |
+| Renewal case (about an employee) | recommend (opened) ✗ 403 · decide (recommended) ✓ · read ✓ |
+| Termination request (pending, of an HR member) | approve ✓ · reject ✓ · cancel ✗ 403 |
+| Password reset request (pending, ordinary account without email) | approve ✓ · reject ✓ · cancel ✗ 403 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
+
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
 | Area | Kinds | Content |
@@ -1006,11 +1232,18 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Role `system_admin` (technical). Usually **no employee record** (`employee: null`): hide every "my …" screen. Default permissions: `roles.manage`, `settings.manage`, `audit.view`.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Settings, Audit log, Account, Users & roles, Organization, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Notifications, Store, Custody, Complaints, Evaluations, Department reports, Letters, Warnings, Circulars, Memos, Issues | Terminations, Contracts, Approval chains, Leave calendar, Fault reports, Requests, Files, Attendance, Inventory schedules, Complaint access logs, Contract renewals |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Settings | ✔ |  | 200 |
+| Audit log (values hidden) | ✔ | V11 | 200 |
+| Users & roles: ordinary permissions of roles | ✔ | Never sensitive permissions or its own role | 200 |
+| Notifications, my account (password, language) | ✔ |  | 200 |
+| Organization (view) | – | Readable, but nothing to manage: use only in pickers | 200 |
+| Every "my …" screen (profile, attendance, leave, requests, custody, evaluations, letters), store, complaints, approvals, circulars, memos, issues, fault reports | – | No employee record (`employee: null`): the lists answer empty; hide them | 200 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -1058,6 +1291,13 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Audit log values | `[hidden]` for personal, free-text and financial fields (V11) |
+| Everything employee-related | Not readable (403/404) |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -1073,13 +1313,27 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Account | `POST auth/logout-all` | ✓ | pending Phase 10 |
 | Account | `PATCH auth/me/locale` | ✓ | pending Phase 10 |
 | Account | `POST auth/change-password` | ✓ | pending Phase 10 |
-| Users & roles | `POST users/{user}/temporary-password` | ✓ | pending Phase 10 |
 | Users & roles | `PUT users/{user}/roles` | ✓ | pending Phase 10 |
-| Users & roles | `POST users/{user}/deactivate` | ✓ | pending Phase 10 |
-| Users & roles | `POST users/{user}/activate` | ✓ | pending Phase 10 |
 | Notifications | `POST notifications/read-all` | ✓ | pending Phase 10 |
 | Notifications | `POST push-subscriptions` | ✓ | pending Phase 10 |
 | Notifications | `DELETE push-subscriptions` | ✓ | pending Phase 10 |
+
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✗ 404 · decide (proposed) ✗ 404 · read ✗ 404 |
+| Renewal case (about an employee) | recommend (opened) ✗ 404 · decide (recommended) ✗ 404 · read ✗ 404 |
+| Termination request (pending, of an HR member) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Password reset request (pending, ordinary account without email) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
 
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
@@ -1093,7 +1347,7 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 - Edits **ordinary** permissions only; sensitive permissions and its own role are the CEO's (V8); can't edit the permissions of a role it holds.
 - Audit log: sees who / what / when / which fields, **values hidden** for personal, free-text and financial fields (V11).
 - Can't combine with hr, ceo or deputy_ceo. Can't register attendance devices (HR only, G-05).
-- Known bug: `GET item-requests` answers **500** for an account without an employee record (see the report at the end).
+- Accounts without an employee record get empty lists, never a server error (a sweep test checks every list route for every account type).
 
 ---
 
@@ -1101,11 +1355,17 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 
 Role `storekeeper` (optional; granted by HR or the CEO). Default permissions: `store.manage_catalog`, `store.receive_stock`, `store.handover`, `store.view_all`, `custody.view_all`, `custody.manage`.
 
-#### 1. Menu
+#### 1. Menu (by what this account uses)
 
-| Show | Hide |
-|---|---|
-| Account, Users & roles, Organization, Documents, Schedules & calendar, Approvals inbox, Delegations, Leave, Fault reports, Requests, Notifications, Attendance, Store, Custody, Complaints, Evaluations, Department reports, Letters, Warnings, Circulars, Memos, Issues | Settings, Audit log, Terminations, Contracts, Approval chains, Leave calendar, Files, Inventory schedules, Complaint access logs, Contract renewals |
+| Section | Show | Why | Probe: list answers |
+|---|---|---|---|
+| Everything an employee sees | ✔ |  | — |
+| Store: catalog (with quantities), receipts, approved requests ready to hand over, handovers | ✔ | Never to itself | 200 |
+| Custody: records, returns, department custody | ✔ |  | 200 |
+| Stock adjustments, write-offs, inventory schedules | – | HR only | 403/404 |
+| Users & roles, settings, audit log, admin screens | – | No permission | 200, 403/404 |
+
+A list that answers 200 is often just **empty** for this account (lists are scoped to the viewer): the probe column is not a reason to show a section.
 
 #### 2. Screens (GET it may call)
 
@@ -1177,6 +1437,13 @@ For `employees/{employee}/…`, the cell is **self / own team / other employee**
 | Memos | `memos` | ✓ |  |
 | Issues | `issues` | ✓ |  |
 
+#### 2b. Hidden or masked fields (from the resource code)
+
+| Data | For this account |
+|---|---|
+| Store item quantities | Visible (`store.view_all`) |
+| Restricted leave types | Masked as "Leave" for others |
+
 #### 3. Actions
 
 The `abilities` flag column is **pending Phase 10** for every row (F3: not built yet). ✓* = passes the role check; the per-record check runs after validation (the button may still be refused for a given record).
@@ -1213,6 +1480,23 @@ The `abilities` flag column is **pending Phase 10** for every row (F3: not built
 | Complaints | `POST complaints` | ✓ | pending Phase 10 |
 | Complaints | `POST complaints/level-preview` | ✓ | pending Phase 10 |
 | Memos | `POST memos` | ✓ | pending Phase 10 |
+
+#### 3b. Per-record actions, probed on real records
+
+Each action was tried on a record in the right state and on each target account. The probe employee (in the IT team, managed by the probe department head) is the **subject** of the warning and of the renewal case and the **complainant** of the complaint. ✓ allowed (a 422 is a business rule of that record, noted) · ✗ refused (403, or 404 = hidden).
+
+| Record / target | Actions |
+|---|---|
+| Account: ordinary | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: hr account | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: system admin | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Account: deputy_ceo | deactivate ✗ 403 · activate (disabled) ✗ 403 · temporary-password ✗ 403 |
+| Warning about an employee | propose (recorded) ✗ 404 · decide (proposed) ✗ 404 · read ✗ 404 |
+| Renewal case (about an employee) | recommend (opened) ✗ 404 · decide (recommended) ✗ 404 · read ✗ 404 |
+| Termination request (pending, of an HR member) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Password reset request (pending, ordinary account without email) | approve ✗ 404 · reject ✗ 404 · cancel ✗ 404 |
+| Complaint (filed by an IT employee against an IT colleague (manager channel)) | read ✗ 404 · take ✗ 404 · forward ✗ 404 · raise ✗ 404 · assign ✗ 404 · close ✗ 404 · disclose ✗ 404 · read messages ✗ 404 · post message ✗ 404 · attachments ✗ 404 · access-log ✗ 404 |
 
 #### 4. Notifications (in-app always; email when the account has an address; Web Push when subscribed)
 
