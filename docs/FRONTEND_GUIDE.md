@@ -486,12 +486,13 @@ ar/en label map in the frontend.
 
 ### 5.4 Numbering formats
 
-`PREFIX-YYYY-NNNN`, restarting each year (e.g. `CMP-2026-0001`):
+`PREFIX-YYYY-NNNN`, restarting each year (e.g. `HO-2026-0001`). **Exception:** complaints use a random reference `CMP-XXXX-XXXX` (security audit H-19: no order or volume can be read from it).
 
 | Prefix | Document |
 |---|---|
 | `HO` | Handover record |
-| `CMP` | Complaint |
+| `CMP` | Complaint (random: `CMP-XXXX-XXXX`) |
+| `IR` | Item request (Phase 10, G-36) |
 | `TL` | Thank-you letter |
 | `WR` | Warning |
 | `CR` | Circular |

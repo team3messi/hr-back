@@ -200,6 +200,50 @@ columns. **Audit:** one `audit_logs` row per export, event `export.requested` (m
 and `export.downloaded` per download; no row values.
 
 
+
+**Pinned after the auditor's matrix review (lead, 2026-11-22, `SECURITY_AUDIT.md` §9.1):**
+- *M-2:* resource families without a show route (approval steps, termination requests, password-reset requests,
+  quarantined punches, schedule overrides) carry `abilities` on their **list rows**.
+- *M-3:* a flag never depends on the request body: it answers "may this viewer do this action on this record now"
+  (role, scope, self rule, record state, seat rule). Body rules (e.g. a disclose target, a reassign target) are checked by
+  the endpoint (422).
+- *M-4:* an idempotent no-op that answers 200 (activate an active account, acknowledge again) has its flag `true`.
+- *M-7:* salary sorting and filtering use `sort=salary` / `sort=-salary` and `salary_min` / `salary_max`; for viewers who
+  may not see salaries any of them → 422.
+- *M-10:* feed row `type` values: `leave_request`, `administrative_need`, `fingerprint_correction`, `item_request`,
+  `memo`, `fault_report` (the request-history names).
+- *M-11:* `attendance/department` for a viewer who is neither a manager of that department nor `attendance.view_all` →
+  403 (as today).
+- *M-12:* the export **job re-checks** the requester's permission and scope when it runs (not only at download); a
+  requester who lost it → the export fails (`error_code: forbidden`), no file.
+- *M-13:* export filters stored in the audit meta follow V11 (values `[hidden]` for the system admin).
+- *M-14:* "another user with the link" = a signed link whose `by` names a different user than the one opening it
+  (signed links open without a token).
+- *M-15:* each list key maps to one existing list endpoint and its request rules: `employees` → `GET employees`,
+  `attendance_daily` → `GET attendance/department`, `attendance_monthly` → `GET attendance/monthly`, `leave_requests` →
+  `GET leave-requests`, `leave_balances` → `GET leave-balances` (the team balances list), `contracts` → `GET contracts`, `requests` →
+  `GET requests/feed`, `item_requests` → `GET item-requests`, `custody_employee` → `GET employees/{id}/custody`
+  (`filters.employee_id` required), `custody_department` → `GET departments/{id}/custody` (`filters.department_id`
+  required), `evaluation_summaries` → `GET employees/{id}/evaluations/summary` rows for the viewer's scope,
+  `department_reports` → `GET department-reports`, `circular_acknowledgments` → `GET circulars/{id}/recipients`
+  (`filters.circular_id` required). xlsx: one sheet, a header row of the column keys' labels, then one row per item;
+  pdf: the same table, RTL in Arabic.
+- *Q5d:* a 3rd export while 2 of the user's are running **waits queued** (no 429); the 6th request within 10 minutes → 429.
+
+
+**Owner decisions on the auditor's review (2026-11-22, `SECURITY_AUDIT.md` §9.1 / §9.3):**
+
+| Point | Decision |
+|---|---|
+| M-1 flags | A flag depends **only on data the viewer can already see**. When the endpoint then refuses because of a hidden record (a pending termination, an open warning), a viewer who may not know about it gets a **generic 422** message with no mention of the hidden record. The auditor tests both the flag and the message. |
+| M-6 salary for deciders | **Narrow exception to F6:** the decider of an **open** renewal or termination case sees **that one employee's current salary on the case only, while the case awaits their decision**. Never in lists, exports or other screens; **every view is audited**; HR must not put salary figures in free-text notes (the recommendation / note fields reject them: see the auditor's spec). Auditor's tests first. |
+| M-9 feed | The CEO and the Deputy see in the feed only their own requests and what awaits their decision; company-wide fingerprint corrections are **not** in their `team` scope. |
+| G-19 delegations | CEO complaint delegations (grant / revoke) are logged in the **complaint access log**, never in `audit_logs`. The `complaint_delegations` table becomes **append-only** at the database level (no UPDATE, no DELETE; a revocation is a new row), and the delegation reason is **encrypted** like other complaint text. |
+| H-33 edge | An override starting today when **no target's workday has started** (all off) applies at once, like a future override. |
+| G-26 edge | When excluding the submitter leaves nobody at a step, the step **escalates up** (the next level up the tree; at the top HR; if HR is the submitter, another HR member, else the CEO / Deputy); never back to the submitter. |
+| Accepted risks | **G-28, G-29, P-B16, P-B04, P-B06, G-30, P-A03** (P-A03 verified at the proxy as part of pre-launch checklist §7 #4). |
+| Fixed instead | **New hire straight into one's own department:** same rule as H-26 (creating is like moving): another HR member, or the CEO / Deputy, does it. **G-36:** a PDF requirement ("record … the request number"): item requests get a human-readable number **`IR-YYYY-NNNN`** (sequential per year, like the other documents), shown in the API and on the handover print. |
+
 ## 6c. Frontend alignment gaps (from hr-front's audit, `hr-front/docs/BACKEND_ALIGNMENT.md`, 2026-11-22)
 
 The frontend developer is rebuilding hr-front on the real API and generates its client from `docs/openapi.json`. Their
