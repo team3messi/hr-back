@@ -1,6 +1,6 @@
 # Phase 11 Plan: New Modules (dashboard, clearance, employment type, onboarding, recruitment, training, correspondence)
 
-**Status:** 📝 Planned, **not started**. Nothing is built before the owner approves this plan.
+**Status:** 🚧 **Group 2 approved and started (2026-11-22)**, auditor's tests first; group 3 planned (its open questions are asked before it starts).
 **Why a separate phase:** Phase 10 is the contract hr-front is waiting for (flags, salary, feed, exports) and closes
 the security audit's Low items; it can ship on its own. The modules here are **new business areas**, each with its own
 data, its own permission matrix and its own audit round. Keeping them in a separate phase keeps each audit round small
@@ -48,10 +48,10 @@ Nothing that depends on an OPEN item is built before it is answered.
 | # | Question | Decision / recommendation |
 |---|---|---|
 | Q-C1 | Terminating a department head (conflict C1). | **DECIDED:** keep P4. |
-| Q-CL2 | Pending requests at termination: cancelled automatically or closed by HR? | **OPEN.** Recommendation: automatic for every request type, recorded as done items ("end of service"). |
-| Q-CL3 | A custody record found after the certificate was issued. | **OPEN.** Recommendation: the certificate stays as history; a new item reopens the clearance; a new certificate supersedes the old one. |
-| Q-D1 | Dashboard refresh. | **OPEN.** Recommendation: computed on request, cached up to 60 s per viewer. |
-| Q-E1 | Trainees: anything beyond the filter? | **OPEN.** Recommendation: nothing else; confirm trainee maternity eligibility with HR / legal (go-live item I2). |
+| Q-CL2 | Pending requests at termination: cancelled automatically or closed by HR? | **DECIDED (2026-11-22):** the employee's own pending requests of every type are cancelled automatically (reason "end of service") and recorded as done checklist items; **issues already created from a problem memo, and fault reports, stay open** (they concern the company, not the employee). |
+| Q-CL3 | A custody record found after the certificate was issued. | **DECIDED:** the certificate stays in the file as history; HR adds the new item, which reopens the clearance; once resolved, a new certificate is issued and marked as superseding the old one; audited. |
+| Q-D1 | Dashboard refresh. | **DECIDED:** computed on request, cached up to 60 s, keyed **per user** (never per role), and **cleared immediately** when that user's roles, permissions or managed departments change. The auditor tests both. |
+| Q-E1 | Trainees: anything beyond the filter? | **DECIDED:** the filter and grouping only; trainee maternity eligibility stays a go-live item to confirm with HR / legal (I2). |
 | Q-O1 | Auto-complete onboarding tasks from real events (account created, device handed over)? | **OPEN.** Recommendation: yes for those two; the others manual. |
 | Q-O2 | Tasks owned by the new employee (conflict C6). | **DECIDED:** self-acknowledgement tasks only. |
 | Q-R1 | Retention of rejected candidates. | **DECIDED:** **6 months** after rejection, then the CV and notes are deleted; an anonymous record is kept. |
