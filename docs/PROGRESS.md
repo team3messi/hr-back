@@ -34,7 +34,7 @@ Engineering rules: [`CLAUDE.md`](../CLAUDE.md). Business rules: [`SYSTEM_STUDY.m
 | 7 | Contracts, thank-you letters, warnings, circulars, memos | ✅ Built and cross-reviewed ([plan](archive/PHASE_7_PLAN.md)) |
 | 8 | Payroll | ❌ Out of scope: not in the requirements document (owner decision, 2026-11-20) |
 | 10 | Frontend essentials (abilities, salary, unified feed, attendance range, all-contracts list), Excel / PDF exports + 9 reports, typed OpenAPI, the security audit's Low items | ✅ Built, independently re-verified ([plan](PHASE_10_PLAN.md)) |
-| 11 | New modules: dashboard, custody clearance, employment-type filters (group 2); onboarding, recruitment, training, correspondence (group 3) | 📝 Planned ([plan](PHASE_11_PLAN.md)) |
+| 11 | **Group 2 ✅ built and re-verified:** dashboard, custody clearance, employment-type filters. Group 3 (onboarding, recruitment, training, correspondence): 📝 after go-live ([plan](PHASE_11_PLAN.md)) | 🚧 |
 | 9 | Final review: role model v2 (CEO → Deputy CEO → HR → department head → employee) and review fixes | ✅ Built and cross-reviewed ([plan](archive/PHASE_9_PLAN.md)); independent security audit next |
 
 ---

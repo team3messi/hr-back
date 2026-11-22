@@ -3,6 +3,19 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-22: Phase 11 group 2: dashboard, custody clearance, employment-type filters (additive)
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET dashboard` | everyone | `{data: {widgets: [{key, kind: count\|value\|grouped, value, link?, entries?, as_of}]}}`; keys fixed per account type (union for several roles); every count = the `meta.total` of its `link` (a page-paginated list, opened as you); grouped widgets carry `entries` (each with its own link); `my_leave_balance` / `my_attendance_today` are values without a link; no restricted leave type or salary anywhere; the system admin gets `[]`. Cached ≤ 60 s per user; a rights change is never served stale. |
+| `GET clearances?status=`, `GET clearances/{id}`, `GET employees/{id}/clearance` | HR (`clearance.manage`), never one's own; the CEO / Deputy only when no other HR member is active | `{id, status: open\|complete\|reopened, items[{id, kind, title, status, subject_id, abilities.resolve}], certificates[{id, document_id, supersedes_id}], abilities{add_item, issue_certificate}}`. Opened at termination (protected terminations: after approval); the employee's own pending requests are cancelled and listed as done items (memo-created issues and fault reports stay open). |
+| `POST clearances/{id}/items {title, note}`, `POST clearances/{id}/items/{item}/resolve {status, note}`, `POST clearances/{id}/certificate` | same | Custody, follower and evaluator items close only through their own flows (manual resolve → 422); the certificate (PDF, archived as a `clearance_certificate` document) is refused while any item is pending (422); a later item reopens the clearance and a new certificate supersedes the old one. |
+| `GET approvals/pending?overdue=1` | a department head (its subtree), `requests.view_all` (all) | Pending approval steps past their deadline; never your own requests; no leave type or reason. |
+| Filters | — | `employment_type` (permanent \| fixed_term \| part_time \| trainee) on employees, attendance/department, attendance/monthly, leave-requests, leave-balances, contracts and the employee reports / exports; `status` on attendance/department and contract-renewals; `approver_kind` (person \| role:<role>) on approvals/inbox. All only narrow; invalid → 422. |
+| `DELETE documents/{id}` | — | **422** `documents.system_type_locked` for any document of a coded system type (archived letters, warnings, contract letters, clearance certificates), for everyone. |
+
+New setting `clearance_reminder_working_days` (default 3): HR is reminded until a clearance is complete.
+
 ## 2026-11-22: Phase 10: abilities, salary, feed, exports, reports, security Low items (mostly additive; BREAKING notes first)
 
 Full contracts: `docs/PHASE_10_PLAN.md` §6b–§6d; screens per account: `FRONTEND_HANDOFF.md`; regenerate the client from

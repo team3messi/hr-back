@@ -1900,6 +1900,23 @@
                         }
                     },
                     {
+                        "name": "approver_kind",
+                        "in": "query",
+                        "description": "`person` (steps assigned to you or a manager you stand in for) or `role:<role>` (e.g. `role:hr`: steps assigned to that role). Only narrows your inbox.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "person",
+                                "role:employee",
+                                "role:hr",
+                                "role:ceo",
+                                "role:deputy_ceo",
+                                "role:system_admin",
+                                "role:storekeeper"
+                            ]
+                        }
+                    },
+                    {
                         "name": "per_page",
                         "in": "query",
                         "schema": {
@@ -2054,6 +2071,185 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/approvals/pending": {
+            "get": {
+                "operationId": "approvals.pending",
+                "description": "The pending approval steps of the requests you oversee: a department head those of its managed subtree's\nemployees, `requests.view_all` (HR) all; never your own requests. `overdue=1` keeps the steps past their\ndeadline. Oldest deadline first, paginated (`meta.total`). Others 403.",
+                "summary": "Pending approvals (oversight)",
+                "tags": [
+                    "Approvals"
+                ],
+                "parameters": [
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "1: only steps past their deadline (escalate_at before now; a step without a deadline is never overdue).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `PendingApprovalResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PendingApprovalResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -3333,6 +3529,14 @@
                             "minimum": 1,
                             "maximum": 12
                         }
+                    },
+                    {
+                        "name": "employment_type",
+                        "in": "query",
+                        "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
+                        "schema": {
+                            "$ref": "#/components/schemas/EmploymentType"
+                        }
                     }
                 ],
                 "responses": {
@@ -3420,6 +3624,32 @@
                         "schema": {
                             "type": "string",
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "employment_type",
+                        "in": "query",
+                        "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
+                        "schema": {
+                            "$ref": "#/components/schemas/EmploymentType"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "A day status (present | absent | incomplete | on_leave | holiday | weekend | not_scheduled) or `late` (late minutes > 0): only the people with such a day; in the range form, only those days.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "present",
+                                "absent",
+                                "incomplete",
+                                "on_leave",
+                                "holiday",
+                                "weekend",
+                                "not_scheduled",
+                                "late"
+                            ]
                         }
                     },
                     {
@@ -3628,6 +3858,14 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 12
+                        }
+                    },
+                    {
+                        "name": "employment_type",
+                        "in": "query",
+                        "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
+                        "schema": {
+                            "$ref": "#/components/schemas/EmploymentType"
                         }
                     }
                 ],
@@ -8130,6 +8368,476 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/clearances": {
+            "get": {
+                "operationId": "clearances.index",
+                "description": "HR (`clearance.manage`): every clearance except their own. The CEO / the Deputy CEO only when no other active\nholder exists (C1). Newest first; `status` = open | complete | reopened.",
+                "summary": "List clearances",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/ClearanceStatus"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `ClearanceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ClearanceResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/clearances/{clearance}": {
+            "get": {
+                "operationId": "clearances.show",
+                "summary": "Show a clearance (checklist and certificates)",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "clearance",
+                        "in": "path",
+                        "required": true,
+                        "description": "The clearance ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ClearanceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/clearances/{clearance}/items": {
+            "post": {
+                "operationId": "clearances.items.store",
+                "description": "A complete clearance becomes `reopened` (a new certificate is then needed, superseding the previous one).",
+                "summary": "Add a manual item",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "clearance",
+                        "in": "path",
+                        "required": true,
+                        "description": "The clearance ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddClearanceItemRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ClearanceItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/clearances/{clearance}/items/{item}/resolve": {
+            "post": {
+                "operationId": "clearances.items.resolve",
+                "description": "Custody items are closed only by the custody return (storekeeper) / write-off (HR) flows: 422 here.",
+                "summary": "Resolve an item (done | not_applicable)",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "clearance",
+                        "in": "path",
+                        "required": true,
+                        "description": "The clearance ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "item",
+                        "in": "path",
+                        "required": true,
+                        "description": "The item ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResolveClearanceItemRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ClearanceItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/clearances/{clearance}/certificate": {
+            "post": {
+                "operationId": "clearances.certificate",
+                "description": "422 while any item is pending. The PDF is archived in the employee file (document type `clearance_certificate`);\na later certificate supersedes the previous one, which stays.",
+                "summary": "Issue the clearance certificate",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "clearance",
+                        "in": "path",
+                        "required": true,
+                        "description": "The clearance ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "`ClearanceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/employees/{employee}/clearance": {
+            "get": {
+                "operationId": "employees.clearance",
+                "summary": "The employee's latest clearance (from the employee file); 404 when there is none",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ClearanceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -12925,6 +13633,58 @@
                 }
             }
         },
+        "/dashboard": {
+            "get": {
+                "operationId": "dashboard.show",
+                "description": "The widgets of each account type you hold (several types: all of them, each key once). A `count` widget is the\n`meta.total` of the list in its `link`, opened as you; a `grouped` widget holds entries, each with its own `value`\nand `link`; a `value` widget has no link. Computed on request, cached up to 60 seconds for you only, and rebuilt at\nonce when your roles, permissions, department or managed departments change. The system admin gets no widget.",
+                "summary": "My dashboard",
+                "tags": [
+                    "Dashboard"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`DashboardResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/DashboardResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/department-reports": {
             "get": {
                 "operationId": "department-reports.index",
@@ -14324,7 +15084,7 @@
         "/documents/{document}": {
             "delete": {
                 "operationId": "documents.destroy",
-                "description": "Requires `documents.manage` (hr). Can be restored.",
+                "description": "Requires `documents.manage` (hr). Can be restored. A document of a system type (a code: archived letters,\nwarnings, contract letters, clearance certificates) is never deleted: 422.",
                 "summary": "Delete a document (soft delete)",
                 "tags": [
                     "Documents"
@@ -14347,6 +15107,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -19468,6 +20231,14 @@
                         }
                     },
                     {
+                        "name": "employment_type",
+                        "in": "query",
+                        "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
+                        "schema": {
+                            "$ref": "#/components/schemas/EmploymentType"
+                        }
+                    },
+                    {
                         "name": "date",
                         "in": "query",
                         "description": "Y-m-d; default today.",
@@ -19865,6 +20636,14 @@
                         "schema": {
                             "type": "string",
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "employment_type",
+                        "in": "query",
+                        "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
+                        "schema": {
+                            "$ref": "#/components/schemas/EmploymentType"
                         }
                     },
                     {
@@ -28775,6 +29554,27 @@
     },
     "components": {
         "schemas": {
+            "AddClearanceItemRequest": {
+                "type": "object",
+                "description": "POST clearances/{clearance}/items: a manual item (authorized before validation: 403 / 404).",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    }
+                },
+                "required": [
+                    "title"
+                ],
+                "title": "AddClearanceItemRequest"
+            },
             "AddLeaveAttachmentRequest": {
                 "type": "object",
                 "properties": {
@@ -31027,6 +31827,267 @@
                 ],
                 "title": "CircularScope"
             },
+            "ClearanceItemResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "clearance_id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "custody_record",
+                            "item_request",
+                            "leave_request",
+                            "administrative_need",
+                            "fingerprint_correction",
+                            "memo",
+                            "schedule_override",
+                            "delegation",
+                            "evaluation_as_evaluator",
+                            "custody_follower",
+                            "manual"
+                        ]
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "subject_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "pending | done | written_off | not_applicable",
+                        "enum": [
+                            "pending",
+                            "done",
+                            "written_off",
+                            "not_applicable"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "resolved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "clearance_id",
+                    "kind",
+                    "title",
+                    "subject_id",
+                    "status",
+                    "note",
+                    "resolved_at"
+                ],
+                "title": "ClearanceItemResource"
+            },
+            "ClearanceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "abilities": {
+                        "type": "object",
+                        "description": "F3: what the viewer may do now (same rules as the endpoints).",
+                        "properties": {
+                            "add_item": {
+                                "type": "boolean"
+                            },
+                            "issue_certificate": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "add_item",
+                            "issue_certificate"
+                        ]
+                    },
+                    "employee_id": {
+                        "type": "string"
+                    },
+                    "employee_name": {
+                        "type": "string"
+                    },
+                    "employee_number": {
+                        "type": "string"
+                    },
+                    "terminated_at": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "open | complete | reopened (a new item after a certificate, Q-CL3)",
+                        "enum": [
+                            "open",
+                            "complete",
+                            "reopened"
+                        ]
+                    },
+                    "opened_at": {
+                        "type": "string"
+                    },
+                    "completed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "custody_record",
+                                        "item_request",
+                                        "leave_request",
+                                        "administrative_need",
+                                        "fingerprint_correction",
+                                        "memo",
+                                        "schedule_override",
+                                        "delegation",
+                                        "evaluation_as_evaluator",
+                                        "custody_follower",
+                                        "manual"
+                                    ]
+                                },
+                                "title": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "subject_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "pending",
+                                        "done",
+                                        "written_off",
+                                        "not_applicable"
+                                    ]
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "resolved_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "abilities": {
+                                    "type": "object",
+                                    "properties": {
+                                        "resolve": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "resolve"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "kind",
+                                "title",
+                                "subject_id",
+                                "status",
+                                "note",
+                                "resolved_at",
+                                "abilities"
+                            ]
+                        }
+                    },
+                    "certificates": {
+                        "type": "array",
+                        "description": "The PDF is the employee document `document_id`.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "document_id": {
+                                    "type": "string"
+                                },
+                                "issued_at": {
+                                    "type": "string"
+                                },
+                                "supersedes_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "document_id",
+                                "issued_at",
+                                "supersedes_id"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "abilities",
+                    "employee_id",
+                    "employee_name",
+                    "employee_number",
+                    "terminated_at",
+                    "status",
+                    "opened_at",
+                    "completed_at",
+                    "items",
+                    "certificates"
+                ],
+                "title": "ClearanceResource"
+            },
+            "ClearanceStatus": {
+                "type": "string",
+                "description": "| |\n|---|\n| `open` <br/>  |\n| `complete` <br/>  |\n| `reopened` <br/> A new pending item appeared after a certificate was issued (Q-CL3). |",
+                "enum": [
+                    "open",
+                    "complete",
+                    "reopened"
+                ],
+                "title": "ClearanceStatus"
+            },
             "CloseComplaintRequest": {
                 "type": "object",
                 "properties": {
@@ -32842,6 +33903,102 @@
                     "transferred"
                 ],
                 "title": "CustodyStatus"
+            },
+            "DashboardResource": {
+                "type": "object",
+                "properties": {
+                    "widgets": {
+                        "type": "array",
+                        "description": "kind `count`: value is an integer, link the list it counts. kind `grouped`: value is a list of entries\n{group?, key, label?, value, link?} (or {key, below} when a count under `below` is withheld). kind `value`:\na number or a status, no link. as_of: when the widget was computed (ISO 8601).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "count",
+                                        "value",
+                                        "grouped"
+                                    ]
+                                },
+                                "value": {
+                                    "anyOf": [
+                                        {
+                                            "type": "integer"
+                                        },
+                                        {
+                                            "type": "number"
+                                        },
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "null"
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "group": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "department",
+                                                            "employment_type"
+                                                        ]
+                                                    },
+                                                    "key": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "value": {
+                                                        "type": "integer"
+                                                    },
+                                                    "below": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "link": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "key"
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "link": {
+                                    "type": "string"
+                                },
+                                "as_of": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "kind",
+                                "value",
+                                "as_of"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "widgets"
+                ],
+                "title": "DashboardResource"
             },
             "DayPart": {
                 "type": "string",
@@ -37504,6 +38661,136 @@
                 ],
                 "title": "PasswordResetRequestStatus"
             },
+            "PendingApprovalResource": {
+                "type": "object",
+                "properties": {
+                    "step": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "position": {
+                                "type": "integer"
+                            },
+                            "assigned_role": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Who must decide: a person (`assigned_employee`) or a role (`assigned_role`)."
+                            },
+                            "assigned_employee": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "activated_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "escalate_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "The step's deadline (null: none). Past it, the step is overdue."
+                            },
+                            "overdue": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "position",
+                            "assigned_role",
+                            "assigned_employee",
+                            "activated_at",
+                            "escalate_at",
+                            "overdue"
+                        ]
+                    },
+                    "request": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "leave",
+                                    "administrative_need",
+                                    "fingerprint_correction",
+                                    "store_item",
+                                    "memo"
+                                ]
+                            },
+                            "id": {
+                                "type": "string",
+                                "description": "The request's own id (e.g. the leave request id)."
+                            },
+                            "submitted_at": {
+                                "type": "string"
+                            },
+                            "requester": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "department": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string"
+                                            },
+                                            "name": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "name"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name",
+                                    "department"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "id",
+                            "submitted_at",
+                            "requester"
+                        ]
+                    }
+                },
+                "required": [
+                    "step",
+                    "request"
+                ],
+                "title": "PendingApprovalResource"
+            },
             "PerformanceCycleResource": {
                 "type": "object",
                 "properties": {
@@ -37610,7 +38897,8 @@
                     "circulars.publish_org",
                     "circulars.view_all",
                     "memos.view_all",
-                    "issues.manage"
+                    "issues.manage",
+                    "clearance.manage"
                 ],
                 "title": "Permission"
             },
@@ -38341,6 +39629,31 @@
                     "password_confirmation"
                 ],
                 "title": "ResetPasswordRequest"
+            },
+            "ResolveClearanceItemRequest": {
+                "type": "object",
+                "description": "POST clearances/{clearance}/items/{item}/resolve: done | not_applicable (authorized before validation: 403 / 404).",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "description": "done | not_applicable (custody items close through the custody return / write-off flows).",
+                        "enum": [
+                            "done",
+                            "not_applicable"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    }
+                },
+                "required": [
+                    "status"
+                ],
+                "title": "ResolveClearanceItemRequest"
             },
             "RespondEvaluationRequest": {
                 "type": "object",
@@ -39501,6 +40814,10 @@
                     "contract_renewal_inform_working_days": {
                         "type": "integer",
                         "description": "Working days HR has to mark a contract-renewal decision as informed."
+                    },
+                    "clearance_reminder_working_days": {
+                        "type": "integer",
+                        "description": "Working days between reminders to HR about an incomplete clearance."
                     }
                 },
                 "required": [
@@ -39518,7 +40835,8 @@
                     "performance_comment_window_working_days",
                     "performance_acknowledgment_reminder_working_days",
                     "circular_reminder_interval_working_days",
-                    "contract_renewal_inform_working_days"
+                    "contract_renewal_inform_working_days",
+                    "clearance_reminder_working_days"
                 ],
                 "title": "SettingsResource"
             },

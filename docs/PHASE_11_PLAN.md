@@ -1,6 +1,6 @@
 # Phase 11 Plan: New Modules (dashboard, clearance, employment type, onboarding, recruitment, training, correspondence)
 
-**Status:** 🚧 **Group 2 approved and started (2026-11-22)**, auditor's tests first; group 3 planned (its open questions are asked before it starts).
+**Status:** ✅ **Group 2 built and independently re-verified (2026-11-22).** Group 3 is postponed until after go-live (owner); its open questions are asked before it starts.
 **Why a separate phase:** Phase 10 is the contract hr-front is waiting for (flags, salary, feed, exports) and closes
 the security audit's Low items; it can ship on its own. The modules here are **new business areas**, each with its own
 data, its own permission matrix and its own audit round. Keeping them in a separate phase keeps each audit round small
@@ -65,6 +65,19 @@ Nothing that depends on an OPEN item is built before it is answered.
 | Q-CO2 | Who sees non-confidential correspondence beyond HR and assignees? | **OPEN.** Recommendation: the CEO and the Deputy. |
 | Q-CO3 | Who registers correspondence? | **OPEN.** Recommendation: HR only. |
 | Q-C2 | A confidential letter about a person (conflict C4). | **DECIDED:** the "concerns" list. |
+
+
+### 0.4 Audit tier per module (owner, 2026-11-22; CLAUDE.md A.20)
+
+| Module | Tier | Why |
+|---|---|---|
+| Custody clearance | **Full** | Former employees' obligations, write-offs, certificates |
+| Dashboard | **Full** | Aggregates of every sensitive list (complaints, leave, salary must never leak) |
+| Recruitment | **Full** | Candidates' personal data, CVs, interview notes |
+| Correspondence | **Full** | Confidential letters, "concerns" exclusion, attachments |
+| Employment-type filters | Light | A filter inside existing scope rules |
+| Onboarding | Light | Checklists inside existing scope rules (the owner-only completion rule gets specs) |
+| Training | Light | Courses and enrollments inside existing scope rules (certificates use the shared file rules) |
 
 ---
 

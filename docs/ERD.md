@@ -718,6 +718,50 @@ Database guards added in Phase 10: `complaint_delegations` refuses UPDATE / DELE
 and a revocation that doesn't copy its grant or isn't made by its delegator; `users` and `employees` have unique
 `lower(email)` indexes.
 
+
+## Custody clearance (Phase 11)
+
+```mermaid
+erDiagram
+    employees ||--o{ clearances : "cleared at termination"
+    clearances ||--o{ clearance_items : has
+    clearances ||--o{ clearance_certificates : issues
+    clearance_certificates ||--o| clearance_certificates : supersedes
+    employee_documents ||--o| clearance_certificates : archives
+    clearances {
+        uuid id PK
+        uuid employee_id FK
+        date terminated_at "UK with employee_id (rehire-safe)"
+        string status "open|complete|reopened"
+        timestamptz opened_at
+        timestamptz completed_at
+        uuid completed_by_user_id FK
+        timestamptz last_reminded_at
+    }
+    clearance_items {
+        uuid id PK
+        uuid clearance_id FK
+        string kind "custody_record|item_request|leave_request|administrative_need|fingerprint_correction|memo|schedule_override|delegation|custody_follower|evaluation_as_evaluator|manual"
+        string title "manual items"
+        string subject_type
+        uuid subject_id
+        string status "pending|done|written_off|not_applicable"
+        uuid resolved_by_user_id FK
+        timestamptz resolved_at
+        text note
+    }
+    clearance_certificates {
+        uuid id PK
+        uuid clearance_id FK
+        uuid document_id FK
+        timestamptz issued_at
+        uuid issued_by_user_id FK
+        uuid supersedes_id FK "UK"
+    }
+```
+
+The three tables refuse DELETE and TRUNCATE (records are never deleted).
+
 ## System
 
 ```mermaid

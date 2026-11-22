@@ -16,6 +16,8 @@ All project documentation lives in this folder, except `README.md` (setup), `CLA
 | [`openapi.json`](openapi.json) | hr-front, tools | Every endpoint and field (OpenAPI 3.1); refresh with `composer docs:openapi` |
 | [`PHASE_10_PLAN.md`](PHASE_10_PLAN.md) | Owner, team | The next phase (frontend integration requests), planned, not built |
 | [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) | Owner, auditor | Findings, fixes, decisions and the **mandatory pre-launch checklist** (§7) |
+| [`NEXT_STEPS.md`](NEXT_STEPS.md) | Owner, team | Parked work and what waits for the owner |
+| [`FRONTEND_REQUESTS_TRIAGE.md`](FRONTEND_REQUESTS_TRIAGE.md) | Owner, hr-front | The frontend's backend requests, triaged |
 | [`CLEANUP_REPORT.md`](CLEANUP_REPORT.md) | Owner | The repository cleanup: security scan, classification, leftovers for a later decision |
 | [`archive/`](archive/README.md) | History | The plans of phases that are built (kept for their decisions) |
 
