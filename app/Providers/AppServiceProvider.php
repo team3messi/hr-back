@@ -46,13 +46,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Stable names for polymorphic request subjects (approval instances, attachments, audit log), so the
-        // database and the API don't depend on PHP class names. Not enforced: Phase 1 models keep their class names.
+        // database and the API don't depend on PHP class names. Not enforced: the foundation models keep their class names.
         Relation::morphMap([
             'leave_request' => LeaveRequest::class,
             'administrative_need' => AdministrativeNeed::class,
             'fault_report' => FaultReport::class,
             'fingerprint_correction' => FingerprintCorrection::class,
-            // Phase 4 (class-name strings: the models are being written in parallel).
+            // Store and custody (class-name strings).
             'custody_record' => 'Modules\\Custody\\Models\\CustodyRecord',
             'custody_return' => 'Modules\\Custody\\Models\\CustodyReturn',
             'custody_write_off' => 'Modules\\Custody\\Models\\CustodyWriteOff',
@@ -61,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
             'item_request' => 'Modules\\Store\\Models\\ItemRequest',
             'handover' => 'Modules\\Store\\Models\\Handover',
             'store_category' => 'Modules\\Store\\Models\\StoreCategory',
-            // Phase 7
+            // Letters, contracts, circulars and memos
             'thank_you_letter' => 'Modules\\Letters\\Models\\ThankYouLetter',
             'warning' => 'Modules\\Letters\\Models\\Warning',
             'letter_template' => 'Modules\\Letters\\Models\\LetterTemplate',

@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10 §7, Low). G-19, rewritten after the owner's decision (PHASE_10_PLAN §6b "Owner decisions on
- * the auditor's review"): CEO complaint delegations (grant / revoke) are logged in the COMPLAINT ACCESS LOG, never in
+ * SECURITY SPEC (Low item). G-19, rewritten after the owner's decision (the decisions "Owner decisions on
+ * the security review's review"): CEO complaint delegations (grant / revoke) are logged in the COMPLAINT ACCESS LOG, never in
  * audit_logs; `complaint_delegations` is APPEND-ONLY at the database level (no UPDATE, no DELETE; a revocation is a new
  * row); the delegation reason is ENCRYPTED like other complaint text (the dedicated complaints key, H-22).
  * Scenario (finding): whoever has DB or app access silently re-points or extends an active delegation, nobody can tell
  * who handled the CEO channel when, and the reason sits in clear.
- * ASSUMPTION (contract silent on names): the access-log rows carry the delegation id in `meta`; their `action` names
- * are the worker's choice (the test only requires one row per grant and per revoke, by the CEO).
+ * contract notes (contract silent on names): the access-log rows carry the delegation id in `meta`; their `action` names
+ * are the developer's choice (the test only requires one row per grant and per revoke, by the CEO).
  */
 
 use Illuminate\Database\QueryException;
@@ -61,7 +61,7 @@ it('G-19 (c): complaint_delegations is append-only: no UPDATE, no DELETE; a revo
     $other = CoreWorld::user($this->w->gm);
 
     foreach ([['delegate_user_id' => $other->id], ['ends_on' => '2027-12-31'], ['revoked_at' => now()]] as $change) {
-        expect(fn () => DB::transaction(fn () => DB::table('complaint_delegations')->where('id', $id)->update($change)))->toThrow(QueryException::class); // savepoint (slave1)
+        expect(fn () => DB::transaction(fn () => DB::table('complaint_delegations')->where('id', $id)->update($change)))->toThrow(QueryException::class); // savepoint
     }
     expect(fn () => DB::transaction(fn () => DB::table('complaint_delegations')->where('id', $id)->delete()))->toThrow(QueryException::class);
 

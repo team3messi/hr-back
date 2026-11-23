@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 9 / V19: HR prepares the termination of a protected account holder (HR member, system admin, CEO, Deputy CEO);
+ * V19: HR prepares the termination of a protected account holder (HR member, system admin, CEO, Deputy CEO);
  * the CEO or the Deputy CEO approves it (never the subject), and only then is the employee terminated and the account
  * closed. One pending request per employee.
  */

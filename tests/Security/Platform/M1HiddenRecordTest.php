@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, owner decision M-1, PHASE_10_PLAN §6b "Owner decisions on the auditor's review").
+ * SECURITY SPEC (owner decision M-1, the decisions "Owner decisions on the security review's review").
  * A flag depends ONLY on data the viewer can already see; when the endpoint then refuses because of a HIDDEN record (a
  * pending termination, an open warning, a restricted leave type…), a viewer who may not know about it gets a GENERIC
  * 422 message with no mention of the hidden record.
  * (1) Flags: a department head's abilities on two otherwise identical pending leave requests of two subordinates are
- *     identical, although one subordinate has a warning case the head can't see (recorded by HR, not recommended by
- *     this head) and is accused in a complaint the head doesn't handle.
+ * identical, although one subordinate has a warning case the head can't see (recorded by HR, not recommended by
+ * this head) and is accused in a complaint the head doesn't handle.
  * (2) Message: a head submitting leave on behalf of a subordinate over a day already covered by the subordinate's SICK
- *     leave (type hidden from managers, H-17) gets a 422 whose text names neither the type nor its id.
+ * leave (type hidden from managers, H-17) gets a 422 whose text names neither the type nor its id.
  */
 
 use Illuminate\Http\UploadedFile;

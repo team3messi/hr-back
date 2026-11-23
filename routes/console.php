@@ -20,38 +20,38 @@ Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('model:prune', ['--model' => [RefreshToken::class]])->daily();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
-// Phase 2: approval reminders/escalations (R17, D11). Phase 9 (V12): no rerouting away from managers on leave.
+// Approval reminders/escalations (R17, D11). V12: no rerouting away from managers on leave.
 Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutOverlapping(10);
 
-// Phase 2 leave jobs (R5, R7, E10). All idempotent and catch up missed runs.
+// Leave jobs (R5, R7, E10). All idempotent and catch up missed runs.
 Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping(120);
 Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping(120);
 Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping(120);
 Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping(120);
 
-// Phase 3 attendance (T2, T4, T9): hourly, finalize the last 3 days whose punch window has CLOSED (night shifts
+// Attendance (T2, T4, T9): hourly, finalize the last 3 days whose punch window has CLOSED (night shifts
 // included) and send absence / incomplete-day notices once. Catches up missed runs.
 Schedule::command('attendance:finalize-days')->hourlyAt(50)->withoutOverlapping(50);
 
-// Phase 4: inventory counts (open due counts, daily reminders, overdue → Administration).
+// Inventory counts (open due counts, daily reminders, overdue → Administration).
 Schedule::command('custody:process-counts')->dailyAt('07:00')->withoutOverlapping(120);
 
-// Phase 5: overdue complaints (N/CF → the Admin & HR director, never the CEO; VC/OW → a reminder).
+// Overdue complaints (N/CF → the Admin & HR director, never the CEO; VC/OW → a reminder).
 Schedule::command('complaints:process-overdue')->hourly()->withoutOverlapping(50);
 
-// Phase 6: monthly evaluations and department reports (each idempotent; see docs/PHASE_6_PLAN.md).
+// Monthly evaluations and department reports (each idempotent).
 Schedule::command('performance:month-end-alert')->everyFifteenMinutes()->withoutOverlapping(10); // acts once, last working day, from the alert time
 Schedule::command('performance:open-cycle')->dailyAt('00:30')->withoutOverlapping(120);           // opens last month's cycle on the 1st; catches up
 Schedule::command('performance:remind')->everyFifteenMinutes()->withoutOverlapping(10);   // working days, from performance_reminder_time (V14): incomplete departments + acknowledgments
 Schedule::command('performance:escalate')->everyFifteenMinutes()->withoutOverlapping(10); // day 4 from performance_escalation_time (V14): one escalation + Late flag
 Schedule::command('performance:year-end-summary')->dailyAt('02:00')->withoutOverlapping(120);     // January, after December's escalation day
 
-// Phase 7: contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.
+// Contract renewal alerts (30 days; reminders) and circular acknowledgment reminders.
 Schedule::command('contracts:renewal-alerts')->dailyAt('06:00')->withoutOverlapping(120);
 Schedule::command('circulars:ack-reminders')->dailyAt('08:00')->withoutOverlapping(120);
 Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverlapping(120); // closes 3-working-day response windows
-Schedule::command('exports:expire')->everyFifteenMinutes()->withoutOverlapping(10); // Phase 10: deletes export files past 24 h (row kept as expired)
+Schedule::command('exports:expire')->everyFifteenMinutes()->withoutOverlapping(10); // Deletes export files past 24 h (row kept as expired)
 Schedule::command('clearance:remind')->dailyAt('08:15')->withoutOverlapping(60);
 Schedule::command('store:imports-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('correspondence:remind')->dailyAt('08:30')->withoutOverlapping(60);
-Schedule::command('recruitment:purge')->dailyAt('03:30')->withoutOverlapping(60); // Phase 11: reminds HR every N working days until a clearance is complete
+Schedule::command('recruitment:purge')->dailyAt('03:30')->withoutOverlapping(60); // R7: purges the personal data of candidates rejected more than 6 months ago

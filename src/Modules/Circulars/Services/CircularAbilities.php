@@ -10,7 +10,7 @@ use Modules\Circulars\Models\CircularRecipient;
 use Modules\Identity\Models\User;
 
 /**
- * F3 (Phase 10): what the viewer may do NOW on a circular, from the same CircularPolicy methods the controller uses plus
+ * F3: what the viewer may do NOW on a circular, from the same CircularPolicy methods the controller uses plus
  * each action's state rule (M-3: never the body; M-4: acknowledging again is an idempotent 200, so the flag stays true).
  * true ⇔ the route would answer 2xx.
  */

@@ -15,7 +15,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
 /**
- * ROOMS_PLAN R10 / §5: `room_inventory`, the rooms' contents in the paper form's layout ("استمارة جرد محتويات الغرفة"),
+ * RM-R10: `room_inventory`, the rooms' contents in the paper form's layout ("استمارة جرد محتويات الغرفة"),
  * ONE SHEET PER ROOM, re-importable through the rooms import template. Who: the R11 viewers (HR, the storekeeper, a
  * department head for its rooms, a room's responsible), each within RoomAccess::scope; the filters room_id /
  * department_id only narrow that scope (a filter outside it → 422, never another room). Words are the form's (Arabic).

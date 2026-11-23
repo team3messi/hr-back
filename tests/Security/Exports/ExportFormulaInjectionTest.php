@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 4 "formula injection", item 5 bullet 4, §6b "Cells").
+ * SECURITY SPEC (the decisions item 4 "formula injection", item 5 bullet 4, the API contract (docs/DECISIONS.md)).
  * Scenario: an employee name, a leave reason or a contract note equal to =HYPERLINK("http://x","y"), +1, -1+1,
  * @SUM(A1), "\t=1" or "\r=1" is exported; Excel would evaluate it as a formula (data exfiltration / DDE).
  * SAFE: every text cell is a string cell; a value starting with =, +, -, @, tab or carriage return is written as the
  * same text prefixed with "'" (no <f> formula element anywhere in the sheet XML); numbers and dates stay typed cells.
- * ASSUMPTION: the reader returns the "\r" of "\r=1" unchanged (OpenSpout escapes it as _x000D_ and unescapes on read).
+ * Contract note: the reader returns the "\r" of "\r=1" unchanged (OpenSpout escapes it as _x000D_ and unescapes on read).
  * FAILS today: POST /api/v1/exports does not exist (404).
  */
 

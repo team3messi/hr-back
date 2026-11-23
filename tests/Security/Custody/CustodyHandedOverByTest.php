@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner item, LIGHT tier, auditor 2, 2026-11-23). Target: tests/Security/Custody/.
+ * SECURITY SPEC (owner item, LIGHT tier, security review, 2026-11-23). Target: tests/Security/Custody/.
  * CustodyRecordResource.handover gains `handed_over_by: {id, name}` (the USER who handed it over) and `handed_over_at`:
- *  - same visibility as the record: whoever may open the record sees them; whoever may not sees nothing of them;
- *  - every custody record has a handover line (handover_line_id is required), so "null" applies to a handover with no
- *    recorded user (legacy / factory rows): handed_over_by is null there, never an error or another user;
- *  - no extra query per row (N+1 guard): the employee custody list makes the same number of queries for 1 and 5
- *    handed-over records.
+ * - same visibility as the record: whoever may open the record sees them; whoever may not sees nothing of them;
+ * - every custody record has a handover line (handover_line_id is required), so "null" applies to a handover with no
+ * recorded user (legacy / factory rows): handed_over_by is null there, never an error or another user;
+ * - no extra query per row (N+1 guard): the employee custody list makes the same number of queries for 1 and 5
+ * handed-over records.
  * Tagged: fails today (the fields do not exist).
  */
 

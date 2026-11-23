@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
-| Fixture for the administrative-need and workflow-notification tests (worker 3), on the REAL engine.
+| Fixture for the administrative-need and workflow-notification tests, on the REAL engine.
 |
 |   GM (top, manager: topManager)
 |   └── IT (manager: manager)
 |        └── employee, colleague
-|   OPS (top, no manager): admin + hr (both hr role since Phase 9), deputy (deputy_ceo)
+|   OPS (top, no manager): admin + hr (both hr role, V1), deputy (deputy_ceo)
 |
 | Seeds roles and the default chains (administrative_need: manager → hr).
 */

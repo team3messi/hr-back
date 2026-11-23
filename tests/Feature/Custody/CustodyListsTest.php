@@ -11,7 +11,7 @@ use Modules\Custody\Models\InventoryCountLine;
 require_once __DIR__.'/CustodyFixtures.php';
 
 /*
-| GET custody, GET custody/{id}, GET custody-returns (owner-approved gap, worker 3).
+| GET custody, GET custody/{id}, GET custody-returns (owner-approved gap).
 */
 beforeEach(function (): void {
     $this->w = w3CustodyWorld();

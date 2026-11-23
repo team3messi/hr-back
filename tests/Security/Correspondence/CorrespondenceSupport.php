@@ -3,28 +3,28 @@
 declare(strict_types=1);
 
 /*
- * Shared support for the correspondence specs (PHASE_11_PLAN §0.5 CO1–CO7, X1, X2 (win over §8), §8, C4; FULL tier,
- * auditor 2, 2026-11-23). Not a test file. Every name the plan leaves open is fixed HERE (picks sent to the lead).
+ * Shared support for the correspondence specs (the decisions CO1–CO7, X1, X2 (win over §8), §8, C4; FULL tier,
+ * security review, 2026-11-23). Not a test file. Every name the plan leaves open is fixed HERE (picks sent to the project).
  *
  * PICKED CONTRACT:
- *  - POST correspondence {direction: incoming|outgoing, letter_date, counterparty, subject, summary?, is_confidential,
- *    due_on?, external_reference?, in_reply_to_id?, concerns: [employee_id…]} → 201 {data: {id, number}}: correspondence.manage;
- *  - GET correspondence?direction=&status=&assigned=me&q=&year=&overdue=1 (page-paginated, meta.total) for every signed-in
- *    user: only the letters the viewer may see (others: none, never a 403 that confirms anything);
- *  - GET / PATCH correspondence/{id}; POST …/assign {user_ids}; POST …/unassign {user_ids}; POST …/status {status};
- *    POST …/comments {body}; POST …/attachments (multipart `file`); GET …/attachments/{a}/link → {url} (5-min signed);
- *  - CO3: an assignee sets in_progress / closed; HR reopens a closed letter with status=in_progress (audited);
- *  - CO5 (lead pin): the `in_reply_to` key is ABSENT unless the viewer sees the referenced letter, else {id, number,
- *    direction} (also the reverse list);
- *  LEAD PINS (2026-11-23): numbers via DocumentNumber (year = registration year); tables correspondence + _assignees
- *  (removed_at) / _concerns / _comments / _attachments / _status_events, DB refuses DELETE and TRUNCATE; confidential
- *  audit rows keep no content ([confidential] mark); a concerned person (HR / CEO / Deputy included) → 404 everywhere;
- *  assigning a concerned person or a concern hitting an assignee → generic 422; first assign → assigned, last assignee
- *  removed → registered; closed is read-only until HR reopens (→ in_progress, audited); the overdue count / daily
- *  notice exclude letters concerning the receiving HR member.
- *  - CONFIRMED (lead): the reverse list key `replies`; the reminder command `correspondence:remind`.
- *  - notifications kind correspondence_assigned; dashboard (HR) key letters_overdue → correspondence?overdue=1;
- *    export list key correspondence.
+ * - POST correspondence {direction: incoming|outgoing, letter_date, counterparty, subject, summary?, is_confidential,
+ * due_on?, external_reference?, in_reply_to_id?, concerns: [employee_id…]} → 201 {data: {id, number}}: correspondence.manage;
+ * - GET correspondence?direction=&status=&assigned=me&q=&year=&overdue=1 (page-paginated, meta.total) for every signed-in
+ * user: only the letters the viewer may see (others: none, never a 403 that confirms anything);
+ * - GET / PATCH correspondence/{id}; POST …/assign {user_ids}; POST …/unassign {user_ids}; POST …/status {status};
+ * POST …/comments {body}; POST …/attachments (multipart `file`); GET …/attachments/{a}/link → {url} (5-min signed);
+ * - CO3: an assignee sets in_progress / closed; HR reopens a closed letter with status=in_progress (audited);
+ * - CO5 (decided): the `in_reply_to` key is ABSENT unless the viewer sees the referenced letter, else {id, number,
+ * direction} (also the reverse list);
+ * DECIDED (2026-11-23): numbers via DocumentNumber (year = registration year); tables correspondence + _assignees
+ * (removed_at) / _concerns / _comments / _attachments / _status_events, DB refuses DELETE and TRUNCATE; confidential
+ * audit rows keep no content ([confidential] mark); a concerned person (HR / CEO / Deputy included) → 404 everywhere;
+ * assigning a concerned person or a concern hitting an assignee → generic 422; first assign → assigned, last assignee
+ * removed → registered; closed is read-only until HR reopens (→ in_progress, audited); the overdue count / daily
+ * notice exclude letters concerning the receiving HR member.
+ * - CONFIRMED (decision): the reverse list key `replies`; the reminder command `correspondence:remind`.
+ * - notifications kind correspondence_assigned; dashboard (HR) key letters_overdue → correspondence?overdue=1;
+ * export list key correspondence.
  */
 
 use Illuminate\Support\Facades\DB;

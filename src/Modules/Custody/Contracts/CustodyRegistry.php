@@ -12,7 +12,7 @@ use Modules\Store\Models\HandoverLine;
 
 /**
  * Opens and closes custody records (ST3/ST4, K2, K8). Called by the Store's handover INSIDE its transaction, and by
- * Custody's own returns / write-offs / transfers. Implemented by Custody (worker 3), bound in its registrar.
+ * Custody's own returns / write-offs / transfers. Implemented by Custody, bound in its registrar.
  * Never writes stock.
  */
 interface CustodyRegistry

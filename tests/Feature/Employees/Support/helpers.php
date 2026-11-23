@@ -8,7 +8,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /*
-| Helpers for the Organization and Employees feature tests (worker 2). Prefixed `w2` to avoid
+| Helpers for the Organization and Employees feature tests. Prefixed `w2` to avoid
 | clashing with other test files' global functions.
 */
 

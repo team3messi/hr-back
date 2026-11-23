@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Phase 11: the system document type for clearance certificates (براءة ذمة) always exists (like the other coded letter
+ * The system document type for clearance certificates (براءة ذمة) always exists (like the other coded letter
  * types, never visible to managers, not financial), so issuing a certificate never has to create it at runtime.
  */
 return new class extends Migration

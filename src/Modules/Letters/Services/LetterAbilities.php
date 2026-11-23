@@ -15,7 +15,7 @@ use Modules\Letters\Models\Warning;
 use Modules\Letters\Policies\LetterAccess;
 
 /**
- * F3 flags of letters (PHASE_10_PLAN §2, §6b): each one answers "would this endpoint succeed for this viewer on this
+ * F3 flags of letters: each one answers "would this endpoint succeed for this viewer on this
  * record now" with the rules of WarningRequest / ThankYouLetterRequest and the actions' state checks. Only rules and
  * states the viewer already sees are used (the resource is shown only to viewers who may see the record).
  */

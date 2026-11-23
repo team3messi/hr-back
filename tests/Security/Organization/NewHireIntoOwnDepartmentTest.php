@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, owner decision "Fixed instead", §8.3 #7 residual). A new hire created straight into one's own
+ * SECURITY SPEC (owner decision "Fixed instead", §8.3 #7 residual). A new hire created straight into one's own
  * department follows the H-26 rule (creating is like moving): an HR member who heads (or is in the reach of) that
  * department can't do it alone; another HR member, or the CEO / Deputy, does it.
  * Scenario: HR member A heads department D and creates an employee directly in D → gains a subordinate without a second

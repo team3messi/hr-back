@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE (re-verification, belongs in tests/Security/Workflow/). G-10 / H-04 linking unmatched punches to oneself.
- * Fix: LinkUnmatchedPunchesRequest.php:19-29 → OwnRecordGuard::isOwn compares the RAW employee_id with === . The rule
+ * Fix: LinkUnmatchedPunchesRequest.php:19-29 → OwnRecordGuard::isOwn compares the RAW employee_id with ===. The rule
  * ['uuid', Rule::exists('employees','id')] accepts strtoupper(own id); LinkUnmatchedPunches.php:37 finds the employee
  * (whereKey on uuid is case-insensitive), sets the HR member's own fingerprint_id and assigns the punches.
  * Chain: a back-dated/unmatched punch under a spare PIN (e.g. released from quarantine as "unmatched", which needs no

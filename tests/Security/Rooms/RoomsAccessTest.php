@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/ROOMS_PLAN.md R1, R2, R11, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (no worker code). Picks: RoomsSupport.php.
- *  - R1 / picks: rooms are created and edited by HR; a general room is an HR-department room and needs a responsible;
- *  - R2: a department head sets the responsible of ITS OWN department's rooms only, to an employee of that department
- *    only, and changes nothing else; HR sets the responsible of general rooms (any active employee); audited;
- *  - R11: rooms, room custody and room counts are seen by HR, the head of the room's EXACT department (lead pin: not a
- *    parent department's head), the room's responsible
- *    and the storekeeper; EVERYONE ELSE gets 404 (the same as an unknown id), and employees see no room list at all.
+ * SECURITY SPEC (docs/the rooms decisions RM-R1, RM-R2, RM-R11, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
+ * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php.
+ * - RM-R1 / picks: rooms are created and edited by HR; a general room is an HR-department room and needs a responsible;
+ * - RM-R2: a department head sets the responsible of ITS OWN department's rooms only, to an employee of that department
+ * only, and changes nothing else; HR sets the responsible of general rooms (any active employee); audited;
+ * - RM-R11: rooms, room custody and room counts are seen by HR, the head of the room's EXACT department (decided: not a
+ * parent department's head), the room's responsible
+ * and the storekeeper; EVERYONE ELSE gets 404 (the same as an unknown id), and employees see no room list at all.
  * Tagged: fails today (no rooms).
  */
 
@@ -23,7 +23,7 @@ beforeEach(function () {
     $this->w = rmWorld();
 });
 
-it('ROOMS (R1): only HR creates rooms; a general room belongs to the HR department and needs a responsible', function () {
+it('ROOMS (RM-R1): only HR creates rooms; a general room belongs to the HR department and needs a responsible', function () {
     foreach (['manager', 'storekeeper', 'employee', 'ceo', 'deputy', 'sysadmin'] as $who) {
         $s = rmCall($this->w->{$who}, 'POST', '/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'غرفة X'])->status();
         expect($s)->toBe(403, "ROOMS: {$who} created a room ({$s})");
@@ -37,7 +37,7 @@ it('ROOMS (R1): only HR creates rooms; a general room belongs to the HR departme
     rmRoom($this->w->hr, $this->w->hrd, ['name_ar' => 'قاعة الاجتماعات', 'general' => true, 'responsible_employee_id' => $this->w->opsWorker->employee_id]);
 });
 
-it('ROOMS (R2): the head sets the responsible of its own department\'s rooms, to its own employees only, and nothing else', function () {
+it('ROOMS (RM-R2): the head sets the responsible of its own department\'s rooms, to its own employees only, and nothing else', function () {
     $itRoom = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 1']);
     $opsRoom = rmRoom($this->w->hr, $this->w->ops);
     $general = rmRoom($this->w->hr, $this->w->hrd, ['general' => true, 'responsible_employee_id' => $this->w->opsWorker->employee_id]);
@@ -57,7 +57,7 @@ it('ROOMS (R2): the head sets the responsible of its own department\'s rooms, to
     expect(DB::table('audit_logs')->where('subject_id', $itRoom)->where('actor_user_id', $this->w->manager->id)->exists())->toBeTrue('R2: the responsible change is not audited');
 });
 
-it('ROOMS (R11): HR, the room department\'s head, the responsible and the storekeeper see the room; everyone else 404, like an unknown id', function () {
+it('ROOMS (RM-R11): HR, the room department\'s head, the responsible and the storekeeper see the room; everyone else 404, like an unknown id', function () {
     $room = rmRoom($this->w->hr, $this->w->it, ['responsible_employee_id' => $this->w->colleague->employee_id]);
     $unknown = (string) str()->uuid7();
     $fail = [];
@@ -75,7 +75,7 @@ it('ROOMS (R11): HR, the room department\'s head, the responsible and the storek
     expect($fail)->toBe([], "R11:\n".implode("\n", $fail));
 });
 
-it('ROOMS (R11): the room list shows each viewer exactly the rooms it may open; an employee sees no room at all', function () {
+it('ROOMS (RM-R11): the room list shows each viewer exactly the rooms it may open; an employee sees no room at all', function () {
     $itRoom = rmRoom($this->w->hr, $this->w->it, ['responsible_employee_id' => $this->w->colleague->employee_id]);
     $opsRoom = rmRoom($this->w->hr, $this->w->ops);
     $ids = function (string $who): ?array {
@@ -88,7 +88,7 @@ it('ROOMS (R11): the room list shows each viewer exactly the rooms it may open; 
         ->and($ids('storekeeper'))->toBe($both)
         ->and($ids('manager'))->toBe([$itRoom], 'R11: the IT head lists rooms of another department')
         ->and($ids('colleague'))->toBe([$itRoom], 'R11: the responsible lists rooms it is not responsible for')
-        ->and($ids('topManager'))->toBe([], 'R11 (lead pin): the parent department\'s head lists the IT rooms (exact department only, not the subtree)')
+        ->and($ids('topManager'))->toBe([], 'R11 (decided): the parent department\'s head lists the IT rooms (exact department only, not the subtree)')
         ->and($ids('employee'))->toBe([], 'R11: an employee sees rooms')
         ->and($ids('opsWorker'))->toBe([])
         ->and($ids('sysadmin'))->toBe([]);

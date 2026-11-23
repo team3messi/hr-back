@@ -24,7 +24,7 @@ final readonly class CreateEmployeePhotoUrl
             throw new NotFoundHttpException(__('employees.no_photo'));
         }
 
-        // The signer is re-checked at download (Phase 9).
+        // The signer is re-checked at download.
         return $this->files->temporaryUrl('employees.photo.download', ['employee' => $employee->id, 'by' => $requester->id, EnsureSignedRequesterUsable::STAMP_PARAMETER => EnsureSignedRequesterUsable::passwordStamp($requester)]);
     }
 }

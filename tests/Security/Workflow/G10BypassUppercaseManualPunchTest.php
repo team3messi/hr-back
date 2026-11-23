@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE (re-verification, belongs in tests/Security/Workflow/). G-10 / H-04 manual punch for oneself.
  * Fix: StoreManualPunchRequest.php:26-31 → OwnRecordGuard::isOwn (Shared/Services/OwnRecordGuard.php:36-39) compares
- * $actor->employee_id === RAW input with ===. Str::isUuid() and Rule::exists('employees','id') accept an UPPER-CASE uuid
+ * $actor->employee_id === RAW input with ===. Str::isUuid and Rule::exists('employees','id') accept an UPPER-CASE uuid
  * (PostgreSQL uuid comparison is case-insensitive), so employee_id = strtoupper(own id) is "not own" → 201.
  * Safe: 403 (or 422) and no punch for the HR member.
  */

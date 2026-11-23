@@ -12,7 +12,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
 /**
- * THE single source of truth for who sees which complaint (Phase 5 plan §2). Every list, count, dashboard,
+ * THE single source of truth for who sees which complaint (complaint visibility rules). Every list, count, dashboard,
  * attachment download, access-log read and notification MUST go through it. Party exclusion beats every role;
  * anything not explicitly allowed is hidden (404, absent from lists / counts / notifications).
  */

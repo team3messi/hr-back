@@ -9,7 +9,7 @@ use Modules\Custody\Models\InventoryCountLine;
 use Modules\Store\Services\Decimal;
 
 /**
- * A room count as the paper form (ROOMS_PLAN §5): "room / department", the count date, one numbered row per count line
+ * A room count as the paper form (the room inventory form layout): "room / department", the count date, one numbered row per count line
  * (a split record is several lines, one per condition), the serial printed in the item cell "(S/N …)". Once signed,
  * the counted quantities and conditions, the responsible's name, the signature (name + signing time) and the signing
  * date; while unsigned, the items only (quantity, condition, name and signature empty).

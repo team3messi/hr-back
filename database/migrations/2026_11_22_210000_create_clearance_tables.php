@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Phase 11, group 2 (owner, 2026-11-22): custody clearance (براءة ذمة). A clearance is opened per termination (unique per
+ * Owner decision (2026-11-22): custody clearance (براءة ذمة). A clearance is opened per termination (unique per
  * employee and termination date, so a rehired employee can be cleared again); its items close the former employee's
  * obligations; certificates are kept as history (a later item reopens the clearance and a new certificate supersedes the
  * old one). Nothing is ever deleted. Also grants the new clearance.manage permission to HR.

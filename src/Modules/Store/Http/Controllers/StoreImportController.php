@@ -18,7 +18,7 @@ use Modules\Store\Models\StoreImport;
 use Modules\Store\Services\Import\StoreImportAccess;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
-/** The store-workbook import (docs/STORE_IMPORT_PLAN.md §3): upload, preview, choices. The confirm is StoreImportConfirmController. */
+/** The store-workbook import (SI-D1–SI-D9): upload, preview, choices. The confirm is StoreImportConfirmController. */
 final class StoreImportController extends Controller
 {
     /** Upload a workbook (202; a small file is preview_ready at once, a large one is processed in the background). */

@@ -3,27 +3,27 @@
 declare(strict_types=1);
 
 /*
- * Shared support for the rooms specs (docs/ROOMS_PLAN.md, FULL tier, auditor 2, 2026-11-23). Not a test file.
- * Every name / rule the plan leaves open is fixed HERE (the auditor's picks, sent to the lead); adjust only this file.
+ * Shared support for the rooms specs (docs/the rooms decisions, FULL tier, security review, 2026-11-23). Not a test file.
+ * Every name / rule the plan leaves open is fixed HERE (the security review's picks, sent to the project); adjust only this file.
  *
- * PICKED CONTRACT (confirmed by the lead 2026-11-23; "own department" = the exact managed department, not the subtree):
- *  - POST rooms {department_id, name_ar, name_en?, code?, general?, responsible_employee_id?} → 201 {data.id}: HR only;
- *    PATCH rooms/{id}: HR any field; a department head ONLY `responsible_employee_id` of its own department's rooms
- *    (other keys ignored or refused, never applied); GET rooms/{id} → data {id, department_id, name_ar, general,
- *    responsible: {id, name} | null}.
- *  - GET rooms → the rooms the viewer may open (an employee with no room access → 403 or an empty list).
- *  - GET rooms/{id}/custody → data {lines: [custody rows with room_id, condition, serial], personal: [...]}.
- *  - POST rooms/{id}/registrations {lines: [{item_id? | item_name?, quantity, condition, serial?, notes?}]} → 201 {data.id
- *    = the handover}: HR only (the store import's rooms template also registers, R10).
- *  - POST custody/{id}/split {condition, quantity}: HR and the storekeeper.
- *  - POST custody/{id}/transfer {room_id} moves department custody between rooms (existing transfer rights).
- *  - POST inventory-schedules {room_id, …}; POST inventory-counts/{id}/submit {password} = the electronic signature, by the
- *    room's responsible only; GET inventory-counts/{id}/pdf-link and …/docx-link → {url, expires_at} (5-minute signed).
- *  - PUT inventory-counts/{id}/lines: a room line may split its counted quantity by condition:
- *    lines.*.conditions = [{condition: new|used|damaged, quantity}] (2–10 entries) summing to counted_quantity, room counts
- *    only (CONFIRMED by the lead).
- *  - PATCH employees/{id} {room_id}: HR.
- *  - the store import with `template=rooms`; Exports list key `room_inventory`.
+ * PICKED CONTRACT (confirmed 2026-11-23; "own department" = the exact managed department, not the subtree):
+ * - POST rooms {department_id, name_ar, name_en?, code?, general?, responsible_employee_id?} → 201 {data.id}: HR only;
+ * PATCH rooms/{id}: HR any field; a department head ONLY `responsible_employee_id` of its own department's rooms
+ * (other keys ignored or refused, never applied); GET rooms/{id} → data {id, department_id, name_ar, general,
+ * responsible: {id, name} | null}.
+ * - GET rooms → the rooms the viewer may open (an employee with no room access → 403 or an empty list).
+ * - GET rooms/{id}/custody → data {lines: [custody rows with room_id, condition, serial], personal: [...]}.
+ * - POST rooms/{id}/registrations {lines: [{item_id? | item_name?, quantity, condition, serial?, notes?}]} → 201 {data.id
+ * = the handover}: HR only (the store import's rooms template also registers, RM-R10).
+ * - POST custody/{id}/split {condition, quantity}: HR and the storekeeper.
+ * - POST custody/{id}/transfer {room_id} moves department custody between rooms (existing transfer rights).
+ * - POST inventory-schedules {room_id, …}; POST inventory-counts/{id}/submit {password} = the electronic signature, by the
+ * room's responsible only; GET inventory-counts/{id}/pdf-link and …/docx-link → {url, expires_at} (5-minute signed).
+ * - PUT inventory-counts/{id}/lines: a room line may split its counted quantity by condition:
+ * lines.*.conditions = [{condition: new|used|damaged, quantity}] (2–10 entries) summing to counted_quantity, room counts
+ * only (CONFIRMED).
+ * - PATCH employees/{id} {room_id}: HR.
+ * - the store import with `template=rooms`; Exports list key `room_inventory`.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -86,7 +86,7 @@ if (! function_exists('rmWorld')) {
         return (string) $r->json('data.id');
     }
 
-    /** HR registers lines in a room (registration handover, R4-2); returns the response. */
+    /** HR registers lines in a room (registration handover, RM-R4-2); returns the response. */
     function rmRegister(User $u, string $roomId, array $lines): TestResponse
     {
         return rmCall($u, 'POST', "/api/v1/rooms/{$roomId}/registrations", ['lines' => $lines]);

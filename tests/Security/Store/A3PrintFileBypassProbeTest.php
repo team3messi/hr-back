@@ -7,11 +7,11 @@ declare(strict_types=1);
  * Fix: Store/routes/requests.php:31 (signed route outside auth:sanctum), Store/Actions/RenderSignedHandoverPrint.php:22
  * (re-checks only `is_active` + Gate view for the `by` user).
  * Scenarios:
- *  1. The link is minted, then the account gets a temporary password (admin reset → must_change_password): every
- *     Bearer route answers 403 password_change_required (account.usable), but print-file only checks is_active.
- *     SAFE: 403 (the account is not usable). Hardening / parity with account.usable; other file routes may share this.
- *  2. A Bearer token alone (no signature) on print-file → 403 (the signature is the only key).
- *  3. A valid signature for handover A replayed on handover B's path → 403 (the signature covers the path).
+ * 1. The link is minted, then the account gets a temporary password (admin reset → must_change_password): every
+ * Bearer route answers 403 password_change_required (account.usable), but print-file only checks is_active.
+ * SAFE: 403 (the account is not usable). Hardening / parity with account.usable; other file routes may share this.
+ * 2. A Bearer token alone (no signature) on print-file → 403 (the signature is the only key).
+ * 3. A valid signature for handover A replayed on handover B's path → 403 (the signature covers the path).
  */
 
 use Illuminate\Support\Facades\DB;

@@ -126,7 +126,7 @@ it('never lets a CEO delegate handle a complaint against the Deputy CEO (a cross
     expect(collect($this->getJson('/api/v1/complaints')->assertOk()->json('data'))->pluck('id')->all())->toBe([$ordinary->id]);
 });
 
-it('never delegates complaints against the CEO: only the CEO channel can be delegated (Phase 9)', function () {
+it('never delegates complaints against the CEO: only the CEO channel can be delegated', function () {
     foreach (['deputy_ceo', 'owner'] as $channel) {
         Sanctum::actingAs($this->w->deputy);
         $this->postJson('/api/v1/complaint-delegations', ['channel' => $channel, 'delegate_user_id' => $this->w->opsWorker->id, 'starts_on' => '2026-11-22', 'ends_on' => '2026-11-30'])
@@ -146,8 +146,8 @@ it('never delegates complaints against the CEO: only the CEO channel can be dele
     expect($this->vis->viewerRole($this->w->opsWorker, $c))->toBe(ViewerRole::None);
 });
 
-it('can no longer hold an owner-channel delegation (Phase 9 + G-19 constraints)', function () {
-    // Owner rows had to be revoked (Phase 9); a revoked GRANT row cannot exist since G-19 (revocations are own rows).
+it('can no longer hold an owner-channel delegation (V2 + G-19 constraints)', function () {
+    // Owner rows had to be revoked; a revoked GRANT row cannot exist since G-19 (revocations are own rows).
     foreach ([null, now()] as $revokedAt) {
         expect(fn () => DB::transaction(fn () => DB::table('complaint_delegations')->insert([
             'id' => (string) Str::uuid7(), 'channel' => 'owner', 'delegator_user_id' => $this->w->ceo->id, 'delegate_user_id' => $this->w->opsWorker->id,
@@ -200,7 +200,7 @@ it('can never delete a complaint', function () {
     expect(Complaint::query()->whereKey($c->id)->exists())->toBeTrue();
 });
 
-describe('review fixes (slave4)', function () {
+describe('review fixes', function () {
     it('never treats the complainant as a party of their own complaint (own department or an ancestor accused)', function (string $department) {
         $c = CoreWorld::file($this->w->employee, [$this->w->{$department}]);
 

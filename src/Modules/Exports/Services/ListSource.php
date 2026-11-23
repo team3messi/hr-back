@@ -24,10 +24,7 @@ final readonly class ListSource
 
     /**
      * May this user export at all now? Accounts without an employee record (the system admin: settings and audit
-     * only, plan §6 matrix and Q6) export nothing, even where a list answers them with an empty page. The one
-     * exception is HR: an active HR account may have no employee record (it is not staff), and still works the HR
-     * lists. That only passes this gate; every list's own route (permissions, scope) and the list-specific rules in
-     * ExportSource still decide what it may export.
+     * only, the permission matrix and Q6) export nothing, even where a list answers them with an empty page.
      */
     public function mayExport(User $user, ExportList $list): bool
     {

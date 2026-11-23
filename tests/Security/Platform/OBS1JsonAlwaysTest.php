@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner item OBS-1, auditor 2, 2026-11-23). Target: tests/Security/Platform/.
+ * SECURITY SPEC (owner item OBS-1, security review, 2026-11-23). Target: tests/Security/Platform/.
  * Rule: every /api/* request answers JSON whatever the Accept header. Today an unauthenticated request without
  * `Accept: application/json` is a 500 (the guest redirect calls route('login'), which doesn't exist).
  * Pinned here:
- *  (1) EVERY API route behind auth:sanctum (taken from the router, so a new route is covered automatically),
- *      unauthenticated, with no Accept header, `Accept: text/html` and `Accept: *\/*` → 401, a JSON body with `message`;
- *      never a 5xx, a redirect or HTML;
- *  (2) authenticated, no Accept header: a forbidden call → 403 JSON; an unknown id → 404 JSON; a validation error →
- *      422 JSON {message, errors} (never the web redirect back);
- *  (3) an unknown /api/v1 path → 404 JSON.
+ * (1) EVERY API route behind auth:sanctum (taken from the router, so a new route is covered automatically),
+ * unauthenticated, with no Accept header, `Accept: text/html` and `Accept: *\/*` → 401, a JSON body with `message`;
+ * never a 5xx, a redirect or HTML;
+ * (2) authenticated, no Accept header: a forbidden call → 403 JSON; an unknown id → 404 JSON; a validation error →
+ * 422 JSON {message, errors} (never the web redirect back);
+ * (3) an unknown /api/v1 path → 404 JSON.
  * Route parameters are filled to satisfy each route's own constraint (numeric → 1, otherwise a fresh uuid), so the
  * request reaches the auth layer instead of a route-mismatch 404.
  * Tagged: (1) fails today (500 without an Accept header, on all 309 routes × 3 variants). (2) and (3) already hold

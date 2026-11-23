@@ -13,7 +13,7 @@ use Modules\Employees\Models\Employee;
 require_once __DIR__.'/../Leave/Support/helpers.php';
 
 /*
-| Helpers for the attendance calculation tests (worker 2). Prefixed `atc`. The company schedule from lvSetup() is
+| Helpers for the attendance calculation tests. Prefixed `atc`. The company schedule from lvSetup() is
 | Saturday–Thursday 08:00–16:00, Friday is the weekend; "today" is Thursday 19 November 2026 in these tests.
 */
 

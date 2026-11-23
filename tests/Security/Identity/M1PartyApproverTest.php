@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, M-1 applied to H-01 approvals; raised by slave4's F3 work). The CEO / Deputy who is a PARTY
+ * SECURITY SPEC (M-1 applied to H-01 approvals; raised by the developer F3 work). The CEO / Deputy who is a PARTY
  * to an open complaint of the account's employee may not approve that employee's no-email reset (H-01). Today the
  * approve flag is false and the endpoint answers 403 — but for an ordinary account the ONLY reason a seat holder can't
  * approve is being a party, so the refusal itself tells the accused that this employee has an open complaint against them
  * (a complaint must never be visible to its party, anywhere).
- * Auditor's proposal (needs the owner's confirmation, §9.8): the request is INVISIBLE to a party seat holder, like any
+ * The security review's proposal (needs the owner's confirmation, §9.8): the request is INVISIBLE to a party seat holder, like any
  * record they may not see: absent from their GET password-reset-requests, no notification about it, and approve /
  * reject answer 404 (as for an unknown id). The other seat holder decides it.
  */

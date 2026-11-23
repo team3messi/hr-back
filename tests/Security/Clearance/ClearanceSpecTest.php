@@ -3,26 +3,26 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 11 group 2, §3 Custody clearance; owner Q-C1, Q-CL2, Q-CL3; lead pins C1–C9, 2026-11-22).
- * Target: tests/Security/Clearance/. Written from docs/PHASE_11_PLAN.md §3 and the lead's pins only (no worker code).
+ * SECURITY SPEC (§3 Custody clearance; owner Q-C1, Q-CL2, Q-CL3; decided C1–C9, 2026-11-22).
+ * Target: tests/Security/Clearance/. Written from docs/DECISIONS.md and the decided pins only (not from the implementation).
  * CONTRACT used here:
- *  - termination (POST employees/{id}/terminate) opens a clearance after commit; a protected termination (V19) only
- *    after the CEO / Deputy approval;
- *  - GET clearances, GET clearances/{id}, GET employees/{id}/clearance → {id, employee_id, status open|complete|reopened,
- *    items[{id, kind, status pending|done|written_off|not_applicable, note, …}], certificates[{id, document_id,
- *    issued_at, supersedes_id}], abilities{add_item, issue_certificate}}; items carry abilities.resolve;
- *  - POST clearances/{id}/items/{item}/resolve {status, note}; POST clearances/{id}/items {title, note};
- *    POST clearances/{id}/certificate (422 while any item is pending; archives a document of the system type
- *    clearance_certificate in the employee file; a new one supersedes the old: supersedes_id);
- *  - clearance.manage = HR only; HR never on its own clearance; the CEO / Deputy act on an HR member's clearance ONLY
- *    when no other active clearance.manage holder exists (C1);
- *  - Q-CL2: the employee's own pending leave / item requests are cancelled and recorded as DONE items; fault reports
- *    stay open (no item); custody items are completed only by the custody flows (return by a storekeeper, write-off by
- *    HR; never by the subject or the custody's holder: C3);
- *  - Q-CL3: a custody record found after the certificate (or a manual item) reopens the clearance; the old certificate
- *    stays, the new one supersedes it;
- *  - nothing about complaints in items or notifications; every resolve / add / issue audited, notes hidden from the
- *    system admin (V11).
+ * - termination (POST employees/{id}/terminate) opens a clearance after commit; a protected termination (V19) only
+ * after the CEO / Deputy approval;
+ * - GET clearances, GET clearances/{id}, GET employees/{id}/clearance → {id, employee_id, status open|complete|reopened,
+ * items[{id, kind, status pending|done|written_off|not_applicable, note, …}], certificates[{id, document_id,
+ * issued_at, supersedes_id}], abilities{add_item, issue_certificate}}; items carry abilities.resolve;
+ * - POST clearances/{id}/items/{item}/resolve {status, note}; POST clearances/{id}/items {title, note};
+ * POST clearances/{id}/certificate (422 while any item is pending; archives a document of the system type
+ * clearance_certificate in the employee file; a new one supersedes the old: supersedes_id);
+ * - clearance.manage = HR only; HR never on its own clearance; the CEO / Deputy act on an HR member's clearance ONLY
+ * when no other active clearance.manage holder exists (C1);
+ * - Q-CL2: the employee's own pending leave / item requests are cancelled and recorded as DONE items; fault reports
+ * stay open (no item); custody items are completed only by the custody flows (return by a storekeeper, write-off by
+ * HR; never by the subject or the custody's holder: C3);
+ * - Q-CL3: a custody record found after the certificate (or a manual item) reopens the clearance; the old certificate
+ * stays, the new one supersedes it;
+ * - nothing about complaints in items or notifications; every resolve / add / issue audited, notes hidden from the
+ * system admin (V11).
  */
 
 use Illuminate\Support\Facades\DB;

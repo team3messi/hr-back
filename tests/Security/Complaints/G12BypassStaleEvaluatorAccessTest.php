@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-12 / H-08 (slave1 re-verify). Asserts the SAFE behaviour; FAILS while the residual works.
+ * BYPASS PROBE G-12 / H-08 (re-verification). Asserts the SAFE behaviour; FAILS while the residual works.
  * Fix: ReassignEvaluator only accepts a manager up the tree or an active hr holder AT THE TIME of reassignment
  * (src/Modules/Performance/Actions/ReassignEvaluator.php:39-45). But view access is granted by the stored
  * evaluator_employee_id forever (src/Modules/Performance/Services/EvaluationAccess.php:44 and :107), never re-checked.

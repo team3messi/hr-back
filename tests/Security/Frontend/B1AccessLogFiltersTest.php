@@ -3,19 +3,19 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B1-3, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; V15, V16, V23; auditor 2,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (no worker code):
- *   GET /api/v1/complaint-access-logs gains `from`, `to` and `action` filters; they only NARROW what the viewer already
- *   sees; never a filter by user (V23).
+ * SECURITY SPEC (decision B1-3, docs/DECISIONS.md; V15, V16, V23; security review,
+ * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (not from the implementation):
+ * GET /api/v1/complaint-access-logs gains `from`, `to` and `action` filters; they only NARROW what the viewer already
+ * sees; never a filter by user (V23).
  * Pinned here (equivalence with the unfiltered list, so nothing is re-typed):
- *  - `from` / `to` (Y-m-d, inclusive): the rows are exactly the unfiltered rows whose occurred_at date is in range;
- *  - `action`: the rows are exactly the unfiltered rows whose DISPLAYED action equals it. The Deputy sees only
- *    viewed / updated for complaints it doesn't handle (V16), so filtering by a real action (escalated, forwarded,
- *    level_raised, disclosed, closed, filed) never isolates those entries: it gives the same rows as the displayed
- *    value, i.e. none, or a 422 (an unknown value);
- *  - any user filter (user_id, actor, user, actor_id) is ignored (same rows as unfiltered) or refused (422); it never
- *    narrows to one person;
- *  - a complaint where the Deputy is a party never appears, whatever the filters; non-Deputy viewers stay 403.
+ * - `from` / `to` (Y-m-d, inclusive): the rows are exactly the unfiltered rows whose occurred_at date is in range;
+ * - `action`: the rows are exactly the unfiltered rows whose DISPLAYED action equals it. The Deputy sees only
+ * viewed / updated for complaints it doesn't handle (V16), so filtering by a real action (escalated, forwarded,
+ * level_raised, disclosed, closed, filed) never isolates those entries: it gives the same rows as the displayed
+ * value, i.e. none, or a 422 (an unknown value);
+ * - any user filter (user_id, actor, user, actor_id) is ignored (same rows as unfiltered) or refused (422); it never
+ * narrows to one person;
+ * - a complaint where the Deputy is a party never appears, whatever the filters; non-Deputy viewers stay 403.
  * Tagged: fails today wherever a filter is ignored (from / to / action do not narrow).
  */
 

@@ -34,7 +34,7 @@ final class SendWebPush implements ShouldQueue
 
     public function handle(PushSender $sender): void
     {
-        // The account may have been disabled since this job was queued: nothing goes out (Phase 9).
+        // The account may have been disabled since this job was queued: nothing goes out.
         if (User::query()->whereKey($this->userId)->where('is_active', true)->doesntExist()) {
             return;
         }

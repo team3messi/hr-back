@@ -53,7 +53,7 @@ final readonly class CreateEmployee
             $this->rules->assertActiveDepartment($employee->department_id);
             $this->rules->assertActiveJobTitle($employee->job_title_id);
 
-            // Phase 10 (owner, like H-26: creating is like moving): nobody hires straight into a department they head
+            // Like H-26 (creating is like moving): nobody hires straight into a department they head
             // (or its subtree); another HR member, or the CEO / Deputy CEO, does it.
             $actor = Auth::user();
             if ($actor instanceof User) {

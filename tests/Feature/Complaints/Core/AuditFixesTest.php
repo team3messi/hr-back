@@ -17,7 +17,7 @@ use Modules\Shared\Services\Settings;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
-/* Security-audit phase 2 (G-02, G-07 / G-40): the normal-gate side of the fixes. */
+/* Security review findings (G-02, G-07 / G-40): the normal-gate side of the fixes. */
 
 beforeEach(function () {
     $this->travelTo('2026-11-22 10:00:00');

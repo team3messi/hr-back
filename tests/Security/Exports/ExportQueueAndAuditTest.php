@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 items 1, 4 and item 5 bullet 6; §6b "Audit"; owner decision Q4).
+ * SECURITY SPEC (the decisions items 1, 4 and item 5 bullet 6; the API contract (docs/DECISIONS.md); owner decision Q4).
  * Scenario: row values or filter values copied into the queued job (and so into jobs / failed_jobs payloads), or into
  * the audit log.
  * SAFE: every export is queued (202, no synchronous path: with a fake queue the export stays `queued` and one job is
  * pushed); the job's serialized payload holds the export id and none of the row or filter values; audit_logs gets one
  * `export.requested` row (meta: list, format, filters, row_count) and one `export.downloaded` row per download, never a
  * row value (a known employee name is absent from the whole audit_logs table).
- * ASSUMPTIONS: the audit "event" is the audit_logs.action column; filters are stored in the exports row (validated,
+ * Contract note: the audit "event" is the audit_logs.action column; filters are stored in the exports row (validated,
  * normalised) and the job reads them from there. `row_count` may be filled when the export finishes (the meta of
  * export.requested then carries it once known: asserted only as a present key).
  * FAILS today: POST /api/v1/exports does not exist (404).

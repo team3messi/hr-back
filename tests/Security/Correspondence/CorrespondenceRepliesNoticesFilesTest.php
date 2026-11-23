@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 CO5, CO6, CO7 + the lead's pins, FULL tier, auditor 2, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (no worker code). Picks: CorrespondenceSupport.php.
- *  - CO5: an outgoing letter's `in_reply_to` key is present ({id, number, direction}) only for a viewer who sees the
- *    referenced letter; the reverse list (`replies`) shows only replies the viewer sees;
- *  - CO6: assignment notices for a CONFIDENTIAL letter are generic (no subject, counterparty, reference); reminders
- *    (`correspondence:remind`: 1 working day before the due date to assignees; overdue to HR daily) never reach a
- *    person the letter concerns, and stay generic for confidential letters;
- *  - CO7: PDF / JPG / PNG by content, ≤ 10 MB, ≤ 10 per letter; signed 5-minute links re-checked at open (an unassigned
- *    person's or a concerned person's link fails); a closed letter takes no attachment.
+ * SECURITY SPEC (the decisions CO5, CO6, CO7 + the decided pins, FULL tier, security review, 2026-11-23).
+ * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * - CO5: an outgoing letter's `in_reply_to` key is present ({id, number, direction}) only for a viewer who sees the
+ * referenced letter; the reverse list (`replies`) shows only replies the viewer sees;
+ * - CO6: assignment notices for a CONFIDENTIAL letter are generic (no subject, counterparty, reference); reminders
+ * (`correspondence:remind`: 1 working day before the due date to assignees; overdue to HR daily) never reach a
+ * person the letter concerns, and stay generic for confidential letters;
+ * - CO7: PDF / JPG / PNG by content, ≤ 10 MB, ≤ 10 per letter; signed 5-minute links re-checked at open (an unassigned
+ * person's or a concerned person's link fails); a closed letter takes no attachment.
  * Tagged: fails today (no correspondence).
  */
 
@@ -97,7 +97,7 @@ it('CORR (CO7): PDF / JPG / PNG by content, ≤ 10 MB, ≤ 10 per letter; a clos
     expect(cfAttach($this->w->hr, $id, cfPdf('s11.pdf'))->status())->toBe(422, 'CO7: an 11th attachment is accepted');
     coCall($this->w->employee, 'POST', "/api/v1/correspondence/{$id}/status", ['status' => 'in_progress'])->assertOk();
     coCall($this->w->employee, 'POST', "/api/v1/correspondence/{$id}/status", ['status' => 'closed'])->assertOk();
-    expect(cfAttach($this->w->hr, $id, cfPdf('late.pdf'))->status())->toBeIn([403, 409, 422], 'LEAD PIN: a closed letter took an attachment')
+    expect(cfAttach($this->w->hr, $id, cfPdf('late.pdf'))->status())->toBeIn([403, 409, 422], 'DECIDED: a closed letter took an attachment')
         ->and(DB::table('correspondence_attachments')->where('correspondence_id', $id)->count())->toBe(10);
 });
 

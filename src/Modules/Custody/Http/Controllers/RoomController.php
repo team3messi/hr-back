@@ -21,7 +21,7 @@ use Modules\Custody\Services\RoomAccess;
 use Modules\Identity\Models\User;
 
 /**
- * Rooms (docs/ROOMS_PLAN.md R1, R2, R3, R8, R11): a place for department custody.
+ * Rooms (RM-R1, RM-R2, RM-R3, RM-R8, RM-R11): a place for department custody.
  *
  * @tags Custody
  */

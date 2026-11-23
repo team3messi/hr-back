@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10 §7, Low). Target area: tests/Security/Complaints/. P-C01.
- * Finding (SECURITY_AUDIT.md §6.1): `POST /complaints` and `POST /complaints/{id}/messages` have no throttle; flooding
+ * SECURITY SPEC (Low item). Target area: tests/Security/Complaints/. P-C01.
+ * Finding (docs/security/audit-2026-11.md §6.1): `POST /complaints` and `POST /complaints/{id}/messages` have no throttle; flooding
  * notifies handlers. Still open: src/Modules/Complaints/routes/*.php mount both under ['auth:sanctum',
  * 'account.usable'] only, and no RateLimiter is defined anywhere.
- * SAFE behaviour (audit text): a throttle "such as 10/hour per user on filing". ASSUMPTION (the exact limits are the
- * worker's choice): filing gives 429 before the 30th filing in one hour; posting messages gives 429 before the 60th
+ * SAFE behaviour (audit text): a throttle "such as 10/hour per user on filing". contract notes (the exact limits are the
+ * implementation's choice): filing gives 429 before the 30th filing in one hour; posting messages gives 429 before the 60th
  * message in one hour; the first request of each succeeds.
  * Fails today: every request is 201 (no 429 seen).
  */

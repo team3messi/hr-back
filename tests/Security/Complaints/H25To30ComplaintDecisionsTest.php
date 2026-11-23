@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2), owner decisions H-25, H-27, H-30 (§6.3, DECIDED). Written from SECURITY_AUDIT.md only.
+ * SECURITY EXPLOIT SPEC , owner decisions H-25, H-27, H-30 (§6.3, DECIDED). Written from docs/security/audit-2026-11.md only.
  * H-26 and H-28 already have specs: Organization/G07BypassMoveEmployeeUnderSelfTest.php, Leave/H21BypassPastHolidayRefundTest.php;
  * H-27 (head at filing) is Complaints/PB01BypassComplainantTransferredTest.php.
  */
@@ -58,7 +58,7 @@ it('H-27 guard: the complainant\'s current head (holding hr) is excluded from a 
 });
 
 /*
- * H-30 (owner: no backfill, legacy complaints are treated as HR channel) + database rule (lead's interpretation of the
+ * H-30 (owner: no backfill, legacy complaints are treated as HR channel) + database rule (the project's interpretation of the
  * owner's "NOT NULL from now on", which the owner may override): CHECK (channel <> 'department_manager' OR
  * routing_manager_employee_id IS NOT NULL). A literal NOT NULL is impossible: complaints filed straight to HR, the CEO or
  * the Deputy have no department manager.

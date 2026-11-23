@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Clearance\Enums;
 
-/** What a clearance item checks (PHASE_11_PLAN §3). Never a complaint (complaints continue under V22). */
+/** What a clearance item checks. Never a complaint (complaints continue under V22). */
 enum ClearanceItemKind: string
 {
     case CustodyRecord = 'custody_record';

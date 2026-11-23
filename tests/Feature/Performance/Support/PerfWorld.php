@@ -23,7 +23,7 @@ use Modules\Performance\Models\PerformanceCycle;
  *   GM (top, manager $gmManager)
  *   └── IT (manager $itManager): $alice, $bob
  *   OPS (top, no manager): $carol
- *   $hr (hr, in OPS), $admin (hr role without an employee record: Administration & HR, Phase 9), $ceo (ceo, in GM),
+ *   $hr (hr, in OPS), $admin (hr role without an employee record: Administration & HR, V1), $ceo (ceo, in GM),
  *   $auditor (deputy_ceo, in OPS, hired 20 Nov 2026 so it has no evaluation forms: performance.monitor only)
  */
 final class PerfWorld

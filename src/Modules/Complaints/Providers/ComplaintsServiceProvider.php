@@ -7,7 +7,7 @@ namespace Modules\Complaints\Providers;
 use Modules\Shared\Providers\MultiFeatureModuleServiceProvider;
 
 /**
- * Complaints (Phase 5). Built by two workers: each feature registers its bindings / commands / listeners in
+ * Complaints. Each feature registers its bindings / commands / listeners in
  * Providers/Registrars/*Registrar.php and its routes in routes/*.php.
  */
 final class ComplaintsServiceProvider extends MultiFeatureModuleServiceProvider

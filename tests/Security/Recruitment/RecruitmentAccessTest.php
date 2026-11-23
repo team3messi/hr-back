@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 R1, R2, R3 + §6 tests, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Recruitment/.
- * Written from the plan only (no worker code). Picks: RecruitmentSupport.php.
- *  - `recruitment.manage` is new, SENSITIVE, HR's only; HR creates, edits and moves stages (R2), interview included;
- *  - R1: the EXACT hiring department's head sees that department's candidates (a parent head, another head: 404), in the
- *    list, the search and the filters; it never changes the stage or the department;
- *  - R3: interview notes are read and added by HR and that head; general notes are HR's only (the head never sees them);
- *  - everyone else (employee, CEO, Deputy, system admin, storekeeper): 404 on a candidate (same as unknown), no list.
+ * SECURITY SPEC (the decisions REC-R1, REC-R2, REC-R3 + §6 tests, FULL tier, security review, 2026-11-23). Target: tests/Security/Recruitment/.
+ * Written from the plan only (not from the implementation). Picks: RecruitmentSupport.php.
+ * - `recruitment.manage` is new, SENSITIVE, HR's only; HR creates, edits and moves stages (REC-R2), interview included;
+ * - REC-R1: the EXACT hiring department's head sees that department's candidates (a parent head, another head: 404), in the
+ * list, the search and the filters; it never changes the stage or the department;
+ * - REC-R3: interview notes are read and added by HR and that head; general notes are HR's only (the head never sees them);
+ * - everyone else (employee, CEO, Deputy, system admin, storekeeper): 404 on a candidate (same as unknown), no list.
  * Tagged: fails today (no recruitment).
  */
 
@@ -38,7 +38,7 @@ it('RECRUIT: recruitment.manage is sensitive and HR\'s only; nobody else creates
     }
 });
 
-it('RECRUIT (R1): only the exact hiring department\'s head sees its candidates (list, q search, filters); others 404, like unknown', function () {
+it('RECRUIT (REC-R1): only the exact hiring department\'s head sees its candidates (list, q search, filters); others 404, like unknown', function () {
     $unknown = (string) str()->uuid7();
     $fail = [];
     foreach (['hr' => true, 'admin' => true, 'itManager' => true, 'gmManager' => false, 'ceo' => false, 'deputy' => false, 'employee' => false, 'sysadmin' => false] as $who => $sees) {
@@ -63,7 +63,7 @@ it('RECRUIT (R1): only the exact hiring department\'s head sees its candidates (
     expect($fail)->toBe([], "R1:\n".implode("\n", $fail));
 });
 
-it('RECRUIT (R2): the head never changes the stage (interview included) or the department; HR does', function () {
+it('RECRUIT (REC-R2): the head never changes the stage (interview included) or the department; HR does', function () {
     foreach (['interview' => ['interview_at' => '2026-11-26 10:00'], 'accepted' => [], 'rejected' => ['rejection_reason' => 'other']] as $stage => $extra) {
         expect(rcStage($this->w->itManager, $this->itCand, $stage, $extra)->status())->toBe(403, "R2: the head moved a candidate to {$stage}");
     }
@@ -73,7 +73,7 @@ it('RECRUIT (R2): the head never changes the stage (interview included) or the d
     expect(rcStage($this->w->hr, $this->itCand, 'interview', ['interview_at' => '2026-11-26 10:00'])->status())->toBe(200, 'R2: HR cannot schedule the interview');
 });
 
-it('RECRUIT (R3): interview notes for HR and that head; general notes are HR\'s only', function () {
+it('RECRUIT (REC-R3): interview notes for HR and that head; general notes are HR\'s only', function () {
     rcNote($this->w->hr, $this->itCand, 'general', 'RCGENERAL hr only')->assertCreated();
     expect(rcNote($this->w->itManager, $this->itCand, 'interview', 'RCINTERVIEW good')->status())->toBe(201, 'R3: the head cannot add an interview note');
     expect(rcNote($this->w->itManager, $this->itCand, 'general', 'RCHEADGENERAL')->status())->toBe(403, 'R3: the head added a general note');

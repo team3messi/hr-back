@@ -13,7 +13,7 @@ use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Who sees and acts on clearances (PHASE_11_PLAN §3, pins C1): active holders of clearance.manage (HR), never on their
+ * Who sees and acts on clearances (C1): active holders of clearance.manage (HR), never on their
  * own clearance; the CEO / the Deputy CEO only on a clearance for which no OTHER active clearance.manage holder exists
  * (C1, H-04: e.g. the last HR member's own clearance). Nobody else (department heads, the system admin, storekeepers).
  */

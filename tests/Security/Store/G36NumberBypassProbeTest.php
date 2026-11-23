@@ -7,10 +7,10 @@ declare(strict_types=1);
  * Fix: Store/Actions/SubmitItemRequest.php:61 (DocumentNumber inside the submit transaction); `number` became
  * fillable (Store/Models/ItemRequest.php:54).
  * Scenarios:
- *  1. A client sends its own `number` in POST item-requests: it must be ignored (mass-assignment through fillable),
- *     the server number is assigned. SAFE: number matches IR-2026-NNNN and != the forged one.
- *  2. An on-behalf submission (the department manager for an employee) gets a number too, sequential with the
- *     employee's own submission (same counter, no gap, no duplicate).
+ * 1. A client sends its own `number` in POST item-requests: it must be ignored (mass-assignment through fillable),
+ * the server number is assigned. SAFE: number matches IR-2026-NNNN and != the forged one.
+ * 2. An on-behalf submission (the department manager for an employee) gets a number too, sequential with the
+ * employee's own submission (same counter, no gap, no duplicate).
  */
 
 use Illuminate\Support\Facades\DB;

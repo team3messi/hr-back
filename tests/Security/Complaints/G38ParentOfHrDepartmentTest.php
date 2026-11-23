@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10 §7, Low). Target area: tests/Security/Complaints/. G-38.
- * Finding (SECURITY_AUDIT.md §3): accusing a parent department that contains HR, when the parent itself is not flagged
+ * SECURITY SPEC (Low item). Target area: tests/Security/Complaints/. G-38.
+ * Finding (docs/security/audit-2026-11.md §3): accusing a parent department that contains HR, when the parent itself is not flagged
  * `is_admin_hr`, does not force very_confidential. Still open: LevelResolver::forDepartment only checks whether the
  * accused department is IN the flagged subtree (isAdminHrDepartment), never whether its subtree CONTAINS a flagged one.
  * Scenario: an "Administration" department (no manager) is the parent of HRD (is_admin_hr). An OPS worker accuses

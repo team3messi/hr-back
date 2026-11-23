@@ -7,11 +7,11 @@ declare(strict_types=1);
  * Fix: Leave/Actions/CancelLeaveRequest.php:58 audits the HTTP cancel of HR-recorded leave (no approval instance).
  * Other paths that cancel / refund HR-recorded leave still leave NO trace on the leave (no instance → no timeline event,
  * no audit row):
- *  1. Leave/Actions/HandleEmployeeTermination.php:55 — future HR-recorded leave of a terminated employee is set Cancelled
- *     and refunded (system actor). The termination itself is audited elsewhere, so this may be accepted as Info.
- *  2. Leave/Actions/RefundNonWorkingDays.php:109 — a holiday added over HR-recorded leave refunds the days; the timeline
- *     event is written only when an instance exists (:113), so nothing records the refund on recorded leave.
- * SAFE (SECURITY_AUDIT §6.1 "an audit row (actor, reason, days)"): an audit_logs row whose subject is the leave request,
+ * 1. Leave/Actions/HandleEmployeeTermination.php:55 — future HR-recorded leave of a terminated employee is set Cancelled
+ * and refunded (system actor). The termination itself is audited elsewhere, so this may be accepted as Info.
+ * 2. Leave/Actions/RefundNonWorkingDays.php:109 — a holiday added over HR-recorded leave refunds the days; the timeline
+ * event is written only when an instance exists (:113), so nothing records the refund on recorded leave.
+ * SAFE (docs/security/audit-2026-11.md §6.1 "an audit row (actor, reason, days)"): an audit_logs row whose subject is the leave request,
  * carrying the cancelled / refunded dates. Verdict suggestion: Info / owner choice (system-driven, no human actor).
  */
 

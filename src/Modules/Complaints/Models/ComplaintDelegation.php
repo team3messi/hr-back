@@ -24,7 +24,7 @@ use Modules\Identity\Models\User;
  * revoking it inserts a `revocation` row (revokes_delegation_id = the grant). Every query of this model sees GRANTS only
  * (global scope); a grant is revoked when its revocation row exists. The reason is encrypted with the complaints key.
  *
- * A recorded delegation of the CEO channel (by a CEO; owner delegations were removed in Phase 9): the delegate handles
+ * A recorded delegation of the CEO channel (by a CEO; owner delegations were removed): the delegate handles
  * that channel's complaints while active. Created and revoked only by the delegator; HR's delegations never apply.
  *
  * @property string $id
@@ -59,7 +59,7 @@ final class ComplaintDelegation extends Model
 
     use HasUuids;
 
-    /** Legacy owner-channel rows (all revoked by the Phase 9 migration) have no enum case: they are never loaded. */
+    /** Legacy owner-channel rows (all revoked by a migration) have no enum case: they are never loaded. */
     protected static function booted(): void
     {
         self::addGlobalScope('ceo_channel', fn (Builder $query) => $query->where('channel', ComplaintChannel::Ceo->value));

@@ -15,7 +15,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
 /*
-| Phase 9 / V6: ceo, deputy_ceo, hr and system_admin are granted / removed ONLY by an active CEO, never on one's own
+| V6: ceo, deputy_ceo, hr and system_admin are granted / removed ONLY by an active CEO, never on one's own
 | account; storekeeper by HR (roles.grant_storekeeper), the system admin or the CEO; ceo / deputy_ceo never with hr;
 | every sensitive change notifies the CEO and the Deputy CEO (V9).
 */

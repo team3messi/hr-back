@@ -8,7 +8,7 @@ use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Notifications\Models\PushSubscription;
 
 /**
- * Phase 9: a disabled account keeps no browser subscription (its lock screen must stop receiving pushes). Queued
+ * A disabled account keeps no browser subscription (its lock screen must stop receiving pushes). Queued
  * mails and pushes are also skipped at send time (EmailNotification::shouldSend, SendWebPush::handle).
  */
 final class RemovePushOnDeactivation

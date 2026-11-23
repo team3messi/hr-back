@@ -10,7 +10,7 @@ use Modules\Shared\Services\AuditLogger;
 
 require_once __DIR__.'/../../Fixtures/FakeComplaintSubject.php';
 
-it('refuses to write any complaint subject to the audit log (Phase 5)', function () {
+it('refuses to write any complaint subject to the audit log', function () {
     $complaint = new FakeComplaintSubject;
     $complaint->id = '019a0000-0000-7000-8000-000000000001';
 

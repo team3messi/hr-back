@@ -15,7 +15,7 @@ use Modules\Identity\Models\User;
 
 /**
  * The manager submits the report (M7): compiled one last time, then frozen. May complete the department's cycle
- * (M1: evaluations AND report). HR is notified (Phase 9).
+ * (M1: evaluations AND report). HR is notified (M7).
  */
 final readonly class SubmitDepartmentReport
 {

@@ -18,7 +18,7 @@ use Modules\Organization\Models\Department;
 use Modules\Store\Models\StoreImport;
 
 /**
- * A recipient's dispute of custody imported in their name (STORE_IMPORT_PLAN D3 / D4): one per import summary
+ * A recipient's dispute of custody imported in their name (SI-D3, SI-D4): one per import summary
  * (import + holder), covering chosen lines with a reason; decided by HR (reject / uphold).
  *
  * @property string $id

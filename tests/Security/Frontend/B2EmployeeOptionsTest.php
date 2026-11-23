@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B2-2 / B3-4, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md, auditor 2, 2026-11-23).
- * Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   GET /api/v1/employees/options?search= → rows {id, employee_number, name} of ACTIVE employees only, no other field;
- *   scoped to who the viewer may pick; throttled.
- * LEAD PINS (2026-11-23): a delegate can be ANY active employee, so the audience is HR, the CEO, the Deputy and every
+ * SECURITY SPEC (decision B2-2 / B3-4, docs/DECISIONS.md, security review, 2026-11-23).
+ * Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * GET /api/v1/employees/options?search= → rows {id, employee_number, name} of ACTIVE employees only, no other field;
+ * scoped to who the viewer may pick; throttled.
+ * DECIDED (2026-11-23): a delegate can be ANY active employee, so the audience is HR, the CEO, the Deputy and every
  * department head: ALL active employees; `team=1` narrows to the head's managed subtree (the on-behalf picker, B3-4);
  * plain employees, the storekeeper and the system admin → 403.
- * ASSUMPTIONS: `search` matches the name or the employee number only: an email, phone or national id finds nothing (no
+ * Contract note: `search` matches the name or the employee number only: an email, phone or national id finds nothing (no
  * oracle);
- *  - throttled: 120 rapid calls in one minute reach a 429.
+ * - throttled: 120 rapid calls in one minute reach a 429.
  * Tagged: fails today (the route does not exist: 404).
  */
 

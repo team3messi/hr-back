@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 10 (owner, 2026-11-22): deleting a schedule override that covers a past date, or today after any target's workday
+ * Owner decision (2026-11-22): deleting a schedule override that covers a past date, or today after any target's workday
  * started, waits for a second person. While the deletion is pending the override keeps applying (approval_status stays
  * 'approved'); approving the deletion removes it. Future-only overrides are still deleted at once.
  */

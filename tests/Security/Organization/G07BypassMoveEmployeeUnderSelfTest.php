@@ -11,7 +11,7 @@ declare(strict_types=1);
  * department A (appointed by someone else) PATCH /employees/{victim} {department_id: A}
  * (UpdateEmployee.php, no self-reach check) and becomes the victim's manager (Employee::isManagerOf, Employee.php:141):
  * first-stage approvals, evaluations, complaint routing, subtree profile access.
- * Safe (if the lead extends H-03 to this path): 403/422 and the victim stays in their department.
+ * Safe (if the project extends H-03 to this path): 403/422 and the victim stays in their department.
  */
 
 use Illuminate\Support\Facades\DB;

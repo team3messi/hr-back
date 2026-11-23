@@ -23,12 +23,12 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * The ONE implementation of who sees which complaint (Phase 5 plan §2). Handlers per channel:
+ * The ONE implementation of who sees which complaint (complaint visibility rules). Handlers per channel:
  *  - department_manager (normal, before a forward / escalation): the CURRENT usable manager of the frozen routing
  *    department, walking up the tree past managers who are the complainant or a party, and never up to the CEO or
- *    the Deputy CEO (the complaint then goes to HR, Phase 9);
+ *    the Deputy CEO (the complaint then goes to HR);
  *  - hr: active hr-role holders WITH a linked employee record, plus the designated Admin & HR director (also with an
- *    employee record); never an HR member inside the subtree of an accused manager (Phase 9);
+ *    employee record); never an HR member inside the subtree of an accused manager;
  *  - ceo: active users with the ceo role, plus active CEO-recorded delegates;
  *  - deputy_ceo (complaints against the CEO, V2): active users with the deputy_ceo role (no delegates).
  * Party exclusion (live) beats every role; a handler who is the complainant gets the complainant view. Everything
@@ -314,7 +314,7 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     /**
      * A person accused by name, or a member / the manager of an accused department (its whole subtree). An executive
      * seat holder (CEO, Deputy CEO) is NOT a party just because their record sits inside the department: only when
-     * named, or as a manager in its subtree (owner decision #3, Phase 9).
+     * named, or as a manager in its subtree (owner decision #3).
      */
     private function employeeIsParty(Employee $employee, ComplaintParty $party): bool
     {
@@ -341,7 +341,7 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
         return ! $executive && in_array($employee->department_id, $subtree, true);
     }
 
-    /** The HR pool needs a linked employee record (closes the "stand-in account" hole, Phase 9). */
+    /** The HR pool needs a linked employee record (closes the "stand-in account" hole). */
     private function inHrPool(User $user): bool
     {
         // G-02: the hr role is required, for the director too (director() already demands it).
@@ -357,7 +357,7 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     /**
      * CEO delegations in force today whose delegator is still active and still the CEO: a delegate loses access as
      * soon as the CEO who delegated is replaced or deactivated. A delegate who holds the Deputy CEO seat never counts
-     * (it would merge the two seats, V20). (Owner delegations no longer exist, Phase 9.)
+     * (it would merge the two seats, V20). (Owner delegations no longer exist.)
      *
      * @return Builder<ComplaintDelegation>
      */

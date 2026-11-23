@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-29 (owner): "for SENSITIVE accounts without an email the approval path is refused
+ * SECURITY EXPLOIT SPEC: H-29 (owner): "for SENSITIVE accounts without an email the approval path is refused
  * (they get an email via the server command)." Scenario: a legacy HR member account has no email; the CEO (V7 actor for
  * hr accounts) asks for a reset → today a pending approval request is created and the Deputy then receives a readable
  * one-time password for an HR account. Safe: 422, no request row, no password; the email is set with the server command.
- * Written from SECURITY_AUDIT.md only.
+ * Written from docs/security/audit-2026-11.md only.
  */
 
 use Illuminate\Support\Facades\DB;

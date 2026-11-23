@@ -25,7 +25,7 @@ require_once __DIR__.'/../Employees/Support/helpers.php';
 require_once __DIR__.'/../DepartmentReports/DepartmentReportsHelpers.php';
 
 /*
-| Coverage part 2 (worker 2): the remaining 422 cases and the RefreshToken prunable query.
+| Coverage part 2: the remaining 422 cases and the RefreshToken prunable query.
 */
 
 it('prunes only refresh tokens unused for the inactivity window (RefreshToken::prunable)', function () {

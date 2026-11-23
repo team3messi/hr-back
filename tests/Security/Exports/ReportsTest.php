@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10 §6d, ready-made reports; owner APPROVED all 8, 2026-11-22). A report is an existing list run
+ * SECURITY SPEC (ready-made reports; owner APPROVED all 8, 2026-11-22). A report is an existing list run
  * AS THE REQUESTER (same scope, masking and filters), optionally grouped into counts; who may run it = who may call its
  * source; nothing reads models directly. Checked here, per report × account type:
- *  - who: allowed viewers get 202 → done; everyone else 403 (follows the source);
- *  - rows / counts == the source list for that viewer (names come from the viewer's own GET employees (owner-approved
- *    columns); sums of the
- *    grouped counts == the source's row count); grouping never reveals rows the viewer can't list (no outside names,
- *    departments or counts);
- *  - report_contracts_ending has NO salary column (and no salary value) even for HR; report_requests for the CEO /
- *    Deputy counts only their own requests (M-9); report_evaluation_completion is Deputy-only, no grades (H-07);
- *  - restricted leave types stay masked for managers in report_leave_balances.
- * ASSUMPTIONS: report filters as in §6d; the file is one sheet with a header row (M-15); a grouped report may add a
+ * - who: allowed viewers get 202 → done; everyone else 403 (follows the source);
+ * - rows / counts == the source list for that viewer (names come from the viewer's own GET employees (owner-approved
+ * columns); sums of the
+ * grouped counts == the source's row count); grouping never reveals rows the viewer can't list (no outside names,
+ * departments or counts);
+ * - report_contracts_ending has NO salary column (and no salary value) even for HR; report_requests for the CEO /
+ * Deputy counts only their own requests (M-9); report_evaluation_completion is Deputy-only, no grades (H-07);
+ * - restricted leave types stay masked for managers in report_leave_balances.
+ * Contract note: report filters as in the API contract (docs/DECISIONS.md); the file is one sheet with a header row (M-15); a grouped report may add a
  * totals row (sums accept N or 2N for that reason).
  */
 
@@ -30,7 +30,7 @@ beforeEach(function () {
     $this->x = expWorld();
 });
 
-/** @return array<string, list<string>> report key → viewers allowed by §6d */
+/** @return array<string, list<string>> report key → viewers allowed by the API contract (docs/DECISIONS.md) */
 function rptAllowed(): array
 {
     return [
@@ -192,7 +192,7 @@ it('REP: no report file ever carries a restricted type, a leave reason or a sala
     }
 });
 
-it('REP (lead, 2026-11-22): the contracts-ending report has exactly the 5 approved columns', function () {
+it('REP (decision, 2026-11-22): the contracts-ending report has exactly the 5 approved columns', function () {
     // employee, department, employment type, contract end, renewal case status: nothing else is forwarded.
     $hr = expViewer($this->x, 'hr');
     $path = expDownload($hr, rptRun($hr, 'report_contracts_ending', ['days' => 60]));

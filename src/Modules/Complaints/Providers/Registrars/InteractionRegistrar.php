@@ -21,7 +21,7 @@ use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Worker 4 (messages, attachments, access log, stats, notifications): event listeners. */
+/** Complaint interaction (messages, attachments, access log, stats, notifications): event listeners. */
 final class InteractionRegistrar implements Registrar
 {
     public function register(Application $app): void {}

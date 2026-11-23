@@ -26,7 +26,7 @@ use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Performance\Models\PerformanceCycle;
 
 /**
- * Phase 6 notifications (M1, M3, M8). Messages carry counts, names, the month and links only: NEVER grades.
+ * Performance notifications (M1, M3, M8). Messages carry counts, names, the month and links only: NEVER grades.
  */
 final readonly class SendPerformanceNotifications
 {
@@ -53,7 +53,7 @@ final readonly class SendPerformanceNotifications
             ],
             subjectType: 'performance_cycle',
             subjectId: $cycle->id,
-            // Phase 9: straight to the list of forms to fill (they open on the 1st).
+            // Straight to the list of forms to fill (they open on the 1st).
             urlPath: '/evaluations?cycle_id='.$cycle->id,
         ));
     }
@@ -98,7 +98,7 @@ final readonly class SendPerformanceNotifications
         ));
     }
 
-    /** A department report was submitted: HR (department_reports.view_all holders) is told (Phase 9). */
+    /** A department report was submitted: HR (department_reports.view_all holders) is told. */
     public function reportSubmitted(DepartmentReportSubmitted $event): void
     {
         $report = DepartmentReport::query()->with(['department', 'cycle'])->find($event->reportId);

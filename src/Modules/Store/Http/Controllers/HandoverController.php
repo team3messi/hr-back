@@ -110,7 +110,7 @@ final class HandoverController
     /**
      * Printable record.
      *
-     * Same visibility as the record: an Arabic HTML page to print and sign (PDF in Phase 7).
+     * Same visibility as the record: an Arabic HTML page to print and sign.
      */
     public function print(Handover $handover, HandoverPrintView $view): Response
     {

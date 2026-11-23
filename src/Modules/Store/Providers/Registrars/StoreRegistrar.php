@@ -12,7 +12,7 @@ use Modules\Store\Actions\HandleRequesterTermination;
 use Modules\Store\Events\StoreImportApplied;
 use Modules\Store\Listeners\SendStoreImportNotifications;
 
-/** Worker 2 (store): reactions to other modules. */
+/** Reactions to other modules. */
 final class StoreRegistrar implements Registrar
 {
     public function register(Application $app): void {}

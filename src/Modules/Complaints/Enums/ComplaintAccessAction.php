@@ -20,9 +20,9 @@ enum ComplaintAccessAction: string
     case Closed = 'closed';
     case Disclosed = 'disclosed';
     case AccessLogViewed = 'access_log_viewed';
-    /** The complaint appeared in a list I read (Phase 9). */
+    /** The complaint appeared in a list I read. */
     case Listed = 'listed';
-    /** I read its attachment list (Phase 9). */
+    /** I read its attachment list. */
     case AttachmentsListed = 'attachments_listed';
     /** The system moved it to HR because its frozen department manager no longer handles it (G-07 / G-40). */
     case Rerouted = 'rerouted';

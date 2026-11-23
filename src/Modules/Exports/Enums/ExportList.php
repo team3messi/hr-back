@@ -36,13 +36,13 @@ enum ExportList: string
     case ReportEvaluationCompletion = 'report_evaluation_completion';
     case ReportComplaintCounts = 'report_complaint_counts';
 
-    /** PHASE_11 X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. */
+    /** X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. */
     case Correspondence = 'correspondence';
 
-    /** D8 (STORE_IMPORT_PLAN): the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. */
+    /** SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. */
     case StoreWorkbook = 'store_workbook';
 
-    /** ROOMS_PLAN R10 / §5: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. */
+    /** RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. */
     case RoomInventory = 'room_inventory';
 
     /**

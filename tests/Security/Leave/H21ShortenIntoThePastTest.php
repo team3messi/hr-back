@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). P-B15 + H-21 (owner: "Yes, as recommended": future days only; the past needs a second
+ * SECURITY EXPLOIT SPEC: P-B15 + H-21 (owner: "Yes, as recommended": future days only; the past needs a second
  * person). Scenario: an HR member (leave.record_any_date) shortens an employee's completed 3-day leave of last week to
  * its first day: POST /leave-requests/{id}/shorten {ends_on: first day} → 200, 2 days already TAKEN are refunded to the
  * balance, with nobody else involved. Safe (owner H-21+: "stays IMPOSSIBLE (no second-person flow)"): ending a leave

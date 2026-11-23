@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Worker 4: custody clearance (Phase 11 §3). The auditor's contract is tests/Security/Clearance/ClearanceSpecTest.php;
+| Custody clearance. The security spec is tests/Security/Clearance/ClearanceSpecTest.php;
 | these cover the module's own rules around it.
 */
 

@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md D3, D4, §4 "Who" / "Scope" / "Audit", H-04, FULL tier, auditor 2, 2026-11-23).
- * Target: tests/Security/StoreImport/. Written from the approved plan only (no worker code). Contract picks: StoreImportSupport.php.
- *  - D3: each recipient gets ONE summary notification (custody_import_summary) listing ONLY their own imported custody;
- *    department custody → the department head gets it;
- *  - a recipient disputes chosen lines of their own summary within 14 days (one dispute per summary); another person's
- *    custody, a non-imported record, a second dispute or day 15 → refused;
- *  - D4: decided with custody.import_disputes.decide (HR): reject (custody stands) or uphold (close → stock back, or
- *    transfer → the right holder); the employee is notified either way;
- *  - separation of duties: the IMPORTER never decides disputes on rows of their import; an HR member's OWN dispute is
- *    decided by another HR member, or by the CEO / Deputy only when no other HR member may (H-04); everyone else 403/404;
- *  - every dispute and decision is audited.
+ * SECURITY SPEC (decisions SI-D3, SI-D4, the security rules, H-04, FULL tier, security review, 2026-11-23).
+ * Target: tests/Security/StoreImport/. Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * - SI-D3: each recipient gets ONE summary notification (custody_import_summary) listing ONLY their own imported custody;
+ * department custody → the department head gets it;
+ * - a recipient disputes chosen lines of their own summary within 14 days (one dispute per summary); another person's
+ * custody, a non-imported record, a second dispute or day 15 → refused;
+ * - SI-D4: decided with custody.import_disputes.decide (HR): reject (custody stands) or uphold (close → stock back, or
+ * transfer → the right holder); the employee is notified either way;
+ * - separation of duties: the IMPORTER never decides disputes on rows of their import; an HR member's OWN dispute is
+ * decided by another HR member, or by the CEO / Deputy only when no other HR member may (H-04); everyone else 403/404;
+ * - every dispute and decision is audited.
  * Tagged: fails today (no routes).
  */
 
@@ -82,7 +82,7 @@ beforeEach(function () {
     expect(siConfirm($this->s['hr'], $this->import)->status())->toBe(200, 'setup: the import cannot be applied');
 });
 
-it('STORE-IMPORT (D3): each recipient gets ONE summary listing only their own custody; the department head gets the department\'s', function () {
+it('STORE-IMPORT (SI-D3): each recipient gets ONE summary listing only their own custody; the department head gets the department\'s', function () {
     $fail = [];
     $count = fn (User $u): int => DB::table('notifications')->where('notifiable_id', $u->id)->where('data', 'like', '%custody_import_summary%')->count();
     foreach (['user' => ['كرسي مكتب', ['شاشة عرض', 'منضدة اجتماعات']], 'admin' => ['شاشة عرض', ['كرسي مكتب', 'منضدة اجتماعات']], 'managerUser' => ['منضدة اجتماعات', ['شاشة عرض']]] as $who => [$own, $others]) {
@@ -103,7 +103,7 @@ it('STORE-IMPORT (D3): each recipient gets ONE summary listing only their own cu
     expect($fail)->toBe([], "D3:\n".implode("\n", $fail));
 });
 
-it('STORE-IMPORT (D3): only one\'s own imported lines, within 14 days, one dispute per summary', function () {
+it('STORE-IMPORT (SI-D3): only one\'s own imported lines, within 14 days, one dispute per summary', function () {
     $mine = sdRecords($this->s['employee']->id);
     $admins = sdRecords($this->s['admin']->employee_id);
     expect(sdDispute($this->s['user'], $this->import, $admins)->status())->toBeIn([403, 404, 422], 'D3: someone else\'s custody was disputed');
@@ -118,7 +118,7 @@ it('STORE-IMPORT (D3): only one\'s own imported lines, within 14 days, one dispu
     expect(sdDispute($this->s['admin'], $this->import, $admins)->status())->toBe(422, 'D3: a dispute on day 15 was accepted');
 });
 
-it('STORE-IMPORT (D4): the importer never decides; another HR member does; non-deciders are refused; reject keeps the custody; both notify the employee', function () {
+it('STORE-IMPORT (SI-D4): the importer never decides; another HR member does; non-deciders are refused; reject keeps the custody; both notify the employee', function () {
     $dispute = (string) sdDispute($this->s['user'], $this->import, sdRecords($this->s['employee']->id))->json('data.id');
     foreach (['importer (hr)' => $this->s['hr'], 'keeper' => $this->s['keeper'], 'manager' => $this->s['managerUser'], 'employee' => $this->s['user'], 'sysadmin' => $this->s['sysadmin'], 'ceo (another HR exists)' => $this->s['ceo']] as $who => $u) {
         expect(sdDecide($u, $dispute, 'reject')->status())->toBeIn([403, 404], "D4: {$who} decided the dispute");
@@ -129,7 +129,7 @@ it('STORE-IMPORT (D4): the importer never decides; another HR member does; non-d
         ->and(DB::table('notifications')->where('notifiable_id', $this->s['user']->id)->count())->toBeGreaterThan($before, 'D4: the employee is not notified');
 });
 
-it('STORE-IMPORT (D4): uphold close returns the quantity to stock; uphold transfer moves the custody to the right holder', function () {
+it('STORE-IMPORT (SI-D4): uphold close returns the quantity to stock; uphold transfer moves the custody to the right holder', function () {
     $dispute = (string) sdDispute($this->s['user'], $this->import, sdRecords($this->s['employee']->id))->json('data.id');
     $stock = (float) $this->chair->fresh()->current_stock;
     expect(sdDecide($this->s['admin'], $dispute, 'uphold', ['action' => 'close'])->status())->toBe(200);
@@ -142,7 +142,7 @@ it('STORE-IMPORT (D4): uphold close returns the quantity to stock; uphold transf
         ->toBe($this->s['manager']->id, 'D4: an upheld transfer did not move the custody');
 });
 
-it('STORE-IMPORT (D4, H-04): an HR member\'s own dispute goes to another HR member; with none left, the CEO / Deputy decide', function () {
+it('STORE-IMPORT (SI-D4, H-04): an HR member\'s own dispute goes to another HR member; with none left, the CEO / Deputy decide', function () {
     // admin disputes its own screen; hr is the importer, so no HR member may decide it → the CEO or the Deputy.
     $dispute = (string) sdDispute($this->s['admin'], $this->import, sdRecords($this->s['admin']->employee_id))->json('data.id');
     expect(sdDecide($this->s['admin'], $dispute, 'reject')->status())->toBeIn([403, 404], 'H-04: an HR member decided its own dispute')

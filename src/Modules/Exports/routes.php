@@ -7,7 +7,7 @@ use Modules\Exports\Http\Controllers\ExportController;
 use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 /*
-| Exports (Phase 10, PHASE_10_PLAN §6 / §6b). Mounted under /api/v1 with the `api` middleware group.
+| Exports. Mounted under /api/v1 with the `api` middleware group.
 */
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {

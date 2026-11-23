@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/ROOMS_PLAN.md R6, R7, §5, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (no worker code). Picks: RoomsSupport.php (confirmed by the lead).
- *  - R7: HR schedules counts per room, or per department (one count per room of that department);
- *  - R6: the room's responsible confirms quantity and condition and SIGNS electronically: the submit re-enters the
- *    password (a wrong one → 422, nothing signed); nobody else signs; signed_at / signed_by recorded;
- *  - differences go to HR (notified); the reviewer is never the counter (even one holding hr); the review applies the
- *    differences, splitting by condition when needed;
- *  - §5 outputs: PDF and .docx through 5-minute signed links, for the room's viewers only (R11); the .docx is the
- *    company's form filled in: its labels, one row per condition (never "1مستعمل+1جديد" in one row), the serial as
- *    "(S/N …)", and the signature = the responsible's name and the signing time (empty while unsigned); no-store.
+ * SECURITY SPEC (docs/the rooms decisions RM-R6, RM-R7, §5, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
+ * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php (confirmed).
+ * - RM-R7: HR schedules counts per room, or per department (one count per room of that department);
+ * - RM-R6: the room's responsible confirms quantity and condition and SIGNS electronically: the submit re-enters the
+ * password (a wrong one → 422, nothing signed); nobody else signs; signed_at / signed_by recorded;
+ * - differences go to HR (notified); the reviewer is never the counter (even one holding hr); the review applies the
+ * differences, splitting by condition when needed;
+ * - §5 outputs: PDF and .docx through 5-minute signed links, for the room's viewers only (RM-R11); the .docx is the
+ * company's form filled in: its labels, one row per condition (never "1مستعمل+1جديد" in one row), the serial as
+ * "(S/N …)", and the signature = the responsible's name and the signing time (empty while unsigned); no-store.
  * Tagged: fails today (no rooms).
  */
 
@@ -72,7 +72,7 @@ beforeEach(function () {
     ])->assertCreated();
 });
 
-it('ROOMS (R7): HR schedules per room; a department schedule opens one count per room; nobody else schedules', function () {
+it('ROOMS (RM-R7): HR schedules per room; a department schedule opens one count per room; nobody else schedules', function () {
     $room2 = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 2']);
     foreach (['manager', 'colleague', 'storekeeper', 'employee'] as $who) {
         expect(rmCall($this->w->{$who}, 'POST', '/api/v1/inventory-schedules', ['room_id' => $this->room, 'frequency' => 'monthly', 'next_due_on' => now()->toDateString()])->status())
@@ -84,7 +84,7 @@ it('ROOMS (R7): HR schedules per room; a department schedule opens one count per
         ->toBe(collect([$this->room, $room2])->sort()->values()->all(), 'R7: a department schedule did not open one count per room');
 });
 
-it('ROOMS (R6): only the room\'s responsible signs, with the right password; a wrong password signs nothing', function () {
+it('ROOMS (RM-R6): only the room\'s responsible signs, with the right password; a wrong password signs nothing', function () {
     $count = rcOpen($this->w, $this->room);
     foreach (['manager', 'hr', 'storekeeper', 'employee'] as $who) {
         expect(rmCall($this->w->{$who}, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())
@@ -97,7 +97,7 @@ it('ROOMS (R6): only the room\'s responsible signs, with the right password; a w
     expect($row->signed_at)->not->toBeNull()->and($row->signed_by_employee_id)->toBe($this->w->colleague->employee_id);
 });
 
-it('ROOMS (R6): differences go to HR; the counter never reviews, even holding hr; the review applies them, splitting by condition', function () {
+it('ROOMS (RM-R6): differences go to HR; the counter never reviews, even holding hr; the review applies them, splitting by condition', function () {
     $count = rcOpen($this->w, $this->room);
     $chairLine = DB::table('inventory_count_lines')->where('inventory_count_id', $count)->whereIn('custody_record_id', DB::table('custody_records')->where('item_id', $this->chair->id)->pluck('id'))->value('id');
     $lines = DB::table('inventory_count_lines')->where('inventory_count_id', $count)->get()->map(fn ($l): array => ['id' => $l->id, 'counted_quantity' => (string) (float) $l->expected_quantity, 'condition' => null])->all();

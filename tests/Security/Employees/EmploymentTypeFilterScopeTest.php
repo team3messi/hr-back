@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 11 group 2, §4 Employment type; owner Q-E1, lead pin E1, 2026-11-22). Target: tests/Security/Employees/.
+ * SECURITY SPEC (§4 Employment type; owner Q-E1, decided E1, 2026-11-22). Target: tests/Security/Employees/.
  * `employment_type` (permanent | fixed_term | part_time | trainee) is a FILTER on GET employees, attendance/department,
  * attendance/monthly, leave-requests, leave-balances, contracts, the employee-grouped reports and the exports of each.
  * SAFE: the filter never widens a list's scope: the same status as without it, never a row outside the viewer's

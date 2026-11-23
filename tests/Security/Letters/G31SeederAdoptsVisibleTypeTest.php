@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Letters/. G-31 (Low): HrContentSeeder adopts an
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Letters/. G-31 (Low): HrContentSeeder adopts an
  * HR-created document type whose Arabic name equals a system type ("إنذار", "كتاب شكر", "كتاب عقد") by giving it the
  * system code, and keeps the old row's flags. If HR had created it with visible_to_manager = true, every archived
  * warning / thank-you / contract letter becomes visible to managers, and the type is now a locked system type (its flags

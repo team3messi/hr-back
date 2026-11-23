@@ -8,7 +8,7 @@ use Modules\Exports\Enums\ExportList;
 use Modules\Identity\Models\User;
 
 /**
- * The ready-made reports (PHASE_10_PLAN §6d): each one is an existing list run AS THE REQUESTER (ListSource, so the same
+ * The ready-made reports: each one is an existing list run AS THE REQUESTER (ListSource, so the same
  * scope, masking and filters as the screen), then projected or grouped into counts. Nothing reads models directly, so
  * a report never holds a row, a name or a count the requester could not list.
  */
@@ -314,7 +314,7 @@ final readonly class ReportSource
     }
 
     /**
-     * report_contracts_ending: exactly the approved columns (lead decision): employee, department, employment type,
+     * report_contracts_ending: exactly the approved columns: employee, department, employment type,
      * contract end and renewal case status. The employee's details come from the requester's own employees list and
      * the status from their own renewals list; no other contract field (and so never a salary) is written.
      *

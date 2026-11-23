@@ -13,7 +13,7 @@ use Modules\Store\Models\StoreItem;
 require_once __DIR__.'/../Store/StoreHelpers.php';
 
 /*
-| Coverage part 2 (worker 2): Store authorization and validation gaps.
+| Coverage part 2: Store authorization and validation gaps.
 */
 
 beforeEach(function () {

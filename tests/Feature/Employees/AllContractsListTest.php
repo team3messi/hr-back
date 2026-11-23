@@ -10,7 +10,7 @@ use Modules\Identity\Enums\Role;
 
 require_once __DIR__.'/Support/helpers.php';
 
-/* F5: GET contracts (HR only), beyond the auditor's specs. */
+/* F5: GET contracts (HR only) (beyond the security specs). */
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->travelTo('2026-11-19 10:00:00');

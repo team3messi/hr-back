@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, §7 Low items). Target: tests/Security/Workflow/.
+ * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Workflow/.
  * G-27: `delegations.manage` lets HR make ITSELF any manager's delegate and then take that manager's first-stage
- * decisions (logged and sensitive, but no second person). Current code: Workflow/Policies/DelegationPolicy.php create()
+ * decisions (logged and sensitive, but no second person). Current code: Workflow/Policies/DelegationPolicy.php create
  * allows any delegator for delegations.manage; StoreDelegationRequest only refuses delegate = delegator.
  * SAFE BEHAVIOUR (H-04 "nobody appoints themselves", as for G-07 manager self-appointment): a delegation created for
  * ANOTHER manager (delegator ≠ the actor) whose delegate is the actor's own employee record is refused (403 or 422),

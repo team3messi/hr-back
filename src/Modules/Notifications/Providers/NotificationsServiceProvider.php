@@ -68,7 +68,7 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
 
     public function boot(): void
     {
-        // Phase 6: every in-app notification is also sent as Web Push (queued) to the user's subscriptions.
+        // Every in-app notification is also sent as Web Push (queued) to the user's subscriptions.
         Event::listen(NotificationSent::class, [QueueWebPush::class, 'handle']);
         Event::listen(MonthEndAlertDue::class, [SendPerformanceNotifications::class, 'monthEnd']);
         Event::listen(DepartmentReminderDue::class, [SendPerformanceNotifications::class, 'reminder']);

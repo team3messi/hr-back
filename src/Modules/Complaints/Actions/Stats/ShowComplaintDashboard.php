@@ -13,7 +13,7 @@ use Modules\Identity\Models\User;
  * Dashboard counters for the signed-in user, computed ONLY through ComplaintVisibility:
  * - handling: complaints they currently handle (open, in progress, overdue): a department manager counts only the
  *   normal complaints routed to them, HR never very confidential or CEO-accused complaints, the CEO never
- *   normal or confidential ones (plan §2);
+ *   normal or confidential ones;
  * - mine: their own complaints as the complainant (open, closed).
  */
 final readonly class ShowComplaintDashboard

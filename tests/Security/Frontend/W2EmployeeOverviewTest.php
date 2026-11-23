@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage W-2, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; F6, H-17, M-1; auditor 2,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   GET /api/v1/employees/{id}/overview: one call for the record tabs; EACH PART applies its own permission and masking;
- *   a part the viewer may not see is ABSENT (not empty, not 403).
- * CONTRACT used here (part keys: LEAD PIN 2026-11-23, see w2Parts(); never complaints, F8):
- *   data.{part} == the `data` of the part's own endpoint, called by the same viewer; the part key is present ⇔ that
- *   endpoint answers 200 to the viewer. An unknown part key fails (every part must be pinned to its source).
- *   The overview of an employee the viewer may not open at all answers what GET employees/{id} answers (403 / 404).
+ * SECURITY SPEC (decision W-2, docs/DECISIONS.md; F6, H-17, M-1; security review,
+ * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * GET /api/v1/employees/{id}/overview: one call for the record tabs; EACH PART applies its own permission and masking;
+ * a part the viewer may not see is ABSENT (not empty, not 403).
+ * CONTRACT used here (part keys: DECIDED 2026-11-23, see w2Parts; never complaints, F8):
+ * data.{part} == the `data` of the part's own endpoint, called by the same viewer; the part key is present ⇔ that
+ * endpoint answers 200 to the viewer. An unknown part key fails (every part must be pinned to its source).
+ * The overview of an employee the viewer may not open at all answers what GET employees/{id} answers (403 / 404).
  * So the aggregate can never be wider than the tabs: no salary for a non-viewer (F6), no restricted leave type for a
  * manager (H-17), no tab the viewer is refused.
  * Tagged: fails today (the route does not exist: 404).
@@ -23,7 +23,7 @@ use Modules\Identity\Models\User;
 
 require_once dirname(__DIR__).'/Exports/ExportsSupport.php';
 
-/** part key → its own endpoint ({id} = the employee). LEAD PIN (2026-11-23): these eleven parts; never complaints (F8). */
+/** part key → its own endpoint ({id} = the employee). DECIDED (2026-11-23): these eleven parts; never complaints (F8). */
 function w2Parts(): array
 {
     return [

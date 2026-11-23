@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * Re-verification probes for slave4's F6 / M-6 / proposed_salary fix (auditor, 2026-11-22).
- *  (a) notifications: the renewal "recommended" notice to the decider must not carry the proposed salary;
- *  (b) slave4's extension, pinned at the lead's request: termination_reason and the approve/reject note refuse the
- *      employee's salary figure (guard: passes today);
+ * Re-verification probes for the developer F6 / M-6 / proposed_salary fix (security review, 2026-11-22).
+ * (a) notifications: the renewal "recommended" notice to the decider must not carry the proposed salary;
+ * (b) the developer extension, pinned at the decided request: termination_reason and the approve/reject note refuse the
+ * employee's salary figure (guard: passes today);
  * (Detector evasion — a zero-width space, a hyphen or words inside the figure — is accepted by the detector; reported
- *  to the owner with the 7-format question, §9.7; not a test.)
+ * to the owner with the 7-format question, §9.7; not a test.)
  */
 
 use Illuminate\Support\Facades\DB;

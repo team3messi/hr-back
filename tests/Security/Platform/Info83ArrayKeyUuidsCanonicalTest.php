@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Info residual, SECURITY_AUDIT.md §8.3 #7 / §6.6 G-47 row). Target:
+ * SECURITY EXPLOIT SPEC (Info residual, docs/security/audit-2026-11.md §8.3 #7 / §6.6 G-47 row). Target:
  * tests/Security/Platform/. G-47's CanonicalizeUuids lower-cases every UUID VALUE in route parameters, query, form and
  * JSON bodies, but not UUIDs used as array KEYS ({"scores": {"<UUID>": 3}}). No self-check reads ids from keys today,
  * so this is latent: the first endpoint that keys input by employee / criterion id reopens the G-47 bypass.

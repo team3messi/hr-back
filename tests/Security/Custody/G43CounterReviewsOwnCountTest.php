@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). G-43 (Low-Med, owner promotion): the person who COUNTS a department's custody
+ * SECURITY EXPLOIT SPEC: G-43 (Low-Med, owner promotion): the person who COUNTS a department's custody
  * (follower or subtree manager) also holds inventory.manage (an HR member), fills the lines, submits, then reviews and
  * approves their own count: POST /inventory-counts/{id}/review → 200; a missing item disappears with no second look.
  * Safe: the reviewer differs from the counter and from the department's follower → 403. Tagged: FAILS on d2b4500.

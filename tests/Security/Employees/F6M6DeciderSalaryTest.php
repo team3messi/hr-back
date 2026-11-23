@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, F6 + owner decision M-6, PHASE_10_PLAN §6b "Owner decisions on the auditor's review").
+ * SECURITY SPEC (F6 + owner decision M-6, the decisions "Owner decisions on the security review's review").
  * Narrow exception to F6: the decider of an OPEN renewal or termination case sees THAT ONE employee's current salary ON
  * THE CASE ONLY, while the case awaits THEIR decision. Never in lists, exports or other screens; every such view is
  * audited; HR must not put salary figures in free-text notes (the recommendation / note fields reject them).

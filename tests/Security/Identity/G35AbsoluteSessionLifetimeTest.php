@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Identity/. G-35 (Low): there is no absolute session
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. G-35 (Low): there is no absolute session
  * lifetime. RefreshSession only checks inactivity (`hr.auth.refresh_inactivity_days`, 30): a refresh family that keeps
  * refreshing (a stolen cookie replayed every few days by a script) never expires and never forces a new password login.
  * SAFE behaviour: a refresh family has an absolute lifetime counted from the LOGIN that started it; past it,

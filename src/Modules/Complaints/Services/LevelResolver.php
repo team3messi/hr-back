@@ -14,7 +14,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * The minimum level each accused party forces (Phase 5 plan §1, Phase 9 V2); the strictest one wins.
+ * The minimum level each accused party forces (V2); the strictest one wins.
  *  - the CEO (or a department the CEO runs) → ceo_accused (the Deputy CEO alone); the complainant is the CEO and
  *    Admin/HR is accused → ceo_accused as well (the CEO can't handle their own complaint);
  *  - Admin/HR staff (the hr role, the Admin & HR director, a member of a department flagged is_admin_hr or below it)

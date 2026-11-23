@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 10, G-36: now that SubmitItemRequest assigns IR-YYYY-NNNN (DocumentNumber), every item request has a number.
+ * G-36: now that SubmitItemRequest assigns IR-YYYY-NNNN (DocumentNumber), every item request has a number.
  * Any row still without one (created between the column and the code) is numbered first, then NOT NULL is enforced.
  */
 return new class extends Migration

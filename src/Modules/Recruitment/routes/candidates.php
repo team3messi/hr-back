@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Recruitment\Http\Controllers\CandidateController;
 use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
-// Recruitment (Phase 11 group 3, worker 4).
+// Recruitment (decisions R1–R9).
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('candidates', [CandidateController::class, 'index'])->name('recruitment.candidates.index');
     Route::post('candidates', [CandidateController::class, 'store'])->name('recruitment.candidates.store');

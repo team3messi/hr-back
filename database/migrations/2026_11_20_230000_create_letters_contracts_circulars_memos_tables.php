@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** Phase 7 (docs/PHASE_7_PLAN.md): letters (thank-you, warnings), contract renewals, circulars, memos, issues. */
+/** Letters (thank-you, warnings), contract renewals, circulars, memos, issues. */
 return new class extends Migration
 {
     public function up(): void

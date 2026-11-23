@@ -16,7 +16,7 @@ use Modules\Clearance\Enums\ClearanceStatus;
 use Modules\Employees\Models\Employee;
 
 /**
- * The custody clearance (براءة ذمة) opened by one termination of an employee (Phase 11 §3). Never deleted.
+ * The custody clearance (براءة ذمة) opened by one termination of an employee. Never deleted.
  *
  * @property string $id
  * @property string $employee_id

@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (correspondence FULL review: slave3 module, slave2 export + widget; auditor 2, 2026-11-23).
+ * BYPASS PROBES (correspondence FULL review: the developer module, the developer export + widget; security review, 2026-11-23).
  * Untagged probes that pass are guards; a failing one is a finding and stays tagged.
- *  (1) in_reply_to_id naming a letter the registering HR member may NOT see answers exactly like an unknown id (no
- *      existence oracle) and never links to it;
- *  (2) the `replies` list of a visible letter never shows a confidential reply concerning the viewer;
- *  (3) a concerned person gets 404 (before any 403 / 422) on every write endpoint of the letter;
- *  (4) an export filter (q) never reaches a letter concerning the exporter;
- *  (5) pick: a future letter_date → 422.
+ * (1) in_reply_to_id naming a letter the registering HR member may NOT see answers exactly like an unknown id (no
+ * existence oracle) and never links to it;
+ * (2) the `replies` list of a visible letter never shows a confidential reply concerning the viewer;
+ * (3) a concerned person gets 404 (before any 403 / 422) on every write endpoint of the letter;
+ * (4) an export filter (q) never reaches a letter concerning the exporter;
+ * (5) pick: a future letter_date → 422.
  */
 
 use Illuminate\Support\Facades\DB;

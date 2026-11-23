@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
-| The Phase 5 visibility matrix (docs/PHASE_5_PLAN.md §1–§2), written as a LITERAL table on purpose: it is the
+| The complaints visibility matrix, written as a LITERAL table on purpose: it is the
 | specification the code is tested against, so it must not be derived from the same logic as ComplaintVisibility.
-| Worker 4. Prefixed `cmx`.
+| Prefixed `cmx`.
 |
 | Access kinds:
 |   H  hidden: 404 on every endpoint, absent from every list, count, dashboard and notification (U1, U4, A22)
@@ -17,9 +17,9 @@ declare(strict_types=1);
 | Levels: N normal (accused = a colleague in another department), C confidential chosen (same accused),
 |         CF confidential forced (accused = the complainant's manager), VC very confidential chosen (colleague),
 |         VF very confidential forced (accused = an HR staff member), DF very confidential forced (accused = the
-|         Deputy CEO, Phase 9), CA ceo_accused (accused = the CEO → the Deputy CEO alone, V2).
-| Rows (Phase 9 roles): hr and hr2 are two hr-role holders (Administration & HR is one role), director = the Admin &
-|         HR director (also hr). The auditor and owner rows were removed with those roles.
+|         Deputy CEO, V2), CA ceo_accused (accused = the CEO → the Deputy CEO alone, V2).
+| Rows (roles after V1): hr and hr2 are two hr-role holders (Administration & HR is one role), director = the Admin &
+|         HR director (also hr). The rows of the removed owner and auditor roles are gone.
 | States: open (N: not yet forwarded), forwarded (N only: the manager forwarded it to HR),
 |         escalated (N, C, CF: overdue, escalated to the Admin & HR director), closed, disclosed (closed + disclosed
 |         to the accused).
@@ -138,7 +138,7 @@ if (! function_exists('cmxViewers')) {
                 'system_admin' => $hidden('VF'),
             ],
             'DF' => [
-                // Phase 9 (owner): a complaint against the Deputy CEO → forced very confidential → the CEO handles it;
+                // Owner decision: a complaint against the Deputy CEO → forced very confidential → the CEO handles it;
                 // the Deputy CEO is a party and never sees it (also not in the oversight log or the counts: rules test).
                 'complainant' => $all('S', 'DF'),
                 'accused' => $accused('DF'),                                  // the Deputy CEO

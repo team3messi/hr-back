@@ -46,7 +46,7 @@ it('lets HR and settings managers change the attendance settings (audited)', fun
 })->with(['hr', 'system_admin']);
 
 it('refuses attendance.manage alone the weekend days, alone or mixed with attendance keys (403, nothing changed)', function (array $body) {
-    // HR now holds settings.manage (Phase 9); a user with attendance.manage only still may not touch the weekend.
+    // HR now holds settings.manage; a user with attendance.manage only still may not touch the weekend.
     Sanctum::actingAs(tap(User::factory()->create())->givePermissionTo('attendance.manage'));
 
     $this->patchJson('/api/v1/settings', $body)->assertForbidden();

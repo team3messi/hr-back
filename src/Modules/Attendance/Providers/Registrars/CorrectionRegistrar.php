@@ -12,7 +12,7 @@ use Modules\Attendance\Policies\AttendanceViewPolicy;
 use Modules\Employees\Events\EmployeeTerminated;
 
 /**
- * Worker 3's feature (fingerprint corrections, HR manual punches, attendance views): registers the named
+ * Fingerprint corrections, HR manual punches and attendance views: registers the named
  * attendance abilities (T6) and cancels pending corrections on termination (E6). The correction model uses
  * #[UsePolicy]; notifications live in the Notifications module.
  */

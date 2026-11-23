@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Store\Enums;
 
-/** The life of a store-workbook import (docs/STORE_IMPORT_PLAN.md §3). */
+/** The life of a store-workbook import (SI-D1–SI-D9). */
 enum StoreImportStatus: string
 {
     case Processing = 'processing';

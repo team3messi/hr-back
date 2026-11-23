@@ -8,7 +8,7 @@ use Modules\Complaints\Http\Controllers\ComplaintController;
 use Modules\Complaints\Http\Controllers\ComplaintDelegationController;
 use Modules\Complaints\Providers\Registrars\CoreRegistrar;
 
-// Core complaints (slave1): filing, routing, handling, closing, delegations. Every {id} is a UUID, so the static
+// Core complaints: filing, routing, handling, closing, delegations. Every {id} is a UUID, so the static
 // paths of other files (complaints/dashboard, complaints/stats/...) are never captured.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('complaints', [ComplaintController::class, 'index'])->name('complaints.index');

@@ -10,7 +10,7 @@ declare(strict_types=1);
  * → LeaveEventSubscriber.php:34-40 → RefundNonWorkingDays.php:42-52 refunds every active Pending/Approved leave day
  * on that past date (no lower bound at today), for anyone, the HR user's own leave included. Changing the
  * weekend_days setting does the same for ALL past dates (LeaveEventSubscriber.php:43-48, from = null).
- * Safe (if the lead applies H-21+ to this path): the past day stays consumed (or the holiday is refused).
+ * Safe (if the project applies H-21+ to this path): the past day stays consumed (or the holiday is refused).
  */
 
 use Illuminate\Support\Facades\DB;

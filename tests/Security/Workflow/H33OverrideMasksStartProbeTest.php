@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE (re-verification of H-33). Target: tests/Security/Workflow/ (next to H33TodayOverrideAfterWorkStartTest).
- * Fix: Calendar/Actions/SaveScheduleOverride.php:103 + anyWorkdayStarted() :150. "Started" is computed with
- * WorkCalendar::hoursFor() = scheduleFor(), which INCLUDES the already-applied overrides (WorkCalendar.php:180),
+ * Fix: Calendar/Actions/SaveScheduleOverride.php:103 + anyWorkdayStarted :150. "Started" is computed with
+ * WorkCalendar::hoursFor = scheduleFor, which INCLUDES the already-applied overrides (WorkCalendar.php:180),
  * among them the very override being edited (its old stored state).
  * Scenario: at 10:00 one HR member creates an override for TODAY for `late` (own schedule 11:00–17:00, not started yet:
  * legitimately applied at once, 201) whose schedule starts at 23:00. From then on, today's effective start of `late`
@@ -67,7 +67,7 @@ it('H-33 bypass: an applied late-start override hides the real start for a secon
 });
 
 /*
- * Scenario 3 (removed targets): anyWorkdayStarted() looks only at the NEW targets. At 07:00 an override for today covers
+ * Scenario 3 (removed targets): anyWorkdayStarted looks only at the NEW targets. At 07:00 an override for today covers
  * a colleague (base 08:00) and `later` (base 13:00) with 12:00–13:00 (applied at once, before work). At 10:00 the same HR
  * member removes the colleague: the colleague's started day silently reverts from 12:00 to 08:00 (two hours of
  * lateness created retroactively), and the check only sees `later` (not started) → applied at once.
@@ -95,7 +95,7 @@ it('H-33 bypass: removing a started target from today\'s override applies at onc
  * DeleteScheduleOverride.php:12) has no approval rule: one HR member deletes an approved override that covers today
  * after work started (or a past date), which rewrites hours already worked (e.g. a stricter 07:00 start → base 08:00
  * erases lateness). SAFE (by analogy with H-32 "any change touching the past waits for a second person"): 202 pending
- * deletion, or 422; the override still applies today. Owner question if the lead finds no decision on deletions.
+ * deletion, or 422; the override still applies today. Owner question if the project finds no decision on deletions.
  */
 it('H-33 bypass: deleting today\'s applied override after work started takes effect at once', function () {
     $this->travelTo('2026-11-22 06:00:00');

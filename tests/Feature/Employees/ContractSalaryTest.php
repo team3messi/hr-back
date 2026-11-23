@@ -8,7 +8,7 @@ use Modules\Letters\Services\EmployeeLetterValues;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
 /*
- * F6 (Phase 10): the salary lives on the contract; current_salary = the active contract's salary. Readable by the
+ * F6: the salary lives on the contract; current_salary = the active contract's salary. Readable by the
  * employee (own) and HR only; keys absent otherwise; salary sort / filter for HR only.
  */
 

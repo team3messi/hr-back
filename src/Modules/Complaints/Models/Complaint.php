@@ -24,7 +24,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * A complaint (Phase 5). NOT Auditable: complaint data never goes to audit_logs (readable by HR and
+ * A complaint. NOT Auditable: complaint data never goes to audit_logs (readable by HR and
  * system_admin); every access goes to complaint_access_logs. Subject, description and closing note are encrypted.
  * Visibility: ONLY through Contracts\ComplaintVisibility.
  *

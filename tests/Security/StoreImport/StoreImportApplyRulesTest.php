@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md D1, D2, D5, D6, D9 + §3 step 4, FULL tier, auditor 2, 2026-11-23).
- * Target: tests/Security/StoreImport/. Written from the approved plan only (no worker code). Contract picks: StoreImportSupport.php.
- *  - D1: re-import NEVER changes stock (an existing item with a quantity → skipped); with update_details only the
- *    descriptive fields change (category, min_stock, notes…), audited; track_serials never changes once serials exist;
- *  - D2: a handover row with رقم التسليم is existing → skipped, nothing created;
- *  - D5: a serial-tracked item's handover row → row error; a consumable's → handover + stock lowered, NO custody;
- *  - D6: rows applied OLDEST FIRST; a row taking stock below zero → row error; a future date → row error; an existing
- *    item's handover dated before its real opening date → row error; handover / custody carry the file's date, stock
- *    movements are recorded on the import day and name the import;
- *  - D9: an unknown unit → row error; an unknown category is created (on apply only);
- *  - all-or-nothing: a confirm with any error row, or one that fails re-validation (stock changed since the preview),
- *    is 422 and writes NOTHING.
+ * SECURITY SPEC (decisions SI-D1, SI-D2, SI-D5, SI-D6, SI-D9 + §3 step 4, FULL tier, security review, 2026-11-23).
+ * Target: tests/Security/StoreImport/. Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * - SI-D1: re-import NEVER changes stock (an existing item with a quantity → skipped); with update_details only the
+ * descriptive fields change (category, min_stock, notes…), audited; track_serials never changes once serials exist;
+ * - SI-D2: a handover row with رقم التسليم is existing → skipped, nothing created;
+ * - SI-D5: a serial-tracked item's handover row → row error; a consumable's → handover + stock lowered, NO custody;
+ * - SI-D6: rows applied OLDEST FIRST; a row taking stock below zero → row error; a future date → row error; an existing
+ * item's handover dated before its real opening date → row error; handover / custody carry the file's date, stock
+ * movements are recorded on the import day and name the import;
+ * - SI-D9: an unknown unit → row error; an unknown category is created (on apply only);
+ * - all-or-nothing: a confirm with any error row, or one that fails re-validation (stock changed since the preview),
+ * is 422 and writes NOTHING.
  * Tagged: fails today (no routes).
  */
 
@@ -38,7 +38,7 @@ beforeEach(function () {
     $this->who = (string) $this->s['employee']->full_name_ar;
 });
 
-it('STORE-IMPORT (D1): an existing item with a quantity is skipped and stock never changes; update_details changes descriptive fields only (audited)', function () {
+it('STORE-IMPORT (SI-D1): an existing item with a quantity is skipped and stock never changes; update_details changes descriptive fields only (audited)', function () {
     $row = siItem('ورق تصوير', 50, ['الفئة' => 'قرطاسية مستوردة', 'الحد الأدنى' => 3, 'ملاحظات' => 'D1NOTE']);
     $plain = siImport($this->s['keeper'], siXlsx([$row]));
     expect(siRowStatus($this->s['keeper'], $plain, 'items', 2))->toBe('skipped', 'D1: an existing item with a quantity is not skipped');
@@ -55,7 +55,7 @@ it('STORE-IMPORT (D1): an existing item with a quantity is skipped and stock nev
         ->toBeTrue('D1: the details update is not audited');
 });
 
-it('STORE-IMPORT (D1): track_serials never changes once serial numbers are recorded', function () {
+it('STORE-IMPORT (SI-D1): track_serials never changes once serial numbers are recorded', function () {
     $laptop = StoreItem::factory()->returnable()->create(['name_ar' => 'حاسوب محمول', 'track_serials' => true]);
     StoreItemUnit::factory()->create(['item_id' => $laptop->id]);
     $id = siImport($this->s['keeper'], siXlsx([siItem('حاسوب محمول', '', ['تتبع الأرقام التسلسلية' => 'لا'])]), true);
@@ -63,7 +63,7 @@ it('STORE-IMPORT (D1): track_serials never changes once serial numbers are recor
     expect($laptop->fresh()->track_serials)->toBeTrue('D1: track_serials was switched off although serials exist');
 });
 
-it('STORE-IMPORT (D2): a handover row with رقم التسليم is existing and skipped; nothing is created', function () {
+it('STORE-IMPORT (SI-D2): a handover row with رقم التسليم is existing and skipped; nothing is created', function () {
     $footprint = siFootprint();
     $id = siImport($this->s['keeper'], siXlsx(null, [siHo('ورق تصوير', 2, $this->who, '', '2026-11-10', 'HO-2026-0042')]));
     expect(siRowStatus($this->s['keeper'], $id, 'handovers', 2))->toBe('skipped', 'D2: a numbered handover row is not skipped');
@@ -71,7 +71,7 @@ it('STORE-IMPORT (D2): a handover row with رقم التسليم is existing and
         ->and(siFootprint())->toBe($footprint, 'D2: a numbered handover row created something');
 });
 
-it('STORE-IMPORT (D5): a serial-tracked item row is a row error; a consumable row records the handover and lowers stock with NO custody', function () {
+it('STORE-IMPORT (SI-D5): a serial-tracked item row is a row error; a consumable row records the handover and lowers stock with NO custody', function () {
     $laptop = StoreItem::factory()->returnable()->create(['name_ar' => 'حاسوب محمول', 'track_serials' => true]);
     $id = siImport($this->s['keeper'], siXlsx(null, [siHo('حاسوب محمول', 1, $this->who), siHo('ورق تصوير', 3, $this->who)]));
     expect(siRowStatus($this->s['keeper'], $id, 'handovers', 2))->toBe('error', 'D5: a serial-tracked row is not an error');
@@ -83,7 +83,7 @@ it('STORE-IMPORT (D5): a serial-tracked item row is a row error; a consumable ro
         ->and(DB::table('handovers')->count())->toBe(1);
 });
 
-it('STORE-IMPORT (D6): oldest first; below zero, a future date and a date before the item\'s opening are row errors', function () {
+it('STORE-IMPORT (SI-D6): oldest first; below zero, a future date and a date before the item\'s opening are row errors', function () {
     $id = siImport($this->s['keeper'], siXlsx(null, [
         siHo('كرسي مكتب', 3, $this->who, '', '2026-11-12'), // row 2: applied SECOND by date → only 1 left → error
         siHo('كرسي مكتب', 3, $this->who, '', '2026-11-05'), // row 3: applied first → ok
@@ -95,7 +95,7 @@ it('STORE-IMPORT (D6): oldest first; below zero, a future date and a date before
         ->toBe([2 => 'error', 3 => 'ok', 4 => 'error', 5 => 'error'], 'D6: the dated stock rules are not applied');
 });
 
-it('STORE-IMPORT (D6): handover and custody carry the file\'s date; stock movements are recorded on the import day and name the import', function () {
+it('STORE-IMPORT (SI-D6): handover and custody carry the file\'s date; stock movements are recorded on the import day and name the import', function () {
     $id = siImport($this->s['keeper'], siXlsx(null, [siHo('كرسي مكتب', 1, $this->who, '', '2026-11-05')]));
     $movements = DB::table('stock_movements')->pluck('id')->all();
     expect(siConfirm($this->s['keeper'], $id)->status())->toBe(200);

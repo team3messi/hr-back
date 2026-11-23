@@ -38,7 +38,7 @@ class DemoDataSeeder extends Seeder
             return $employee;
         };
 
-        // Phase 9 (V1): Administration and HR are one role; the department head is the HR manager.
+        // V1: Administration and HR are one role; the department head is the HR manager.
         $hrManager = $make($admin, 'hr.manager@demo.test', [Role::Hr->value]);
         $make($admin, 'hr@demo.test', [Role::Hr->value]);
         $make($admin, 'ceo@demo.test', [Role::Ceo->value]);

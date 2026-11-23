@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Shared\OpenApi\ModuleTags;
 
 /*
- * A1 (PHASE_10_PLAN §6c): the OpenAPI document is the frontend's generated client, so it must be fully typed. The spec is
+ * A1: the OpenAPI document is the frontend's generated client, so it must be fully typed. The spec is
  * generated IN-PROCESS (never a stale docs/openapi.json). Fails on:
  *  - a *Resource schema with no typed properties;
  *  - `additionalProperties: {}` (an untyped map) or an array without typed `items`, anywhere;

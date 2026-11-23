@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Custody\Http\Controllers\RoomCountFormController;
 use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
-// Room counts' form (ROOMS_PLAN §5, worker 4): 5-minute signed links (PDF / Word), re-checked at open.
+// Room counts' form (RM-R6): 5-minute signed links (PDF / Word), re-checked at open.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('inventory-counts/{count}/pdf-link', [RoomCountFormController::class, 'pdfLink'])->whereUuid('count')->name('custody.counts.pdf-link');
     Route::get('inventory-counts/{count}/docx-link', [RoomCountFormController::class, 'docxLink'])->whereUuid('count')->name('custody.counts.docx-link');

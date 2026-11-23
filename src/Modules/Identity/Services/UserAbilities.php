@@ -14,7 +14,7 @@ use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
 
 /**
- * F3 flags of an account (PHASE_10_PLAN §2, §6b): each one answers "would this endpoint succeed for this viewer on
+ * F3 flags of an account: each one answers "would this endpoint succeed for this viewer on
  * this account now", using the same policies and guards as the endpoints. Never depends on a request body (M-3): the
  * `roles` flag is true when at least one role change the viewer may make on this account is allowed.
  */

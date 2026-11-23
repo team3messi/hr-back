@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Custody\Services;
 
 /**
- * The content of the paper form "استمارة جرد محتويات الغرفة" (ROOMS_PLAN §5), as plain text values: what both outputs
+ * The content of the paper form "استمارة جرد محتويات الغرفة" (the room inventory form layout), as plain text values: what both outputs
  * (PDF, Word) print. Values are raw text; each renderer escapes them for its own format.
  */
 final readonly class RoomCountForm

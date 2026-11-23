@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B4-1, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; H-16+, V11; auditor 2,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   release and void of a quarantined punch get their own request bodies; VOID REQUIRES a `reason` (audited); release
- *   takes none.
+ * SECURITY SPEC (decision B4-1, docs/DECISIONS.md; H-16+, V11; security review,
+ * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * release and void of a quarantined punch get their own request bodies; VOID REQUIRES a `reason` (audited); release
+ * takes none.
  * Pinned here: void without a reason → 422 and nothing changes; the reason is in the void's audit row for HR and
  * `[hidden]` for the system admin (free text, V11); release ignores any field (a body can never move the punch's time,
  * employee or PIN); the existing H-16 rules (never one's own punch, non-HR 403) stay covered by H16QuarantineReviewTest.
@@ -91,6 +91,6 @@ it('B4-1: release takes no body: extra fields never move the punch\'s time, empl
         ->and($after->employee_id)->toBe($before->employee_id, 'B4-1: release moved the punch to another employee')
         ->and($after->fingerprint_id)->toBe('141');
     b41As($this->hr);
-    // Lead (2026-11-23): release KEEPS its required reason (audited), so a body-less release is a 422 and changes nothing.
+    // Decided (2026-11-23): release KEEPS its required reason (audited), so a body-less release is a 422 and changes nothing.
     expect($this->postJson("/api/v1/attendance/quarantined-punches/{$this->b->id}/release")->status())->toBe(422, 'B4-1: a release without a reason was accepted');
 });

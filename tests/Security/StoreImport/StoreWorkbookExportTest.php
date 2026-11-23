@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md D8 + §4 "Export", FULL tier, auditor 2, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan and PHASE_10_PLAN §6b (exports) only (no worker code). Contract pick: list key `store_workbook`.
- *  - a new Exports kind (queued, signed link, audited) for the storekeeper and HR only; everyone else 403;
- *  - the same two sheets (رصيد المواد, حركة التسليم) with المسلّمة / المتبقي computed and رقم التسليم;
- *  - formula-injection escaping: no text cell starts with = + - @, a tab or a carriage return (it is prefixed with ');
- *  - export → re-import is safe: every row is existing (D1 skipped / D2 numbered), so a confirm changes nothing.
+ * SECURITY SPEC (decisions SI-D8 + the export rule, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
+ * Written from the approved plan and the decisions (exports) only (not from the implementation). Contract pick: list key `store_workbook`.
+ * - a new Exports kind (queued, signed link, audited) for the storekeeper and HR only; everyone else 403;
+ * - the same two sheets (رصيد المواد, حركة التسليم) with المسلّمة / المتبقي computed and رقم التسليم;
+ * - formula-injection escaping: no text cell starts with = + - @, a tab or a carriage return (it is prefixed with ');
+ * - export → re-import is safe: every row is existing (SI-D1 skipped / SI-D2 numbered), so a confirm changes nothing.
  * Tagged: fails today (`store_workbook` is an unknown list: 422).
  */
 
@@ -49,7 +49,7 @@ beforeEach(function () {
     $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'reason' => 'Kit', 'lines' => [['item_id' => $this->plain->id, 'quantity' => 2]]])->assertCreated();
 });
 
-it('STORE-EXPORT (D8): only the storekeeper and HR may export the store workbook; everyone else 403', function () {
+it('STORE-EXPORT (SI-D8): only the storekeeper and HR may export the store workbook; everyone else 403', function () {
     foreach (['keeper', 'hr'] as $who) {
         expect(expPost($this->s[$who], 'store_workbook', [])->status())->toBe(202, "D8: {$who} cannot export the store workbook");
         $this->travel(11)->minutes();
@@ -59,7 +59,7 @@ it('STORE-EXPORT (D8): only the storekeeper and HR may export the store workbook
     }
 });
 
-it('STORE-EXPORT (D8): two sheets with the computed columns and رقم التسليم; every text cell is formula-escaped', function () {
+it('STORE-EXPORT (SI-D8): two sheets with the computed columns and رقم التسليم; every text cell is formula-escaped', function () {
     $sheets = swRead(expDownload($this->s['keeper'], expRun($this->s['keeper'], 'store_workbook', [])));
     expect(array_keys($sheets))->toContain(SI_ITEMS)->toContain(SI_HANDOVERS);
     expect($sheets[SI_HANDOVERS][0])->toContain('رقم التسليم');
@@ -82,7 +82,7 @@ it('STORE-EXPORT (D8): two sheets with the computed columns and رقم التس�
     expect($bad)->toBe([], "D8: unescaped formula-like cells:\n".implode("\n", $bad));
 });
 
-it('STORE-EXPORT (D8): export → re-import is safe: every row is existing and a confirm changes nothing', function () {
+it('STORE-EXPORT (SI-D8): export → re-import is safe: every row is existing and a confirm changes nothing', function () {
     $file = expDownload($this->s['keeper'], expRun($this->s['keeper'], 'store_workbook', []));
     $footprint = siFootprint();
     $id = siImport($this->s['keeper'], $file);

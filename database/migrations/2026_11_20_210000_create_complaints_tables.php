@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 5: complaints (docs/PHASE_5_PLAN.md). Content columns marked "encrypted" hold Laravel-encrypted text (APP_KEY),
+ * Complaints. Content columns marked "encrypted" hold Laravel-encrypted text (APP_KEY),
  * so database access alone can't read them. Nothing here can ever be deleted; history tables are append-only.
  */
 return new class extends Migration

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Info residual, SECURITY_AUDIT.md §8.3 #7 / §6.6 P-B11 row). Target:
+ * SECURITY EXPLOIT SPEC (Info residual, docs/security/audit-2026-11.md §8.3 #7 / §6.6 P-B11 row). Target:
  * tests/Security/Identity/. P-B11 redacted the subject keys of terminations, warnings and thank-you letters for viewers
  * without the hr role, but not those of `contract_renewal_case` rows: the system admin reads `employee_id` (whose
  * contract is being reviewed) and `new_contract_id` (it was renewed) in GET /audit-logs?subject_id=<case>.
  * SAFE behaviour: on contract_renewal_case audit rows, a viewer without the hr role sees `employee_id` and
  * `new_contract_id` as "[hidden]" (or absent), in old_values and new_values; HR sees them (guard).
- * ASSUMPTION: only these two keys are pinned (recommendation / decision are already hidden by the `recommendation` /
+ * Contract note: only these two keys are pinned (recommendation / decision are already hidden by the `recommendation` /
  * `decision` fragments; `status` is not pinned).
  * Tagged test FAILS today: both ids are returned verbatim to the system admin.
  */

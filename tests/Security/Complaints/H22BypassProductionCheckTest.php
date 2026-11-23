@@ -5,13 +5,13 @@ declare(strict_types=1);
 /*
  * BYPASS PROBES (re-verification of H-22+ / P-B07 / G-20: hr:production-check). Target area: tests/Security/Complaints/.
  * Command reviewed: src/Modules/Shared/Console/ProductionCheckCommand.php.
- *  (1) :25 only refuses mail.default ∈ {log, array} by NAME. MAIL_MAILER=failover is accepted although
- *      config/mail.php:82-89 makes it smtp → log: whenever SMTP is down, reset links land in laravel.log (P-B07).
- *  (2) :76 compares the key STRINGS with APP_KEY. The same 32 raw bytes written without the base64 '=' padding
- *      (PHP strict base64_decode accepts it) pass the check, and ComplaintCrypt.php:52 accepts it too: complaints are
- *      then encrypted with APP_KEY's bytes (H-22 defeated).
- *  (3) :28 only checks disks.local.serve. Any other local disk with serve=true over the same root
- *      (storage/app/private) serves the complaint files just the same (G-20).
+ * (1) :25 only refuses mail.default ∈ {log, array} by NAME. MAIL_MAILER=failover is accepted although
+ * config/mail.php:82-89 makes it smtp → log: whenever SMTP is down, reset links land in laravel.log (P-B07).
+ * (2) :76 compares the key STRINGS with APP_KEY. The same 32 raw bytes written without the base64 '=' padding
+ * (PHP strict base64_decode accepts it) pass the check, and ComplaintCrypt.php:52 accepts it too: complaints are
+ * then encrypted with APP_KEY's bytes (H-22 defeated).
+ * (3) :28 only checks disks.local.serve. Any other local disk with serve=true over the same root
+ * (storage/app/private) serves the complaint files just the same (G-20).
  * Safe: each configuration fails the check (non-zero exit).
  */
 

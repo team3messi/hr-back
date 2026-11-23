@@ -34,7 +34,7 @@ use Modules\Store\Services\Import\StoreImportValidator;
 use Modules\Store\Services\StockLedger;
 
 /**
- * Store workbook import, step 4 (docs/STORE_IMPORT_PLAN.md §3, D1–D9): applies a confirmed preview ALL OR NOTHING.
+ * Store workbook import, step 4 (SI-D1–SI-D9): applies a confirmed preview ALL OR NOTHING.
  *
  * In one transaction: the import row and every store item are locked (id order), the validator re-runs the whole
  * preview against the current data with the uploader's choices; any error (or a row still needing a choice) → 422
@@ -76,7 +76,7 @@ final readonly class ApplyStoreImport
         }
 
         if ($import->isRooms()) {
-            // R10: a rooms workbook registers room contents (slave1's ApplyRoomImport); small files, applied inline.
+            // R10: a rooms workbook registers room contents (ApplyRoomImport); small files, applied inline.
             $this->rooms->handle($import, $actor);
 
             return true;

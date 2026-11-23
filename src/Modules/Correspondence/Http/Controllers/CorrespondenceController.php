@@ -27,7 +27,7 @@ use Modules\Correspondence\Services\CorrespondenceAccess;
 use Modules\Identity\Models\User;
 
 /**
- * Incoming and outgoing correspondence (الصادر والوارد, PHASE_11_PLAN §0.5 CO1–CO7, §8). Never deleted.
+ * Incoming and outgoing correspondence (الصادر والوارد, CO1–CO7). Never deleted.
  *
  * @tags Correspondence
  */

@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The room count form "استمارة جرد محتويات الغرفة" (ROOMS_PLAN §5) as PDF or Word, through 5-minute signed links bound
+ * The room count form "استمارة جرد محتويات الغرفة" (the room inventory form layout) as PDF or Word, through 5-minute signed links bound
  * to the requester. Room counts only, for the room's viewers (HR, storekeeper, its department's head, its responsible:
  * R11); anyone else, or a count without a room, gets 404.
  *

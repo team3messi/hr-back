@@ -111,7 +111,7 @@ final readonly class XlsxExportWriter
     }
 
     /**
-     * Form-like sheets (the room inventory, ROOMS_PLAN §5): free rows, no header row of their own; the first row (the
+     * Form-like sheets (the room inventory form): free rows, no header row of their own; the first row (the
      * form's title) is bold. Every string is text (formula guard), numbers numeric, null an empty cell. Right-to-left.
      *
      * @param  array<string, list<array<int, string|int|float|null>>>  $sheets  sheet name → rows

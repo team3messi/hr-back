@@ -21,7 +21,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * HR decides an imported-custody dispute (STORE_IMPORT_PLAN D4), all or nothing:
+ * HR decides an imported-custody dispute (SI-D4), all or nothing:
  *  - reject (note): the custody stands;
  *  - uphold (note) + close: each disputed record still open goes back to stock as "imported in error" (a good return
  *    through ReturnCustody, so the StockLedger and the clearance hooks run as for any return);

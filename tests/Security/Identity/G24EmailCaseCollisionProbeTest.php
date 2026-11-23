@@ -6,11 +6,11 @@ declare(strict_types=1);
  * BYPASS PROBE (re-verification of G-24). Target: tests/Security/Identity/.
  * Fix under review: StoreEmployeeRequest.php:43 / UpdateEmployeeRequest.php:68 add `not_regex:/@/` to employee_number.
  * Bypass: the same collision through the EMAIL column. Login::findUser (Login.php:106-112) matches
- * `lower(email) = lower(login)` + first() with no ORDER BY, but every email uniqueness rule is case-SENSITIVE on
+ * `lower(email) = lower(login)` + first with no ORDER BY, but every email uniqueness rule is case-SENSITIVE on
  * PostgreSQL: StoreEmployeeRequest.php:54 (Rule::unique users/employees email), CreateUserRequest.php:25; the DB index
- * (create_users_table: ->unique()) is case-sensitive too. Only EmailChange::taken (EmailChange.php:124) uses lower().
+ * (create_users_table: ->unique) is case-sensitive too. Only EmailChange::taken (EmailChange.php:124) uses lower.
  * HR creates a new employee whose email is the CEO's email in another case → two accounts answer the CEO's login;
- * which one first() returns depends on heap order (DoS of the CEO's login, or of the new account).
+ * which one first returns depends on heap order (DoS of the CEO's login, or of the new account).
  * SAFE behaviour: an email equal to an existing login email ignoring case is refused (422 on `email`), on POST /employees
  * and on POST /users; equivalently the login lookup can never match two accounts.
  */

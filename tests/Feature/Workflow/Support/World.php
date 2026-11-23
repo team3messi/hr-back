@@ -20,7 +20,7 @@ use Modules\Workflow\Services\ApprovalEngine;
  *   GM (top, manager: $topManager)
  *   └── IT (manager: $manager)
  *        └── $employee
- *   HRD (top, no manager): $hr, $admin (both hr role since Phase 9)
+ *   HRD (top, no manager): $hr, $admin (both hr role, V1)
  *   EXEC (top, no manager): $ceo (V20b: every role but system_admin needs an employee-linked account)
  *
  * Seeds roles and the default chains (administrative_need: manager → administration, leave: manager → hr).

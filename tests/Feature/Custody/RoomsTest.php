@@ -12,8 +12,8 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CustodyFixtures.php';
 
 /*
-| Rooms S1 (docs/ROOMS_PLAN.md R1, R2, R3, R8, R11): CRUD, the responsible rules, the effective responsible, the room's
-| contents view. The auditor's specs (tests/Security/Rooms) cover the access matrix; these cover the rest.
+| Rooms (RM-R1, RM-R2, RM-R3, RM-R8, RM-R11): CRUD, the responsible rules, the effective responsible, the room's
+| contents view. The security specs (tests/Security/Rooms) cover the access matrix; these cover the rest.
 */
 
 function rtAs(User $u): void

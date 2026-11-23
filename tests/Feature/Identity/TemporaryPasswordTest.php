@@ -84,7 +84,7 @@ it('requires authentication', function () {
     $this->postJson("/api/v1/users/{$target->id}/temporary-password")->assertUnauthorized();
 });
 
-it('follows V7 for sensitive accounts: nobody can take over the CEO, the Deputy, HR or the system admin (Phase 9)', function () {
+it('follows V7 for sensitive accounts: nobody can take over the CEO, the Deputy, HR or the system admin', function () {
     $hr = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
     $hr2 = tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']);
     $admin = tap(User::factory()->create())->assignRole('system_admin');

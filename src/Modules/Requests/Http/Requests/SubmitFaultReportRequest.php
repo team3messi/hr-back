@@ -23,7 +23,7 @@ final class SubmitFaultReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** What is faulty or damaged (free text; a custody item comes in Phase 4). */
+            /** What is faulty or damaged (free text). */
             'item_text' => ['required', 'string', 'max:255'],
             'location' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],

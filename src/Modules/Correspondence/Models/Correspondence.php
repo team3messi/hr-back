@@ -16,7 +16,7 @@ use Modules\Correspondence\Enums\CorrespondenceStatus;
 use Modules\Identity\Models\User;
 
 /**
- * An incoming or outgoing letter (الصادر والوارد, PHASE_11_PLAN §0.5 CO1–CO7, §8). Never deleted (database triggers).
+ * An incoming or outgoing letter (الصادر والوارد, CO1–CO7). Never deleted (database triggers).
  * Audited explicitly (CorrespondenceAudit): a confidential letter's content never reaches the audit log.
  *
  * @property string $id

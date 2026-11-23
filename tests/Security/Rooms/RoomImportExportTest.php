@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/ROOMS_PLAN.md R10, §5 + the lead's decisions of 2026-11-23, FULL tier, auditor 2). Target: tests/Security/Rooms/.
- * Written from the plan and the lead's pins only (no worker code).
- * LEAD PINS: (1) POST store/imports with template=rooms; a sheet without the form's labels → error. (2) labels are cells,
+ * SECURITY SPEC (docs/the rooms decisions RM-R10, §5 + the decided decisions of 2026-11-23, FULL tier, security review). Target: tests/Security/Rooms/.
+ * Written from the plan and the decided pins only (not from the implementation).
+ * DECIDED: (1) POST store/imports with template=rooms; a sheet without the form's labels → error. (2) labels are cells,
  * the value in the next cell or after the colon; the table is found by its column titles. (3) the room text matches an
  * existing ACTIVE room exactly (name_ar / name_en / code); a department-only match or an unknown text → needs_choice;
  * rooms are NEVER created by an import. (4) اسم مسؤول الغرفة is informational: a mismatch = warning; it never sets the
  * responsible. (5) condition جديد / مستعمل / تالف (or new / used / damaged); empty = error; "1مستعمل+1جديد" is split.
  * (6) choices: `sheet` = the 1-based sheet index as a string. (7) template=rooms is HR ONLY (storekeeper 403).
- * (8) export room_inventory: R11 viewers within their scope, one sheet per room in the form's layout; filters
+ * (8) export room_inventory: RM-R11 viewers within their scope, one sheet per room in the form's layout; filters
  * room_id / department_id, scope first.
- * PICK (auditor): a room choice is {sheet: "<n>", room_id} (no row); rows become registration handovers (R4-2).
+ * PICK (review): a room choice is {sheet: "<n>", room_id} (no row); rows become registration handovers (RM-R4-2).
  * Tagged: fails today (no rooms template).
  */
 
@@ -143,7 +143,7 @@ it('ROOMS-IMPORT (4, 5, 1): a responsible mismatch only warns; conditions are re
         ->and(DB::table('handovers')->where('kind', 'registration')->where('room_id', $this->room)->exists())->toBeTrue('R10: the rows are not registration handovers');
 });
 
-it('ROOMS-EXPORT (8): room_inventory for the R11 viewers within their scope, one sheet per room in the form\'s layout', function () {
+it('ROOMS-EXPORT (8): room_inventory for the RM-R11 viewers within their scope, one sheet per room in the form\'s layout', function () {
     rmRegister($this->w->hr, $this->room, [['item_id' => $this->ac->id, 'quantity' => 1, 'condition' => 'used']])->assertCreated();
     foreach (['employee', 'opsWorker', 'ceo', 'sysadmin'] as $who) {
         expect(expPost($this->w->{$who}, 'room_inventory', [])->status())->toBe(403, "R10: {$who} exported room contents");

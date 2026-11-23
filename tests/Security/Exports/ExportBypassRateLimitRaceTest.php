@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE. Target: tests/Security/Exports/. Q5(c) 5 exports per user per 10 minutes.
- * Code: src/Modules/Exports/Actions/RequestExport.php:55-91 — RateLimiter::tooManyAttempts() is checked BEFORE the
- * (slow) probe of the list route, but RateLimiter::hit() only runs AFTER the probe + insert + audit. Parallel POSTs that
+ * Code: src/Modules/Exports/Actions/RequestExport.php:55-91 — RateLimiter::tooManyAttempts is checked BEFORE the
+ * (slow) probe of the list route, but RateLimiter::hit only runs AFTER the probe + insert + audit. Parallel POSTs that
  * all arrive while the first probe is running all see 0 attempts and are all accepted (check-then-act race).
  * Simulation (deterministic, no threads): a RouteMatched listener issues a further RequestExport for the same user
  * while each probe is inside the employees route, i.e. "another request arrives during the probe", 7 levels deep.

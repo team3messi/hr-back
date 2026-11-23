@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2), Identity: G-15, G-22, H-20. Tagged tests FAIL on d2b4500.
+ * SECURITY EXPLOIT SPEC , Identity: G-15, G-22, H-20. Tagged tests FAIL on d2b4500.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -78,7 +78,7 @@ it('H-20: a system admin cannot be given an executive seat', function () {
 });
 
 /*
- * L-01 (lead decision): every account needs an email. Scenario: HR clears an employee's email (PATCH {email: null}),
+ * L-01 (decision): every account needs an email. Scenario: HR clears an employee's email (PATCH {email: null}),
  * which would push the account onto the weaker no-email reset path and then allow a "first email" of HR's choosing.
  * Safe: 422 with the validation key identity.account_email_required.
  */

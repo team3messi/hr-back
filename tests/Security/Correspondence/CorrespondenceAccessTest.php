@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 CO1, CO2, C4 + §8, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Correspondence/.
- * Written from the plan only (no worker code). Picks: CorrespondenceSupport.php.
- *  - CO1: `correspondence.manage` is new, SENSITIVE, HR's by default; registering, editing and assigning need it;
- *  - CO2: a letter is seen by HR, the CEO, the Deputy and its assignees; everyone else gets 404 (the same as an unknown
- *    id) and never finds it in the list or the `q` search;
- *  - C4: a CONFIDENTIAL letter is never seen by a person it concerns, even one holding HR / CEO / Deputy (404, not
- *    listed, not found by search);
- *  - unassigning removes the access at once.
+ * SECURITY SPEC (the decisions CO1, CO2, C4 + §8, FULL tier, security review, 2026-11-23). Target: tests/Security/Correspondence/.
+ * Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * - CO1: `correspondence.manage` is new, SENSITIVE, HR's by default; registering, editing and assigning need it;
+ * - CO2: a letter is seen by HR, the CEO, the Deputy and its assignees; everyone else gets 404 (the same as an unknown
+ * id) and never finds it in the list or the `q` search;
+ * - C4: a CONFIDENTIAL letter is never seen by a person it concerns, even one holding HR / CEO / Deputy (404, not
+ * listed, not found by search);
+ * - unassigning removes the access at once.
  * Tagged: fails today (no correspondence).
  */
 
@@ -92,7 +92,7 @@ it('CORR (C4): a confidential letter is never seen by a person it concerns, even
             $fail[] = "{$who} (not concerned) cannot open it";
         }
     }
-    // LEAD PIN: assigning a concerned person, or adding a concern that hits a current assignee → a GENERIC 422 (the
+    // DECIDED: assigning a concerned person, or adding a concern that hits a current assignee → a GENERIC 422 (the
     // message names neither the person nor the concern); nothing changes.
     $r = coAssign($this->w->hr, $id, [$this->w->admin]);
     if ($r->status() !== 422 || str_contains((string) $r->getContent(), (string) $this->w->admin->employee->full_name_ar)) {

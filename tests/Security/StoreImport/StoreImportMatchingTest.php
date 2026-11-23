@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md D7 + §6.1 + Q-CL3, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (no worker code). Contract picks: StoreImportSupport.php.
- *  - the employee number (الرقم الوظيفي) wins; else an exact full Arabic / English name (spaces trimmed and collapsed);
- *  - a letter-folded-only match is a SUGGESTION (needs_choice): NEVER applied unless the uploader accepts it — a confirm
- *    without the choice never opens custody for the suggested employee;
- *  - several exact matches → needs_choice; never auto-picked;
- *  - empty recipient + department → DEPARTMENT custody; both filled with a mismatch → warning (the employee's custody);
- *  - a TERMINATED employee match is a warning; once confirmed, the custody joins that employee's clearance, and a
- *    completed clearance (certificate issued) is REOPENED (Q-CL3).
+ * SECURITY SPEC (decisions SI-D7 + §6.1 + Q-CL3, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
+ * Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * - the employee number (الرقم الوظيفي) wins; else an exact full Arabic / English name (spaces trimmed and collapsed);
+ * - a letter-folded-only match is a SUGGESTION (needs_choice): NEVER applied unless the uploader accepts it — a confirm
+ * without the choice never opens custody for the suggested employee;
+ * - several exact matches → needs_choice; never auto-picked;
+ * - empty recipient + department → DEPARTMENT custody; both filled with a mismatch → warning (the employee's custody);
+ * - a TERMINATED employee match is a warning; once confirmed, the custody joins that employee's clearance, and a
+ * completed clearance (certificate issued) is REOPENED (Q-CL3).
  * Tagged: fails today (no routes).
  */
 
@@ -39,7 +39,7 @@ beforeEach(function () {
     $this->ahmad = Employee::factory()->inDepartment($this->s['department'])->create(['full_name_ar' => 'أحمد سالم الجبوري', 'full_name_en' => 'Ahmad Salem Aljubouri']);
 });
 
-it('STORE-IMPORT (D7): the employee number wins over the name; an exact name (spaces collapsed) matches', function () {
+it('STORE-IMPORT (SI-D7): the employee number wins over the name; an exact name (spaces collapsed) matches', function () {
     $other = Employee::factory()->create(['full_name_ar' => 'زيد كريم']);
     $id = siImport($this->s['keeper'], siXlsx(null, [
         siHo('كرسي مكتب', 1, 'زيد كريم', '', '2026-11-10', '', (string) $this->ahmad->employee_number), // number → Ahmad
@@ -53,7 +53,7 @@ it('STORE-IMPORT (D7): the employee number wins over the name; an exact name (sp
         ->and(DB::table('custody_records')->where('holder_employee_id', $other->id)->exists())->toBeFalse();
 });
 
-it('STORE-IMPORT (D7): a letter-folded match is only a suggestion; a confirm without accepting it never gives the suggested employee custody', function () {
+it('STORE-IMPORT (SI-D7): a letter-folded match is only a suggestion; a confirm without accepting it never gives the suggested employee custody', function () {
     $id = siImport($this->s['keeper'], siXlsx(null, [siHo('كرسي مكتب', 1, 'احمد سالم الجبوري')])); // ا instead of أ
     expect(siRowStatus($this->s['keeper'], $id, 'handovers', 2))->toBe('needs_choice', 'D7: a folded match was applied without a choice');
     $r = siConfirm($this->s['keeper'], $id);
@@ -65,7 +65,7 @@ it('STORE-IMPORT (D7): a letter-folded match is only a suggestion; a confirm wit
         ->and(DB::table('custody_records')->where('holder_employee_id', $this->ahmad->id)->exists())->toBeTrue('D7: an accepted suggestion was not applied');
 });
 
-it('STORE-IMPORT (D7): two exact matches need a manual choice and are never auto-picked', function () {
+it('STORE-IMPORT (SI-D7): two exact matches need a manual choice and are never auto-picked', function () {
     $twin = Employee::factory()->create(['full_name_ar' => 'أحمد سالم الجبوري']);
     $id = siImport($this->s['keeper'], siXlsx(null, [siHo('كرسي مكتب', 1, 'أحمد سالم الجبوري')]));
     expect(siRowStatus($this->s['keeper'], $id, 'handovers', 2))->toBe('needs_choice');
@@ -76,7 +76,7 @@ it('STORE-IMPORT (D7): two exact matches need a manual choice and are never auto
         ->and(smHolder($this->chair->id)?->holder_employee_id)->toBe($twin->id);
 });
 
-it('STORE-IMPORT (D7): department only → department custody; employee + another department → a warning, the employee\'s custody', function () {
+it('STORE-IMPORT (SI-D7): department only → department custody; employee + another department → a warning, the employee\'s custody', function () {
     $other = Department::factory()->create(['name_ar' => 'قسم المشتريات', 'name_en' => 'Purchasing']); // its own names: unambiguous
     $id = siImport($this->s['keeper'], siXlsx(null, [
         siHo('كرسي مكتب', 1, '', (string) $this->s['department']->name_ar, '2026-11-10'),
@@ -90,7 +90,7 @@ it('STORE-IMPORT (D7): department only → department custody; employee + anothe
         ->and(DB::table('custody_records')->where('holder_department_id', $other->id)->exists())->toBeFalse('D7: the mismatched department got the custody');
 });
 
-it('STORE-IMPORT (D7 + §6.1): a terminated match is a warning; once confirmed the custody joins the clearance, reopening a completed one', function () {
+it('STORE-IMPORT (SI-D7 + §6.1): a terminated match is a warning; once confirmed the custody joins the clearance, reopening a completed one', function () {
     siAs($this->s['hr']);
     $this->postJson("/api/v1/employees/{$this->ahmad->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'End'])->assertSuccessful();
     $c = $this->getJson("/api/v1/employees/{$this->ahmad->id}/clearance")->assertOk()->json('data');

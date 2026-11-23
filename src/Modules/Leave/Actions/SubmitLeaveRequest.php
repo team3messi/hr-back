@@ -37,7 +37,7 @@ use Throwable;
  *  - own request or a manager on behalf (D4): the approval engine starts (the manager step is skipped for a
  *    manager submitting on behalf);
  *  - HR RECORDING (leave.record_any_date, for another employee), or $recordApproved = true (a leave MEMO approved by
- *    Administration, Phase 7 G6): approved immediately without a chain, timing
+ *    Administration, G6): approved immediately without a chain, timing
  *    rules skipped (balance and eligibility still apply), audited as leave_recorded, LeaveRecorded dispatched.
  */
 final readonly class SubmitLeaveRequest

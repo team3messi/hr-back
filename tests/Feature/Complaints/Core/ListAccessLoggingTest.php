@@ -6,7 +6,7 @@ use Laravel\Sanctum\Sanctum;
 use Modules\Complaints\Models\ComplaintAccessLog;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
-/* Phase 9 (PDF §5: every authorized access is logged): list rows and attachment-list reads are access-logged too. */
+/* PDF §5 ( every authorized access is logged): list rows and attachment-list reads are access-logged too. */
 
 beforeEach(function () {
     $this->travelTo('2026-11-22 10:00:00');

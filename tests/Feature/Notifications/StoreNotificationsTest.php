@@ -61,6 +61,6 @@ it('warns the storekeepers and HR about low stock', function () {
 
     expect(w3StoreInbox($this->w->admin)[0]['body'])->toBe('Stock of A4 paper is 4 (minimum 10).')
         ->and(w3StoreInbox($this->w->storekeeper)[0]['body'])->toBe('رصيد ورق A4 أصبح 4 (الحد الأدنى 10).')
-        ->and(array_column(w3StoreInbox($this->w->hr), 'kind'))->toBe(['store.stock_below_minimum']) // Phase 9: HR = old Administration
+        ->and(array_column(w3StoreInbox($this->w->hr), 'kind'))->toBe(['store.stock_below_minimum']) // HR = old Administration
         ->and(w3StoreInbox($this->w->deputy))->toBe([]);
 });

@@ -19,7 +19,7 @@ use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
 
 /*
-| Organisation for the Phase 5 visibility matrix (worker 4). Prefixed `cmx`.
+| Organisation for the complaints visibility matrix. Prefixed `cmx`.
 |
 |   D0 (root, manager M0)
 |   ├── D1  manager M1 · complainant P · colleague Q

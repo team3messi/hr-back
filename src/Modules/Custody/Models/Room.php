@@ -15,7 +15,7 @@ use Modules\Shared\Concerns\Auditable;
 use Modules\Shared\Concerns\HasTranslatedName;
 
 /**
- * A room of a department (docs/ROOMS_PLAN.md R1): a place for department custody. General rooms (meeting room,
+ * A room of a department (RM-R1): a place for department custody. General rooms (meeting room,
  * kitchen, reception) belong to the HR department (`is_admin_hr`) and always have a responsible. Audited.
  *
  * @property string $id

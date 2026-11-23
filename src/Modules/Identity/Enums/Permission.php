@@ -29,7 +29,7 @@ enum Permission: string
     case SettingsManage = 'settings.manage';
     case AuditView = 'audit.view';
 
-    // Phase 2 (E12)
+    // E12
     case LeaveTypesManage = 'leave_types.manage';
     case LeaveViewAll = 'leave.view_all';
     case LeaveBalancesManage = 'leave_balances.manage';
@@ -39,12 +39,12 @@ enum Permission: string
     case RequestsViewAll = 'requests.view_all';
     case FaultReportsManage = 'fault_reports.manage';
 
-    // Phase 3 (T6)
+    // T6
     case AttendanceViewAll = 'attendance.view_all';
     case AttendanceManage = 'attendance.manage';
     case AttendanceDevices = 'attendance.devices';
 
-    // Phase 4 (K11)
+    // K11
     case StoreManageCatalog = 'store.manage_catalog';
     case StoreReceiveStock = 'store.receive_stock';
     case StoreHandover = 'store.handover';
@@ -56,14 +56,14 @@ enum Permission: string
     case InventoryManage = 'inventory.manage';
     case RolesGrantStorekeeper = 'roles.grant_storekeeper';
 
-    // Phase 6 (M3, M5, M7)
+    // M3, M5, M7
     case EvaluationsViewAll = 'evaluations.view_all';
     case EvaluationsRespond = 'evaluations.respond';
     case PerformanceManage = 'performance.manage';
     case PerformanceMonitor = 'performance.monitor';
     case DepartmentReportsViewAll = 'department_reports.view_all';
 
-    // Phase 7 (G1–G6)
+    // G1–G6
     case LetterTemplatesManage = 'letters.templates.manage';
     case ThankYouDraft = 'thank_you.draft';
     case ThankYouApprove = 'thank_you.approve';
@@ -75,16 +75,16 @@ enum Permission: string
     case CircularsViewAll = 'circulars.view_all';
     case MemosViewAll = 'memos.view_all';
     case IssuesManage = 'issues.manage';
-    // Phase 11 (group 2): custody clearance and the clearance certificate (HR; never one's own).
+    // Custody clearance and the clearance certificate (HR; never one's own).
     case ClearanceManage = 'clearance.manage';
     // Store workbook import (owner 2026-11-23): import the store workbook; decide disputes of imported custody.
     case StoreImport = 'store.import';
     case CustodyImportDisputesDecide = 'custody.import_disputes.decide';
-    // Phase 11 group 3: register, edit, assign and reopen correspondence (HR; CO1).
+    // CO1: register, edit, assign and reopen correspondence (HR; CO1).
     case CorrespondenceManage = 'correspondence.manage';
-    // Phase 11 group 3: candidates, stages, notes, CVs and conversion (HR).
+    // Recruitment: candidates, stages, notes, CVs and conversion (HR).
     case RecruitmentManage = 'recruitment.manage';
-    // Phase 11 group 3: verify, approve or reject trainings; add one for an employee (HR).
+    // Training: verify, approve or reject trainings; add one for an employee (HR).
     case TrainingManage = 'training.manage';
 
     /** V8: permission names (or `prefix.*` families) only an active CEO may add or remove from a role. */
@@ -99,7 +99,7 @@ enum Permission: string
         'roles.grant_storekeeper',
         // Security audit H-03 (G-05, G-07): register fingerprint devices; create department heads.
         'attendance.devices', 'organization.manage',
-        // Phase 11: closing a former employee's obligations and issuing the clearance certificate.
+        // Closing a former employee's obligations and issuing the clearance certificate.
         'clearance.manage',
         // Store workbook import: bulk stock and custody in other people's names; deciding their disputes.
         'store.import', 'custody.import_disputes.decide',

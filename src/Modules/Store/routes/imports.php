@@ -7,7 +7,7 @@ use Modules\Store\Http\Controllers\StoreImportConfirmController;
 use Modules\Store\Http\Controllers\StoreImportController;
 use Modules\Store\Http\Controllers\StoreImportTemplateController;
 
-// The store-workbook import (docs/STORE_IMPORT_PLAN.md §3). Upload / preview / choices: slave1; confirm: slave2.
+// The store-workbook import (decisions SI-D1–SI-D9): upload, preview, choices, confirm.
 Route::middleware(['auth:sanctum', 'account.usable'])->prefix('store')->group(function (): void {
     Route::get('imports/template', StoreImportTemplateController::class)->name('store.imports.template');
     Route::post('imports', [StoreImportController::class, 'store'])->name('store.imports.store');

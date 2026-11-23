@@ -3,20 +3,20 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-16 quarantine review (owner, DECIDED §6.3):
- *  (1) HR releases or voids quarantined punches but NEVER their own (403 / skipped); with no other HR member, the CEO or
- *      the Deputy CEO may; every release / void is audited.
- *  (2) Outages are common (the device buffers and pushes late): HR releases a quarantined BATCH from one device in one
- *      action, audited as ONE batch event listing the ids, still excluding their own punches (they stay quarantined and
- *      are reported as skipped); the quarantine list shows the device's offline period next to the batch. Released
- *      punches are applied (attendance recalculated). Non-HR → 403.
+ * SECURITY EXPLOIT SPEC: H-16 quarantine review (owner, DECIDED §6.3):
+ * (1) HR releases or voids quarantined punches but NEVER their own (403 / skipped); with no other HR member, the CEO or
+ * the Deputy CEO may; every release / void is audited.
+ * (2) Outages are common (the device buffers and pushes late): HR releases a quarantined BATCH from one device in one
+ * action, audited as ONE batch event listing the ids, still excluding their own punches (they stay quarantined and
+ * are reported as skipped); the quarantine list shows the device's offline period next to the batch. Released
+ * punches are applied (attendance recalculated). Non-HR → 403.
  *
- * CONTRACT (existing single endpoints are slave2's; the batch and the offline period are fixed here):
- *   POST /api/v1/attendance/quarantined-punches/{punch}/release|void {reason}          (existing)
- *   POST /api/v1/attendance/quarantined-punches/release-batch {device_id, reason}
- *        → 200 {data: {released: [punch ids], skipped: [punch ids]}}; one audit_logs row lists every released id.
- *   GET  /api/v1/attendance/quarantined-punches?device_id=… → meta.offline_period = {from, to}: from = the device's last
- *        contact before the reconnection, to = the reconnection (the push that delivered the buffered punches).
+ * CONTRACT (existing single endpoints exist; the batch and the offline period are fixed here):
+ * POST /api/v1/attendance/quarantined-punches/{punch}/release|void {reason} (existing)
+ * POST /api/v1/attendance/quarantined-punches/release-batch {device_id, reason}
+ * → 200 {data: {released: [punch ids], skipped: [punch ids]}}; one audit_logs row lists every released id.
+ * GET /api/v1/attendance/quarantined-punches?device_id=… → meta.offline_period = {from, to}: from = the device's last
+ * contact before the reconnection, to = the reconnection (the push that delivered the buffered punches).
  * Tagged tests FAIL on d2b4500 (no quarantine at all).
  */
 

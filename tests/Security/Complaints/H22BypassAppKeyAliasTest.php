@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE H-22 (slave1 re-verify) — configuration hardening. Asserts the SAFE behaviour.
+ * BYPASS PROBE H-22 (re-verification) — configuration hardening. Asserts the SAFE behaviour.
  * Fix: ComplaintCrypt refuses a key that is a byte-for-byte STRING copy of APP_KEY
  * (src/Modules/Complaints/Services/ComplaintCrypt.php:53 `$key === config('app.key')`); hr:production-check does the same
  * string compare (src/Modules/Shared/Console/ProductionCheckCommand.php:~80). PHP's strict base64_decode accepts a

@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 5 bullets 2–3, §6b "Exports"; owner rule: complaint data never leaves
+ * SECURITY SPEC (the decisions item 5 bullets 2–3, the API contract (docs/DECISIONS.md); owner rule: complaint data never leaves
  * the complaint module).
  * (2) Scenario: a department head (or an employee) passes a filter naming a record outside their scope
- *     (employee_id / department_id of another department). SAFE: 403 or an export with no data rows, never extra rows
- *     (and never a name of the outside employee in the file).
+ * (employee_id / department_id of another department). SAFE: 403 or an export with no data rows, never extra rows
+ * (and never a name of the outside employee in the file).
  * (3) Scenario: a complaint list is exported. SAFE: there is no complaint list key (`complaints` → 422 unknown, every
- *     role); `report_complaint_counts` → only the Deputy CEO (others 403), numbers only (no names / ids), equal to
- *     GET complaints/stats/monthly for the same month (which already excludes what the Deputy may not count).
- * ASSUMPTION: report_complaint_counts takes filters {year, month} (the stats endpoint's own request rules).
+ * role); `report_complaint_counts` → only the Deputy CEO (others 403), numbers only (no names / ids), equal to
+ * GET complaints/stats/monthly for the same month (which already excludes what the Deputy may not count).
+ * Contract note: report_complaint_counts takes filters {year, month} (the stats endpoint's own request rules).
  * FAILS today: POST /api/v1/exports does not exist (404).
  */
 
@@ -65,7 +65,7 @@ it('EXP: (2) a filter outside the scope never adds rows', function (string $view
 ]);
 
 it('EXP: (2) an export never accepts a filter its list doesn\'t have (422), and an in-scope filter keeps the scope', function () {
-    // Auditor's decision (reported by slave1): exports validate filters with the list's own rules and REFUSE unknown
+    // The security review's decision (reported by the developer): exports validate filters with the list's own rules and REFUSE unknown
     // keys (422), so a filter can never be silently dropped or added.
     $w = $this->x->w;
     $dh = expViewer($this->x, 'dept_head');

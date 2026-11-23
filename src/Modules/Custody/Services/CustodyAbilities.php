@@ -12,7 +12,7 @@ use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Store\Services\Decimal;
 
 /**
- * F3 (Phase 10): what the viewer may do on a custody record NOW, from the endpoints' own rules (Return / Transfer /
+ * F3: what the viewer may do on a custody record NOW, from the endpoints' own rules (Return / Transfer /
  * WriteOffCustodyRequest authorize + the actions' state checks). Never depends on a body (M-3).
  */
 final readonly class CustodyAbilities

@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, F6 salary). Written from docs/PHASE_10_PLAN.md §3 / §6b and PHASE_11 §0 C5 only.
+ * SECURITY SPEC (F6 salary). Written from docs/DECISIONS.md / the API contract (docs/DECISIONS.md) and the decisions C5 only.
  * Contract: contracts.salary (string decimal "1500000.00" or null), employees.current_salary (from the active contract).
  * Readable by the employee (own) and HR (employees.view_financial) only; for every other viewer the keys are ABSENT
  * (not null). Written by HR, never on their own contract (H-04). Sorting / filtering by salary for viewers who may not
  * see it → 422. The system admin sees "[hidden]" for salary values in the audit log (V11).
- * ASSUMPTION (contract silent on parameter names): sorting uses `sort=salary` / `sort=-salary`; filtering uses
+ * contract notes (contract silent on parameter names): sorting uses `sort=salary` / `sort=-salary`; filtering uses
  * `salary_min` / `salary_max`. Not covered (open questions): Q2 (HR's own salary with no other HR member), Q3 currency.
  */
 

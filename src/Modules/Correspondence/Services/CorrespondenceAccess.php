@@ -15,7 +15,7 @@ use Modules\Shared\Services\OwnRecordGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Who sees and works on a letter (PHASE_11_PLAN §0.5 CO1, CO2, CO4, C4):
+ * Who sees and works on a letter (CO1, CO2, CO4, C4):
  *  - see: HR (`correspondence.manage`), the CEO, the Deputy CEO and the ACTIVE assignees; a CONFIDENTIAL letter never
  *    by a person it concerns, whatever their role. Everyone else: 404, the same as an unknown id (lists, search too);
  *  - register / edit / assign / reopen: `correspondence.manage` (on letters they see);

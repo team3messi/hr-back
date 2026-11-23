@@ -19,7 +19,7 @@ use Modules\Workflow\Services\ApprovalEngine;
 require_once __DIR__.'/../Employees/Support/helpers.php';
 
 /*
-| Helpers for the Store tests (worker 2). Prefixed `st`. LeaveSetupSeeder also seeds the store_item chain
+| Helpers for the Store tests. Prefixed `st`. LeaveSetupSeeder also seeds the store_item chain
 | (department manager → Administration).
 */
 

@@ -18,7 +18,7 @@ use Modules\Notifications\Notifier;
 use Modules\Shared\Services\Settings;
 
 /**
- * Attendance notifications (Phase 3, all events dispatched after commit by the calculation):
+ * Attendance notifications (all events dispatched after commit by the calculation):
  *  - EmployeeAbsent (T2, the next morning) → the employee (they can still submit leave or a correction) and their
  *    current manager (nearest manager up the tree);
  *  - DayIncomplete (T4) → the employee, with the correction deadline;

@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md §4 "Who" + §3 step 4, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (no worker code). Contract picks: see StoreImportSupport.php.
- *  - `store.import` is a new SENSITIVE permission, held by default by the storekeeper and HR roles only;
- *  - upload: storekeeper and HR 202; everyone else 403, nothing stored;
- *  - the preview, the choices and the confirm belong to the UPLOADER only: anyone else (another storekeeper, another HR
- *    member, the CEO…) gets 404, the same as an unknown id;
- *  - the preview never shows more than the importer may see: candidates carry {id, employee_number, name} only;
- *  - the upload is audited (who, file name, size, rows).
+ * SECURITY SPEC (decisions the access rules + §3 step 4, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
+ * Written from the approved plan only (not from the implementation). Contract picks: see StoreImportSupport.php.
+ * - `store.import` is a new SENSITIVE permission, held by default by the storekeeper and HR roles only;
+ * - upload: storekeeper and HR 202; everyone else 403, nothing stored;
+ * - the preview, the choices and the confirm belong to the UPLOADER only: anyone else (another storekeeper, another HR
+ * member, the CEO…) gets 404, the same as an unknown id;
+ * - the preview never shows more than the importer may see: candidates carry {id, employee_number, name} only;
+ * - the upload is audited (who, file name, size, rows).
  * Tagged: fails today (no permission, no routes).
  */
 

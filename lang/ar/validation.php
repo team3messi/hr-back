@@ -175,7 +175,7 @@ return [
     ],
 
     /*
-    | Arabic names of the request fields used across Phase 1 (all modules).
+    | Arabic names of the request fields used across all modules.
     */
     'attributes' => [
         // Auth & accounts

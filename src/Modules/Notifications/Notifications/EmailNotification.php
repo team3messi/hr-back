@@ -36,7 +36,7 @@ final class EmailNotification extends Notification implements ShouldQueue
         $this->afterCommit();
     }
 
-    /** At queue time: the account may have been disabled since this was queued (Phase 9): then nothing is sent. */
+    /** At queue time: the account may have been disabled since this was queued: then nothing is sent. */
     public function shouldSend(object $notifiable, string $channel): bool
     {
         return $this->evenIfInactive

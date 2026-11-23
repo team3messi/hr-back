@@ -3,22 +3,22 @@
 declare(strict_types=1);
 
 /*
- * Shared support for the recruitment specs (PHASE_11_PLAN §0.5 R1–R9 (win over §6), §6; FULL tier, auditor 2,
- * 2026-11-23). Not a test file. Every name the plan leaves open is fixed HERE (picks sent to the lead).
+ * Shared support for the recruitment specs (the decisions REC-R1–REC-R9 (win over §6), §6; FULL tier, security review,
+ * 2026-11-23). Not a test file. Every name the plan leaves open is fixed HERE (picks sent to the project).
  *
- * PICKED CONTRACT (confirmed by the lead 2026-11-23):
- *  - `recruitment.manage` (new, SENSITIVE, HR's by default);
- *  - POST candidates {full_name, phone?, email?, department_id, job_title_id?, source: referral|advert|other} → 201 {data.id};
- *    GET candidates?q=&stage=&department_id= (page-paginated); GET / PATCH candidates/{id};
- *  - POST candidates/{id}/stage {stage: new|interview|accepted|rejected, interview_at? (interview),
- *    rejection_reason? (rejected: qualifications|experience|salary_expectation|position_filled|withdrew|other),
- *    rejection_note?};
- *  - GET / POST candidates/{id}/notes {kind: interview|general, body};
- *  - POST candidates/{id}/cv (multipart `cv`); GET candidates/{id}/cv-link → {url} (5-min signed, bound, re-checked);
- *  - POST candidates/{id}/convert: the POST employees fields CreateEmployee needs, pre-filled from the candidate (name,
- *    phone, email, department, job title) → 201 {data.employee_id}; the candidate becomes read-only (LEAD PIN);
- *  - the daily purge: artisan `recruitment:purge`;
- *  - notification kinds recruitment_candidate_new, recruitment_interview_scheduled, recruitment_notes_added.
+ * PICKED CONTRACT (confirmed 2026-11-23):
+ * - `recruitment.manage` (new, SENSITIVE, HR's by default);
+ * - POST candidates {full_name, phone?, email?, department_id, job_title_id?, source: referral|advert|other} → 201 {data.id};
+ * GET candidates?q=&stage=&department_id= (page-paginated); GET / PATCH candidates/{id};
+ * - POST candidates/{id}/stage {stage: new|interview|accepted|rejected, interview_at? (interview),
+ * rejection_reason? (rejected: qualifications|experience|salary_expectation|position_filled|withdrew|other),
+ * rejection_note?};
+ * - GET / POST candidates/{id}/notes {kind: interview|general, body};
+ * - POST candidates/{id}/cv (multipart `cv`); GET candidates/{id}/cv-link → {url} (5-min signed, bound, re-checked);
+ * - POST candidates/{id}/convert: the POST employees fields CreateEmployee needs, pre-filled from the candidate (name,
+ * phone, email, department, job title) → 201 {data.employee_id}; the candidate becomes read-only (DECIDED);
+ * - the daily purge: artisan `recruitment:purge`;
+ * - notification kinds recruitment_candidate_new, recruitment_interview_scheduled, recruitment_notes_added.
  */
 
 use Illuminate\Support\Facades\DB;

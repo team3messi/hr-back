@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-09 / H-06 (slave1 re-verify). Asserts the SAFE behaviour; FAILS while the bypass works.
- * Fix: PreviewComplaintLevel::liveLevel() re-runs resolve() on forward / escalation
- * (src/Modules/Complaints/Actions/PreviewComplaintLevel.php:~92-108). resolve() throws a ValidationException as soon as ANY
- * accused employee is no longer `status = active` (:59 "accused_unknown"), and liveLevel() catches it and falls back to the
+ * BYPASS PROBE G-09 / H-06 (re-verification). Asserts the SAFE behaviour; FAILS while the bypass works.
+ * Fix: PreviewComplaintLevel::liveLevel re-runs resolve on forward / escalation
+ * (src/Modules/Complaints/Actions/PreviewComplaintLevel.php:~92-108). resolve throws a ValidationException as soon as ANY
+ * accused employee is no longer `status = active` (:59 "accused_unknown"), and liveLevel catches it and falls back to the
  * FROZEN minimum (:104), silently dropping the live check for the OTHER accused.
  * Scenario: normal complaint against a colleague AND an OPS worker. The OPS worker is terminated; the colleague then joins
  * HR. The IT manager forwards (or the complaint escalates) → it lands in HR at level normal → the other HR members read a

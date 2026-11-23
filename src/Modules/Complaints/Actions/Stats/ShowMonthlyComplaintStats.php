@@ -11,7 +11,7 @@ use Modules\Complaints\Models\Complaint;
 use Modules\Identity\Models\User;
 
 /**
- * §13.2-5 + plan §2: the monthly report (the Deputy CEO since Phase 9, V4), COUNTS ONLY (no names, no details, no per-department breakdown).
+ * §13.2-5: the monthly report (the Deputy CEO, V4), COUNTS ONLY (no names, no details, no per-department breakdown).
  *
  * - confidential: complaints filed in the month whose level is confidential or very confidential (combined, so the
  *   CEO channel's activity isn't revealed on its own);

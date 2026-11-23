@@ -14,7 +14,7 @@ use Modules\Store\Models\ItemRequest;
 use Modules\Workflow\Models\ApprovalInstance;
 
 /**
- * F3 (Phase 10): what the viewer may do on an item request NOW: the policy methods the endpoints use plus each action's
+ * F3: what the viewer may do on an item request NOW: the policy methods the endpoints use plus each action's
  * state rule (WithdrawItemRequest, LowerItemRequestLines, HandoverService::closeRemaining / forRequest). Never depends on
  * a body (M-3). true ⇔ the route answers 2xx with a valid body.
  */

@@ -75,7 +75,7 @@ final class EmployeeDocumentController
      */
     public function downloadLink(Request $request, EmployeeDocument $document, CreateDocumentDownloadLink $action): DownloadLinkResource
     {
-        // Unknown and forbidden answer the same (Phase 9).
+        // Unknown and forbidden answer the same (M-1).
         abort_unless(Gate::allows('view', $document), 404);
 
         return new DownloadLinkResource($action->handle($document, $this->user($request)));
@@ -99,7 +99,7 @@ final class EmployeeDocumentController
         return $action->handle($document, $by);
     }
 
-    /** Phase 9: the signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */
+    /** The signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */
     private function signerMay(?string $userId, string $ability, object $subject): bool
     {
         $user = $userId === null ? null : User::query()->find($userId);

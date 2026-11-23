@@ -48,7 +48,7 @@ final class FakePushSender implements PushSender
 }
 
 beforeEach(function () {
-    // Wiring owned by the lead (Notifications routes + provider); added here until it lands.
+    // Guard: registers the routes only if the Notifications module has not (it does today).
     if (! Route::has('push-subscriptions.store')) {
         Route::prefix('api/v1')->middleware(['api', 'auth:sanctum', 'account.usable'])->group(function (): void {
             Route::get('push/vapid-public-key', [PushSubscriptionController::class, 'vapidPublicKey'])->name('push.vapid-public-key');

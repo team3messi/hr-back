@@ -20,7 +20,7 @@ final class SaveDocumentType
             'is_active' => true,
         ]);
 
-        // Phase 9: system types (with a code: thank-you letter, warning, contract letter, …) keep their visibility and
+        // System types (with a code: thank-you letter, warning, contract letter, …) keep their visibility and
         // financial flags; only their names / expiry / activity are editable. V21: so does any type that a RESTRICTED
         // leave type files its attachments under (the medical report: managers must never download it).
         if ($type->exists && ($type->getAttribute('code') !== null || $this->holdsRestrictedLeaveAttachments($type))) {

@@ -42,7 +42,7 @@ it('warns the storekeeper and Administration when an employee with open custody 
     $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-11-24', 'termination_reason' => 'استقالة'])->assertOk();
 
     expect(w3TypesOf($this->w->storekeeper))->toBe(['custody.terminated_with_custody'])
-        // HR also gets the Phase 11 "clearance opened" notice.
+        // HR also gets the "clearance opened" notice.
         ->and(collect(w3TypesOf($this->w->admin))->sort()->values()->all())->toBe(['clearance_opened', 'custody.terminated_with_custody'])
         ->and($this->w->admin->notifications()->where('type', 'custody.terminated_with_custody')->first()?->data['url_path'])->toBe("/custody/employees/{$this->w->employee->employee_id}")
         ->and($record->refresh()->status)->toBe(CustodyStatus::Open);

@@ -17,7 +17,7 @@ use Modules\Store\Enums\StoreImportTemplate;
 use Modules\Store\Policies\StoreImportPolicy;
 
 /**
- * An uploaded store workbook and its preview (docs/STORE_IMPORT_PLAN.md). Seen, chosen and confirmed by its uploader
+ * An uploaded store workbook and its preview (decisions SI-D1–SI-D9). Seen, chosen and confirmed by its uploader
  * only (StoreImportAccess). The file lives on the private disk until the apply or the expiry sweep.
  *
  * @property string $id

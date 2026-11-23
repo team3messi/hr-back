@@ -20,7 +20,7 @@ final readonly class ShowAttendanceDepartmentMonthly
     {
         $rows = $this->totals->forDepartment($department, $year, $month);
 
-        // Phase 11 E1: narrow to one employment type (inside the department scope; the total follows the filter).
+        // E1: narrow to one employment type (inside the department scope; the total follows the filter).
         if ($employmentType !== null) {
             $kept = Employee::withTrashed()->whereIn('id', array_map(fn (EmployeeMonthTotals $row): string => $row->employeeId, $rows))
                 ->where('employment_type', $employmentType)->pluck('id')->all();

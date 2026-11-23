@@ -25,7 +25,7 @@ use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 
 /**
- * The one way clearance items are written (Phase 11 §3). Every write locks the clearance row, so the certificate
+ * The one way clearance items are written. Every write locks the clearance row, so the certificate
  * (which takes the same lock) never sees a half-written checklist (race invariant).
  *
  * Cross-module contract (Q-CL2): a module that cancels a terminated employee's own pending request calls

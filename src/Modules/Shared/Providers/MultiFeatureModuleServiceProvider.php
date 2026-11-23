@@ -8,7 +8,7 @@ use LogicException;
 use Modules\Shared\Providers\Registrars\Registrar;
 
 /**
- * For modules built by several workers in parallel: nothing in the provider needs editing per feature.
+ * For modules built feature by feature: nothing in the provider needs editing per feature.
  * - API routes: every file in routes/*.php is mounted under /api/v1 (the module's routes.php loads them);
  * - each feature registers its commands / listeners in Providers/Registrars/*Registrar.php (implementing
  *   Modules\Shared\Providers\Registrars\Registrar); policies use #[UsePolicy] on the models.

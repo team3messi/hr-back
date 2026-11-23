@@ -15,7 +15,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
 
 /**
- * Monthly totals from the computed attendance_days (T3; W3's views and Phase 6 evaluations). One aggregate
+ * Monthly totals from the computed attendance_days (T3; the attendance views and the monthly evaluations). One aggregate
  * query per call: per employee, or for every employee of a department subtree.
  */
 final class AttendanceMonthlyTotals implements MonthlyTotals

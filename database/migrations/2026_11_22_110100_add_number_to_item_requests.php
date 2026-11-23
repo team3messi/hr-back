@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 10, G-36 (owner, 2026-11-22; PDF: "record … the request number"): item requests get a human-readable number
+ * G-36 (owner, 2026-11-22; PDF: "record … the request number"): item requests get a human-readable number
  * IR-YYYY-NNNN, sequential per year of submission (DocumentNumber kind "item_request", like HO / TL / WR). Existing rows
  * are numbered in submission order, and the counters continue from there.
  */

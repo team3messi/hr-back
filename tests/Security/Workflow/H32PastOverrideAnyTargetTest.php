@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-32 (owner, DECIDED): "ANY schedule override that covers a past date (company-wide,
+ * SECURITY EXPLOIT SPEC: H-32 (owner, DECIDED): "ANY schedule override that covers a past date (company-wide,
  * departments or specific employees) waits for a second person (another HR member, the CEO or the Deputy; never the
- * requester), exactly like H-31; future-only overrides apply at once." Written from SECURITY_AUDIT.md only.
+ * requester), exactly like H-31; future-only overrides apply at once." Written from docs/security/audit-2026-11.md only.
  * Scenario: one HR member creates a lenient override for a department they are not in (or for named colleagues) for last
  * week: the colleagues' lateness and absences disappear with no second person.
  * CONTRACT (H-31's): 202 {data: {id, approval_status: "pending"}}; not applied while pending (GET employees/{id}/schedule

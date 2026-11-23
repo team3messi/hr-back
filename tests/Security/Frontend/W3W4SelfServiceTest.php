@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage W-3 / W-4, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; G-41, V11, files rule A.18;
- * auditor 2, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answers only (no worker code):
- *   W-3 POST /api/v1/me/photo {photo}: the caller's OWN photo only, audited (the upload rules of POST employees/{id}/photo:
- *       jpg/png content-checked, size limit).
- *   W-4 PATCH /api/v1/me/profile: whitelist phone and address only; never email (the G-41 flow stays the only way); audited.
- * ASSUMPTIONS: any other key in the body is ignored or refused (422), never applied; an account without an employee
+ * SECURITY SPEC (decision W-3 / W-4, docs/DECISIONS.md; G-41, V11, files rule A.18;
+ * security review, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answers only (not from the implementation):
+ * W-3 POST /api/v1/me/photo {photo}: the caller's OWN photo only, audited (the upload rules of POST employees/{id}/photo:
+ * jpg/png content-checked, size limit).
+ * W-4 PATCH /api/v1/me/profile: whitelist phone and address only; never email (the G-41 flow stays the only way); audited.
+ * Contract note: any other key in the body is ignored or refused (422), never applied; an account without an employee
  * record gets 403/404/422 (never a 5xx); the audit row's subject is the caller's employee record; phone/address values
  * are personal, so they are `[hidden]` for the system admin in audit values (V11).
  * Tagged: fails today (the routes do not exist: 404).

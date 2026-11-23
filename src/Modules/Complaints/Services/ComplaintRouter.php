@@ -10,11 +10,11 @@ use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Models\Complaint;
 
 /**
- * Picks the channel that handles a complaint (Phase 5 plan §1, Phase 9 V1–V2):
+ * Picks the channel that handles a complaint (V1–V2):
  *  - normal → the department manager, unless the complainant manages a department or nobody can handle it there
  *    (the manager route never reaches the CEO or the Deputy CEO) → HR;
  *  - confidential → HR; very confidential → the CEO; against the CEO (ceo_accused) → the Deputy CEO alone;
- *  - normal / confidential never go to the CEO or the Deputy CEO (owner decision #1, Phase 9): when no eligible HR
+ *  - normal / confidential never go to the CEO or the Deputy CEO (owner decision #1): when no eligible HR
  *    handler exists (incl. the designated director) the complaint is filed and WAITS in the hr channel with no handler;
  *    the director is alerted content-free when they may be told, and an HR member who becomes eligible picks it up;
  *  - very confidential and ceo_accused are never handed to the other executive seat (V20): when the seat is VACANT

@@ -3,23 +3,23 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-01 addition (owner): accounts WITHOUT an email are reset through an approval:
+ * SECURITY EXPLOIT SPEC: H-01 addition (owner): accounts WITHOUT an email are reset through an approval:
  * HR submits (POST /users/{id}/temporary-password → 202, a pending password_reset_requests row), the CEO or the Deputy
  * CEO approves (POST /password-reset-requests/{id}/approve → 200), and the one-time password is shown ONCE to the
  * APPROVER. The owner notes the G-03 hole moves to the approver, hence:
- *  (1) an approver who is a PARTY (accused, incl. as manager of an accused department) to ANY open complaint of that
- *      employee cannot approve (403); the other seat holder, if not a party, may;
- *  (2) at the first login after such a reset the user sees a security notice: who requested, who approved, and the
- *      recent login history;
- *  (3) every new account requires an email (422 without), so the no-email path stays rare.
+ * (1) an approver who is a PARTY (accused, incl. as manager of an accused department) to ANY open complaint of that
+ * employee cannot approve (403); the other seat holder, if not a party, may;
+ * (2) at the first login after such a reset the user sees a security notice: who requested, who approved, and the
+ * recent login history;
+ * (3) every new account requires an email (422 without), so the no-email path stays rare.
  *
- * CONTRACT fixed here (for slave4):
- *   POST /api/v1/users/{id}/temporary-password (no-email account) → 202 {data: {id, status: "pending"}}, no password.
- *   POST /api/v1/password-reset-requests/{id}/approve → 200 {data: {temporary_password: "<one-time>"}} | 403.
- *   GET  /api/v1/auth/me (and the login response, same shape) → data.security_notice = {
- *          reset_requested_by: {id, name}, reset_approved_by: {id, name}, reset_at: ISO-8601,
- *          recent_logins: [{at: ISO-8601, ip_address: string|null}, …]   // newest first, last 10 }
- *        present until the user changes the password (null otherwise).
+ * CONTRACT fixed here :
+ * POST /api/v1/users/{id}/temporary-password (no-email account) → 202 {data: {id, status: "pending"}}, no password.
+ * POST /api/v1/password-reset-requests/{id}/approve → 200 {data: {temporary_password: "<one-time>"}} | 403.
+ * GET /api/v1/auth/me (and the login response, same shape) → data.security_notice = {
+ * reset_requested_by: {id, name}, reset_approved_by: {id, name}, reset_at: ISO-8601,
+ * recent_logins: [{at: ISO-8601, ip_address: string|null}, …] // newest first, last 10 }
+ * present until the user changes the password (null otherwise).
  * All tagged tests FAIL on d2b4500 (the endpoints do not exist yet); the untagged guard passes.
  */
 

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Identity/. P-A04 (Low): bcrypt silently truncates at 72
- * bytes and new passwords have no maximum (Password::defaults() = min 8, letters, numbers; ChangePasswordRequest /
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. P-A04 (Low): bcrypt silently truncates at 72
+ * bytes and new passwords have no maximum (Password::defaults = min 8, letters, numbers; ChangePasswordRequest /
  * ResetPasswordRequest). A long passphrase is accepted, but everything after byte 72 is ignored: an Arabic passphrase
  * (2 bytes per letter) effectively counts only about 36 characters, and any string sharing the first 72 bytes logs in.
  * SAFE behaviour (audit): reject passwords over 72 bytes (422 on `password`), OR hash with an algorithm that uses the

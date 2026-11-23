@@ -14,8 +14,8 @@ enum LetterKind: string
     case WarningNote = 'warning_note';       // لفت نظر (L2)
     case Warning = 'warning';                // إنذار
     case FinalWarning = 'final_warning';     // إنذار نهائي
-    case ContractRenewal = 'contract_renewal';         // slave3 (G2)
-    case ContractNonRenewal = 'contract_non_renewal';  // slave3 (G2)
+    case ContractRenewal = 'contract_renewal';         // G2
+    case ContractNonRenewal = 'contract_non_renewal';  // G2
 
     /** Placeholders available in every letter. */
     public const array COMMON_PLACEHOLDERS = [

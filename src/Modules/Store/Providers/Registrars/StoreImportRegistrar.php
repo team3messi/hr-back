@@ -9,7 +9,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Modules\Shared\Providers\Registrars\Registrar;
 use Modules\Store\Console\PruneStoreImportsCommand;
 
-/** Store-workbook import (slave1): the expiry sweep command (scheduled by the lead). */
+/** Store-workbook import: the expiry sweep command (scheduled in routes/console.php). */
 final class StoreImportRegistrar implements Registrar
 {
     public function register(Application $app): void {}

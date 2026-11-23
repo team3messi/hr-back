@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Review fixes (Phase 4):
+ * Review fixes:
  * - a write-off decided on a DAMAGED return links to that return, so the quantity is not subtracted from the
  *   holder's open custody twice (once as returned, once as written off);
  * - at most one open inventory count per department (database backstop for the count job).

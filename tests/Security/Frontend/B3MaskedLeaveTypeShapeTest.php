@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B3-2 / B3-3, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; H-17; CLAUDE.md A.18;
- * auditor 2, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   for a viewer who may not see a restricted (medical) type, EVERY endpoint shows
- *   leave_type: {id: null, code: null, name: "Leave", unit}  (exactly these keys; `unit` a string) — never `null`,
- *   never a different partial shape.
+ * SECURITY SPEC (decision B3-2 / B3-3, docs/DECISIONS.md; H-17; CLAUDE.md A.18;
+ * security review, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * for a viewer who may not see a restricted (medical) type, EVERY endpoint shows
+ * leave_type: {id: null, code: null, name: "Leave", unit} (exactly these keys; `unit` a string) — never `null`,
+ * never a different partial shape.
  * Method: as the department head (first-stage approver), walk the JSON of every leave-bearing endpoint and check every
  * value stored under a `leave_type` key: it is an object; when its id is null it is EXACTLY the masked shape. The
  * endpoints that list the subordinate's sick leave must show at least one masked shape (coverage). The employee and HR

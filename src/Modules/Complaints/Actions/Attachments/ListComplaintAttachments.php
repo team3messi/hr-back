@@ -19,7 +19,7 @@ final readonly class ListComplaintAttachments
     public function __construct(private ComplaintAccessLogger $log) {}
 
     /**
-     * The read is logged (PDF §5: every authorized access, Phase 9).
+     * The read is logged (PDF §5: every authorized access).
      *
      * @return Collection<int, ComplaintAttachment>
      */

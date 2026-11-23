@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (recruitment FULL review, slave4; auditor 2, 2026-11-23). Untagged probes that pass are guards.
- *  (1) a head's search by phone or email never matches (no oracle on fields it cannot see), and its views carry no
- *      phone, email or rejection note (slave4's minimisation);
- *  (2) a head that loses the department loses its candidates at once (list, show, notes);
- *  (3) creating a candidate cannot set the stage, a conversion or a purge date (mass assignment);
- *  (4) after a conversion no audit row holds the candidate's phone or email.
+ * BYPASS PROBES (recruitment FULL review, the developer; security review, 2026-11-23). Untagged probes that pass are guards.
+ * (1) a head's search by phone or email never matches (no oracle on fields it cannot see), and its views carry no
+ * phone, email or rejection note (the developer minimisation);
+ * (2) a head that loses the department loses its candidates at once (list, show, notes);
+ * (3) creating a candidate cannot set the stage, a conversion or a purge date (mass assignment);
+ * (4) after a conversion no audit row holds the candidate's phone or email.
  */
 
 use Illuminate\Support\Facades\DB;

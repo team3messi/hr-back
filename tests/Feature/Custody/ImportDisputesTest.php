@@ -14,7 +14,7 @@ require_once __DIR__.'/../Store/StoreHelpers.php';
 require_once __DIR__.'/../Employees/Support/helpers.php';
 
 /*
-| Imported-custody disputes (docs/STORE_IMPORT_PLAN.md D3 / D4, H-04). The import itself (S1 / S2) is simulated: real
+| Imported-custody disputes (SI-D3 / SI-D4, H-04). The import itself (upload and confirm) is simulated: real
 | handovers through the API, then tagged with an applied store_imports row, as the confirm step leaves them.
 */
 

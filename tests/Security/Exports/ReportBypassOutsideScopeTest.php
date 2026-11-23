@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE. Target: tests/Security/Exports/. §6d "Who (follows the source)"; §6 item 4 "filters widening the scope".
- * Code: src/Modules/Exports/Services/ReportSource.php:72-81 (source()) and :127-144 (attendanceDepartments) pass the
+ * BYPASS PROBE. Target: tests/Security/Exports/. the API contract (docs/DECISIONS.md); export decision item 4 "filters widening the scope".
+ * Code: src/Modules/Exports/Services/ReportSource.php:72-81 (source) and :127-144 (attendanceDepartments) pass the
  * report's department_id / employee_id straight to the source list; RequestExport.php:128 only checks the keys.
  * Scenario: the IT head runs every department-filtered report with department_id = OPS (outside the subtree), and the
  * custody report with employee_id of an OPS worker; the employee (no team) runs the team reports.

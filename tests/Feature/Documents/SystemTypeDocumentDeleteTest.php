@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Worker 4 (L-CL1): a document of a system type (a document type with a code) is an archived record: nobody deletes it,
+| A document of a system type (a document type with a code) is an archived record: nobody deletes it,
 | not even HR; ordinary documents stay deletable.
 */
 

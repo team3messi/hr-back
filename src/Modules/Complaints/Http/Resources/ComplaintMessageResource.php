@@ -10,7 +10,7 @@ use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\ComplaintMessage;
 
 /**
- * A complaint message. The complainant never learns who the handler is (plan §2): for them the author is only
+ * A complaint message. The complainant never learns who the handler is: for them the author is only
  * `complainant` or `handler`; handlers also get the author's user id and name.
  *
  * @mixin ComplaintMessage

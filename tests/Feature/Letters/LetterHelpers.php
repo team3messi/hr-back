@@ -11,7 +11,7 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /*
-| Letters tests (worker 4). Prefixed `ltr`.
+| Letters tests. Prefixed `ltr`.
 |   D (manager M) · employee E · colleague Q      HR: H (hr) · Deputy CEO: A · CEO: C · other department's manager: OM
 */
 

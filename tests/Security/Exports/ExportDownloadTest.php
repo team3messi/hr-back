@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 2 + item 5 bullet 5, §6b "Exports", owner decision Q5(a) 24 h lifetime).
+ * SECURITY SPEC (the decisions item 2 + item 5 bullet 5, the API contract (docs/DECISIONS.md), owner decision Q5(a) 24 h lifetime).
  * Scenario: an export link is leaked or forwarded, used after the file expired, used after the requester lost the list
  * permission or was deactivated, or its signature is edited.
  * SAFE: GET exports/{id}, download-link: requester only (404 for others); the signed file: another user → 403, expired
  * → 410, requester lost the permission or deactivated → 403, bad signature → 403; download-link while not done → 409.
  * Q5(a): the file lives 24 h: expires_at = finished/created + 24 h; after it the row is kept with status `expired`
  * and the file answers 410.
- * ASSUMPTIONS: (a) [superseded by the lead auditor: "another user" = the link re-pointed to another user's `by`] the file route
+ * Contract note: (a) [superseded by the project security review: "another user" = the link re-pointed to another user's `by`] the file route
  * must compare the caller with the requester when a caller is authenticated. (b) No cleanup command name is defined, so
  * the expiry is asserted through GET exports/{id} (`expired`) and the file response (410), not by running the scheduler.
- * (c) The 409 case uses Queue::fake() so the export stays `queued` (no exports model needed).
+ * (c) The 409 case uses Queue::fake so the export stays `queued` (no exports model needed).
  * FAILS today: the exports routes do not exist (404).
  */
 
@@ -54,7 +54,7 @@ it('EXP: (5) the download link has the contract shape and expires in 5 minutes',
 });
 
 it('EXP: (5) the link re-pointed to another user → 403', function () {
-    // Auditor's decision (consistent with A3 and every other signed file route): the link is opened without a token,
+    // The security review's decision (consistent with A3 and every other signed file route): the link is opened without a token,
     // so "another user" means a link whose `by` names someone else (or was made for them): never the requester's file.
     $id = expRun($this->hr, 'employees', []);
     $url = expLinkUrl(expLink($this->hr, $id)->assertOk());

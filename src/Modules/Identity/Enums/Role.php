@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Enums;
 
 /**
- * The 6 system roles (Phase 9 / V1: CEO → Deputy CEO → HR → department head → employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`.
+ * The 6 system roles (V1: CEO → Deputy CEO → HR → department head → employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`.
  * "Department manager" is not a role: it is derived from departments.manager_employee_id.
  */
 enum Role: string
@@ -16,15 +16,15 @@ enum Role: string
     case Ceo = 'ceo';
     /**
      * معاون المدير التنفيذي: final decision on warnings and contract renewals (V3), complaints against the CEO (V2),
-     * the auditor's counts and reports (V4), the complaint access-log oversight (V15).
+     * the complaint counts and reports (V4), the complaint access-log oversight (V15).
      */
     case DeputyCeo = 'deputy_ceo';
     case SystemAdmin = 'system_admin';
-    /** Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). */
+    /** K11: runs the store; optional, granted/revoked by HR (V5). */
     case Storekeeper = 'storekeeper';
 
     /**
-     * Default permissions (Phase 1 matrix, updated by Phase 9 / V1). Applied when a role is first created and for
+     * Default permissions (the permission matrix, updated by V1). Applied when a role is first created and for
      * permissions added later; changes made in the panel are never overwritten.
      *
      * @return list<Permission>

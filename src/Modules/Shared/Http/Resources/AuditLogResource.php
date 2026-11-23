@@ -41,7 +41,7 @@ final class AuditLogResource extends JsonResource
     ];
 
     /**
-     * V21: exact keys (a fragment would hide too much): a person's name. Phase 10 (M-13): an export's `filters` (search
+     * V21: exact keys (a fragment would hide too much): a person's name. M-13: an export's `filters` (search
      * text, employee ids, …) are hidden as a whole for non-HR readers. G-23: the raw attempted `login` of a failed or
      * throttled login (it can be a password typed into the wrong field) and a downloaded contract's original `file` name.
      */

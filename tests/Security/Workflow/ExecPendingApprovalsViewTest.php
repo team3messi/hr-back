@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, owner decision 2026-11-22). The CEO and the Deputy see the PENDING attendance devices (G-46)
+ * SECURITY SPEC (owner decision 2026-11-22). The CEO and the Deputy see the PENDING attendance devices (G-46)
  * and PENDING past schedule overrides (H-31 / H-32) that THEY may approve (never their own registrations / requests),
  * read-only except Approve: in GET attendance/devices and GET schedule-overrides the rows are filtered to "pending and
  * approvable by me"; other rows are absent. The details they see are what the decision needs: a device's name, serial,
  * allowed IPs, registrant; an override's dates, targets, requester. Everything else stays 403 / 404 for them.
- * ASSUMPTION: GET attendance/devices/{id} and GET schedule-overrides/{id} follow the same rule (only pending and
+ * Contract note: GET attendance/devices/{id} and GET schedule-overrides/{id} follow the same rule (only pending and
  * approvable rows answer 200).
  */
 

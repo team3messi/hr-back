@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 9 / V20b (review): executive seats are held by a PERSON, not an account.
+ * V20b (review): executive seats are held by a PERSON, not an account.
  * - A seat requires an account linked to an employee record (no employee-less CEO / Deputy accounts, which would also
  *   escape the party / subject checks);
  * - UNIQUE (employee_id): one person can't hold both seats through two accounts.

@@ -254,7 +254,7 @@ final class EmployeeController extends Controller
      */
     public function photo(Request $request, Employee $employee, CreateEmployeePhotoUrl $action): JsonResponse
     {
-        // Unknown and forbidden answer the same (Phase 9).
+        // Unknown and forbidden answer the same (M-1).
         abort_unless(Gate::allows('view', $employee), 404);
         $user = $request->user();
         abort_unless($user instanceof User, 401);

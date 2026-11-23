@@ -3,7 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-// Phase 9 / V10 (G3): managers see only that a thank-you letter was issued, never the archived document.
+// V10 (G3): managers see only that a thank-you letter was issued, never the archived document.
 return new class extends Migration
 {
     public function up(): void

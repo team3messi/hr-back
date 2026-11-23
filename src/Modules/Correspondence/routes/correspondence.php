@@ -7,7 +7,7 @@ use Modules\Correspondence\Http\Controllers\CorrespondenceAttachmentController;
 use Modules\Correspondence\Http\Controllers\CorrespondenceController;
 use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
-// Incoming and outgoing correspondence (PHASE_11_PLAN §0.5 CO1–CO7, worker 3). Never deleted: no DELETE route.
+// Incoming and outgoing correspondence (CO1–CO7). Never deleted: no DELETE route.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('correspondence', [CorrespondenceController::class, 'index'])->name('correspondence.index');
     Route::post('correspondence', [CorrespondenceController::class, 'store'])->name('correspondence.store');

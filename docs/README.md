@@ -1,26 +1,18 @@
-# Documentation index
+# Documentation
 
-All project documentation lives in this folder, except `README.md` (setup), `CLAUDE.md` (engineering rules) and
-`SECURITY_AUDIT.md` (the security audit) at the repository root.
-
-| Document | For | Read it when |
+| Document | For | Contents |
 |---|---|---|
-| [`FRONTEND_COVERAGE_CHECKLIST.md`](FRONTEND_COVERAGE_CHECKLIST.md) | Frontend developer | Everything the frontend must handle: linked routes, special responses, screens per role, files, settings |
 | [`SYSTEM_TREE.md`](SYSTEM_TREE.md) | Owner, managers | One-page map: modules, features, who uses what, strengths, what's next |
-| [`SYSTEM_STUDY.md`](SYSTEM_STUDY.md) | Everyone | You need the roles, modules and business rules from the requirements |
-| [`PROGRESS.md`](PROGRESS.md) | Supervisor, owner | You want the phase status, the decisions log and the open questions |
-| [`ERD.md`](ERD.md) | Backend developers | You change or read the database (Mermaid diagram, kept in sync with the migrations) |
-| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Whoever runs the server | Server setup, backups, keys, workers, monitoring |
-| [`FRONTEND_HANDOFF.md`](FRONTEND_HANDOFF.md) | hr-front | **Start here:** what each account type sees and does (generated from the code) |
-| [`FRONTEND_GUIDE.md`](FRONTEND_GUIDE.md) | hr-front | Per module: screens, flows, button rules, statuses, gotchas |
-| [`FRONTEND_SECURITY_CHANGES.md`](FRONTEND_SECURITY_CHANGES.md) | hr-front | The API changes from the security audit |
-| [`API_CHANGELOG.md`](API_CHANGELOG.md) | hr-front | Contract changes, newest first |
-| [`openapi.json`](openapi.json) | hr-front, tools | Every endpoint and field (OpenAPI 3.1); refresh with `composer docs:openapi` |
-| [`PHASE_10_PLAN.md`](PHASE_10_PLAN.md) | Owner, team | The next phase (frontend integration requests), planned, not built |
-| [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) | Owner, auditor | Findings, fixes, decisions and the **mandatory pre-launch checklist** (§7) |
-| [`NEXT_STEPS.md`](NEXT_STEPS.md) | Owner, team | Parked work and what waits for the owner |
-| [`FRONTEND_REQUESTS_TRIAGE.md`](FRONTEND_REQUESTS_TRIAGE.md) | Owner, hr-front | The frontend's backend requests, triaged |
-| [`CLEANUP_REPORT.md`](CLEANUP_REPORT.md) | Owner | The repository cleanup: security scan, classification, leftovers for a later decision |
-| [`archive/`](archive/README.md) | History | The plans of phases that are built (kept for their decisions) |
+| [`REQUIREMENTS.md`](REQUIREMENTS.md) | Everyone | The original business requirements (Arabic functional spec) and why each rule exists |
+| [`DECISIONS.md`](DECISIONS.md) | Developers | Register of every owner decision id used in code, tests and docs |
+| [`FRONTEND_GUIDE.md`](FRONTEND_GUIDE.md) | hr-front | Screens per module, flows, notifications, special responses, the coverage checklist |
+| [`FRONTEND_HANDOFF.md`](FRONTEND_HANDOFF.md) | hr-front | Per account type: menu, screens, actions, notifications |
+| [`openapi.json`](openapi.json) | hr-front, integrators | OpenAPI 3.1 specification of every endpoint (`composer docs:openapi`) |
+| [`ERD.md`](ERD.md) | Developers | Module overview diagram, one database diagram per module, the full table list |
+| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Operations | Server, `.env`, nginx, queue and scheduler, backups, monitoring, device setup, go-live checklist |
+| [`security/audit-2026-11.md`](security/audit-2026-11.md) | Developers, operations | Security review record (finding ids) and the mandatory pre-launch checklist (§7) |
+| [`templates/`](templates/) | Developers | The company's blank forms used for generated documents (room inventory form) |
 
-**Rules (CLAUDE.md, A.17):** docs live here; temporary, draft or scratch files are never committed.
+At the repository root: [`README.md`](../README.md) (setup and running), [`CONTRIBUTING.md`](../CONTRIBUTING.md)
+(engineering and security rules), [`CHANGELOG.md`](../CHANGELOG.md) (API changes), [`SECURITY.md`](../SECURITY.md)
+(reporting a vulnerability).

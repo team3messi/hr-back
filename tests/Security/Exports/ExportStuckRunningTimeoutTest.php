@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (lead decision, 2026-11-22). Target: tests/Security/Exports/.
- * An export left `running` after a worker crash blocked its requester (self-DoS through the running cap).
+ * SECURITY SPEC (decision, 2026-11-22). Target: tests/Security/Exports/.
+ * An export left `running` after a developer crash blocked its requester (self-DoS through the running cap).
  * Decision: `exports:expire` marks a `running` export older than 30 minutes as `failed` with error_code `timeout`.
  * SAFE: a 31-minute-old running export becomes failed/timeout; a 10-minute-old one stays running; a done export is
  * untouched by this rule.
@@ -53,7 +53,7 @@ it('stuck exports bypass: a job still building when the sweep times it out canno
             return;
         }
         $fired = true;
-        test()->travel(31)->minutes(); // the worker stalls; the scheduled sweep runs meanwhile
+        test()->travel(31)->minutes(); // the job stalls; the scheduled sweep runs meanwhile
         Artisan::call('exports:expire');
     });
 

@@ -93,7 +93,7 @@ final readonly class CycleCalendar
 
     private function setting(string $key): mixed
     {
-        // The settings exist from the Phase 6 migration on; older installations fall back to the defaults.
+        // The settings exist from their migration on; older installations fall back to the defaults.
         return array_key_exists($key, $this->settings->all()) ? $this->settings->get($key) : null;
     }
 }

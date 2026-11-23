@@ -124,7 +124,7 @@ describe('PATCH document-types/{id}', function () {
     });
 });
 
-describe('system document types (Phase 9)', function () {
+describe('system document types', function () {
     it('keeps the manager-visibility and financial flags of a coded type; names stay editable', function () {
         $warning = DocumentType::factory()->create(['visible_to_manager' => false, 'is_financial' => false]);
         $warning->forceFill(['code' => 'warning'])->save();

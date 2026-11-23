@@ -11,7 +11,7 @@ use Modules\Attendance\Services\Import\UnmatchedPunchAssigner;
 use Modules\Employees\Models\Employee;
 
 /**
- * Worker 4 (imports / unmatched punches). T8: when an employee gets a fingerprint ID on the profile (create or
+ * Imports and unmatched punches. T8: when an employee gets a fingerprint ID on the profile (create or
  * update), the unmatched punches already recorded under that ID are applied to them, after the change commits.
  */
 final class ImportRegistrar implements Registrar

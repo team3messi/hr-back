@@ -18,7 +18,7 @@ use Dedoc\Scramble\Support\Generator\Types\Type;
 use SplObjectStorage;
 
 /**
- * A1 (Phase 10 §6c): one document pass over the generated OpenAPI, so the frontend's generated client gets real types.
+ * A1: one document pass over the generated OpenAPI, so the frontend's generated client gets real types.
  *  1. An anyOf whose branches are identical apart from descriptions (an early-return artefact, e.g. `if (! $viewer)
  *     return [... all false ...]`) is collapsed into its first branch.
  *  2. A union of object branches that each declare `view` as one distinct string literal (the multi-view resources)

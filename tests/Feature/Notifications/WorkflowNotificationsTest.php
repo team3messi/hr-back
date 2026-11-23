@@ -86,7 +86,7 @@ it('tells every eligible user of a role step, but not the requester or an earlie
         ->and(w3Kinds($secondAdmin))->toBe(['approval.step_activated'])
         ->and(w3Kinds($managerAndAdmin))->toBe(['approval.step_activated']) // only their own (manager) step, not the Administration step (E1)
         ->and(w3Kinds($this->w->employee))->toBe([])
-        ->and(w3Kinds($this->w->hr))->toBe(['approval.step_activated']) // Phase 9: every HR holder is eligible
+        ->and(w3Kinds($this->w->hr))->toBe(['approval.step_activated']) // Every HR holder is eligible
         ->and(w3Kinds($this->w->deputy))->toBe([]);
 });
 

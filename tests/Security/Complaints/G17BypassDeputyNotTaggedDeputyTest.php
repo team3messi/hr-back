@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-17 (owner decision (a)) (slave1 re-verify). Asserts the SAFE behaviour; FAILS while the bypass works.
- * Fix: PreviewComplaintLevel::resolve() refuses when the forced REASONS contain both Ceo and DeputyCeo
+ * BYPASS PROBE G-17 (owner decision (a)) (re-verification). Asserts the SAFE behaviour; FAILS while the bypass works.
+ * Fix: PreviewComplaintLevel::resolve refuses when the forced REASONS contain both Ceo and DeputyCeo
  * (src/Modules/Complaints/Actions/PreviewComplaintLevel.php:~77-82). But the reason is the FIRST matching rule:
- *  - LevelResolver::forParty() checks isAdminHrStaff() BEFORE the Deputy role (src/Modules/Complaints/Services/LevelResolver.php:~54-60),
- *    so a Deputy whose record sits in an is_admin_hr department is tagged administration_hr_staff;
- *  - a department run by the Deputy that is itself Admin & HR keeps its own reason (LevelResolver.php:97, "not above").
+ * - LevelResolver::forParty checks isAdminHrStaff BEFORE the Deputy role (src/Modules/Complaints/Services/LevelResolver.php:~54-60),
+ * so a Deputy whose record sits in an is_admin_hr department is tagged administration_hr_staff;
+ * - a department run by the Deputy that is itself Admin & HR keeps its own reason (LevelResolver.php:97, "not above").
  * With the Deputy seat vacant (holder disabled) the router accepts it (ComplaintRouter.php seatIsVacant) and it waits
  * forever for a Deputy who is a party — exactly the G-17 failure. Safe: refused (ValidationException), nothing stored.
  */

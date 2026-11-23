@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-11 (owner: "With no active storekeeper, HR can hand over (logged, never to self).")
- * Written from SECURITY_AUDIT.md §4 only. Scenario (d2b4500): the storekeeper is away / disabled; approved item requests
+ * SECURITY EXPLOIT SPEC: H-11 (owner: "With no active storekeeper, HR can hand over (logged, never to self).")
+ * Written from docs/security/audit-2026-11.md §4 only. Scenario (d2b4500): the storekeeper is away / disabled; approved item requests
  * stall because only store.handover may deliver. Safe: with NO active storekeeper an HR member can record a handover
- * (audited), never to themselves. ASSUMPTION (guard): while an active storekeeper exists, HR still cannot hand over.
+ * (audited), never to themselves. contract notes (guard): while an active storekeeper exists, HR still cannot hand over.
  * Tagged tests FAIL on d2b4500; untagged guards pass.
  */
 
@@ -56,7 +56,7 @@ it('H-11 guard: even with no active storekeeper, HR never hands over to themselv
     expect(h11Handover($this, (string) $this->s['hr']->employee_id)->status())->toBeIn([403, 422]);
 });
 
-it('H-11 guard (ASSUMPTION): while an active storekeeper exists, HR cannot hand over', function () {
+it('H-11 guard (decided, H-24): while an active storekeeper exists, HR cannot hand over', function () {
     Sanctum::actingAs($this->s['hr']);
 
     expect(h11Handover($this, $this->s['employee']->id)->status())->toBe(403);

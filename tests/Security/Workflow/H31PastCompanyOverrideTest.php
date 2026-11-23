@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). H-31 (owner, DECIDED): "a company-wide schedule override (applies_to_everyone=true)
+ * SECURITY EXPLOIT SPEC: H-31 (owner, DECIDED): "a company-wide schedule override (applies_to_everyone=true)
  * for FUTURE dates is allowed for one HR member, audited (not self-targeting). A company-wide override covering PAST
  * dates (it would erase lateness / absences already recorded, the HR member's own included) needs a SECOND person
- * (another HR member, or the CEO/Deputy)." Written from SECURITY_AUDIT.md only.
+ * (another HR member, or the CEO/Deputy)." Written from docs/security/audit-2026-11.md only.
  *
  * CONTRACT fixed here:
- *   POST /schedule-overrides (or PATCH) with applies_to_everyone=true and a date range that includes a date before
- *   today → 202 {data: {id, approval_status: "pending"}}; while pending it is NOT applied (GET employees/{id}/schedule
- *   for a covered past date shows no override). A PATCH that moves an everyone-override into the past also goes pending.
- *   POST /schedule-overrides/{override}/approve → 200 by another HR member, the CEO or the Deputy; 403 for the requester.
- *   Future-only everyone-overrides are applied at once (201), as today.
+ * POST /schedule-overrides (or PATCH) with applies_to_everyone=true and a date range that includes a date before
+ * today → 202 {data: {id, approval_status: "pending"}}; while pending it is NOT applied (GET employees/{id}/schedule
+ * for a covered past date shows no override). A PATCH that moves an everyone-override into the past also goes pending.
+ * POST /schedule-overrides/{override}/approve → 200 by another HR member, the CEO or the Deputy; 403 for the requester.
+ * Future-only everyone-overrides are applied at once (201), as today.
  * Tagged tests FAIL on the working tree; the untagged guard passes.
  */
 

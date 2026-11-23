@@ -25,7 +25,7 @@ use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 
 /**
- * Phase 7 notifications:
+ * Letters, contracts, circulars and memos notifications:
  *  - circulars: published / withdrawn → the frozen recipients; acknowledgment reminder → the recipient;
  *  - contract renewals (never to the subject): opened → HR + the decider (Deputy CEO, or the CEO for a Deputy CEO's
  *    case); recommended / remind_administration (decision overdue) → the decider; remind_hr, decided, remind_inform

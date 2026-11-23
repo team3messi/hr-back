@@ -26,7 +26,7 @@ use Modules\Workflow\Services\ApprovalEngine;
 require_once __DIR__.'/../../Employees/Support/helpers.php';
 
 /*
-| Helpers for the Leave tests (worker 2). Prefixed `lv`. Wave A has no submit endpoint yet, so requests
+| Helpers for the Leave tests. Prefixed `lv`. Wave A has no submit endpoint yet, so requests
 | are inserted directly with their counted days.
 */
 

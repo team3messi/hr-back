@@ -19,7 +19,7 @@ use Modules\Store\Models\StoreItem;
 use Modules\Store\Services\Decimal;
 
 /**
- * The room inventory import rules (ROOMS_PLAN R10 + the lead's pins), on the stored rows + choices against the CURRENT
+ * The room inventory import rules (RM-R10 and its agreed details), on the stored rows + choices against the CURRENT
  * database. Per sheet, the ROOM row: the form's labels must be there; the room text matches exactly ONE ACTIVE room
  * (name_ar / name_en / code); a department-only or unknown text needs a choice ({sheet, room_id}); rooms are never
  * created; the room needs an active receiver (its responsible / follower / head) who is not the importer; the

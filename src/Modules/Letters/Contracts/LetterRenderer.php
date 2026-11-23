@@ -11,7 +11,7 @@ use Modules\Letters\Enums\LetterKind;
 /**
  * Letters (G1, mPDF): fills the ACTIVE template of a kind and turns frozen letters into Arabic RTL PDFs.
  * Implemented by Modules\Letters\Services\MpdfLetterRenderer (bound in the Letters provider). Used by thank-you letters,
- * warnings (worker 4) and contract renewal letters (worker 3).
+ * warnings and contract renewal letters.
  *
  * Usage (e.g. a renewal letter):
  *   $letter = $renderer->render(LetterKind::ContractRenewal, ['employee_name' => …, 'contract_end_date' => '2027-01-31', …]);

@@ -4,7 +4,7 @@ What to build and how the flows connect. **Field-level detail lives in Swagger**
 no backend needed) in [Swagger Editor](https://editor.swagger.io) or Postman, or use the live page `/docs/swagger` on a
 local backend (not available in production). You can also generate a typed API client from `docs/openapi.json`. Every endpoint below is real (taken from
 `php artisan route:list --path=api/v1`); paths are relative to `/api/v1`. Recent contract changes:
-`docs/API_CHANGELOG.md`.
+`../CHANGELOG.md`.
 
 ---
 
@@ -416,12 +416,12 @@ Show "Export" on a list when `GET exports/catalog` lists its key; an export retu
 `GET exports/{id}` until `done` (or `failed`: show `error_code`) → `download-link` → open `url`. Files live 24 hours;
 50,000 rows max; 5 requests per 10 minutes (then 429); a 3rd export while 2 run waits in the queue. "Your export is
 ready / failed" arrives in-app and by push only (no email, no link): open the exports page. Keys: see
-`API_CHANGELOG.md` (Phase 10). There is no complaint export and no audit-log export.
+`../CHANGELOG.md` (Phase 10). There is no complaint export and no audit-log export.
 
 
 ### 3.18 Store workbook: import, export, disputes (2026-11-23)
 
-The company's Excel workbook (`STORE_IMPORT_PLAN.md`): sheet **"رصيد المواد"** (items) and **"حركة التسليم"**
+The company's Excel workbook (decisions SI-D1–SI-D9): sheet **"رصيد المواد"** (items) and **"حركة التسليم"**
 (handovers). Storekeeper and HR (`store.import`); the import is **two steps**.
 
 | Step | Endpoint | Notes |
@@ -447,7 +447,7 @@ The company's Excel workbook (`STORE_IMPORT_PLAN.md`): sheet **"رصيد الم�
 
 ### 3.19 Rooms and room inventory (2026-11-23)
 
-Rooms hold **department custody** (AC, furniture, …); personal custody stays per employee (`ROOMS_PLAN.md`).
+Rooms hold **department custody** (AC, furniture, …); personal custody stays per employee (decisions RM-R1–RM-R11).
 **Who sees rooms:** HR, the storekeeper, the head of the room's **exact** department, and the room's responsible person
 (R11). Everyone else gets 404 or an empty list; **employees see no rooms at all**.
 
@@ -467,6 +467,10 @@ Rooms hold **department custody** (AC, furniture, …); personal custody stays p
   `lines.*.conditions: [{condition, quantity}]` summing to `counted_quantity`.
 - The responsible **signs** with `POST inventory-counts/{id}/submit {password}` (wrong password 422; 5 per minute).
   Differences go to HR; the reviewer is never the counter.
+- **The form layout** (the company's Word form "استمارة جرد محتويات الغرفة", blank copy in `docs/templates/`): title ·
+  "اسم الغرفة / او القسم" · "تاريخ الجرد" · the table ت · اسم المادة أو الغرض · العدد · الحالة · then "اسم مسؤول الغرفة",
+  "التوقيع" (the electronic signature: name and time) and "التاريخ" (the signing date). Arabic, right-to-left, A4.
+  الحالة is جديد / مستعمل / تالف; mixed conditions are separate rows; a serial is printed as "(S/N …)".
 - **Print / Word:** `GET inventory-counts/{id}/pdf-link` and `…/docx-link` → open `url` (5 minutes). The form's layout
   on A4, mixed conditions on separate rows, the signature as name + time once signed.
 - **Import:** `POST store/imports` with `template=rooms` (HR only), one sheet per room laid out like the form
@@ -700,3 +704,103 @@ ar/en label map in the frontend.
   `employee_id` picker only to managers (`managed_department_ids`), listing their subtree's employees.
 - Leave: always call `POST leave-requests/quote` before submitting; it returns the exact 422 the submission would.
 - Lists are scoped server-side: never filter for security on the client, only for convenience.
+
+## 6. Coverage checklist (what the frontend must handle)
+
+Taken from the backend code; tick each item when hr-front handles it.
+
+### 6.1 Routes the backend links to (emails and notifications)
+
+Every notification carries a `url_path`; emails link to `{FRONTEND_URL}{url_path}`. Each must open a working screen.
+
+- [ ] `/reset-password?token=…&email=…` (password-reset email; `FRONTEND_PASSWORD_RESET_PATH`)
+- [ ] `/auth/confirm-email?token=…` (email-change confirmation; `HR_CONFIRM_EMAIL_PATH`)
+- [ ] `/requests/{type}/{id}`: `type` = the request's morph name (`leave_request`, `administrative_need`, `fingerprint_correction`, …; see the morph map in `AppServiceProvider`)
+- [ ] `/attendance/{employeeId}?date=Y-m-d`
+- [ ] `/attendance/devices/{id}`
+- [ ] `/store/requests/{id}` · `/store/handovers/{id}` · `/store/items/{id}`
+- [ ] `/custody/employees/{employeeId}` · `/custody/departments/{departmentId}` · `/custody/counts/{id}`
+- [ ] `/complaints/{id}`
+- [ ] `/evaluations/{id}` · `/evaluations?cycle_id=` · `/performance/cycles/{id}`
+- [ ] `/department-reports/{id}` · `/department-reports?cycle_id=`
+- [ ] `/contract-renewals/{id}` · `/contract-renewals?status=awaiting_decision` · `/profile/contracts`
+- [ ] `/circulars/{id}` · `/issues/{id}` · `/fault-reports/{id}`
+- [ ] `/clearances/{id}`
+- [ ] `/users/{id}` · `/roles` · `/password-reset-requests` · `/termination-requests`
+- [ ] `/exports` · `/profile`
+- [ ] Confidential kinds (complaints, warnings, evaluations, renewals) arrive with a generic text: open the link, the screen loads the details.
+
+### Paths hr-front doesn't route yet (from hr-front's launch readiness check, 2026-11-23)
+
+Our `url_path`s stay as they are (owner): an **emailed** link opens the raw path, so each needs a route or an alias in
+hr-front. 19 of the 30 paths:
+
+| Our path | Today in hr-front | Needed |
+|---|---|---|
+| `/requests/{type}/{id}` | `/requests/$requestId` (one segment) | route with the type segment |
+| `/attendance/{employeeId}?date=` | `/attendance` | route (employee + day) |
+| `/attendance/devices/{id}` | inside `/attendance-admin` | detail route |
+| `/complaints/{id}` | list only | detail route |
+| `/evaluations/{id}` | list only | detail route |
+| `/evaluations?cycle_id=` | `cycle_id` not read | read the filter |
+| `/performance/cycles/{id}` | none | route |
+| `/department-reports/{id}` | `/reports` | alias + detail |
+| `/department-reports?cycle_id=` | `/reports` | alias + filter |
+| `/contract-renewals/{id}` | list only | detail route |
+| `/profile/contracts` | `/contracts` | alias |
+| `/circulars/{id}` | list only | detail route |
+| `/issues/{id}` | no issues screen | screen |
+| `/clearances/{id}` | no clearances screen | screen |
+| `/users/{id}` | `/admin/users` | alias |
+| `/roles` | `/admin/roles` | alias |
+| `/password-reset-requests` | `/password-resets` | alias |
+| `/exports` | no exports screen | screen |
+| `/profile` | `/employees/me` | alias |
+
+### 6.2 Special responses the UI must handle
+
+- [ ] **401** → refresh once (`POST auth/refresh`), retry; if refresh fails → login. Always JSON.
+- [ ] **403 `password_change_required`** → forced change-password screen (only `auth/me`, `change-password`, `logout(-all)`, `refresh` work).
+- [ ] **403 `account_disabled`** → log out.
+- [ ] **403 `signed_link_unusable`** (export files, handover prints) → ask the app for a new link.
+- [ ] **404 = "not found or not visible to you"** → show "not found", never "forbidden" (complaints, evaluations, year summaries, request history, access logs, hidden records).
+- [ ] **404 on a signed file link** (documents, attachments, photos, contract files, complaint attachments, letter PDFs) → new link.
+- [ ] **422** `{message, errors}` → field errors; pseudo-fields (`balance`, `status`, `roles`, `scope`, …) as an alert; `code: no_working_day` (calendar); `documents.system_type_locked` (archived system documents can't be deleted).
+- [ ] **202 pending** (show "waiting for approval", who approves):
+  - [ ] `POST users/{id}/temporary-password` for an account without email (reset request)
+  - [ ] a first email on a used account
+  - [ ] `POST employees/{id}/terminate` for HR, system admin, CEO, Deputy
+  - [ ] schedule overrides: create / edit (`changes_pending`) / delete (`deletion_pending`) touching past or started days
+  - [ ] `POST exports` (always queued: poll `GET exports/{id}`)
+- [ ] **409** `GET exports/{id}/download-link` while the export is not `done` (or has expired): show its status.
+- [ ] **429** → "try again later": login (5 failed per account, 30 failed per IP, per minute), refresh / logout (30 / min), forgot / reset / confirm-email (6 / min), `employees/options` (60 / min), complaints (10 filings / hour, 30 messages or attachments / hour).
+- [ ] `auth/me.security_notice` present → show it until the password is changed (it can't be dismissed).
+
+### 6.3 Per account type (see `FRONTEND_HANDOFF.md`)
+
+Show buttons from `abilities` on each record, never from roles.
+
+- [ ] **Employee:** dashboard · my attendance + corrections · my leave + balances · my requests (feed) · my documents and contracts · my custody · my evaluations (acknowledge, comment) · my letters · circulars (acknowledge) · complaints (file, follow) · memos · fault reports · notifications · my profile (`me/photo`, `me/profile`).
+- [ ] **Department head:** + approvals inbox · team attendance (`attendance/department` range, status) · leave calendar · team evaluations + department report · warning recommendations · team custody / counts · delegations · `approvals/pending?overdue=1`.
+- [ ] **HR:** + employees admin (create with contract, terminate) · contracts (`GET contracts`) · organization · schedules, holidays, overrides (approve / reject / withdraw) · attendance admin (imports, unmatched, devices, quarantine release / void) · leave admin · store and custody admin · warnings and renewals (prepare) · thank-you drafts · circulars · clearances · exports and reports · settings · audit log · reset requests.
+- [ ] **CEO:** dashboard · employees + attendance (read) · very confidential complaints + delegations · thank-you approvals · decisions about the Deputy · protected terminations · account roles (read-only account view) · reset approvals · pending devices / overrides to approve.
+- [ ] **Deputy CEO:** dashboard · warning + renewal decisions (case salary) · evaluation monitor · complaints against the CEO · complaint counts + access-log oversight (filters, summary) · protected terminations · reset approvals · pending devices / overrides to approve.
+- [ ] **System admin:** settings · ordinary permissions · audit log (values hidden). No "my …" screens (`employee: null`).
+- [ ] **Storekeeper:** store catalog + stock · requests ready to hand over · handovers · custody records and returns.
+
+### 6.4 Files
+
+- [ ] Uploads: `pdf, jpg, jpeg, png`, max **10 MB** (documents, contract files, request / leave / circular / memo / complaint attachments, handover scans; memos up to 5 files).
+- [ ] Photos: `jpg, jpeg, png`, max **2 MB**, must be a real image (`employees/{id}/photo`, `me/photo`).
+- [ ] Attendance import: ZKTeco attlog or CSV, max **5 MB**.
+- [ ] Downloads: always ask for a signed link (`…/download`, `…/download-link`, `…/pdf-link`, `print-link`) and open the returned `url` (5 minutes, bound to you); never build file URLs; never cache them.
+- [ ] Print views: handover print via `GET handovers/{id}/print-link` → open `url` in a new tab.
+- [ ] Exports: `xlsx` or `pdf` from `exports/{id}/download-link`.
+
+### 6.5 Settings the frontend depends on
+
+- [ ] Time zone **Asia/Baghdad** (`APP_TIMEZONE`): dates are `Y-m-d`, date-times ISO 8601; don't convert work days.
+- [ ] Language: send `Accept-Language: ar` (default) or `en`; `PATCH auth/me/locale` saves the user's choice for emails / notifications.
+- [ ] Web Push: `GET push/vapid-public-key` → `{enabled, public_key}`; hide push when `enabled` is false; iPhone: only from the Home Screen (manifest + service worker).
+- [ ] Same site for the frontend and the API in production (the refresh cookie is `SameSite=Strict`); keep the access token in memory only.
+- [ ] Every `/api/*` answer is JSON; still send `Accept: application/json`.

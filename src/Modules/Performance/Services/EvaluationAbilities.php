@@ -10,7 +10,7 @@ use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 
 /**
- * F3 flags of an evaluation (PHASE_10_PLAN §2, §6b): each is the same EvaluationAccess check its endpoint authorizes
+ * F3 flags of an evaluation: each is the same EvaluationAccess check its endpoint authorizes
  * with, plus the record-state rule the action enforces (status, complete grades, comment window, frozen year). A target
  * chosen in the body (reassign) is checked by the endpoint (M-3). The year freeze is read once per year per request.
  */

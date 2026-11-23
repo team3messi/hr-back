@@ -22,7 +22,7 @@ use Modules\Store\Enums\StoreImportStatus;
 use Modules\Store\Models\StoreImport;
 
 /**
- * A recipient disputes chosen lines of their import summary (STORE_IMPORT_PLAN D3): only OPEN custody that the import
+ * A recipient disputes chosen lines of their import summary (SI-D3): only OPEN custody that the import
  * opened in their name (their own, or their department's when they head it), within 14 days of the import, one dispute
  * per summary (import + holder). Anything else is one generic 422 on `custody_record_ids` (never confirms someone
  * else's custody). Audited; the deciders are notified.

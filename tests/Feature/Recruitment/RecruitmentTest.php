@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Recruitment (PHASE_11_PLAN §0.5 R1–R9; lead answers Q1–Q8, owner Q3 b): edge cases around the auditor's specs.
+ * Recruitment (decisions R1–R9, Q1–Q8, owner Q3 b): edge cases around the security specs.
  */
 
 use Illuminate\Http\UploadedFile;

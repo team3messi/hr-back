@@ -12,7 +12,7 @@ use Modules\Organization\Models\Department;
 /**
  * Attendance visibility (T6): the employee (own), a department manager (whole subtree, automatic) and
  * attendance.view_all (hr, administration, ceo, deputy_ceo). Manual punches: attendance.manage (hr).
- * Registered as named abilities by CorrectionRegistrar (the punch/day models are shared by several workers).
+ * Registered as named abilities by CorrectionRegistrar (the punch / day models are shared by several features).
  */
 final class AttendanceViewPolicy
 {

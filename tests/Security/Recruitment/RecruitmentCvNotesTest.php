@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 R4, R3, R9 + §6 tests, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Recruitment/.
- * Written from the plan only (no worker code). Picks: RecruitmentSupport.php.
- *  - R4: the CV is a PDF ONLY (content-checked: a DOCX, an image or a disguised file → 422), ≤ 10 MB, uploaded by HR,
- *    on the private disk, served ONLY through a 5-minute signed link bound to the requester and re-checked at open
- *    (a head who loses the department, or anyone else, cannot open it); attachment + nosniff + no-store;
- *  - OWNER (R7 vs append-only audit): candidate audit rows hold who / what / which fields, NEVER values or note text,
- *    for anyone (HR reads notes in the app only);
- *  - R9: the hiring head is told "new candidate" and "interview scheduled", HR "interview notes added"; the notices never
- *    carry the CV, phone, email or note text (push generic, in-app the candidate name at most).
+ * SECURITY SPEC (the decisions REC-R4, REC-R3, REC-R9 + §6 tests, FULL tier, security review, 2026-11-23). Target: tests/Security/Recruitment/.
+ * Written from the plan only (not from the implementation). Picks: RecruitmentSupport.php.
+ * - REC-R4: the CV is a PDF ONLY (content-checked: a DOCX, an image or a disguised file → 422), ≤ 10 MB, uploaded by HR,
+ * on the private disk, served ONLY through a 5-minute signed link bound to the requester and re-checked at open
+ * (a head who loses the department, or anyone else, cannot open it); attachment + nosniff + no-store;
+ * - OWNER (REC-R7 vs append-only audit): candidate audit rows hold who / what / which fields, NEVER values or note text,
+ * for anyone (HR reads notes in the app only);
+ * - REC-R9: the hiring head is told "new candidate" and "interview scheduled", HR "interview notes added"; the notices never
+ * carry the CV, phone, email or note text (push generic, in-app the candidate name at most).
  * Tagged: fails today (no recruitment).
  */
 
@@ -44,7 +44,7 @@ beforeEach(function () {
     $this->cand = rcCandidate($this->w->hr, $this->w->it->id, ['phone' => '07809998877', 'email' => 'rcprivate@example.test']);
 });
 
-it('RECRUIT (R4): the CV is a real PDF ≤ 10 MB, uploaded by HR only, stored privately', function () {
+it('RECRUIT (REC-R4): the CV is a real PDF ≤ 10 MB, uploaded by HR only, stored privately', function () {
     $docx = UploadedFile::fake()->createWithContent('cv.docx', "PK\x03\x04[Content_Types].xml word/document.xml");
     foreach (['a DOCX' => $docx, 'a PNG' => UploadedFile::fake()->image('cv.png'), 'a disguised text' => UploadedFile::fake()->createWithContent('cv.pdf', '<script>alert(1)</script>'),
         'an 11 MB PDF' => UploadedFile::fake()->create('cv.pdf', 11 * 1024, 'application/pdf')] as $what => $file) {
@@ -57,7 +57,7 @@ it('RECRUIT (R4): the CV is a real PDF ≤ 10 MB, uploaded by HR only, stored pr
     expect(Storage::disk('local')->allFiles())->not->toBeEmpty()->and(Storage::disk('public')->allFiles())->toBe([], 'R4: the CV is on the public disk');
 });
 
-it('RECRUIT (R4): the CV link is signed, bound and re-checked: a head moved out of the department, and outsiders, cannot open it', function () {
+it('RECRUIT (REC-R4): the CV link is signed, bound and re-checked: a head moved out of the department, and outsiders, cannot open it', function () {
     rvUpload($this->w->hr, $this->cand, rvPdf())->assertSuccessful();
     foreach (['gmManager', 'ceo', 'employee', 'sysadmin'] as $who) {
         expect(rcCall($this->w->{$who}, 'GET', "/api/v1/candidates/{$this->cand}/cv-link")->status())->toBe(404, "R4: {$who} got a CV link");
@@ -74,7 +74,7 @@ it('RECRUIT (R4): the CV link is signed, bound and re-checked: a head moved out 
     expect(test()->get($url)->status())->toBeIn([403, 404], 'R4: a head who lost the department still opens the CV');
 });
 
-it('RECRUIT (owner, R7 vs append-only audit): candidate audit rows record who / what / which fields, never values or note text, for anyone', function () {
+it('RECRUIT (owner, REC-R7 vs append-only audit): candidate audit rows record who / what / which fields, never values or note text, for anyone', function () {
     rcCall($this->w->hr, 'PATCH', "/api/v1/candidates/{$this->cand}", ['phone' => '07801230000'])->assertOk();
     rcNote($this->w->hr, $this->cand, 'general', 'RCAUDITNOTE confidential impression')->assertCreated();
     $rows = DB::table('audit_logs')->where('actor_user_id', $this->w->hr->id)->get();
@@ -89,7 +89,7 @@ it('RECRUIT (owner, R7 vs append-only audit): candidate audit rows record who / 
     }
 });
 
-it('RECRUIT (R9): the head is told of the new candidate and the interview, HR of interview notes; no notice carries contact data, the CV or note text', function () {
+it('RECRUIT (REC-R9): the head is told of the new candidate and the interview, HR of interview notes; no notice carries contact data, the CV or note text', function () {
     rvUpload($this->w->hr, $this->cand, rvPdf())->assertSuccessful();
     rcStage($this->w->hr, $this->cand, 'interview', ['interview_at' => '2026-11-26 10:00'])->assertOk();
     rcNote($this->w->itManager, $this->cand, 'interview', 'RCNOTETEXT strong candidate')->assertCreated();
@@ -104,7 +104,7 @@ it('RECRUIT (R9): the head is told of the new candidate and the interview, HR of
     expect(DB::table('notifications')->where('notifiable_id', $this->w->gmManager->id)->where('data', 'like', '%recruitment%')->exists())->toBeFalse('R1: the parent head is notified');
 });
 
-it('RECRUIT (probe, slave1): the CV file route checks the signature BEFORE the candidate exists (no existence oracle)', function () {
+it('RECRUIT (probe): the CV file route checks the signature BEFORE the candidate exists (no existence oracle)', function () {
     rvUpload($this->w->hr, $this->cand, rvPdf())->assertSuccessful();
     $url = (string) rcCall($this->w->hr, 'GET', "/api/v1/candidates/{$this->cand}/cv-link")->assertOk()->json('data.url');
     $path = (string) parse_url($url, PHP_URL_PATH);

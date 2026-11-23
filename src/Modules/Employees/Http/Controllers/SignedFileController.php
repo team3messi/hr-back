@@ -53,7 +53,7 @@ final class SignedFileController extends Controller
         return $action->handle($contract, $userId);
     }
 
-    /** Phase 9: the signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */
+    /** The signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */
     private function signerMay(?string $userId, string $ability, object $subject): bool
     {
         $user = $userId === null ? null : User::query()->find($userId);

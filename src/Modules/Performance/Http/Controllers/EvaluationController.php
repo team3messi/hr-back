@@ -33,7 +33,7 @@ use Modules\Performance\Http\Resources\EvaluationResource;
 use Modules\Performance\Models\EmployeeEvaluation;
 
 /**
- * Monthly employee evaluations (Phase 6). Visible ONLY to the employee (once submitted), their manager(s) and
+ * Monthly employee evaluations. Visible ONLY to the employee (once submitted), their manager(s) and
  * Admin/HR; anything else is a 404. Every action authorizes before validating.
  *
  * @tags Evaluations

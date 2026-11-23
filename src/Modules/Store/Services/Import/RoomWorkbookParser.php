@@ -16,7 +16,7 @@ use OpenSpout\Reader\XLSX\Reader;
 use Throwable;
 
 /**
- * Reads the room inventory forms (ROOMS_PLAN R10, §5): ONE SHEET PER ROOM laid out like the paper form. The labels
+ * Reads the room inventory forms (RM-R10, the room form): ONE SHEET PER ROOM laid out like the paper form. The labels
  * "اسم الغرفة / او القسم", "تاريخ الجرد" and "اسم مسؤول الغرفة" are cells (the value after the colon in the same cell,
  * else the next non-empty cell of the row); the table is found by its column titles (ت · اسم المادة أو الغرض · العدد
  * · الحالة, optional الرقم التسلسلي · ملاحظات). Cell VALUES only, as WorkbookParser.

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). G-42 (Low-Med, owner promotion): a Deputy CEO who manages a department recommends a
+ * SECURITY EXPLOIT SPEC: G-42 (Low-Med, owner promotion): a Deputy CEO who manages a department recommends a
  * warning against a subordinate, HR records → the employee responds → HR proposes, and then the SAME Deputy decides it:
  * one person both accuses and judges (the two-person rule of V3 is lost). Today POST /warnings/{id}/decide → 200.
  * Safe: the decider is never the recommender → 403 for the Deputy; the case goes to the CEO (cross-check, V18) or

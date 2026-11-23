@@ -27,7 +27,7 @@ use Modules\Shared\Events\SettingChanged;
 use Modules\Workflow\Events\InstanceApproved;
 use Modules\Workflow\Events\InstanceCancelled;
 
-/** Worker 2 (calculation): the monthly totals binding, the attendance commands and the T9 recalculation triggers. */
+/** Calculation: the monthly totals binding, the attendance commands and the T9 recalculation triggers. */
 final class CalculationRegistrar implements Registrar
 {
     public function register(Application $app): void

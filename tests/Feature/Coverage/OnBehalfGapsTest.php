@@ -10,7 +10,7 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/../Store/StoreHelpers.php';
 
 /*
-| Coverage part 2 (worker 2): submitting ON BEHALF of someone outside one's subtree is 403 (authorized before
+| Coverage part 2: submitting ON BEHALF of someone outside one's subtree is 403 (authorized before
 | validation, so even an incomplete payload gets 403, never a 422 that would confirm the employee exists).
 | Item requests: see StoreGapsTest.
 */

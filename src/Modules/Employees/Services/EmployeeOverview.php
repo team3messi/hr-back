@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class EmployeeOverview
 {
-    /** part key → its endpoint under /api/v1 ({id} = the employee). LEAD PIN 2026-11-23. */
+    /** part key → its endpoint under /api/v1 ({id} = the employee; W-2). */
     public const array PARTS = [
         'profile' => 'employees/{id}',
         'contracts' => 'employees/{id}/contracts',

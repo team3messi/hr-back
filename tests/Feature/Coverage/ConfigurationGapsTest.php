@@ -21,7 +21,7 @@ require_once __DIR__.'/../Employees/Support/helpers.php';
 require_once __DIR__.'/../DepartmentReports/DepartmentReportsHelpers.php';
 
 /*
-| Coverage part 2 (worker 2): 403 / 404 / 422 on configuration endpoints (calendar deletes, leave-type entitlements,
+| Coverage part 2: 403 / 404 / 422 on configuration endpoints (calendar deletes, leave-type entitlements,
 | evaluation criteria) and the department-report refresh.
 */
 

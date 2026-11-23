@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 9 / V20: at most ONE CEO and ONE Deputy CEO, never the same person, enforced by the DATABASE (not only by the
+ * V20: at most ONE CEO and ONE Deputy CEO, never the same person, enforced by the DATABASE (not only by the
  * application). `executive_seats` mirrors who holds the `ceo` / `deputy_ceo` roles:
  * - PRIMARY KEY (seat) → a second holder of the same seat fails;
  * - UNIQUE (user_uuid) → the same person can't hold both seats.

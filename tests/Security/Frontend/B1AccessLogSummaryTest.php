@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B1-4, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; V15, V16, V23; auditor 2,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (no worker code):
- *   GET /api/v1/complaint-access-logs/summary: per opaque reference, the entry count and the last access; no complaint
- *   data, no per-user totals.
- * CONTRACT used here (ASSUMPTION on the key names; the lead pins them, adjust b14Count()/b14Last() only):
- *   rows {complaint_ref, entry_count, last_access_at} (page-paginated or a plain list), the Deputy CEO only (others 403,
- *   as the list). EQUIVALENCE with the oversight list: the set of references == the references the Deputy's list shows;
- *   for each, entry_count == meta.total of GET complaint-access-logs?complaint_ref=<ref> and last_access_at == the
- *   newest occurred_at there. So a complaint where the Deputy is a party never appears, and nothing is counted that the
- *   list hides. No row carries a complaint id, number, level, channel, person, user id or name, nor any per-user count.
+ * SECURITY SPEC (decision B1-4, docs/DECISIONS.md; V15, V16, V23; security review,
+ * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (not from the implementation):
+ * GET /api/v1/complaint-access-logs/summary: per opaque reference, the entry count and the last access; no complaint
+ * data, no per-user totals.
+ * CONTRACT used here (contract notes on the key names; the decided them, adjust b14Count/b14Last only):
+ * rows {complaint_ref, entry_count, last_access_at} (page-paginated or a plain list), the Deputy CEO only (others 403,
+ * as the list). EQUIVALENCE with the oversight list: the set of references == the references the Deputy's list shows;
+ * for each, entry_count == meta.total of GET complaint-access-logs?complaint_ref=<ref> and last_access_at == the
+ * newest occurred_at there. So a complaint where the Deputy is a party never appears, and nothing is counted that the
+ * list hides. No row carries a complaint id, number, level, channel, person, user id or name, nor any per-user count.
  * Tagged: fails today (the route does not exist; `summary` is not a uuid, so 404 or 405).
  */
 
@@ -60,7 +60,7 @@ it('B1-4: one row per reference the Deputy\'s list shows; entry_count and last_a
 
     cmxActingAs($this->u['DEP']);
     $list = collect((array) test()->getJson('/api/v1/complaint-access-logs?per_page=100')->assertOk()->json('data'));
-    // G-19 delegation entries carry complaint_ref null: they are not complaints, so they have no summary row (lead, 2026-11-23).
+    // G-19 delegation entries carry complaint_ref null: they are not complaints, so they have no summary row (decision, 2026-11-23).
     $refs = $list->pluck('complaint_ref')->filter(fn ($r): bool => is_string($r) && $r !== '')->unique()->sort()->values()->all();
     expect($rows->pluck('complaint_ref')->sort()->values()->all())->toBe($refs, 'B1-4: the summary references are not the list\'s references');
 

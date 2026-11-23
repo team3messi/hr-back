@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Custody\Http\Controllers\RoomController;
 
-// Rooms (docs/ROOMS_PLAN.md S1, worker 3). Room custody (registrations, split) lives in room-custody.php.
+// Rooms (RM-R1, RM-R2, RM-R11). Room custody (registrations, split) lives in room-custody.php.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('rooms', [RoomController::class, 'index'])->name('rooms.index');
     Route::post('rooms', [RoomController::class, 'store'])->name('rooms.store');

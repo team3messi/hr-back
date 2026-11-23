@@ -87,7 +87,7 @@ it('returns 404 to anyone else, and for an unknown employee', function (): void 
     $this->getJson("{$this->url}?type[]=nope")->assertNotFound(); // authorized before validation
 });
 
-it('keeps each type\'s own visibility: HR sees everything (incl. fault reports since Phase 9), managers only fault reports filed in their departments', function (): void {
+it('keeps each type\'s own visibility: HR sees everything (incl. fault reports), managers only fault reports filed in their departments', function (): void {
     w3ActingAs($this->w->hr);
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(W3_ALL_TYPES);
 

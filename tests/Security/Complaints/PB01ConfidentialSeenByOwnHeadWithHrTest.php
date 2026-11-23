@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 1). P-B01 (Low-Med). Scenario: hrStaff works in HRD, whose department head ($hr) also
+ * SECURITY EXPLOIT SPEC: P-B01 (Low-Med). Scenario: hrStaff works in HRD, whose department head ($hr) also
  * holds the hr role. hrStaff files a complaint against an OPS colleague and chooses "confidential" precisely to keep
  * it from their own head. $hr is in the HR pool → GET /complaints/{id} → 200 with content.
  * Safe (rule: confidential is never seen by the complainant's department head): $hr gets 404 / ViewerRole::None.

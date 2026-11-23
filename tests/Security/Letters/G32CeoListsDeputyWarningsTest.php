@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Letters/. G-32 (Low): a warning case about the Deputy
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Letters/. G-32 (Low): a warning case about the Deputy
  * CEO is decided by the CEO (owner decision, LetterAccess::ceoDecidesFor), but ListWarnings only gives the full list to
  * warnings.manage / warnings.decide holders, so GET /warnings never shows the CEO the cases waiting for them; they can
  * only open one from the notification. A missed notification leaves the case waiting forever (renewals list correctly).
  * SAFE behaviour: GET /warnings for the CEO includes every case the CEO decides (cases about the Deputy CEO, from
  * "proposed" on), and still no other case (ordinary cases, decided by the Deputy, stay out of the CEO's list: guard).
- * ASSUMPTION: the list is unfiltered (no status filter needed); minimal assertion = the id is in data[].id.
+ * Contract note: the list is unfiltered (no status filter needed); minimal assertion = the id is in data[].id.
  * Tagged test FAILS today: the CEO's list is empty.
  */
 
@@ -60,8 +60,8 @@ it('G-32 guard: the CEO opens the case about the Deputy, and never lists an ordi
 });
 
 /*
- * Lead's clarification (slave4): the CEO's list == the set the CEO may open (warningFull: every status of the cases about
- * the Deputy, or recommended by the Deputy), not only "proposed" on. Auditor agrees: list == show, both ways.
+ * The project's clarification: the CEO's list == the set the CEO may open (warningFull: every status of the cases about
+ * the Deputy, or recommended by the Deputy), not only "proposed" on. The security review agrees: list == show, both ways.
  */
 it('G-32: the CEO\'s warning list is exactly the set of cases the CEO may open (any status)', function () {
     ltrAs($this->u['H']);

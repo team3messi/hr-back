@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Performance\Http\Controllers\EvaluationController;
 use Modules\Performance\Http\Controllers\PerformanceController;
 
-// Performance (slave1): criteria, monthly evaluations, year-end summary, consistency report.
+// Performance: criteria, monthly evaluations, year-end summary, consistency report.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('evaluation-criteria', [PerformanceController::class, 'criteria'])->name('evaluation-criteria.index');
     Route::post('evaluation-criteria', [PerformanceController::class, 'storeCriterion'])->name('evaluation-criteria.store');

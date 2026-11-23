@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-07 + G-40 (slave1 re-verify) — CONDITIONAL: only matters if complaints exist from before the
+ * BYPASS PROBE G-07 + G-40 (re-verification) — CONDITIONAL: only matters if complaints exist from before the
  * 2026_11_21_150000 migration (it adds routing_manager_employee_id with NO backfill). Asserts the SAFE behaviour.
- * Fix: ComplaintVisibilityService::routingManager() trusts the live walk only when the frozen id is NULL
+ * Fix: ComplaintVisibilityService::routingManager trusts the live walk only when the frozen id is NULL
  * (src/Modules/Complaints/Services/ComplaintVisibilityService.php:173), i.e. for every legacy row; and
  * RerouteComplaintsOnManagerChange only handles OPEN complaints and only fires on a manager_employee_id change
  * (InteractionRegistrar.php Department::updated; RerouteComplaintsOnManagerChange.php:39-43).
- *  (1) a legacy CLOSED department complaint: a new manager reads it (the original G-40 "closed ones included");
- *  (2) a legacy OPEN complaint whose routing department has no manager: re-parenting that department under a department
- *      someone else runs (parent_id change, not a manager change → no reroute) makes that person the handler.
+ * (1) a legacy CLOSED department complaint: a new manager reads it (the original G-40 "closed ones included");
+ * (2) a legacy OPEN complaint whose routing department has no manager: re-parenting that department under a department
+ * someone else runs (parent_id change, not a manager change → no reroute) makes that person the handler.
  * Legacy is simulated by nulling the column (the frozen trigger allows NOT NULL → NULL).
  * Safe: a backfill (or "null = no department-manager access"), so neither person sees the complaint.
  */

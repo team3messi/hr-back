@@ -13,7 +13,7 @@ enum ExportError: string
     case InvalidFilters = 'invalid_filters';
     /** Q5(b): more than 50,000 rows. */
     case RowLimitExceeded = 'row_limit_exceeded';
-    /** Lead decision: still `running` 30 minutes after it started (the worker died); frees the 2-running slot. */
+    /** Still `running` 30 minutes after it started (the worker died); frees the 2-running slot. */
     case Timeout = 'timeout';
     case Internal = 'internal';
 }

@@ -12,7 +12,7 @@ use Modules\Exports\Services\ExportSource;
 
 /**
  * Q5(a): deletes export files (and their row-identity file) 24 h after they were built; the row is kept as `expired`.
- * Lead decision: an export still `running` 30 minutes after it started (a worker crash) is failed with `timeout`, so
+ * An export still `running` 30 minutes after it started (a worker crash) is failed with `timeout`, so
  * it never blocks the requester's 2-running limit. Idempotent.
  */
 final readonly class ExpireExports

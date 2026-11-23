@@ -16,7 +16,7 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/../Employees/Support/helpers.php';
 
 /*
-| Phase 9: list endpoints must not fail (500) for an account without an employee record (e.g. the system admin).
+| List endpoints must not fail (500) for an account without an employee record (e.g. the system admin).
 */
 
 beforeEach(function () {

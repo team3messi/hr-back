@@ -6,7 +6,7 @@ declare(strict_types=1);
  * BYPASS PROBE (re-verification, belongs in tests/Security/Attendance/). EXPECTED TO PASS (confirms the fix).
  * H-16 (a): IpAllowList::problem (Attendance/Services/DevicePush/IpAllowList.php:20-46) / allows (:55-73).
  * Tries range forms on create AND PATCH (mapped-IPv6 range, /31, /0, ::/0, padded, leading-zero) and a push from a
- * NAT neighbour to a device whose LEGACY stored allow-list is a /24 (allows() must ignore stored ranges).
+ * NAT neighbour to a device whose LEGACY stored allow-list is a /24 (allows must ignore stored ranges).
  * Also an IPv4-mapped client (::ffff:203.0.113.10) against a single 203.0.113.10 entry is accepted (guard).
  */
 

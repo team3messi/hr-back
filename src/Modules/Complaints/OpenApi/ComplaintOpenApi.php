@@ -14,7 +14,7 @@ use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 
 /**
- * Phase 10 A1 (typed OpenAPI for hr-front's generated client): the complaint resources are one of several VIEWS
+ * A1 (typed OpenAPI for hr-front's generated client): the complaint resources are one of several VIEWS
  * (handler / complainant / disclosed). Each view becomes a named schema whose `viewer_role` is a single value, and the
  * union gets `viewer_role` as its discriminator. The JSON bodies do not change (viewer_role is already in them).
  * The signed attachment file is a binary download.

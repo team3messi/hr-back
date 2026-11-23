@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, §7 Low items). Target: tests/Security/Workflow/.
+ * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Workflow/.
  * G-26: when a step falls to last resort, the earlier-approver exclusion is dropped, so a manager who also holds hr can
  * approve the HR step of a request they submitted on someone's behalf (no other HR user, no CEO).
  * P-B14: the submitter is excluded only when their manager step was skipped (`submitted_on_behalf`); with a chain whose
  * manager step is missing or is decided by someone else, an HR member who submitted on behalf decides the HR step.
- * Current code: Workflow/Services/ApproverResolver.php exclusionsForStep() returns an EMPTY Exclusions for a last-resort
- * step, and exclusionsFor() adds submitted_by_user_id only for a skipped `submitted_on_behalf` step.
- * SAFE BEHAVIOUR (SECURITY_AUDIT.md §6.1 P-B14): "submitted_by_user_id is always excluded from the steps" — including a
- * last-resort step. Observable: ApprovalEngine::approve() by the submitter throws AuthorizationException (as for the
+ * Current code: Workflow/Services/ApproverResolver.php exclusionsForStep returns an EMPTY Exclusions for a last-resort
+ * step, and exclusionsFor adds submitted_by_user_id only for a skipped `submitted_on_behalf` step.
+ * SAFE BEHAVIOUR (docs/security/audit-2026-11.md §6.1 P-B14): "submitted_by_user_id is always excluded from the steps" — including a
+ * last-resort step. Observable: ApprovalEngine::approve by the submitter throws AuthorizationException (as for the
  * requester, D3). G-26 edge (owner, DECIDED): nobody left → the step escalates up (never the submitter; not refused).
- * Tagged tests FAIL today (the submitter's approve() succeeds); the guard passes.
+ * Tagged tests FAIL today (the submitter's approve succeeds); the guard passes.
  */
 
 use Illuminate\Auth\Access\AuthorizationException;

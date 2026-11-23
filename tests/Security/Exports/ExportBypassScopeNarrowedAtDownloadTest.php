@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE. Target: tests/Security/Exports/. Plan §6 item 2 ("re-checks at download: … still allowed to that
+ * BYPASS PROBE. Target: tests/Security/Exports/. export decision item 2 ("re-checks at download: … still allowed to that
  * list") and item 4 ("permissions removed between request and download"; "a filter outside the scope → empty or 403").
  * Code: src/Modules/Exports/Actions/ServeExportFile.php:43-46 — the download re-check is only "the first page of the list
  * with the stored filters answers 200". GET employees answers 200 with an EMPTY page for a department filter outside
  * the viewer's subtree (src/Modules/Employees/Actions/ListEmployees.php:38-42), and 200 for a narrower subtree, so a
  * file built while the scope was wider is still served after the scope shrank, for the rest of its 24 h.
  * Scenario A (filter now outside the scope): the GM head exports employees with department_id = IT (IT is under GM);
- *   IT is then moved out of GM. The head's list for department_id = IT is now empty (or closed), but the file with the
- *   IT employees still downloads.
- * Scenario B (scope narrowed, no filter) — POLICY QUESTION for the lead/owner: same, without a filter.
+ * IT is then moved out of GM. The head's list for department_id = IT is now empty (or closed), but the file with the
+ * IT employees still downloads.
+ * Scenario B (scope narrowed, no filter) — POLICY QUESTION for the project/owner: same, without a filter.
  * SAFE: 403 at download once the stored filters no longer give the requester those rows (e.g. compare the file's row
  * ids with a fresh read, or re-run, or refuse when the scope changed); never the stale rows.
  */

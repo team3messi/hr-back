@@ -17,8 +17,7 @@ use Throwable;
 /**
  * G1 "the PDF is archived into the employee file": stores a generated letter PDF as an employee document (private
  * disk, same folder and rules as uploaded documents) of the given type. Joins the caller's transaction; the file is
- * deleted again when the database write fails or the caller's transaction rolls back. Used by thank-you letters, warnings (worker 4) and contract letters
- * (worker 3).
+ * deleted again when the database write fails or the caller's transaction rolls back. Used by thank-you letters, warnings and contract letters.
  */
 final class ArchiveLetterToEmployeeFile
 {

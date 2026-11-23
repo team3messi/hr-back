@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE. Target: tests/Security/Exports/.
- * (1) Plan §6 item 1 / §6b "Audit": every export is audit-logged with who, list, filters and ROW COUNT.
- *     Code: src/Modules/Exports/Actions/RequestExport.php:78-83 writes export.requested with row_count = null; RunExport
- *     (src/Modules/Exports/Actions/RunExport.php:140-150) never records the count anywhere in audit_logs. The existing
- *     spec only checks that the key exists.
- *     SAFE: after the export ran, an export.* audit row carries row_count == exports.row_count.
- * (2) Lead round 2, L-A3: "every signed file route … refuses a link issued before their last password change".
- *     Code: src/Modules/Shared/Http/Middleware/EnsureSignedRequesterUsable.php:24-31 checks only is_active and
- *     must_change_password; ChangePassword (src/Modules/Identity/Actions/ChangePassword.php) revokes tokens but leaves
- *     already-signed links valid. Scenario: the requester's password is changed (e.g. after a suspected compromise)
- *     right after a download link was minted; the leaked link still opens the export within its 5 minutes.
- *     SAFE: 403 for a link minted before the password change.
+ * (1) export decision item 1 / the API contract (docs/DECISIONS.md): every export is audit-logged with who, list, filters and ROW COUNT.
+ * Code: src/Modules/Exports/Actions/RequestExport.php:78-83 writes export.requested with row_count = null; RunExport
+ * (src/Modules/Exports/Actions/RunExport.php:140-150) never records the count anywhere in audit_logs. The existing
+ * spec only checks that the key exists.
+ * SAFE: after the export ran, an export.* audit row carries row_count == exports.row_count.
+ * (2) Decision round 2, L-A3: "every signed file route … refuses a link issued before their last password change".
+ * Code: src/Modules/Shared/Http/Middleware/EnsureSignedRequesterUsable.php:24-31 checks only is_active and
+ * must_change_password; ChangePassword (src/Modules/Identity/Actions/ChangePassword.php) revokes tokens but leaves
+ * already-signed links valid. Scenario: the requester's password is changed (e.g. after a suspected compromise)
+ * right after a download link was minted; the leaked link still opens the export within its 5 minutes.
+ * SAFE: 403 for a link minted before the password change.
  * (3) Guards: file name / Content-Disposition fixed (no user input), xlsx and pdf metadata carry no user name.
  */
 

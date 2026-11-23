@@ -3,19 +3,19 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). R-02 / H-22 (owner): "A dedicated complaint key outside .env and outside the app
+ * SECURITY EXPLOIT SPEC: R-02 / H-22 (owner): "A dedicated complaint key outside .env and outside the app
  * directory (a file or env var injected at deploy; a KMS is optional). Required in production, with a documented
  * offline backup and rotation procedure."
  *
- * CONTRACT fixed by these tests (config names for the lead to wire into config/hr.php and .env.production.example):
- *   config('hr.complaints.key')       ← env HR_COMPLAINTS_KEY       "base64:<32 random bytes>", same format as APP_KEY,
- *                                        cipher config('app.cipher') (AES-256-CBC).
- *   config('hr.complaints.key_file')  ← env HR_COMPLAINTS_KEY_FILE  absolute path to a file holding that same string
- *                                        (must be outside base_path()); used when hr.complaints.key is empty.
- *   php artisan hr:production-check   exits non-zero and names every failed check (owner H-22+): missing key /
- *                                        key == APP_KEY / APP_DEBUG on / MAIL_MAILER log|array / local disk served.
- *                                        It fails the deploy; the app still boots, but complaint features refuse to
- *                                        work without a valid key.
+ * CONTRACT fixed by these tests (config names for the project to wire into config/hr.php and .env.production.example):
+ * config('hr.complaints.key') ← env HR_COMPLAINTS_KEY "base64:<32 random bytes>", same format as APP_KEY,
+ * cipher config('app.cipher') (AES-256-CBC).
+ * config('hr.complaints.key_file') ← env HR_COMPLAINTS_KEY_FILE absolute path to a file holding that same string
+ * (must be outside base_path); used when hr.complaints.key is empty.
+ * php artisan hr:production-check exits non-zero and names every failed check (owner H-22+): missing key /
+ * key == APP_KEY / APP_DEBUG on / MAIL_MAILER log|array / local disk served.
+ * It fails the deploy; the app still boots, but complaint features refuse to
+ * work without a valid key.
  * The key is read lazily (when complaint data is first encrypted / decrypted), so setting the config at runtime works.
  *
  * Exploit today: anyone with APP_KEY (a shell on the app server, a backup holding .env) runs
@@ -125,7 +125,7 @@ it('production check baseline: a correct production configuration passes', funct
         'filesystems.disks.local.serve' => false,
     ]);
     $this->app['env'] = 'production';
-    // Setup re-alignment (auditor 2, 2026-11-23, demo-account check): the factory's default password is a demo one, so
+    // Setup re-alignment (security review, 2026-11-23, demo-account check): the factory's default password is a demo one, so
     // the baseline world's users get strong passwords; the assertion is unchanged.
     DB::table('users')->update(['password' => Hash::make('Str0ng-'.bin2hex(random_bytes(8)))]);
 

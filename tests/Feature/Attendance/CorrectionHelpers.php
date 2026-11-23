@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Fixture for worker 3's attendance tests (corrections, manual punches, views, notifications).
+| Fixture for the attendance tests (corrections, manual punches, views, notifications).
 | Builds on the Requests fixture (roles, default chains incl. fingerprint_correction: manager → hr):
 |
 |   GM (manager: topManager) └── IT (manager: manager) └── employee, colleague

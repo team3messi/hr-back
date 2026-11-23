@@ -15,7 +15,7 @@ use Modules\Training\Enums\TrainingStatus;
 use Modules\Training\Policies\TrainingPolicy;
 
 /**
- * One training an employee attended (PHASE_11_PLAN §0.5 T1): submitted by the employee (or added by HR), verified by
+ * One training an employee attended (decision T1): submitted by the employee (or added by HR), verified by
  * HR. No course catalog and no cost (T6). The certificate stays on the private disk; on approval a copy becomes an
  * employee document of type training_certificate (certificate_document_id). Never deleted: rejected and withdrawn
  * records stay as history (T3).

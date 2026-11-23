@@ -11,7 +11,7 @@ return new class extends Migration
     /**
      * Schedule hours are versioned by date (owner decision 2026-11-19): editing a schedule's hours creates a
      * new version with an effective date, so past dates keep the hours that applied then (needed for
-     * attendance in Phase 3). Days now belong to a version instead of directly to the schedule.
+     * attendance calculation). Days now belong to a version instead of directly to the schedule.
      */
     public function up(): void
     {

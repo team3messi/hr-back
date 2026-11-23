@@ -18,7 +18,7 @@ use Modules\Store\Models\StoreItem;
 require_once __DIR__.'/../Requests/w3_needs_helpers.php';
 
 /*
-| Phase 9 (worker 3): PDF §7-6 "submit on behalf … and notify the employee", for every request type on the approval
+| PDF §7-6 "submit on behalf … and notify the employee", for every request type on the approval
 | engine; and disabled accounts receive nothing (push subscriptions removed, queued mail / push skipped).
 */
 beforeEach(function (): void {

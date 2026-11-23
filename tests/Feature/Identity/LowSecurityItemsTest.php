@@ -13,7 +13,7 @@ use Modules\Identity\Services\SensitiveGrant;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
-/* Phase 10 Lows: G-24 (employee numbers never look like an email), P-A04 (72 bytes), G-23 (audit meta). */
+/* Low findings: G-24 (employee numbers never look like an email), P-A04 (72 bytes), G-23 (audit meta). */
 
 beforeEach(function () {
     $this->travelTo('2026-11-22 10:00:00');

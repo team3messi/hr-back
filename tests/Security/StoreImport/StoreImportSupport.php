@@ -3,25 +3,25 @@
 declare(strict_types=1);
 
 /*
- * Shared support for the store-workbook import specs (docs/STORE_IMPORT_PLAN.md, FULL tier, auditor 2, 2026-11-23).
- * Not a test file. Every contract name the plan leaves open is fixed HERE ONLY (the auditor's picks, sent to the lead);
+ * Shared support for the store-workbook import specs (decisions SI-D1–SI-D9, docs/DECISIONS.md; FULL tier, security review, 2026-11-23).
+ * Not a test file. Every contract name the plan leaves open is fixed HERE ONLY (the security review's picks, sent to the project);
  * if a builder's name differs, adjust this file, never the rules in the specs.
  *
- * PICKED CONTRACT (not fixed by the plan; CONFIRMED by the lead 2026-11-23):
- *  - GET store/imports/{id} → data {id, status, file_name, update_details, rows: [{sheet, row, status, candidates?}]}
- *      status: processing | preview_ready | applied | failed | expired
- *      rows[].sheet: "items" (رصيد المواد) | "handovers" (حركة التسليم); rows[].row = the Excel row number (header = 1)
- *      rows[].status: ok | skipped | error | warning | needs_choice; candidates: [{id, employee_number, name}] only
- *  - PATCH store/imports/{id}/choices {choices: [{sheet, row, employee_id? | department_id? | accept_suggestion?: true | skip?: true}]}
- *  - POST store/imports/{id}/confirm → 200 {data.status: applied}; any row still in `error` (or a re-validation error)
- *    → 422 and NOTHING written (all-or-nothing); an expired preview → 409 {code: import_expired} for the uploader
- *    (choices too), 404 for anyone else, 404 once pruned (LEAD PIN); nothing written
- *  - settings keys: store_import_max_mb, store_import_max_rows
- *  - the expiry sweep: artisan `store:imports-prune` (expired previews → status expired, file deleted)
- *  - disputes: POST custody/import-disputes {import_id, custody_record_ids: [...], reason};
- *    POST custody/import-disputes/{id}/reject {note}; …/uphold {note, action: close | transfer, holder_type?, holder_id?}
- *  - the summary notification kind: custody_import_summary
- *  - the export list key: store_workbook
+ * PICKED CONTRACT (not fixed by the plan; CONFIRMED 2026-11-23):
+ * - GET store/imports/{id} → data {id, status, file_name, update_details, rows: [{sheet, row, status, candidates?}]}
+ * status: processing | preview_ready | applied | failed | expired
+ * rows[].sheet: "items" (رصيد المواد) | "handovers" (حركة التسليم); rows[].row = the Excel row number (header = 1)
+ * rows[].status: ok | skipped | error | warning | needs_choice; candidates: [{id, employee_number, name}] only
+ * - PATCH store/imports/{id}/choices {choices: [{sheet, row, employee_id? | department_id? | accept_suggestion?: true | skip?: true}]}
+ * - POST store/imports/{id}/confirm → 200 {data.status: applied}; any row still in `error` (or a re-validation error)
+ * → 422 and NOTHING written (all-or-nothing); an expired preview → 409 {code: import_expired} for the uploader
+ * (choices too), 404 for anyone else, 404 once pruned (DECIDED); nothing written
+ * - settings keys: store_import_max_mb, store_import_max_rows
+ * - the expiry sweep: artisan `store:imports-prune` (expired previews → status expired, file deleted)
+ * - disputes: POST custody/import-disputes {import_id, custody_record_ids: [...], reason};
+ * POST custody/import-disputes/{id}/reject {note}; …/uphold {note, action: close | transfer, holder_type?, holder_id?}
+ * - the summary notification kind: custody_import_summary
+ * - the export list key: store_workbook
  */
 
 use Illuminate\Http\UploadedFile;
@@ -50,7 +50,7 @@ if (! function_exists('siWorld')) {
     define('SI_HANDOVER_HEADERS', ['ت', 'اسم المادة', 'الكمية المسلّمة', 'اسم المستلم', 'القسم', 'تاريخ التسليم', 'التوقيع', 'ملاحظات',
         'الرقم الوظيفي', 'رقم التسليم']);
 
-    /** stSetup() (department, manager, employee, admin + hr (HR), keeper) + ceo, deputy, sysadmin, an outsider. */
+    /** stSetup (department, manager, employee, admin + hr (HR), keeper) + ceo, deputy, sysadmin, an outsider. */
     function siWorld(): array
     {
         $s = stSetup();

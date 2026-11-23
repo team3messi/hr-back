@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Security audit round 2 (SECURITY_AUDIT.md):
+ * Security audit round 2 (docs/security/audit-2026-11.md):
  * - G-46: a new device, and any allowed-IP change, is PENDING until a second person approves it; until then every punch
  *   from it is quarantined. Existing devices are treated as approved (they were registered before this rule).
- * - H-30 (owner; lead's interpretation): a complaint in the department_manager channel always has its frozen routing
+ * - H-30 (owner decision): a complaint in the department_manager channel always has its frozen routing
  *   manager. Legacy rows without one move to the HR channel first (owner decision: legacy = HR channel).
  */
 return new class extends Migration

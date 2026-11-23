@@ -10,7 +10,7 @@ declare(strict_types=1);
  * revocation row, name a revoker who is not the grant's delegator, or carry other delegator / delegate / dates than the
  * grant, so the append-only history can be forged by an INSERT (which the trigger allows) instead of an UPDATE.
  * App level (RevokeComplaintDelegation.php:26-28) is correct: only the delegator, only an unrevoked grant.
- * SAFE (hardening; lead decides whether the DB must enforce it): each forged INSERT → QueryException.
+ * SAFE (hardening; decision decides whether the DB must enforce it): each forged INSERT → QueryException.
  * Plus: the reason never decrypts with APP_KEY (Crypt) — the dedicated key only.
  */
 

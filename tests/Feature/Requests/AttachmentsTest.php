@@ -104,7 +104,7 @@ describe('GET attachments/{id}/download', function () {
 
         foreach ([w3ManagerOf($this->department), w3User()] as $refused) {
             w3ActingAs($refused);
-            $this->getJson($url)->assertNotFound(); // Phase 9: forbidden answers like unknown
+            $this->getJson($url)->assertNotFound(); // Forbidden answers like unknown
         }
     });
 
@@ -220,7 +220,7 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
     });
 });
 
-describe('Phase 9: signed links re-check access at download', function () {
+describe('signed links re-check access at download', function () {
     it('answers 404 alike for unknown and forbidden ids', function () {
         $attachment = w3Attach($this->report);
         w3ActingAs(w3User());

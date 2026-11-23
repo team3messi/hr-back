@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 1). Each test asserts the SAFE behaviour and FAILS on 992a466.
+ * SECURITY EXPLOIT SPEC: Each test asserts the SAFE behaviour and FAILS on 992a466.
  *
  * G-41 (Critical): email change + reset link = account takeover.
- *  Scenario A (ordinary account, defeats the H-01 fix): HR calls PATCH /api/v1/employees/{complainant}
- *  {email: attacker-controlled}, then POST /auth/forgot-password with that address, receives the link,
- *  POST /auth/reset-password, logs in as the complainant and reads GET /complaints/{id} (a very confidential
- *  complaint AGAINST HR).
- *  Scenario B (sensitive account via role stacking): the CEO adds employees.manage to the storekeeper role
- *  (allowed: sensitive permissions are CEO-only, and the CEO doesn't hold storekeeper), HR grants storekeeper to the CEO,
- *  the CEO (now employees.manage + the V7 right on the Deputy) changes the Deputy's email, resets and logs in as the Deputy.
+ * Scenario A (ordinary account, defeats the H-01 fix): HR calls PATCH /api/v1/employees/{complainant}
+ * {email: attacker-controlled}, then POST /auth/forgot-password with that address, receives the link,
+ * POST /auth/reset-password, logs in as the complainant and reads GET /complaints/{id} (a very confidential
+ * complaint AGAINST HR).
+ * Scenario B (sensitive account via role stacking): the CEO adds employees.manage to the storekeeper role
+ * (allowed: sensitive permissions are CEO-only, and the CEO doesn't hold storekeeper), HR grants storekeeper to the CEO,
+ * the CEO (now employees.manage + the V7 right on the Deputy) changes the Deputy's email, resets and logs in as the Deputy.
  * Owner fix: notify the OLD address; confirm from the NEW address before it takes effect; no reset link to an address
  * changed in the last 72 h; sensitive accounts' email only through a server command.
  */

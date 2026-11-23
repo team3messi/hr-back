@@ -7,7 +7,7 @@ namespace Modules\Shared\OpenApi;
 use Dedoc\Scramble\Support\RouteInfo;
 
 /**
- * A1 (Phase 10 §6c): every OpenAPI operation gets exactly ONE tag, the readable name of the module its controller lives
+ * A1: every OpenAPI operation gets exactly ONE tag, the readable name of the module its controller lives
  * in (`Modules\<Module>\…`). One mechanism for the whole API (Scramble::resolveTagsUsing, SharedServiceProvider); the
  * `@tags` lines on controllers are ignored. The frontend groups its generated client by these tags.
  */

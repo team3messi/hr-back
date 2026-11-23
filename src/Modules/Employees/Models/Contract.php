@@ -19,7 +19,7 @@ use Modules\Shared\Concerns\Auditable;
 
 /**
  * Employment contract record. Contracts of one employee never overlap (P6).
- * The 30-day expiry alert and renewal workflow come in Phase 7.
+ * The 30-day expiry alert and the renewal workflow live in the Contracts module.
  *
  * @property string $id
  * @property string $employee_id

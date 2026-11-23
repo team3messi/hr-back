@@ -20,7 +20,7 @@ final class StoreImportPolicy
         return $user->can(Permission::StoreImport->value);
     }
 
-    /** ROOMS_PLAN R10 (lead pin 7): the rooms template registers room contents, so it is HR only (inventory.manage too). */
+    /** RM-R10: the rooms template registers room contents, so it is HR only (inventory.manage too). */
     public function createRooms(User $user): bool
     {
         return $this->create($user) && $user->can(Permission::InventoryManage->value);

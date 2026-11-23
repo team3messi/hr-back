@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). P-B11 (Low-Med). V11: the system admin sees who / what / when, never private values.
+ * SECURITY EXPLOIT SPEC: P-B11 (Low-Med). V11: the system admin sees who / what / when, never private values.
  * Scenario A: HR informs an employee of a warning → the letter is archived as an EmployeeDocument (Auditable). The system
  * admin calls GET /audit-logs?subject_id=<doc> and reads new_values.document_type_id, then GET /document-types resolves
  * it to "Warning": "employee X was warned on D". Same for thank-you and contract letters.

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Worker 4 (B1-2, frontend triage): POST auth/confirm-email answers a machine code and the new address masked, plus the
+| POST auth/confirm-email answers a machine code and the new address masked, plus the
 | localized message. ME-2: the employee summary carries the department.
 */
 

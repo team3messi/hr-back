@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 /*
- * Shared fixture + helpers for the Phase 10 export specs (PHASE_10_PLAN §6 / §6b). Not a test file (no *Test suffix):
+ * Shared fixture + helpers for the export specs (the decisions / the API contract (docs/DECISIONS.md)). Not a test file (no *Test suffix):
  * required by the tests in tests/Security/Exports/. Functions are prefixed `exp`.
  *
  * World (on top of CoreWorld: GM ⊃ IT, HRD is_admin_hr, OPS):
- *   viewers: employee (IT), dept_head (itManager, IT), hr, ceo, deputy, storekeeper (new, OPS), sysadmin (no employee)
- *   data: approved sick (restricted) leave of `employee` with a reason marker; annual leave of colleague and opsWorker;
- *         attendance days 18–19 Nov for employee + colleague; an active contract (1 Jan – 31 Dec 2026) for every person
- *         with a distinct salary when the F6 column exists; item requests of employee and opsWorker; custody of employee,
- *         opsWorker and the IT department; a circular published by itManager to IT (acknowledgment required).
+ * viewers: employee (IT), dept_head (itManager, IT), hr, ceo, deputy, storekeeper (new, OPS), sysadmin (no employee)
+ * data: approved sick (restricted) leave of `employee` with a reason marker; annual leave of colleague and opsWorker;
+ * attendance days 18–19 Nov for employee + colleague; an active contract (1 Jan – 31 Dec 2026) for every person
+ * with a distinct salary when the F6 column exists; item requests of employee and opsWorker; custody of employee,
+ * opsWorker and the IT department; a circular published by itManager to IT (acknowledgment required).
  *
- * ASSUMPTIONS (contract silent):
- *   - the downloaded xlsx has ONE sheet; row 1 is the header row (column titles in the viewer's language); every other
- *     row is a data row. Nested lists (e.g. team balances) may be flattened to several rows: ids are compared as the set
- *     of DISTINCT values of the id column, which is located by value (headers are translated).
- *   - the GET signed url answers with the file body (streamed or BinaryFileResponse).
+ * contract notes (contract silent):
+ * - the downloaded xlsx has ONE sheet; row 1 is the header row (column titles in the viewer's language); every other
+ * row is a data row. Nested lists (e.g. team balances) may be flattened to several rows: ids are compared as the set
+ * of DISTINCT values of the id column, which is located by value (headers are translated).
+ * - the GET signed url answers with the file body (streamed or BinaryFileResponse).
  */
 
 use Carbon\CarbonImmutable;
@@ -51,7 +51,7 @@ if (! function_exists('expWorld')) {
     /** The 7 account types of the plan's matrices. */
     define('EXP_VIEWERS', ['employee', 'dept_head', 'hr', 'ceo', 'deputy', 'storekeeper', 'sysadmin']);
 
-    /** The 13 list keys of §6b. */
+    /** The 13 list keys of the API contract (docs/DECISIONS.md). */
     define('EXP_LIST_KEYS', [
         'employees', 'attendance_daily', 'attendance_monthly', 'leave_requests', 'leave_balances', 'contracts', 'requests',
         'item_requests', 'custody_employee', 'custody_department', 'evaluation_summaries', 'department_reports',
@@ -137,7 +137,7 @@ if (! function_exists('expWorld')) {
     /**
      * The list endpoint behind each export case (§6 "the same list Action").
      * Each case: [list key, filters(x, viewer user), api path(filters) → [path, query], row key(row) → ?string].
-     * ASSUMPTION (mapping where §6b names only the key): see the comment on each case.
+     * contract notes (mapping where the API contract (docs/DECISIONS.md) names only the key): see the comment on each case.
      *
      * @return array<string, array{0: string, 1: Closure, 2: Closure, 3: Closure}>
      */
@@ -148,23 +148,23 @@ if (! function_exists('expWorld')) {
 
         return [
             'employees' => ['employees', fn ($x, $u) => [], fn ($f) => ['employees', $f], $default],
-            // ASSUMPTION: attendance_daily with department_id+date = GET attendance/department.
+            // Contract note: attendance_daily with department_id+date = GET attendance/department.
             'attendance_daily (department day)' => ['attendance_daily', fn ($x, $u) => ['department_id' => $x->w->it->id, 'date' => '2026-11-19'],
                 fn ($f) => ['attendance/department', $f], $employeeKey],
-            // ASSUMPTION: attendance_daily with employee_id+from+to = GET employees/{id}/attendance (rows keyed by date).
+            // Contract note: attendance_daily with employee_id+from+to = GET employees/{id}/attendance (rows keyed by date).
             'attendance_daily (one employee)' => ['attendance_daily', fn ($x, $u) => ['employee_id' => $x->w->employee->employee_id, 'from' => '2026-11-17', 'to' => '2026-11-20'],
                 fn ($f) => ["employees/{$f['employee_id']}/attendance", array_diff_key($f, ['employee_id' => 1])], fn (array $r): ?string => $r['date'] ?? null],
-            // ASSUMPTION: attendance_monthly = GET attendance/monthly (department; the department total row has no employee id).
+            // Contract note: attendance_monthly = GET attendance/monthly (department; the department total row has no employee id).
             'attendance_monthly' => ['attendance_monthly', fn ($x, $u) => ['department_id' => $x->w->it->id, 'year' => 2026, 'month' => 11],
                 fn ($f) => ['attendance/monthly', $f], $employeeKey],
             'leave_requests' => ['leave_requests', fn ($x, $u) => [], fn ($f) => ['leave-requests', $f], $default],
             'leave_balances (team)' => ['leave_balances', fn ($x, $u) => [], fn ($f) => ['leave-balances', $f], $employeeKey],
-            // ASSUMPTION: leave_balances with employee_id = GET employees/{id}/leave-balances (rows keyed by leave type).
+            // Contract note: leave_balances with employee_id = GET employees/{id}/leave-balances (rows keyed by leave type).
             'leave_balances (one employee)' => ['leave_balances', fn ($x, $u) => ['employee_id' => $x->w->employee->employee_id],
                 fn ($f) => ["employees/{$f['employee_id']}/leave-balances", []], fn (array $r): ?string => $r['leave_type']['id'] ?? null],
             // F5: GET contracts (HR only).
             'contracts (all)' => ['contracts', fn ($x, $u) => [], fn ($f) => ['contracts', $f], $default],
-            // ASSUMPTION: contracts with employee_id = GET employees/{id}/contracts.
+            // Contract note: contracts with employee_id = GET employees/{id}/contracts.
             'contracts (employee)' => ['contracts', fn ($x, $u) => ['employee_id' => $x->w->employee->employee_id],
                 fn ($f) => ["employees/{$f['employee_id']}/contracts", []], $default],
             'contracts (own, C5)' => ['contracts', fn ($x, $u) => $u->employee_id === null ? ['employee_id' => $x->w->employee->employee_id] : ['employee_id' => $u->employee_id],
@@ -173,17 +173,17 @@ if (! function_exists('expWorld')) {
             'requests (mine)' => ['requests', fn ($x, $u) => ['scope' => 'mine'], fn ($f) => ['requests/feed', $f], $default],
             'requests (team)' => ['requests', fn ($x, $u) => ['scope' => 'team'], fn ($f) => ['requests/feed', $f], $default],
             'item_requests' => ['item_requests', fn ($x, $u) => [], fn ($f) => ['item-requests', $f], $default],
-            // ASSUMPTION: custody_employee with employee_id = GET employees/{id}/custody.
+            // Contract note: custody_employee with employee_id = GET employees/{id}/custody.
             'custody_employee' => ['custody_employee', fn ($x, $u) => ['employee_id' => $x->w->employee->employee_id],
                 fn ($f) => ["employees/{$f['employee_id']}/custody", []], $default],
-            // ASSUMPTION: custody_department with department_id = GET departments/{id}/custody.
+            // Contract note: custody_department with department_id = GET departments/{id}/custody.
             'custody_department' => ['custody_department', fn ($x, $u) => ['department_id' => $x->w->it->id],
                 fn ($f) => ["departments/{$f['department_id']}/custody", []], $default],
-            // ASSUMPTION: evaluation_summaries with employee_id + year = GET employees/{id}/evaluations/summary.
+            // Contract note: evaluation_summaries with employee_id + year = GET employees/{id}/evaluations/summary.
             'evaluation_summaries' => ['evaluation_summaries', fn ($x, $u) => ['employee_id' => $x->w->employee->employee_id, 'year' => 2026],
                 fn ($f) => ["employees/{$f['employee_id']}/evaluations/summary", ['year' => $f['year']]], $employeeKey],
             'department_reports' => ['department_reports', fn ($x, $u) => [], fn ($f) => ['department-reports', $f], $default],
-            // ASSUMPTION: circular_acknowledgments with circular_id = GET circulars/{id}/recipients.
+            // Contract note: circular_acknowledgments with circular_id = GET circulars/{id}/recipients.
             'circular_acknowledgments' => ['circular_acknowledgments', fn ($x, $u) => ['circular_id' => $x->circularId],
                 fn ($f) => ["circulars/{$f['circular_id']}/recipients", []], $employeeKey],
         ];
@@ -499,7 +499,7 @@ if (! function_exists('expWorld')) {
     }
 
     /**
-     * Every notification captured by Notification::fake(): [notifiable id, notification object, channels].
+     * Every notification captured by Notification::fake: [notifiable id, notification object, channels].
      *
      * @return list<array{0: string, 1: object, 2: list<string>}>
      */

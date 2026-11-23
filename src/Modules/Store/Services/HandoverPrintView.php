@@ -10,7 +10,7 @@ use Modules\Store\Models\HandoverLine;
 
 /**
  * K2: the printable handover record (محضر استلام) as a self-contained Arabic RTL HTML page, every value escaped.
- * A printable document, not a UI (PDF comes in Phase 7).
+ * A printable document, not a UI.
  */
 final class HandoverPrintView
 {

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Worker 3's custody fixture (Phase 4). Builds on the Requests fixture:
+| The custody fixture. Builds on the Requests fixture:
 |   GM (manager: topManager) └── IT (manager: manager) └── employee, colleague
 |   OPS: admin (administration), hr (hr), + storekeeper (storekeeper role)
 | Custody is opened through the real CustodyRegistry from a (factory) handover line.

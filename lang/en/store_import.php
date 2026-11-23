@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Store-workbook import (docs/STORE_IMPORT_PLAN.md): upload errors, row messages, notifications.
+// Store-workbook import (decisions SI-D1–SI-D9): upload errors, row messages, notifications.
 return [
     'import_expired' => 'The preview has expired (30 minutes). Upload the file again.',
     'import_not_ready' => 'The preview is not ready yet.',

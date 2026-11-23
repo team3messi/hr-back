@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE. Target: tests/Security/Complaints/. P-C01 (10 filings / h, 30 messages-or-attachments / h, per user).
  * Code: src/Modules/Complaints/Providers/Registrars/CoreRegistrar.php:35-40 (limiters keyed by user id, IP fallback);
- *       routes/interaction.php:21,24 (messages + attachments share complaints-posting); routes/complaints.php:15.
+ * routes/interaction.php:21,24 (messages + attachments share complaints-posting); routes/complaints.php:15.
  * Attempts: (a) split the budget between messages and attachments; (b) change IP (X-Forwarded-For / REMOTE_ADDR);
  * (c) another user on the same IP must NOT be throttled (key is the user, not the IP); (d) the handler and the
  * complainant have separate budgets.

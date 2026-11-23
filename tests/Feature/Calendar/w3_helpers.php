@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| Helpers shared by the Calendar and Documents feature tests (worker 3).
+| Helpers shared by the Calendar and Documents feature tests.
 | Loaded with require_once from each test file; prefixed to avoid global name clashes.
 */
 

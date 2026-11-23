@@ -14,7 +14,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         ->whereUuid('notification')
         ->name('notifications.read');
 
-    // Phase 6 (M10): Web Push subscriptions of the current user.
+    // M10: Web Push subscriptions of the current user.
     Route::get('push/vapid-public-key', [PushSubscriptionController::class, 'vapidPublicKey'])->name('push.vapid-public-key');
     Route::post('push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
     Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');

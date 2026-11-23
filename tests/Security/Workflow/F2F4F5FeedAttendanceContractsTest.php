@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10: F2 requests feed, F4 attendance range, F5 all-contracts list). From PHASE_10_PLAN §4, §5, §6b.
+ * SECURITY SPEC (F2 requests feed, F4 attendance range, F5 all-contracts list). From the decisions (docs/DECISIONS.md).
  * F2: GET requests/feed?scope=mine|team|awaiting_me&type=&status=&from=&to= (cursor, meta.next_cursor); rows
- *     {type, id, employee:{id,name}, status, submitted_at, leave_type?, abilities}; each row passes its type's isVisibleTo;
- *     restricted leave for a viewer who may not see it is {id:null, code:null, name:"Leave", unit} (B3-2); awaiting_me never holds the
- *     viewer's own request; filters can't widen the scope; system admin: empty, never 5xx; no counts of hidden rows in meta.
+ * {type, id, employee:{id,name}, status, submitted_at, leave_type?, abilities}; each row passes its type's isVisibleTo;
+ * restricted leave for a viewer who may not see it is {id:null, code:null, name:"Leave", unit} (B3-2); awaiting_me never holds the
+ * viewer's own request; filters can't widen the scope; system admin: empty, never 5xx; no counts of hidden rows in meta.
  * F4: GET attendance/department?department_id=&from=&to=&employee_id= (extends the single-date endpoint; max 93 days → 422); DH: subtree (never its own row in team
- *     views); HR, CEO, Deputy: all; leave status masked as "leave" for managers / CEO / Deputy.
- *     ASSUMPTION: a plain employee gets 403 (the matrix lists no employee scope).
+ * views); HR, CEO, Deputy: all; leave status masked as "leave" for managers / CEO / Deputy.
+ * Contract note: a plain employee gets 403 (the matrix lists no employee scope).
  * F5: GET contracts?status=&ends_before=&employment_type= — HR only (contracts.view_all); others 403.
  */
 
@@ -67,7 +67,7 @@ it('F2: scope=team is the managed subtree for a department head (not its own, no
 it('F2: a restricted leave type is masked as "Leave" for the department head, visible to HR and the employee', function () {
     Sanctum::actingAs($this->t['managerUser']);
     $row = collect($this->getJson('/api/v1/requests/feed?scope=team')->assertOk()->json('data'))->firstWhere('id', $this->sickLeave->id);
-    // B3-2 (owner, one masked shape everywhere; auditor 2, 2026-11-23): {id: null, code: null, name: "Leave", unit}.
+    // B3-2 (owner, one masked shape everywhere; security review, 2026-11-23): {id: null, code: null, name: "Leave", unit}.
     $type = (array) ($row['leave_type'] ?? []);
     expect(array_keys($type))->toEqualCanonicalizing(['id', 'code', 'name', 'unit'])
         ->and(array_diff_key($type, ['unit' => true]))->toBe(['id' => null, 'code' => null, 'name' => 'Leave'])
@@ -172,7 +172,7 @@ it('F2 M-9: the CEO and the Deputy never get company-wide fingerprint correction
 });
 
 /*
- * F2 team-scope rule (lead, confirmed 2026-11-22): team = the manager's subtree, plus requests.view_all (all types),
+ * F2 team-scope rule (decision, confirmed 2026-11-22): team = the manager's subtree, plus requests.view_all (all types),
  * plus each per-type view_all right for ITS OWN type only (leave.view_all → leave, store.view_all → item requests,
  * attendance.view_all → fingerprint corrections, memos.view_all → memos), EXCEPT M-9 (the CEO / Deputy never get
  * company-wide fingerprint corrections through attendance.view_all).

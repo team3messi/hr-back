@@ -6,7 +6,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Models\User;
 
-/* G-30, beyond the auditor's spec: short IPv4 spellings and ports. Unsubscribing is never blocked by the host rule. */
+/* G-30, beyond the security spec: short IPv4 spellings and ports. Unsubscribing is never blocked by the host rule. */
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('employee'));

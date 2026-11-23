@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2), Complaints: G-18 (+ H-12), H-19 (P-B03). Tagged tests FAIL on d2b4500.
+ * SECURITY EXPLOIT SPEC , Complaints: G-18 (+ H-12), H-19 (P-B03). Tagged tests FAIL on d2b4500.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -23,7 +23,7 @@ beforeEach(function () {
  * IT manager (confidential, HR channel). Nobody may handle it (V22). Today the content-free "a complaint is waiting"
  * alert goes to the director, who sits under the accused manager: it tips off the accused's own team (with the id).
  * Safe: no alert to an ineligible HR member; with no eligible HR member, the Deputy CEO gets the content-free alert.
- * NOTE for the lead: tests/Feature/Complaints/Core/LevelAndRoutingTest.php ("keeps a confidential complaint waiting …
+ * NOTE: tests/Feature/Complaints/Core/LevelAndRoutingTest.php ("keeps a confidential complaint waiting …
  * alerts the director content-free") encodes the OLD behaviour and must be updated together with this fix.
  */
 it('G-18: the "unhandled complaint" alert never reaches an ineligible HR member and goes to the Deputy when nobody in HR is eligible', function () {

@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (lead decision, 2026-11-22). Target: tests/Security/Platform/. G-30 residual.
+ * SECURITY SPEC (decision, 2026-11-22). Target: tests/Security/Platform/. G-30 residual.
  * The host check was syntactic: a public DNS name that resolves to an internal address (127.0.0.1.nip.io), or any
- * attacker host, was stored and later POSTed to by the server. Lead: push endpoints must match an ALLOWLIST of the
+ * attacker host, was stored and later POSTed to by the server. Decided: push endpoints must match an ALLOWLIST of the
  * browser push-service hosts (exact host or a listed parent domain on a label boundary).
  * SAFE: every endpoint below → 422 on `endpoint`; the real push services stay accepted (guard).
  */

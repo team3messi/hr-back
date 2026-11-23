@@ -27,7 +27,7 @@ use Modules\Performance\Models\PerformanceCycle;
 require_once __DIR__.'/DepartmentReportsHelpers.php';
 
 beforeEach(function () {
-    // Wiring owned by the lead (NotificationsServiceProvider); added here until it lands.
+    // Guard: listens only if the Notifications module has not (it does today).
     $map = [
         MonthEndAlertDue::class => 'monthEnd', DepartmentReminderDue::class => 'reminder', DepartmentsEscalated::class => 'escalated',
         EvaluationAcknowledgmentDue::class => 'acknowledgmentDue', EvaluationSubmitted::class => 'submitted',

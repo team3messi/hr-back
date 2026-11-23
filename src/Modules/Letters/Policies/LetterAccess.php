@@ -90,7 +90,7 @@ final class LetterAccess
     }
 
     /**
-     * Owner decision (Phase 9): who gives the FINAL decision. The warnings.decide holder (the Deputy CEO), or the CEO
+     * Owner decision: who gives the FINAL decision. The warnings.decide holder (the Deputy CEO), or the CEO
      * when the case is about the Deputy CEO; never the subject; never an HR user (HR only proposes).
      */
     public function canDecideWarning(User $user, Warning $warning): bool

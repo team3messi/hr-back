@@ -10,7 +10,7 @@ use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Memos\Listeners\CancelMemosOnTermination;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Worker 3 (memos): reactions to other modules. */
+/** Reactions to other modules. */
 final class MemosRegistrar implements Registrar
 {
     public function register(Application $app): void {}

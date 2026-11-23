@@ -15,7 +15,7 @@ require_once __DIR__.'/CorrectionHelpers.php';
 
 beforeEach(function () {
     $this->w = w3AttendanceWorld(); // today: Tue 2026-11-24 18:00
-    // The calculator (worker 2) may already have computed days from the fixture's schedule; these view tests
+    // The calculator may already have computed days from the fixture's schedule; these view tests
     // control the computed days themselves.
     AttendanceDay::query()->delete();
 });

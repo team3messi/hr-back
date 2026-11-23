@@ -16,26 +16,26 @@ return [
         // Carbon day numbers: 0 = Sunday ... 5 = Friday, 6 = Saturday.
         'weekend_days' => [5],
 
-        // Phase 3 attendance (A4, T3, T7)
+        // Attendance (A4, T3, T7)
         'attendance_grace_minutes' => 10,
         'attendance_lateness_warning_minutes' => 60,
         'attendance_correction_window_working_days' => 3,
         // Owner decision 2026-11-20: staying up to this many minutes after the shift end isn't overtime.
         'attendance_overtime_threshold_minutes' => 15,
-        // Phase 5: the Administration & HR director who receives overdue normal/confidential complaints (never the CEO).
+        // The Administration & HR director who receives overdue normal/confidential complaints (never the CEO).
         'complaints_escalation_user_id' => null,
         'complaints_overdue_working_days' => 10,
-        // Phase 6 (M9): working days 1–N of the next month to submit evaluations + the report; month-end alert time.
+        // M9: working days 1–N of the next month to submit evaluations + the report; month-end alert time.
         'performance_deadline_working_days' => 3,
         'performance_alert_time' => '10:00',
-        // Phase 9 (V14): the remaining timings, editable.
+        // V14: the remaining timings, editable.
         'performance_reminder_time' => '09:00',            // daily reminders to incomplete departments (working days)
         'performance_escalation_time' => '09:30',          // the escalation on day N+1
         'performance_comment_window_working_days' => 5,    // the employee may comment / object (M3)
         'performance_acknowledgment_reminder_working_days' => 2, // one acknowledgment reminder after (M3)
         'circular_reminder_interval_working_days' => 2,    // circular acknowledgment reminders, every N working days
         'contract_renewal_inform_working_days' => 2,       // HR marks a renewal decision "informed" within (V13)
-        // Phase 11 (§3): HR is reminded of an incomplete clearance every N working days.
+        // Clearance: HR is reminded of an incomplete clearance every N working days.
         'clearance_reminder_working_days' => 3,
         // Store workbook import (owner 2026-11-23): limits per upload (HR / system admin).
         'store_import_max_mb' => 10,
@@ -75,7 +75,7 @@ return [
     // Go-live (M3): /up also fails when the scheduler hasn't run for this many minutes (0 = don't check).
     'health_scheduler_max_minutes' => (int) env('HEALTH_SCHEDULER_MAX_MINUTES', 0),
 
-    // Phase 6 (M10): Web Push (VAPID). Generate keys once per environment; never commit them.
+    // M10: Web Push (VAPID). Generate keys once per environment; never commit them.
     'push' => [
         'vapid_public_key' => env('VAPID_PUBLIC_KEY'),
         'vapid_private_key' => env('VAPID_PRIVATE_KEY'),

@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/STORE_IMPORT_PLAN.md §4 "File" + D9 + §3 step 4, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (no worker code). Contract picks: see StoreImportSupport.php.
- *  - `.xlsx` only, by CONTENT: a text file, a CSV or a plain zip named .xlsx → 422, nothing stored;
- *  - size and row limits come from SETTINGS (store_import_max_mb, store_import_max_rows): above them → 422, nothing stored;
- *  - formulas are never evaluated or stored as text: a formula cell with a cached value imports that value; a formula
- *    cell without a value is a ROW ERROR; no stored field ever starts with the formula text;
- *  - the file lives on the private disk only, and is deleted after apply or after expiry (store:imports-prune);
- *  - the preview expires 30 minutes after it is ready: a later confirm writes nothing.
+ * SECURITY SPEC (decisions the file rules + SI-D9 + §3 step 4, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
+ * Written from the approved plan only (not from the implementation). Contract picks: see StoreImportSupport.php.
+ * - `.xlsx` only, by CONTENT: a text file, a CSV or a plain zip named .xlsx → 422, nothing stored;
+ * - size and row limits come from SETTINGS (store_import_max_mb, store_import_max_rows): above them → 422, nothing stored;
+ * - formulas are never evaluated or stored as text: a formula cell with a cached value imports that value; a formula
+ * cell without a value is a ROW ERROR; no stored field ever starts with the formula text;
+ * - the file lives on the private disk only, and is deleted after apply or after expiry (store:imports-prune);
+ * - the preview expires 30 minutes after it is ready: a later confirm writes nothing.
  * Tagged: fails today (no routes).
  */
 
@@ -47,7 +47,7 @@ it('STORE-IMPORT (file): only a real .xlsx is accepted, by content; a disguised 
     expect([DB::table('store_imports')->count(), count(Storage::disk('local')->allFiles())])->toBe($before, 'STORE-IMPORT: a refused file left a row or a file');
 });
 
-it('STORE-IMPORT (file, D9): the row and size limits come from settings; above them → 422 and nothing stored', function () {
+it('STORE-IMPORT (file, SI-D9): the row and size limits come from settings; above them → 422 and nothing stored', function () {
     app(Settings::class)->set('store_import_max_rows', 3);
     $rows = array_map(fn (int $i): array => siItem("مادة {$i}", 1), range(1, 4));
     expect(siUpload($this->s['keeper'], siXlsx($rows))->status())->toBe(422, 'STORE-IMPORT: 4 rows pass a 3-row limit');
@@ -93,7 +93,7 @@ it('STORE-IMPORT (file): the file is on the private disk only, deleted after app
     $stale = siImport($this->s['keeper'], siXlsx([siItem('أقلام', 7)]));
     $footprint = siFootprint();
     $this->travel(31)->minutes();
-    // LEAD PIN (2026-11-23): an expired preview → 409 {code: "import_expired"} for the uploader (choices too); 404 for
+    // DECIDED (2026-11-23): an expired preview → 409 {code: "import_expired"} for the uploader (choices too); 404 for
     // anyone else; 404 for everyone once pruned.
     $r = siConfirm($this->s['keeper'], $stale);
     expect($r->status())->toBe(409, "STORE-IMPORT: a 31-minute-old preview answered {$r->status()} to its uploader")

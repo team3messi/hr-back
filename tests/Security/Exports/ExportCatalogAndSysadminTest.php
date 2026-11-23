@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 2 "exports/catalog", item 3 matrix (SA row), item 5 last bullet).
+ * SECURITY SPEC (the decisions item 2 "exports/catalog", item 3 matrix (SA row), item 5 last bullet).
  * Scenario: the system admin (no employee record) exports employee lists (a null employee in a scope query → 5xx or
  * everything); the catalog advertises lists the viewer may not open.
  * SAFE: system admin → 403 on every employee list key, never 5xx; GET exports/catalog → 200 for every account type and
  * lists only keys the viewer may open: never `complaints`; `report_complaint_counts` for the Deputy CEO only; `employees`
  * exactly when GET employees answers 200; the system admin gets none of the 13 list keys (Q6: no audit-log export).
- * ASSUMPTION: catalog shape `data` = list of objects with the key in `key` (or `list`), or an object keyed by list key;
+ * Contract note: catalog shape `data` = list of objects with the key in `key` (or `list`), or an object keyed by list key;
  * the helper accepts all three.
  * FAILS today: GET exports/catalog and POST exports do not exist (404).
  */
@@ -76,17 +76,17 @@ it('EXP: (7) the catalog answers 200 for every account type and never lists comp
         expect(array_intersect($keys, EXP_LIST_KEYS))->toBe([], 'EXP: the system admin catalog lists employee data');
     }
 
-    // Every key the catalog offers is a known key (lists or reports of §6b).
+    // Every key the catalog offers is a known key (lists or reports of the API contract (docs/DECISIONS.md)).
     $known = [...EXP_LIST_KEYS, 'report_attendance_monthly', 'report_lateness', 'report_leave_balances', 'report_contracts_ending',
         'report_custody', 'report_headcount', 'report_requests', 'report_evaluation_completion', 'report_complaint_counts'];
-    // Store workbook (STORE_IMPORT_PLAN D8, auditor 2, 2026-11-23): known ONLY for holders of store.import (storekeeper, HR),
+    // Store workbook (the store import decisions D8, security review, 2026-11-23): known ONLY for holders of store.import (storekeeper, HR),
     // and listed exactly for them; the system admin and everyone else never see it.
     $mayStore = $u->fresh()->can('store.import');
     if ($mayStore) {
         $known[] = 'store_workbook';
     }
     expect(in_array('store_workbook', $keys, true))->toBe($mayStore, "EXP: catalog `store_workbook` for {$viewer} disagrees with store.import");
-    // Correspondence register (PHASE_11_PLAN X1, auditor 2, 2026-11-23): exactly HR, the CEO and the Deputy.
+    // Correspondence register (the decisions X1, security review, 2026-11-23): exactly HR, the CEO and the Deputy.
     $mayLetters = $u->fresh()->can('correspondence.manage') || $u->fresh()->hasRole(['ceo', 'deputy_ceo']);
     if ($mayLetters) {
         $known[] = 'correspondence';

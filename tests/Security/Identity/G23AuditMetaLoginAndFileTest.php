@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Identity/. G-23 (Low): the V11 redaction of
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. G-23 (Low): the V11 redaction of
  * AuditLogResource misses two meta keys, so the system admin reads them in GET /audit-logs:
- *   - `login` on login_failed / login_throttled rows: the raw string typed in the login field (it can be a password typed
- *     into the wrong field) (Identity/Actions/Login.php fail() / throttled());
- *   - `file` on document_downloaded rows: the contract's original file name (Employees/Actions/DownloadContractFile.php).
+ * - `login` on login_failed / login_throttled rows: the raw string typed in the login field (it can be a password typed
+ * into the wrong field) (Identity/Actions/Login.php fail / throttled);
+ * - `file` on document_downloaded rows: the contract's original file name (Employees/Actions/DownloadContractFile.php).
  * SAFE behaviour (V11): a viewer without the hr role never sees either value: the raw attempted login and the original
  * file name do not appear anywhere in the audit-log JSON served to the system admin (hidden, dropped or renamed to a
  * redacted key, any of these). HR still sees them (guard).

@@ -3,19 +3,19 @@
 declare(strict_types=1);
 
 /*
- * F3 "flag ⇔ endpoint" harness (PHASE_10_PLAN §2 item 5, §6b "abilities naming"). Not a test file: the F3 tests
+ * F3 "flag ⇔ endpoint" harness (the decisions item 5, the API contract (docs/DECISIONS.md)). Not a test file: the F3 tests
  * require it. It probes ONE record (a scenario) for a set of actor accounts:
  *
- *   1. GET the record (the show endpoint, or the row of the list endpoint for families without a show route) as the
- *      actor. 403/404 = the actor cannot see it: no flags exist for it, recorded as "invisible" (not a failure).
- *   2. Read `data.abilities` (the list row's `abilities`). Every key derived from the scenario's action routes must be
- *      present and boolean (§6b: "a key is present on every row of that resource type, for every viewer").
- *      When both the show and the list endpoint are given, the list row (if the actor's list contains it) must carry
- *      the same abilities as the show response.
- *   3. Call every action route with a VALID body, each inside its own savepoint (DB::beginTransaction / rollBack) so
- *      the actions never affect each other, and assert: flag === true ⇔ 2xx; flag === false ⇒ 403, 404, 409 or 422.
+ * 1. GET the record (the show endpoint, or the row of the list endpoint for families without a show route) as the
+ * actor. 403/404 = the actor cannot see it: no flags exist for it, recorded as "invisible" (not a failure).
+ * 2. Read `data.abilities` (the list row's `abilities`). Every key derived from the scenario's action routes must be
+ * present and boolean (the API contract (docs/DECISIONS.md): "a key is present on every row of that resource type, for every viewer").
+ * When both the show and the list endpoint are given, the list row (if the actor's list contains it) must carry
+ * the same abilities as the show response.
+ * 3. Call every action route with a VALID body, each inside its own savepoint (DB::beginTransaction / rollBack) so
+ * the actions never affect each other, and assert: flag === true ⇔ 2xx; flag === false ⇒ 403, 404, 409 or 422.
  *
- * Key naming (§6b): last path segment of the action route (hyphens → underscores); PATCH/PUT on the record itself →
+ * Key naming (the API contract (docs/DECISIONS.md)): last path segment of the action route (hyphens → underscores); PATCH/PUT on the record itself →
  * `update`; DELETE on the record → `delete`; GET of an owned sub-resource → `view_<segment>`.
  *
  * Harness self-check ("sanity"): a scenario may name, per key, the actors for whom the action MUST succeed in that state
@@ -32,7 +32,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 if (! function_exists('f3Key')) {
-    /** §6b naming rule: the abilities key of an action route (suffix = path after the record, '' = the record itself). */
+    /** the API contract (docs/DECISIONS.md) naming rule: the abilities key of an action route (suffix = path after the record, '' = the record itself). */
     function f3Key(string $method, string $suffix): string
     {
         $method = strtoupper($method);
@@ -149,14 +149,14 @@ if (! function_exists('f3Key')) {
 
     /**
      * Probe one scenario. Scenario keys:
-     *   family, state            labels for messages
-     *   base                     record path of the action routes, e.g. "/api/v1/leave-requests/{id}"
-     *   show?                    GET endpoint returning the record resource (data.abilities)
-     *   list?                    [list uri, row id | callable(array $row): bool] (the row's `abilities`)
-     *   actions                  list of [method, suffix, ?callable(): array body]   ('' suffix = the record)
-     *   actors                   array<label, User>
-     *   ok?                      array<key, list<actor label>>   harness self-check: must answer 2xx in this state
-     *   no?                      array<key, list<actor label>>   harness self-check: must NOT answer 2xx in this state
+     * family, state labels for messages
+     * base record path of the action routes, e.g. "/api/v1/leave-requests/{id}"
+     * show? GET endpoint returning the record resource (data.abilities)
+     * list? [list uri, row id | callable(array $row): bool] (the row's `abilities`)
+     * actions list of [method, suffix, ?callable: array body] ('' suffix = the record)
+     * actors array<label, User>
+     * ok? array<key, list<actor label>> harness self-check: must answer 2xx in this state
+     * no? array<key, list<actor label>> harness self-check: must NOT answer 2xx in this state
      *
      * @return array{failures: list<string>, sanity: list<string>, probes: int, invisible: list<string>}
      */

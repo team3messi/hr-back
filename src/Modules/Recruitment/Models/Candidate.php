@@ -18,7 +18,7 @@ use Modules\Recruitment\Enums\CandidateStage;
 use Modules\Recruitment\Enums\RejectionReason;
 
 /**
- * A job candidate (PHASE_11_PLAN §0.5 R1–R9, §6): no system account; personal data (name, contacts, CV, rejection
+ * A job candidate (decisions R1–R9): no system account; personal data (name, contacts, CV, rejection
  * note) is removed by the purge 6 months after a rejection, the anonymous record stays (R7). Read-only once converted
  * to an employee (R6) or purged. Audited through CandidateAudit only (Q3 b: field names, never personal values).
  *

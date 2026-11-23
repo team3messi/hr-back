@@ -17,7 +17,7 @@ use Modules\Complaints\Models\ComplaintMessage;
 use Modules\Complaints\Notifications\ComplaintNotifier;
 
 /**
- * Content-free complaint notifications (worker 4). Every event carries ids only and is dispatched after commit.
+ * Content-free complaint notifications. Every event carries ids only and is dispatched after commit.
  *
  * - message by the complainant → the current handlers (HandlerUpdate);
  * - shared message by a handler → the complainant (ComplainantUpdate); internal note → every other current handler;

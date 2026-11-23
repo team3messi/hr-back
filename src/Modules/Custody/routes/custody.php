@@ -7,7 +7,7 @@ use Modules\Custody\Http\Controllers\CustodyController;
 use Modules\Custody\Http\Controllers\CustodyRecordController;
 use Modules\Custody\Http\Controllers\InventoryCountController;
 
-// Custody and inventory counts (worker 3).
+// Custody and inventory counts.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('employees/{employee}/custody', [CustodyController::class, 'employee'])->whereUuid('employee')->name('custody.employee');
     Route::get('employees/{employee}/termination-checks', [CustodyController::class, 'terminationChecks'])->whereUuid('employee')->name('custody.termination-checks');

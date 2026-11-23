@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner item, FULL tier, auditor 2, 2026-11-23; extends H-22+ / checklist §7 #1). Target: tests/Security/Platform/.
+ * SECURITY SPEC (owner item, FULL tier, security review, 2026-11-23; extends H-22+ / checklist §7 #1). Target: tests/Security/Platform/.
  * `php artisan hr:production-check` must FAIL, naming the check, when:
- *  (1) an ACTIVE user has a known demo email (any address @demo.test, case-insensitive: the DemoDataSeeder accounts);
- *  (2) an ACTIVE user's password equals a known demo / default password. The list is held in ONE constant that this test
- *      reads (ASSUMPTION on the name: Modules\Shared\Console\ProductionCheckCommand::DEMO_PASSWORDS, public), and it must
- *      contain at least the owner's list below, so an addition is one line;
- *  disabled users are ignored; the output names the check and the count / emails only, NEVER a password or a hash;
- *  (3) every demo seeder (DemoDataSeeder and any database/seeders/Demo*Seeder.php) refuses to run when APP_ENV=production:
- *      it throws and writes nothing.
- *  (4) (owner, 2026-11-23) a Demo*Seeder class in database/seeders that does NOT refuse production fails the check (named);
- *      the guarded DemoDataSeeder passes; the check never EXECUTES a seeder to find out (ASSUMPTION: it scans
- *      database_path('seeders'), so the test points the database path at a temporary copy).
+ * (1) an ACTIVE user has a known demo email (any address @demo.test, case-insensitive: the DemoDataSeeder accounts);
+ * (2) an ACTIVE user's password equals a known demo / default password. The list is held in ONE constant that this test
+ * reads (contract notes on the name: Modules\Shared\Console\ProductionCheckCommand::DEMO_PASSWORDS, public), and it must
+ * contain at least the owner's list below, so an addition is one line;
+ * disabled users are ignored; the output names the check and the count / emails only, NEVER a password or a hash;
+ * (3) every demo seeder (DemoDataSeeder and any database/seeders/Demo*Seeder.php) refuses to run when APP_ENV=production:
+ * it throws and writes nothing.
+ * (4) (owner, 2026-11-23) a Demo*Seeder class in database/seeders that does NOT refuse production fails the check (named);
+ * the guarded DemoDataSeeder passes; the check never EXECUTES a seeder to find out (Contract note: it scans
+ * database_path('seeders'), so the test points the database path at a temporary copy).
  * Tagged: fails today (none of the three exists).
  */
 
@@ -103,7 +103,7 @@ it('DEMO (2): an active user whose password is any listed demo password fails th
     expect($fail)->toBe([], "DEMO:\n".implode("\n", $fail));
 });
 
-/** Runs a seeder like db:seed does (container call of run()), inside a savepoint; returns [threw, rows written]. */
+/** Runs a seeder like db:seed does (container call of run), inside a savepoint; returns [threw, rows written]. */
 function demoRunSeeder(string $seeder): array
 {
     $tables = ['users', 'employees', 'departments', 'job_titles'];

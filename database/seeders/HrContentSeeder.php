@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  * Production-safe, idempotent system content for Phases 6–7. Rows are only INSERTED when missing (looked up by a
  * stable code / kind), so later edits by HR or Administration are never overwritten.
  *
- * - The 5 monthly evaluation criteria (SYSTEM_STUDY §10).
+ * - The 5 monthly evaluation criteria (docs/REQUIREMENTS.md §10).
  * - System document types for archived letters (code: thank_you_letter, warning, contract_letter, clearance_certificate, training_certificate).
  * - One default letter template per kind (HR edits them; placeholders use {{name}}).
  */
@@ -39,9 +39,9 @@ class HrContentSeeder extends Seeder
             ['thank_you_letter', 'كتاب شكر', 'Thank-you letter', false],
             ['warning', 'إنذار', 'Warning', false],
             ['contract_letter', 'كتاب عقد', 'Contract letter', false],
-            // Phase 11: the clearance certificate (براءة ذمة), archived in the employee's file.
+            // The clearance certificate (براءة ذمة), archived in the employee's file.
             ['clearance_certificate', 'براءة ذمة', 'Clearance certificate', false],
-            // Phase 11 group 3: approved training certificates (the head sees its staff's trainings, T5).
+            // Approved training certificates (the head sees its staff's trainings, T5).
             ['training_certificate', 'شهادة تدريب', 'Training certificate', true],
         ];
 

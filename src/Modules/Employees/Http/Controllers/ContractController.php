@@ -103,7 +103,7 @@ final class ContractController extends Controller
      */
     public function file(Request $request, Contract $contract, CreateContractFileUrl $action): JsonResponse
     {
-        // Unknown and forbidden answer the same (Phase 9).
+        // Unknown and forbidden answer the same (M-1).
         abort_unless(Gate::allows('view', $contract), 404);
 
         $user = $request->user();

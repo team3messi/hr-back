@@ -3,20 +3,20 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 T1–T8, LIGHT tier: the module's own rules, auditor 2, 2026-11-23). Target: tests/Security/Training/.
- * Written from the plan only (no worker code).
- * PICKED CONTRACT (CONFIRMED by the lead 2026-11-23; permission `training.manage`, HR):
- *  - POST trainings (multipart) {course_name, provider, starts_on, ends_on, hours, certificate?, employee_id? (HR only)}
- *    → 201 {data.id}: an employee submits ITS OWN (an employee_id from a non-HR is refused or ignored); HR may add one
- *    for any employee;
- *  - GET trainings (scoped list), GET trainings/{id}; POST trainings/{id}/approve; POST …/reject {reason};
- *    POST …/withdraw; GET trainings/{id}/certificate-link → {url} (5-min signed);
- *  - on approval the certificate becomes an employee document of the new type `training_certificate`.
- *  T1/T4: HR decides (approve / reject with a reason); an HR member's own submission by another HR member, or the CEO /
- *  Deputy only when none (H-04). T3: a rejected record is not editable; only the owner withdraws, only under review.
- *  T5: employee own; head its department (view only); HR all; CEO / Deputy all, read-only; others 404. T2 certificate
- *  PDF / JPG / PNG by content, ≤ 10 MB. T7 hours 0.5–500, end ≥ start. T8 HR told of a submission, the employee of the
- *  decision (with the reason); the head nothing.
+ * SECURITY SPEC (the decisions TR-T1–TR-T8, LIGHT tier: the module's own rules, security review, 2026-11-23). Target: tests/Security/Training/.
+ * Written from the plan only (not from the implementation).
+ * PICKED CONTRACT (CONFIRMED 2026-11-23; permission `training.manage`, HR):
+ * - POST trainings (multipart) {course_name, provider, starts_on, ends_on, hours, certificate?, employee_id? (HR only)}
+ * → 201 {data.id}: an employee submits ITS OWN (an employee_id from a non-HR is refused or ignored); HR may add one
+ * for any employee;
+ * - GET trainings (scoped list), GET trainings/{id}; POST trainings/{id}/approve; POST …/reject {reason};
+ * POST …/withdraw; GET trainings/{id}/certificate-link → {url} (5-min signed);
+ * - on approval the certificate becomes an employee document of the new type `training_certificate`.
+ * TR-T1/TR-T4: HR decides (approve / reject with a reason); an HR member's own submission by another HR member, or the CEO /
+ * Deputy only when none (H-04). TR-T3: a rejected record is not editable; only the owner withdraws, only under review.
+ * TR-T5: employee own; head its department (view only); HR all; CEO / Deputy all, read-only; others 404. TR-T2 certificate
+ * PDF / JPG / PNG by content, ≤ 10 MB. TR-T7 hours 0.5–500, end ≥ start. TR-T8 HR told of a submission, the employee of the
+ * decision (with the reason); the head nothing.
  * Tagged: fails today (no trainings).
  */
 
@@ -68,7 +68,7 @@ beforeEach(function () {
     $this->w = CoreWorld::build();
 });
 
-it('TRAINING (T1, T4): an employee submits only its own; HR decides; nobody approves its own; an HR member\'s own goes to another HR member', function () {
+it('TRAINING (TR-T1, TR-T4): an employee submits only its own; HR decides; nobody approves its own; an HR member\'s own goes to another HR member', function () {
     $own = tgSubmit($this->w->employee, ['employee_id' => $this->w->colleague->employee_id]);
     expect($own->status())->toBeIn([201, 403, 422]);
     if ($own->status() === 201) {
@@ -89,7 +89,7 @@ it('TRAINING (T1, T4): an employee submits only its own; HR decides; nobody appr
     expect(tgCall($this->w->deputy, 'POST', "/api/v1/trainings/{$hrOwn2}/approve")->status())->toBe(200, 'T4: the Deputy cannot decide although no other HR member exists');
 });
 
-it('TRAINING (T3, T8): rejection needs a reason and notifies the employee; a rejected record is not editable; only the owner withdraws, only under review', function () {
+it('TRAINING (TR-T3, TR-T8): rejection needs a reason and notifies the employee; a rejected record is not editable; only the owner withdraws, only under review', function () {
     $id = (string) tgSubmit($this->w->employee)->assertCreated()->json('data.id');
     expect(DB::table('notifications')->where('notifiable_id', $this->w->hr->id)->where('data', 'like', '%training%')->exists())->toBeTrue('T8: HR is not told of the submission')
         ->and(DB::table('notifications')->where('notifiable_id', $this->w->itManager->id)->where('data', 'like', '%training%')->exists())->toBeFalse('T8: the head is notified');
@@ -102,7 +102,7 @@ it('TRAINING (T3, T8): rejection needs a reason and notifies the employee; a rej
         ->and((string) DB::table('trainings')->where('id', $id)->value('hours'))->toStartWith('20');
 });
 
-it('TRAINING (T5): employee own, head its department (read-only), HR all, CEO / Deputy all read-only; others 404', function () {
+it('TRAINING (TR-T5): employee own, head its department (read-only), HR all, CEO / Deputy all read-only; others 404', function () {
     $id = (string) tgSubmit($this->w->employee)->assertCreated()->json('data.id');
     $fail = [];
     foreach (['employee' => 200, 'itManager' => 200, 'hr' => 200, 'ceo' => 200, 'deputy' => 200, 'colleague' => 404, 'opsWorker' => 404, 'gmManager' => 404, 'sysadmin' => 404] as $who => $want) {
@@ -125,7 +125,7 @@ it('TRAINING (T5): employee own, head its department (read-only), HR all, CEO / 
     expect($fail)->toBe([], "T5:\n".implode("\n", $fail));
 });
 
-it('TRAINING (T2, T7): certificate PDF / JPG / PNG by content ≤ 10 MB; hours 0.5–500; end ≥ start; approval archives it as training_certificate', function () {
+it('TRAINING (TR-T2, TR-T7): certificate PDF / JPG / PNG by content ≤ 10 MB; hours 0.5–500; end ≥ start; approval archives it as training_certificate', function () {
     foreach (['a disguised file' => ['certificate' => UploadedFile::fake()->createWithContent('c.pdf', '<?php 1;')], 'an 11 MB PDF' => ['certificate' => UploadedFile::fake()->create('c.pdf', 11 * 1024, 'application/pdf')],
         'hours 0.4' => ['hours' => '0.4'], 'hours 501' => ['hours' => '501'], 'end before start' => ['ends_on' => '2026-09-01']] as $what => $extra) {
         expect(tgSubmit($this->w->employee, $extra)->status())->toBe(422, "T2/T7: {$what} is accepted");

@@ -18,7 +18,7 @@ use Modules\Store\Models\HandoverLine;
 use Modules\Store\Models\StoreItem;
 
 /**
- * D8 (docs/STORE_IMPORT_PLAN.md §1): the store workbook in the company's own layout, so export → edit → re-import works.
+ * SI-D8: the store workbook in the company's own layout, so export → edit → re-import works.
  * The sheet names, headers and words are the import's (fixed Arabic, whatever the viewer's language). Only `store.import`
  * holders (storekeeper, HR) may export it; they see the whole store, so it is read from the store itself.
  *

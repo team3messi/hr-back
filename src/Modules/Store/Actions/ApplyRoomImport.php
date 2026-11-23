@@ -18,7 +18,7 @@ use Modules\Store\Services\Import\ImportRowError;
 use Modules\Store\Services\Import\RoomImportValidator;
 
 /**
- * The confirm of a rooms import (ROOMS_PLAN R10; called by ApplyStoreImport for template=rooms): re-validates every
+ * The confirm of a rooms import (RM-R10; called by ApplyStoreImport for template=rooms): re-validates every
  * sheet against the current database with the stored choices, then registers each room's lines as ONE registration
  * handover (R4-2: no stock movement) through RegisterRoomContents. All or nothing: any error, any choice still needed,
  * or a refusal by the registration → 422 and nothing written (the refreshed row statuses are kept).

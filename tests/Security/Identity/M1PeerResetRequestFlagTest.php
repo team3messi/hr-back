@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC PROBE (Phase 10, F3 x M-1). Target: tests/Security/Identity/.
+ * SECURITY SPEC PROBE (F3 x M-1). Target: tests/Security/Identity/.
  *
  * Scenario: HR member A (CoreWorld::hr) asks for a temporary password for an ordinary account WITHOUT an email that
  * has logged in before -> 202, a pending two-person reset request (H-01). That request is visible only to its
  * requester and the CEO / Deputy CEO (ListPasswordResetRequests::handle, PasswordResetApproval::maySee): HR member B
  * (CoreWorld::admin, also `hr`) never sees it.
  *
- * Leak: UserAbilities::temporaryPasswordPossible() (src/Modules/Identity/Services/UserAbilities.php:57-60) turns
+ * Leak: UserAbilities::temporaryPasswordPossible (src/Modules/Identity/Services/UserAbilities.php:57-60) turns
  * `abilities.temporary_password` false for B as soon as A's hidden request exists, and POST users/{id}/temporary-password
  * answers B with 422 `identity.reset_request_pending` (src/Modules/Identity/Actions/SubmitTwoPersonRequest.php:34-35,
  * lang/en/identity.php:48 "A reset request for this account is already waiting for the CEO or the Deputy CEO."),

@@ -13,7 +13,7 @@ enum CandidateStage: string
     case Rejected = 'rejected';
 
     /**
-     * Q1 (lead, 2026-11-23): new → interview | rejected; interview → interview (rescheduled) | accepted | rejected;
+     * Q1 (decision, 2026-11-23): new → interview | rejected; interview → interview (rescheduled) | accepted | rejected;
      * accepted → rejected; rejected is final; never back to new.
      */
     public function canMoveTo(self $to): bool

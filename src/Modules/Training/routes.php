@@ -8,7 +8,7 @@ use Modules\Training\Http\Controllers\TrainingCertificateFileController;
 use Modules\Training\Http\Controllers\TrainingController;
 
 /*
-| Training (PHASE_11_PLAN §0.5 T1–T8). Mounted under /api/v1 with the `api` middleware group.
+| Training (decisions T1–T8). Mounted under /api/v1 with the `api` middleware group.
 */
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {

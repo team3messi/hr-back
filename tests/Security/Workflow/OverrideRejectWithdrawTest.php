@@ -3,20 +3,20 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision, 2026-11-22; lead contract). Target: tests/Security/Workflow/.
+ * SECURITY SPEC (owner decision, 2026-11-22; decision contract). Target: tests/Security/Workflow/.
  * All THREE pending kinds of a schedule override: a pending create (past dates), a pending edit (`pending_changes`)
  * and a pending deletion.
- *  REJECT  POST /schedule-overrides/{id}/reject {note (required)}: an approver per mayApprove (another schedules.manage holder,
- *          or the CEO / Deputy through their queue), never the requester of that pending part. WITHDRAW POST /schedule-overrides/{id}/withdraw: the
- *          requester of their own pending request only. Effects (both): the pending part is discarded:
- *          create → DELETED (lead: the audit row override_rejected / override_withdrawn with note + actor is the trace);
- *          edit → only the pending fields cleared, the applied version stays;
- *          deletion → cancelled, the override stays.
- *  Both audited (the system admin sees no free-text note beyond the usual V11 redaction); both in `abilities`
- *  (reject / withdraw) and in the exec queue (a rejected / withdrawn item leaves the CEO's queue).
- *  Bypasses: the requester cannot reject their own (403); an approver cannot withdraw someone else's (403);
- *  nothing pending → 422 for both; reject without a note → 422.
- * Written from the owner decision and the lead's endpoint contract, not from any worker's code.
+ * REJECT POST /schedule-overrides/{id}/reject {note (required)}: an approver per mayApprove (another schedules.manage holder,
+ * or the CEO / Deputy through their queue), never the requester of that pending part. WITHDRAW POST /schedule-overrides/{id}/withdraw: the
+ * requester of their own pending request only. Effects (both): the pending part is discarded:
+ * create → DELETED (decision: the audit row override_rejected / override_withdrawn with note + actor is the trace);
+ * edit → only the pending fields cleared, the applied version stays;
+ * deletion → cancelled, the override stays.
+ * Both audited (the system admin sees no free-text note beyond the usual V11 redaction); both in `abilities`
+ * (reject / withdraw) and in the exec queue (a rejected / withdrawn item leaves the CEO's queue).
+ * Bypasses: the requester cannot reject their own (403); an approver cannot withdraw someone else's (403);
+ * nothing pending → 422 for both; reject without a note → 422.
+ * Written from the owner decision and the decided endpoint contract, not from any implementation's code.
  */
 
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -102,7 +102,7 @@ function orwPending($test, string $kind): string
 function orwAssertDiscarded($test, string $kind, string $id): void
 {
     if ($kind === 'create') {
-        // Lead: a rejected / withdrawn pending create is DELETED; the audit row is the trace.
+        // Decided: a rejected / withdrawn pending create is DELETED; the audit row is the trace.
         expect(orwOn($test, '2026-11-16'))->toBeNull('a discarded pending create was applied');
         expect(DB::table('schedule_overrides')->where('id', $id)->exists())->toBeFalse('a discarded pending create still exists');
         expect(DB::table('audit_logs')->where('subject_id', $id)->exists())->toBeTrue('no audit trace of the discarded create');

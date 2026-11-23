@@ -14,7 +14,7 @@ use Modules\Identity\Models\User;
 use Modules\Shared\Services\OwnRecordGuard;
 
 /**
- * Who sees and who decides an imported-custody dispute (STORE_IMPORT_PLAN D4, H-04):
+ * Who sees and who decides an imported-custody dispute (SI-D4, H-04):
  *  - deciders: active holders of `custody.import_disputes.decide`, never the importer of the disputed rows, never the
  *    submitter nor the holder; when no such member exists, the CEO / Deputy CEO (the documented fallback);
  *  - viewers: the deciders' permission (all disputes), the submitter, the holder employee, the one who decided, and the

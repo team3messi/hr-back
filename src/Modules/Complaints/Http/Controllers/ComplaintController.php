@@ -37,7 +37,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
 /**
- * Complaints (Phase 5). Every response is shaped by ComplaintVisibility: a complaint the caller may not see is a 404
+ * Complaints. Every response is shaped by ComplaintVisibility: a complaint the caller may not see is a 404
  * (never 403, so nobody learns it exists). Every read and action is written to the complaint access log, never to
  * the general audit log.
  *

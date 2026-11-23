@@ -13,7 +13,7 @@ use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstanceStep;
 
 /**
- * Phase 11 (dashboard): the pending approval steps a viewer may oversee. Scope FIRST: `requests.view_all` sees all,
+ * Dashboard: the pending approval steps a viewer may oversee. Scope FIRST: `requests.view_all` sees all,
  * a department head the requests of its managed subtree's employees; never the viewer's own requests. Then the
  * filter (`overdue`) only narrows.
  */

@@ -12,7 +12,7 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * The room count form as Word (.docx) (ROOMS_PLAN §5): the company's own template filled in (PHP zip + DOM, no
+ * The room count form as Word (.docx) (the room inventory form layout): the company's own template filled in (PHP zip + DOM, no
  * package), so the layout, fonts and column widths stay the form's. The page becomes A4 (the template is US Letter);
  * the 1.27 cm margins are the template's. Values are set as text nodes (never parsed as XML).
  */

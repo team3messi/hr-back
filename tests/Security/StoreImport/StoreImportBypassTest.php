@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (store-workbook import, FULL review of S1–S4, auditor 2, 2026-11-23). Target: tests/Security/StoreImport/.
+ * BYPASS PROBES (store-workbook import, FULL review of S1–S4, security review, 2026-11-23). Target: tests/Security/StoreImport/.
  * Untagged probes that pass are guards; a failing probe is a finding and stays tagged.
- *  (A) the uploader loses store.import between the preview and the confirm → refused, nothing written (sync path);
- *  (B) M-12 analogue: a QUEUED apply (> 1,000 rows) re-checks the uploader when the job runs; revoked meanwhile → nothing;
- *  (C) XXE: an external entity in the workbook XML is never resolved (no local file content reaches a stored or shown value);
- *  (D) choices naming a terminated employee / an unknown department are refused or flagged, never applied silently;
- *  (E) a dispute's uphold-transfer never moves the custody to the deciding HR member (H-04 / G-11: never to oneself);
- *  (F) a decided dispute cannot be decided again; (G) an applied import takes no further choices or confirm.
+ * (A) the uploader loses store.import between the preview and the confirm → refused, nothing written (sync path);
+ * (B) M-12 analogue: a QUEUED apply (> 1,000 rows) re-checks the uploader when the job runs; revoked meanwhile → nothing;
+ * (C) XXE: an external entity in the workbook XML is never resolved (no local file content reaches a stored or shown value);
+ * (D) choices naming a terminated employee / an unknown department are refused or flagged, never applied silently;
+ * (E) a dispute's uphold-transfer never moves the custody to the deciding HR member (H-04 / G-11: never to oneself);
+ * (F) a decided dispute cannot be decided again; (G) an applied import takes no further choices or confirm.
  */
 
 use Illuminate\Support\Facades\DB;

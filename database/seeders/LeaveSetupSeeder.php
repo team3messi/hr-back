@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Phase 2 defaults (owner decisions R1–R12, D7, D8, E5, E11). Idempotent: existing rows (by code / type)
+ * Leave and approval defaults (owner decisions R1–R12, D7, D8, E5, E11). Idempotent: existing rows (by code / type)
  * are left untouched, so HR's later edits are never overwritten. HR can change everything afterwards.
  */
 class LeaveSetupSeeder extends Seeder

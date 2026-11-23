@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 10, G-19 (owner, 2026-11-22): granting and revoking a CEO complaint delegation is logged in the complaint access
+ * G-19 (owner, 2026-11-22): granting and revoking a CEO complaint delegation is logged in the complaint access
  * log (never audit_logs). Those rows belong to no complaint, so complaint_id becomes nullable for exactly these two
  * actions; every other access-log row still needs its complaint.
  */

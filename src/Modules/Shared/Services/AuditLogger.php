@@ -36,7 +36,7 @@ final class AuditLogger
         ?string $actorUserId = null,
     ): AuditLog {
         if ($subject !== null && self::isComplaintSubject($subject)) {
-            // Phase 5: complaints never enter audit_logs (administration and system_admin read it); they have
+            // Complaints never enter audit_logs (administration and system_admin read it); they have
             // their own access log. Even the existence of a confidential complaint must not leak here.
             throw new LogicException('Complaints are never written to the audit log; use the complaint access log.');
         }

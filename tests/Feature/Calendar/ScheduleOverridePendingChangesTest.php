@@ -13,7 +13,7 @@ use Modules\Shared\Models\AuditLog;
 require_once __DIR__.'/w3_helpers.php';
 
 /*
- * H-32 edit (lead decision): an edit of an APPLIED override touching worked hours is stored as a proposal; the applied
+ * H-32 edit (agreed rule): an edit of an APPLIED override touching worked hours is stored as a proposal; the applied
  * version keeps applying until another approver accepts it.
  */
 beforeEach(function () {

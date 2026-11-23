@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 10 exports (owner, 2026-11-22): every export is queued (Q4); its file lives on the private disk and is deleted
+ * Exports (owner, 2026-11-22): every export is queued (Q4); its file lives on the private disk and is deleted
  * after 24 h (Q5), the row is kept (status expired). Rows never hold exported data; filters are the validated list filters.
  */
 return new class extends Migration

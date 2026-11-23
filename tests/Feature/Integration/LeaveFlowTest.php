@@ -11,7 +11,7 @@ use Illuminate\Testing\TestResponse;
 use Modules\Identity\Models\User;
 
 /*
-| End-to-end Phase 2 flow (leave, approvals, delegation, refunds, administrative needs, fault reports,
+| End-to-end leave and requests flow (leave, approvals, delegation, refunds, administrative needs, fault reports,
 | termination), driven ONLY through the HTTP API. The only direct writes are the seeders (roles, leave
 | setup with the default chains, default company schedule) and the first hr / administration accounts.
 | Notifications are real database notifications (no fakes).
@@ -107,7 +107,7 @@ function lfAvailable(string $employeeId, string $token, string $code = 'annual',
     return (float) $balance['available'];
 }
 
-it('runs the Phase 2 flow end to end through the API', function () {
+it('runs the leave and requests flow end to end through the API', function () {
     $hr = lfLogin('hr@company.test', 'password1');
     $admin = lfLogin('admin@company.test', 'password1');
 
@@ -182,7 +182,7 @@ it('runs the Phase 2 flow end to end through the API', function () {
     $managerView = lf('GET', $sickUri, $manager['token'])->assertOk();
     expect($managerView->json('data.reason'))->toBeNull()
         ->and($managerView->json('data.attachments.0'))->toBe(['id' => $attachmentId, 'restricted' => true, 'view' => 'restricted']);
-    lf('GET', "attachments/{$attachmentId}/download", $manager['token'])->assertNotFound(); // Phase 9: forbidden = unknown
+    lf('GET', "attachments/{$attachmentId}/download", $manager['token'])->assertNotFound(); // Forbidden = unknown
     lf('GET', "attachments/{$attachmentId}/download", $employee['token'])->assertOk();
 
     $ownDocs = collect(lf('GET', "employees/{$employee['id']}/documents", $employee['token'])->assertOk()->json('data'));

@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * second check, not issued before password_changed_at). Without this a
  * link minted before a reset, a password change or a deactivation kept working for its 5 minutes.
  * Use AFTER `signed` (the signature proves the parameter was not edited). Arguments: the parameter naming the requester
- * (default `by`) and the refusal status: 403 (default), or 404 on the routes whose Phase 9 rule answers an unusable
+ * (default `by`) and the refusal status: 403 (default), or 404 on the routes whose rule answers an unusable
  * signer "as unknown" (`EnsureSignedRequesterUsable::class.':by,404'`).
  */
 final class EnsureSignedRequesterUsable

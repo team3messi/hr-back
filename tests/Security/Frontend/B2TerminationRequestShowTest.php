@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage B2-4, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; V19, M-1, M-6, F3; auditor 2,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   GET /api/v1/termination-requests/{id}: the same visibility as the list rows (404 otherwise, never 403), the same
- *   `abilities`.
+ * SECURITY SPEC (decision B2-4, docs/DECISIONS.md; V19, M-1, M-6, F3; security review,
+ * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * GET /api/v1/termination-requests/{id}: the same visibility as the list rows (404 otherwise, never 403), the same
+ * `abilities`.
  * CONTRACT used here: for every actor, the show answers 200 with `data` identical to that actor's list row when the row
  * is in its GET termination-requests, and 404 otherwise. M-6: `current_salary` only for the pending request's decider,
  * and every reveal through the show is audited (`salary_viewed`, no value), like the row.

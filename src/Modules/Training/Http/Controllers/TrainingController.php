@@ -28,7 +28,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Trainings (PHASE_11_PLAN §0.5 T1–T8). Invisible records answer 404 everywhere (TrainingAccess); a visible record the
+ * Trainings (decisions T1–T8). Invisible records answer 404 everywhere (TrainingAccess); a visible record the
  * caller may not act on 403; a decided or withdrawn one 409.
  */
 final class TrainingController extends Controller

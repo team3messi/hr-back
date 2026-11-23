@@ -1,6 +1,6 @@
-# API Changelog (for hr-front)
+# Changelog
 
-Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
+Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
 ## 2026-11-23: Store workbook import, rooms, correspondence, recruitment, training (additive)
@@ -28,9 +28,9 @@ Details and screens: `FRONTEND_GUIDE.md` §3.18–§3.22. Every new endpoint is 
 - Custody records: `handover.handed_over_by` (`{id, name}` of the user who handed the item over, or `null` for old
   rows) and `handover.handed_over_at`, wherever the record shows its `handover`.
 
-## 2026-11-23: Frontend requests (triage)
+## 2026-11-23: Frontend requests
 
-Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.
+Additive unless marked ⚠.
 - New: `GET employees/options`, `GET employees/{id}/overview`, `POST me/photo`, `PATCH me/profile`,
   `GET termination-requests/{id}`, `GET complaint-access-logs/summary`.
 - Changed: `POST auth/confirm-email` answers `{data: {code, email_masked}, message}`; `POST employees` accepts an optional
@@ -44,7 +44,7 @@ Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.
 - Every `/api/*` request answers JSON (401 / 403 / 404 / 405 / 422 / 429 …) whatever the `Accept` header; a guest without
   `Accept: application/json` got a 500 before (OBS-1).
 
-## 2026-11-22: Phase 11 group 2: dashboard, custody clearance, employment-type filters (additive)
+## 2026-11-22: Dashboard, custody clearance, employment-type filters (additive)
 
 | Endpoint | Who | Notes |
 |---|---|---|
@@ -57,9 +57,9 @@ Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.
 
 New setting `clearance_reminder_working_days` (default 3): HR is reminded until a clearance is complete.
 
-## 2026-11-22: Phase 10: abilities, salary, feed, exports, reports, security Low items (mostly additive; BREAKING notes first)
+## 2026-11-22: Abilities, salary, requests feed, exports, reports, security hardening (mostly additive; BREAKING notes first)
 
-Full contracts: `docs/PHASE_10_PLAN.md` §6b–§6d; screens per account: `FRONTEND_HANDOFF.md`; regenerate the client from
+Contracts: `docs/openapi.json`; screens per account: `FRONTEND_HANDOFF.md`; regenerate the client from
 `docs/openapi.json` (every schema is now typed; one tag per module).
 
 ### BREAKING
@@ -149,11 +149,44 @@ Confidential kinds (complaints, warnings, evaluations, contract renewals) send g
 **iPhone / iPad:** Web Push works only when the site is added to the Home Screen (web app manifest + service worker,
 iOS 16.4+), and permission must be asked from a user tap.
 
-## 2026-11-21: Security audit fixes (BREAKING)
+## 2026-11-21: Security review fixes (BREAKING)
 
-See **`docs/FRONTEND_SECURITY_CHANGES.md`** (the full list: auth throttling and security notice, pending email changes, reset approvals, role and self-action refusals, masked leave types, random complaint references, device approval and quarantine, `/iclock` off by default, past schedule overrides needing a second person, new env variables).
+These are **API and behaviour changes the frontend must handle**. Most of them are new refusals (403 / 404 / 422),
+new "pending" answers (**202**) where a second person must approve, and a few new endpoints and fields.
 
-## 2026-11-21: Phase 9: role model v2 (BREAKING)
+| Area | Change |
+|---|---|
+| Auth | `login` answers 429 after 30 failures per minute per IP (IPv6 per /64); `change-password` is throttled. New `POST auth/confirm-email {token}`. `GET auth/me` and the login response carry `data.security_notice` (`reset_requested_by`, `reset_approved_by`, `reset_at`, `recent_logins[]`) after an approved no-email reset. Reset links are blocked for 72 h after an email change. |
+| Accounts | `POST users/{id}/temporary-password`: a used account gets an emailed link (no plaintext); a no-email ordinary account gets **202** with a pending request; a sensitive no-email account gets 422. New `GET password-reset-requests`, `POST password-reset-requests/{id}/approve` (one-time password, `Cache-Control: no-store`), `…/reject`, `…/cancel`. A sensitive role grant rotates the password and signs the account out (the holder must use the reset link). |
+| Employees | An email change is **pending** until the new address confirms (the old address is notified). Sensitive accounts' email: 403 (server command `identity:change-email`). A first email on a used account answers **202** `kind: first_email`. Clearing an email: 422 `identity.account_email_required`. `POST employees` requires an email. HR's own records (contract, job, department, hire date, fingerprint, custody, leave, punches): 403. Moving an employee into one's own reach: 403/422. |
+| Roles and organization | Seat roles (ceo, deputy_ceo) are refused by the API (422). System admin can't be combined with hr, ceo or deputy_ceo. Storekeeper is granted by HR or the CEO only. `organization.manage` and `attendance.devices` are sensitive. Nobody appoints themselves manager. |
+| Settings | `complaints_escalation_user_id`: CEO or Deputy only; it must hold hr and is cleared when hr is removed. |
+| Leave | For managers, restricted types (sick, maternity) appear as plain leave (`leave_type` masked) in the list, detail, balances, history, quote, request history, department report and notifications, and a restricted type filter is ignored. Shortening a leave into the past: 422. A past holiday no longer auto-refunds. |
+| Complaints | Number format: random reference (e.g. `CMP-XXXX-XXXX`). A Deputy CEO inside HR shows `forced_reason: deputy_ceo` (not `administration_hr_staff`). The level may rise on forward, escalation or reroute. Manager changes reroute open complaints to HR. Complaint features need `HR_COMPLAINTS_KEY` (or `_FILE`). |
+| Evaluations | The consistency report has no `grade_distribution` (`uniform_grades` flag instead). Reassignment is limited to managers up the tree or HR. |
+| Attendance | `/iclock` answers 404 unless `HR_DEVICE_PUSH_ENABLED=true`. Device allow-lists take single addresses only. Devices carry `approval_status` and need `POST attendance/devices/{id}/approve` by a second person. New quarantine endpoints: `GET attendance/quarantined-punches` (`meta.offline_period`), `POST …/{punch}/release`, `…/void`, `POST …/release-batch`. Punches carry `is_quarantined` and `quarantine_reason` (`backdated`, `future`, `device_pending`). An import of one's own PIN is marked invalid (`own_punch`). |
+| Schedule overrides | **Any** override covering a past date (company-wide, departments or named employees; also an edit that moves one into the past or changes its targets / schedule) answers **202** pending and has no effect until `POST schedule-overrides/{id}/approve` by a second person (403 for the requester); `approval_status`. Future-only overrides apply at once. Self or own-subtree targets: 403/422. |
+| Store and letters | HR hands over only when no storekeeper is active (never to itself). A warning's recommender can't decide it. |
+| Platform | All UUIDs are lower-cased at the boundary (no response change). New deploy check `php artisan hr:production-check`; new env `HR_COMPLAINTS_KEY` / `HR_COMPLAINTS_KEY_FILE` and `HR_DEVICE_PUSH_ENABLED`. |
+
+## What to do in the UI
+
+- **Handle 202 "pending"** answers as "waiting for approval" (resets of accounts without email, first email of a used
+  account, past schedule overrides) and show who must approve.
+- **Email changes:** after saving, show "a confirmation link was sent to the new address"; build the page at
+  `/auth/confirm-email?token=…` that calls `POST /api/v1/auth/confirm-email`.
+- **Security notice:** if `data.security_notice` is present after login, show it (who requested / approved the reset,
+  recent logins) until the user changes their password.
+- **Masked leave types:** managers may receive `leave_type` with `id: null` and the name "Leave"; never try to resolve it.
+- **Devices and quarantine:** a device list badge for `approval_status: pending` with an Approve button (hidden for its
+  registrant); a quarantine review screen with single and batch release and the offline period.
+- **Never cache** responses that contain a one-time password (`Cache-Control: no-store`); show it once.
+- Keep the **access token in memory only**; the refresh cookie needs the frontend and API on the **same site** in
+  production.
+- Still waiting from you: `npm audit` output, the list of `dangerouslySetInnerHTML` / `innerHTML` / `v-html` uses, and
+  where the token is stored.
+
+## 2026-11-21: Role model v2: executive seats and termination requests (BREAKING)
 
 ### Roles
 - **Removed:** `owner`, `administration`, `auditor`.
@@ -244,7 +277,7 @@ New endpoints only (nothing changed or removed). Details in `docs/FRONTEND_GUIDE
 | `GET custody` · `GET custody/{id}` · `GET custody-returns` (`status=pending_decision\|decided`) | `custody.view_all`; detail also for the holder and their managers; returns also `custody.write_off` | The damaged-returns queue for Administration (oldest first). |
 | `POST warnings/{id}/dismiss` `{reason}` | HR (`warnings.manage`) | Only a manager's recommendation still `recommended`; new status `dismissed`; the manager is notified, the employee never sees it. |
 
-## 2026-11-20: Phase 7 (new endpoints)
+## 2026-11-20: Contracts, letters, warnings, circulars, memos (new endpoints)
 
 All under `/api/v1`, Bearer token. Full shapes in Swagger. Numbers are per year: `TL-` thank-you, `WR-` warnings,
 `CR-` circulars, `MM-` memos, `IS-` issues, `CL-` contract letters.
@@ -262,7 +295,7 @@ All under `/api/v1`, Bearer token. Full shapes in Swagger. Numbers are per year:
 **New notification deep links:** `/circulars/{id}`, `/contract-renewals/{id}`, `/profile/contracts` (renewal decision
 for the employee), `/issues/{id}`, `/requests/memo/{id}` (memo approvals, via the generic workflow notifications).
 
-## 2026-11-20: Phase 6 (new endpoints)
+## 2026-11-20: Evaluations, department reports, reminders (new endpoints)
 
 | Area | Endpoints | Who | Notes |
 |---|---|---|---|
@@ -274,7 +307,7 @@ for the employee), `/issues/{id}`, `/requests/memo/{id}` (memo approvals, via th
 | Department reports | `GET department-reports` · `GET department-reports/{id}` · `PATCH …/{id}` `{notes}` · `POST …/{id}/refresh` · `POST …/{id}/submit` | View: `department_reports.view_all` (administration, hr) or the department's managers (subtree). Edit/refresh/submit: the department's manager. | Sections are a compiled snapshot (attendance, leave, pending requests, evaluations x/y, custody, circular acknowledgments); refresh while draft; frozen at submit. |
 | Web Push | `GET push/vapid-public-key` · `POST push-subscriptions` · `DELETE push-subscriptions` | Any logged-in user | Send `PushSubscription.toJSON()`; `enabled: false` (key null) when the server has no VAPID keys. Unsubscribe on logout. Every in-app notification is pushed; complaint, warning and evaluation notifications push only a generic text + link (nothing private on lock screens). |
 
-## 2026-11-20: Phase 5 (new endpoints)
+## 2026-11-20: Complaints (new endpoints)
 
 Complaints are the most sensitive area: **a complaint you may not see is always a 404** (never 403), lists and counts
 only contain what you may see, and notifications are content-free.
@@ -288,7 +321,7 @@ only contain what you may see, and notifications are content-free.
 | Delegations | `GET/POST complaint-delegations` · `POST complaint-delegations/{id}/revoke` | The CEO (channel `ceo`) / the owner (channel `owner`), personally | Delegate loses access at once on revoke; never sees complaints where they are a party. |
 | Counters | `GET complaints/dashboard` · `GET complaints/stats/auditor` | Dashboard: anyone (own counts). Stats: auditor only. | Auditor: monthly counts only, values 1–2 shown as `"<3"`. |
 
-## 2026-11-20: Phase 4 (new endpoints)
+## 2026-11-20: Store and custody (new endpoints)
 
 Permissions: `store.manage_catalog` (storekeeper, administration), `store.receive_stock` / `store.handover`
 (storekeeper), `store.adjust_stock` (administration), `store.view_all`, `custody.manage` (storekeeper),
@@ -307,7 +340,7 @@ Permissions: `store.manage_catalog` (storekeeper, administration), `store.receiv
 **Deep links:** `/store/requests/{id}`, `/store/handovers/{id}`, `/store/items/{id}`, `/custody/counts/{id}`,
 `/custody/employees/{id}`, `/custody/departments/{id}`.
 
-## 2026-11-19: Phase 2 (new endpoints)
+## 2026-11-19: Workflow, leave and requests (new endpoints)
 
 All under `/api/v1`, Bearer token. Full request/response shapes in Swagger (`/docs/swagger`).
 

@@ -112,7 +112,7 @@ describe('POST fault-reports', function () {
 
         Notification::assertSentTo($admin, InAppNotification::class, fn (InAppNotification $n) => $n->message->kind === 'fault_report.submitted');
         Notification::assertNotSentTo($reportingAdmin, InAppNotification::class);
-        Notification::assertSentTo($hr, InAppNotification::class, fn (InAppNotification $n) => $n->message->kind === 'fault_report.submitted'); // Phase 9: HR = old Administration
+        Notification::assertSentTo($hr, InAppNotification::class, fn (InAppNotification $n) => $n->message->kind === 'fault_report.submitted'); // HR = old Administration
     });
 
     it('requires authentication', function () {

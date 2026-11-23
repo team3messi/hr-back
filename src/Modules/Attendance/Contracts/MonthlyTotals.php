@@ -9,8 +9,8 @@ use Modules\Organization\Models\Department;
 
 /**
  * Monthly attendance totals (T3: lateness and early leave totalled per month; shown to the employee, the
- * manager and HR, and next to the evaluation in Phase 6). Defined by the views (worker 3), IMPLEMENTED by the
- * calculation (worker 2) from attendance_days, and bound in its CalculationRegistrar.
+ * manager and HR, and next to the monthly evaluation). Defined by the views, IMPLEMENTED by the
+ * calculation from attendance_days, and bound in its CalculationRegistrar.
  *
  * Both methods read the computed attendance_days of the calendar month (1st to last day, both included);
  * dates not computed yet simply don't count.

@@ -22,7 +22,7 @@ enum AuditAction: string
     case DocumentDownloaded = 'document_downloaded';
     case SettingChanged = 'setting_changed';
 
-    // Phase 2
+    // Leave, approvals and delegation
     case ApprovalDecided = 'approval_decided';
     case DelegationCreated = 'delegation_created';
     case DelegationRevoked = 'delegation_revoked';
@@ -30,13 +30,13 @@ enum AuditAction: string
     case LeaveRecorded = 'leave_recorded';
     case LeaveShortened = 'leave_shortened';
 
-    // Phase 10 exports: who exported which list (meta: list, format, filters, row_count; never row values).
+    // Exports: who exported which list (meta: list, format, filters, row_count; never row values).
     case ExportRequested = 'export.requested';
     case ExportDownloaded = 'export.downloaded';
     // Written by the export job when the file is built (meta: list, format, filters, row_count) or fails (row_count null, error_code).
     case ExportCompleted = 'export.completed';
 
-    // Phase 10 M-6: a renewal / termination decider viewed the employee's salary on the case (meta: case type, employee_id; never the value).
+    // M-6: a renewal / termination decider viewed the employee's salary on the case (meta: case type, employee_id; never the value).
     case SalaryViewed = 'salary_viewed';
     // Store workbook import (owner 2026-11-23).
     case StoreImportUploaded = 'store_import.uploaded';
@@ -45,7 +45,7 @@ enum AuditAction: string
     case CustodyImportDisputed = 'custody_import.disputed';
     case CustodyImportDisputeRejected = 'custody_import.dispute_rejected';
     case CustodyImportDisputeUpheld = 'custody_import.dispute_upheld';
-    // Correspondence (Phase 11 group 3).
+    // Correspondence (decisions CO1–CO7).
     case CorrespondenceRegistered = 'correspondence.registered';
     case CorrespondenceAssigned = 'correspondence.assigned';
     case CorrespondenceUnassigned = 'correspondence.unassigned';
@@ -53,13 +53,13 @@ enum AuditAction: string
     case CorrespondenceReopened = 'correspondence.reopened';
     case CorrespondenceAttachmentAdded = 'correspondence.attachment_added';
     case CorrespondenceCommentAdded = 'correspondence.comment_added';
-    // Recruitment (Phase 11 group 3).
+    // Recruitment (decisions R1–R9).
     case CandidateStageChanged = 'candidate.stage_changed';
     case CandidateNoteAdded = 'candidate.note_added';
     case CandidateCvUploaded = 'candidate.cv_uploaded';
     case CandidateConverted = 'candidate.converted';
     case CandidatePurged = 'candidate.purged';
-    // Training (Phase 11 group 3).
+    // Training (decisions T1–T8).
     case TrainingSubmitted = 'training.submitted';
     case TrainingApproved = 'training.approved';
     case TrainingRejected = 'training.rejected';

@@ -19,12 +19,12 @@ use Modules\Workflow\Services\ApprovalEngine;
 require_once __DIR__.'/../Store/StoreHelpers.php';
 
 /*
-| GET approvals/decisions (worker 2): the decisions a user made, from the append-only approval events. Item requests
+| GET approvals/decisions: the decisions a user made, from the append-only approval events. Item requests
 | (chain: department manager → Administration) are the fixture.
 */
 
 beforeEach(function () {
-    // The route line is the lead's (Workflow routes.php); added here until it lands.
+    // Guard: registers the route only if the Workflow module has not (it does today).
     if (! Route::has('approvals.decisions')) {
         Route::prefix('api/v1')->middleware(['api', 'auth:sanctum', 'account.usable'])
             ->get('approvals/decisions', [ApprovalDecisionController::class, 'index'])->name('approvals.decisions');

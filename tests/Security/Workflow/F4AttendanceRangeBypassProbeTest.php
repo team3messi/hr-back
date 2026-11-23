@@ -5,14 +5,14 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE (re-verification of F4). Target: tests/Security/Workflow/ (next to F2F4F5FeedAttendanceContractsTest).
  * Fix: Attendance/Http/Requests/DepartmentDayRequest.php:35-80 (prohibits / required_with / 93-day after-hook /
- * employeeId), Attendance/Actions/ShowAttendanceDepartmentDay.php:57 range() (subtree whereIn + whereKey).
+ * employeeId), Attendance/Actions/ShowAttendanceDepartmentDay.php:57 range (subtree whereIn + whereKey).
  * Scenarios:
- *  1. PHASE_10_PLAN §5 matrix: "DH: its subtree (NEVER ITS OWN ROW in 'team' views, as today)". Both forms select every
- *     employee of the subtree, the head included (lvTeam's manager sits in the department), and `employee_id=<own id>`
- *     returns the head's own 93 days through the team view. SAFE (if the matrix applies to this endpoint): no row for
- *     the head. NOTE: the single-date form also includes the head today, so "as today" is ambiguous: lead to rule.
- *  2. `date` + `from`/`to` together → 422 (prohibits); `from` alone → 422; `employee_id[]=` array → 422 (never 500).
- *  3. A head passing a CHILD department of another head's tree it does not manage → 403 (no widening via department_id).
+ * 1. the decisions matrix: "DH: its subtree (NEVER ITS OWN ROW in 'team' views, as today)". Both forms select every
+ * employee of the subtree, the head included (lvTeam's manager sits in the department), and `employee_id=<own id>`
+ * returns the head's own 93 days through the team view. SAFE (if the matrix applies to this endpoint): no row for
+ * the head. NOTE: the single-date form also includes the head today, so "as today" is ambiguous: decision to rule.
+ * 2. `date` + `from`/`to` together → 422 (prohibits); `from` alone → 422; `employee_id[]=` array → 422 (never 500).
+ * 3. A head passing a CHILD department of another head's tree it does not manage → 403 (no widening via department_id).
  */
 
 use Illuminate\Support\Facades\DB;
@@ -31,7 +31,7 @@ beforeEach(function () {
     AttendanceDay::factory()->create(['employee_id' => $this->t['employee']->id, 'date' => '2026-11-10']);
 });
 
-it('F4 guard (lead decision): the head\'s own row IS included in the range view, as in the single-date view', function () {
+it('F4 guard (decision): the head\'s own row IS included in the range view, as in the single-date view', function () {
     $own = $this->t['department']->id;
     Sanctum::actingAs($this->t['managerUser']);
 

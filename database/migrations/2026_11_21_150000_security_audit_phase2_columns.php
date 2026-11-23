@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Security audit Phase 2 (SECURITY_AUDIT.md):
+ * Security review, second round (docs/security/audit-2026-11.md):
  * - G-41: an email change is pending until the NEW address confirms it; reset links are blocked for 72 h after a change.
  * - G-04 / H-16: device punches outside the accepted time window are quarantined until HR releases or voids them.
  * - G-07 + G-40: the department manager who receives a normal complaint is frozen at filing.

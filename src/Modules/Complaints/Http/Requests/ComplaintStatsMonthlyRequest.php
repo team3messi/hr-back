@@ -8,7 +8,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Modules\Identity\Enums\Role;
 
-/** The monthly complaint counts (§13.2-5), for the Deputy CEO since Phase 9 (V4: the auditor views moved there). */
+/** The monthly complaint counts (§13.2-5), for the Deputy CEO (V4). */
 final class ComplaintStatsMonthlyRequest extends FormRequest
 {
     public function authorize(): bool

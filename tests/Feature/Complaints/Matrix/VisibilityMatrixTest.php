@@ -15,7 +15,7 @@ require_once __DIR__.'/MatrixDataset.php';
 require_once __DIR__.'/MatrixHelpers.php';
 
 /*
-| THE Phase 5 visibility matrix (worker 4): every cell of MatrixDataset (15 viewer rows × 6 levels × their states),
+| THE complaints visibility matrix: every cell of MatrixDataset (15 viewer rows × 6 levels × their states),
 | asserted on every surface: the ComplaintVisibility contract (canSee, viewerRole, visibleTo = lists, handledBy =
 | counts), the HTTP detail, messages, attachments, access log and dashboard endpoints, and the notifications table.
 | One test per (level, state) builds the organisation once and checks all 15 viewers; a failure names the cell.

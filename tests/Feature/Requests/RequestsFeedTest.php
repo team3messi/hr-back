@@ -10,7 +10,7 @@ use Modules\Requests\Models\FaultReport;
 require_once dirname(__DIR__).'/Leave/Support/helpers.php';
 
 /*
- * F2: GET requests/feed, beyond the auditor's specs in tests/Security/Workflow/F2F4F5FeedAttendanceContractsTest.php.
+ * F2: GET requests/feed, beyond the security specs in tests/Security/Workflow/F2F4F5FeedAttendanceContractsTest.php.
  */
 beforeEach(function () {
     lvSetup();

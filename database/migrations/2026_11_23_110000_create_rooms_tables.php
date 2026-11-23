@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Rooms and room inventory (docs/ROOMS_PLAN.md, owner 2026-11-23): a room is a place for department custody. Additive:
+ * Rooms and room inventory (owner 2026-11-23): a room is a place for department custody. Additive:
  * existing department custody keeps room_id null ("no room yet") until moved; personal custody is unchanged.
  */
 return new class extends Migration

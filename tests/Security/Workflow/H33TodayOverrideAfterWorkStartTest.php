@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, §7 Low items). Target: tests/Security/Workflow/.
- * H-33 (owner, DECIDED, SECURITY_AUDIT.md §8.3 #8): "an override starting TODAY counts as past once the workday has
+ * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Workflow/.
+ * H-33 (owner, DECIDED, docs/security/audit-2026-11.md §8.3 #8): "an override starting TODAY counts as past once the workday has
  * started for ANY of its targets (by their schedule's start time today). Created before the start of work: applies at
  * once. Created after: needs a second person, like H-32."
  * Today's code (Calendar/Actions/SaveScheduleOverride.php applyApprovalRule) treats only dates BEFORE today as past
- * (`starts_on < startOfDay()`), so at 10:00 one HR member can erase this morning's lateness at once (201).
+ * (`starts_on < startOfDay`), so at 10:00 one HR member can erase this morning's lateness at once (201).
  * Scenario: 2026-11-22 (Sunday, a working day), company schedule 08:00–16:00. A department colleague's workday started at
  * 08:00; a "late" employee has their own schedule 11:00–17:00.
  * SAFE BEHAVIOUR / CONTRACT (H-31 / H-32's): 202 {data: {id, approval_status: "pending"}}; not applied while pending

@@ -13,7 +13,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
- * Who may change which roles (Phase 9 / V6):
+ * Who may change which roles (V6):
  *
  * - SENSITIVE roles (ceo, deputy_ceo, hr, system_admin): granted / removed ONLY by an active CEO, and never on one's
  *   own account (the very first CEO is created on the server with `php artisan identity:grant-role`).
@@ -107,7 +107,7 @@ final class RoleGrantGuard
     }
 
     /**
-     * Combination rule (Phase 9): ceo / deputy_ceo never together with hr.
+     * Combination rule (V6): ceo / deputy_ceo never together with hr.
      *
      * @param  list<string>  $roles
      *

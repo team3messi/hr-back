@@ -9,7 +9,7 @@ use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
 /**
- * The room count form as a PDF (ROOMS_PLAN §5): A4, 1.27 cm margins, Arabic right to left, the form's order and column
+ * The room count form as a PDF (the room inventory form layout): A4, 1.27 cm margins, Arabic right to left, the form's order and column
  * widths; title 16 pt, text 12 pt, table 11 pt. mPDF ships no Arial, so the letters' DejaVu Sans is used. Every value
  * is HTML-escaped, so a name or an item can never inject markup.
  */

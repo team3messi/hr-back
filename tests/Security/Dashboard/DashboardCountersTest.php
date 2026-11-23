@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 11 group 2, §2 Dashboard = F1; lead pins D1–D6, 2026-11-22). Target: tests/Security/Dashboard/.
- * Written from docs/PHASE_11_PLAN.md §2 and the lead's pins only (no worker code).
+ * SECURITY SPEC (§2 Dashboard = F1; decided D1–D6, 2026-11-22). Target: tests/Security/Dashboard/.
+ * Written from docs/DECISIONS.md and the decided pins only (not from the implementation).
  * CONTRACT: GET /api/v1/dashboard → {data: {widgets: [{key, kind: count|value|grouped, value, link?, as_of}]}}.
- *  - keys fixed per account type (D2); several account types → the union (D3);
- *  - a `count` widget carries `link` = a relative API path with query ("/api/v1/…"), only to a PAGE-paginated list;
- *    never the cursor feed (requests/feed) or a request history (D1). value == meta.total of GET link AS THE VIEWER;
- *  - no restricted leave type (id, name) or leave reason for a department head / the CEO / the Deputy, in the widgets or
- *    in the lists they link to (D6); never a salary value or sum (any viewer);
- *  - complaint counters: the CEO's complaints_open == the total of the complaint list it links to (ComplaintVisibility:
- *    a complaint naming the CEO as a party is never counted); the Deputy's complaint_monthly_counts links to
- *    GET complaints/stats/monthly (D4);
- *  - the system admin: 200 with no widget (never a 5xx).
+ * - keys fixed per account type (D2); several account types → the union (D3);
+ * - a `count` widget carries `link` = a relative API path with query ("/api/v1/…"), only to a PAGE-paginated list;
+ * never the cursor feed (requests/feed) or a request history (D1). value == meta.total of GET link AS THE VIEWER;
+ * - no restricted leave type (id, name) or leave reason for a department head / the CEO / the Deputy, in the widgets or
+ * in the lists they link to (D6); never a salary value or sum (any viewer);
+ * - complaint counters: the CEO's complaints_open == the total of the complaint list it links to (ComplaintVisibility:
+ * a complaint naming the CEO as a party is never counted); the Deputy's complaint_monthly_counts links to
+ * GET complaints/stats/monthly (D4);
+ * - the system admin: 200 with no widget (never a 5xx).
  */
 
 use Illuminate\Support\Facades\DB;
@@ -30,7 +30,7 @@ function dshKeys(): array
     return [
         'employee' => ['my_leave_balance', 'my_pending_requests', 'my_attendance_today', 'my_unacknowledged_circulars'],
         'dept_head' => ['team_present_today', 'team_absent_today', 'team_late_today', 'team_on_leave_today', 'approvals_waiting', 'team_overdue_requests', 'evaluations_due'],
-        'hr' => ['company_present_today', 'company_on_leave_today', 'hr_approvals_waiting', 'overdue_requests', 'contracts_ending_30d', 'renewal_cases_open', 'quarantined_punches', 'clearances_open', 'low_stock', 'letters_overdue'], // + X2 (Phase 11 group 3)
+        'hr' => ['company_present_today', 'company_on_leave_today', 'hr_approvals_waiting', 'overdue_requests', 'contracts_ending_30d', 'renewal_cases_open', 'quarantined_punches', 'clearances_open', 'low_stock', 'letters_overdue'], // + X2
         'ceo' => ['headcount', 'attendance_rate_today', 'decisions_waiting', 'complaints_open'],
         'deputy' => ['headcount', 'attendance_rate_today', 'decisions_waiting', 'complaint_monthly_counts'],
         'storekeeper' => ['ready_to_hand_over', 'low_stock', 'pending_custody_returns'],
@@ -214,7 +214,7 @@ it('DASH (D3, M-9): a CEO who heads a department gets team widgets for that subt
     }
 });
 
-it('DASH (lead update 1): every entry of a grouped widget == meta.total of its own link, as the viewer', function () {
+it('DASH (update 1): every entry of a grouped widget == meta.total of its own link, as the viewer', function () {
     foreach (array_keys(dshTypes()) as $viewer) {
         $user = expViewer($this->x, $viewer);
         foreach (dshWidgets($user) as $w) {
@@ -235,7 +235,7 @@ it('DASH (lead update 1): every entry of a grouped widget == meta.total of its o
     }
 });
 
-it('DASH (lead update 1/2): my_pending_requests and decisions_waiting are grouped with links; my balance and attendance carry no link', function () {
+it('DASH (update 1/2): my_pending_requests and decisions_waiting are grouped with links; my balance and attendance carry no link', function () {
     $emp = collect(dshWidgets(expViewer($this->x, 'employee')))->keyBy('key');
     expect($emp['my_pending_requests']['kind'] ?? null)->toBe('grouped');
     foreach (['my_leave_balance', 'my_attendance_today'] as $key) {
@@ -255,7 +255,7 @@ it('DASH (lead update 1/2): my_pending_requests and decisions_waiting are groupe
     }
 });
 
-// Auditor 2 (light review, 2026-11-22): the first test requires only the viewer's LAST account type, so e.g. HR's own
+// Security review (light review, 2026-11-22): the first test requires only the viewer's LAST account type, so e.g. HR's own
 // widgets (hr + dept_head viewer) were never required. D3 = the union: every key of every account type the viewer holds.
 it('DASH (D3, union): a viewer with several account types gets EVERY pinned key of each of them', function () {
     $all = dshKeys();

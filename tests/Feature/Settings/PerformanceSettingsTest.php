@@ -42,7 +42,7 @@ it('refuses the performance settings without performance.manage or settings.mana
     }
 });
 
-it('saves the Phase 9 timings (V14) for HR, and lets the module owners edit their own keys only', function () {
+it('saves the V14 timings for HR, and lets the module owners edit their own keys only', function () {
     Sanctum::actingAs(tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']));
 
     $this->patchJson('/api/v1/settings', [

@@ -17,7 +17,7 @@ use Modules\Complaints\OpenApi\ComplaintOpenApi;
 use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Core complaints feature (slave1): the visibility contract binding and the overdue command. */
+/** Core complaints feature: the visibility contract binding and the overdue command. */
 final class CoreRegistrar implements Registrar
 {
     public const string FILING_LIMITER = 'complaints-filing';
@@ -31,7 +31,7 @@ final class CoreRegistrar implements Registrar
 
     public function boot(Application $app): void
     {
-        // Phase 10 A1: typed views + discriminator for the generated frontend client (docs only).
+        // A1: typed views + discriminator for the generated frontend client (docs only).
         ComplaintOpenApi::register();
 
         // P-C01: filing and posting notify handlers, so a flood is throttled per user (10 filings, 30 messages or

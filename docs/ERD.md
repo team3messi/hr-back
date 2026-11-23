@@ -1,946 +1,1582 @@
-# Entity Relationship Diagram
+# Entity-relationship diagrams
 
-> Kept in sync with `database/migrations`. Every migration change updates this file in the same commit.
+Generated from the actual database schema (all migrations applied, including later `Schema::table` changes) and the
+models of `src/Modules/*`. Key columns only: primary keys, foreign keys, single-column unique keys (UK), status / kind
+columns and flags. Cardinality comes from the foreign keys: `||` required, `|o` optional, `o{` many, `o|` at most one
+(unique foreign key). Columns that only record who did something (`*_by_user_id`, `actor_user_id`, …) are listed but
+not drawn. Tables of another module appear as a stub (`id` only). Polymorphic links (approval `subject_type` /
+`subject_id`, audit subjects, attachments) have no foreign key and are not drawn. The Dashboard module has no tables.
 
-**Status:** Phase 1 and Phase 2 tables. All primary keys are UUID v7 (`HasUuids`), except Spatie's `roles` / `permissions`
-lookup tables (integer IDs, agreed P2) and framework tables.
+## 1. Overview
 
-## Organization, people and access
+An arrow reads "is referenced by" (the target module holds foreign keys to the source). Dashed arrows: requests that
+run through the approval engine (polymorphic subject).
+
+```mermaid
+flowchart LR
+    Calendar --> Attendance
+    Custody --> Employees
+    Custody --> Requests
+    Custody --> Store
+    Documents --> Clearance
+    Documents --> Contracts
+    Documents --> Leave
+    Documents --> Letters
+    Documents --> Requests
+    Documents --> Training
+    Employees --> Attendance
+    Employees --> Calendar
+    Employees --> Circulars
+    Employees --> Clearance
+    Employees --> Complaints
+    Employees --> Contracts
+    Employees --> Correspondence
+    Employees --> Custody
+    Employees --> DepartmentReports
+    Employees --> Documents
+    Employees --> Identity
+    Employees --> Leave
+    Employees --> Letters
+    Employees --> Memos
+    Employees --> Organization
+    Employees --> Performance
+    Employees --> Recruitment
+    Employees --> Requests
+    Employees --> Store
+    Employees --> Training
+    Employees --> Workflow
+    Identity --> Complaints
+    Identity --> Correspondence
+    Identity --> Exports
+    Identity --> Notifications
+    Leave --> Memos
+    Organization --> Calendar
+    Organization --> Circulars
+    Organization --> Complaints
+    Organization --> Custody
+    Organization --> DepartmentReports
+    Organization --> Employees
+    Organization --> Performance
+    Organization --> Recruitment
+    Organization --> Requests
+    Organization --> Store
+    Organization --> Workflow
+    Performance --> DepartmentReports
+    Store --> Custody
+    Workflow -.-> Leave
+    Workflow -.-> Requests
+    Workflow -.-> Attendance
+    Workflow -.-> Store
+    Workflow -.-> Memos
+```
+
+## 2. Modules
+
+### 2.1 Organization
+
+The department tree and job titles.
 
 ```mermaid
 erDiagram
     departments {
         uuid id PK
-        uuid parent_id FK "nullable, self (tree)"
-        uuid manager_employee_id FK "nullable"
+        uuid parent_id FK
+        uuid manager_employee_id FK
         string code UK
         string name_ar
-        string name_en "nullable"
         bool is_active
+        bool is_admin_hr
     }
     job_titles {
         uuid id PK
         string name_ar UK
-        string name_en "nullable"
         bool is_active
     }
     employees {
         uuid id PK
-        string employee_number UK
-        string fingerprint_id UK "nullable"
-        string full_name_ar
-        string full_name_en "nullable"
-        string gender "male | female"
-        date date_of_birth "nullable"
-        string national_id_number UK "nullable"
-        string phone "nullable"
-        string email UK "nullable, synced to users.email"
-        text address "nullable"
-        string photo_path "nullable"
-        uuid department_id FK
-        uuid job_title_id FK
-        date hire_date
-        string employment_type "permanent | fixed_term | part_time | trainee"
-        string status "active | terminated"
-        date terminated_at "nullable"
-        text termination_reason "nullable"
-        timestamp deleted_at "soft delete"
+    }
+    employees |o--o{ departments : "manager_employee_id"
+    departments |o--o{ departments : "parent_id"
+```
+
+### 2.2 Identity
+
+Login accounts, tokens, two-person password resets and the executive seats.
+
+```mermaid
+erDiagram
+    executive_seats {
+        string seat PK
+        uuid user_uuid FK,UK
+        uuid employee_id FK,UK
+    }
+    password_reset_requests {
+        uuid id PK
+        uuid user_id FK
+        uuid requested_by_user_id FK
+        string status
+        uuid decided_by_user_id FK
+        string kind
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        string token_hash UK
+    }
+    users {
+        uuid id PK
+        uuid employee_id FK,UK
+        string email UK
+        bool must_change_password
+        bool is_active
+    }
+    employees {
+        uuid id PK
+    }
+    employees ||--o| executive_seats : "employee_id"
+    users ||--o{ password_reset_requests : "user_id"
+    users ||--o{ refresh_tokens : "user_id"
+    employees |o--o| users : "employee_id"
+```
+
+### 2.3 Employees
+
+The employee record, job history, contracts and protected terminations.
+
+```mermaid
+erDiagram
+    contracts {
+        uuid id PK
+        uuid employee_id FK
+        string type
+        uuid created_by_user_id FK
     }
     employee_job_history {
         uuid id PK
         uuid employee_id FK
         uuid department_id FK
         uuid job_title_id FK
-        date started_on
-        date ended_on "nullable = current"
-        uuid changed_by_user_id FK "nullable"
+        uuid changed_by_user_id FK
+        string employment_type
     }
-    contracts {
+    employee_termination_requests {
         uuid id PK
-        decimal salary "IQD, nullable; employee + HR only (F6)"
         uuid employee_id FK
-        string type "= employment type"
-        date starts_on
-        date ends_on "nullable (required for fixed_term, trainee)"
-        string file_path "nullable"
-        string file_original_name "nullable"
-        text notes "nullable"
-        uuid created_by_user_id FK "nullable"
-        timestamp deleted_at "soft delete"
+        uuid requested_by_user_id FK
+        string status
+        uuid decided_by_user_id FK
     }
-    users {
+    employees {
         uuid id PK
-        timestamptz password_changed_at "nullable; signed links issued before it die (L-A3)"
-        string email "lower-cased; unique ignoring case (G-24)"
-        uuid employee_id FK "nullable, unique"
-        string name
-        string email UK "nullable"
-        string password
-        bool must_change_password
-        bool is_active
-        timestamp last_login_at "nullable"
+        string employee_number UK
+        string fingerprint_id UK
+        string gender
+        string national_id_number UK
+        string email UK
+        uuid department_id FK
+        uuid job_title_id FK
+        string employment_type
+        string status
+        uuid room_id FK
     }
-    roles {
-        bigint id PK
-        string name "7 roles"
-        string guard_name
-    }
-    permissions {
-        bigint id PK
-        string name "15 permissions"
-        string guard_name
-    }
-
-    departments ||--o{ departments : "parent of"
-    employees |o--o{ departments : "manages"
-    departments ||--o{ employees : "has"
-    job_titles ||--o{ employees : "held by"
-    employees ||--o{ employee_job_history : "history"
-    employees ||--o{ contracts : "has"
-    employees |o--o| users : "login account"
-    refresh_tokens {
+    departments {
         uuid id PK
-        timestamp family_started_at "password login; session ends 90 days later (G-35)"
-        uuid user_id FK
-        uuid family_id "one family per login"
-        string token_hash UK "sha256 only"
-        timestamp last_used_at "nullable"
-        timestamp rotated_at "nullable"
-        timestamp revoked_at "nullable"
     }
-    users ||--o{ refresh_tokens : "sessions"
-    users }o--o{ roles : "model_has_roles"
-    roles }o--o{ permissions : "role_has_permissions"
+    job_titles {
+        uuid id PK
+    }
+    rooms {
+        uuid id PK
+    }
+    employees ||--o{ contracts : "employee_id"
+    departments ||--o{ employee_job_history : "department_id"
+    employees ||--o{ employee_job_history : "employee_id"
+    job_titles ||--o{ employee_job_history : "job_title_id"
+    employees ||--o{ employee_termination_requests : "employee_id"
+    departments ||--o{ employees : "department_id"
+    job_titles ||--o{ employees : "job_title_id"
+    rooms |o--o{ employees : "room_id"
 ```
 
-## Documents
+### 2.4 Documents
+
+Files in the employee record.
 
 ```mermaid
 erDiagram
     document_types {
         uuid id PK
         string name_ar UK
-        string name_en "nullable"
         bool visible_to_manager
-        bool is_financial "never visible to managers"
+        bool is_financial
         bool has_expiry
         bool is_active
+        string code UK
     }
     employee_documents {
         uuid id PK
         uuid employee_id FK
         uuid document_type_id FK
-        string title "nullable"
-        string file_path "private disk"
-        string original_name
         string mime_type
-        bigint size_bytes
-        date expires_on "nullable"
-        uuid uploaded_by_user_id FK "nullable"
-        timestamp deleted_at "soft delete"
+        uuid uploaded_by_user_id FK
     }
-    employees ||--o{ employee_documents : "has"
-    document_types ||--o{ employee_documents : "classifies"
+    employees {
+        uuid id PK
+    }
+    document_types ||--o{ employee_documents : "document_type_id"
+    employees ||--o{ employee_documents : "employee_id"
 ```
 
-## Work calendar
+### 2.5 Contracts
+
+Contract renewal cases (contracts themselves live with Employees).
 
 ```mermaid
 erDiagram
-    work_schedules {
+    contract_renewal_cases {
         uuid id PK
-        string name_ar UK
-        string name_en "nullable"
-        bool is_active
+        uuid contract_id FK,UK
+        uuid employee_id FK
+        string status
+        uuid recommended_by_user_id FK
+        string decision
+        uuid decided_by_user_id FK
+        uuid informed_by_user_id FK
+        uuid new_contract_id FK
+        uuid letter_document_id FK
     }
-    work_schedule_versions {
+    contracts {
         uuid id PK
-        uuid work_schedule_id FK
-        date effective_from "unique per schedule"
     }
-    work_schedule_days {
+    employee_documents {
         uuid id PK
-        uuid work_schedule_version_id FK
-        smallint weekday "0 = Sun ... 6 = Sat"
-        time starts_at
-        time ends_at
-        bool crosses_midnight "night shift"
+    }
+    employees {
+        uuid id PK
+    }
+    contracts ||--o| contract_renewal_cases : "contract_id"
+    employees ||--o{ contract_renewal_cases : "employee_id"
+    employee_documents |o--o{ contract_renewal_cases : "letter_document_id"
+    contracts |o--o{ contract_renewal_cases : "new_contract_id"
+```
+
+### 2.6 Calendar
+
+Holidays, versioned work schedules, assignments and temporary overrides.
+
+```mermaid
+erDiagram
+    holidays {
+        uuid id PK
+        string name_ar
+        bool repeats_yearly
     }
     schedule_assignments {
         uuid id PK
         uuid work_schedule_id FK
-        string scope "company | department | employee"
-        uuid department_id FK "nullable"
-        uuid employee_id FK "nullable"
-        date effective_from
-        date effective_to "nullable = open-ended"
-    }
-    schedule_overrides {
-        uuid id PK
-        string approval_status "pending|approved"
-        uuid deletion_requested_by_user_id FK "pending deletion (2nd person)"
-        timestamptz deletion_requested_at
-        jsonb pending_changes "proposed edit; the row keeps applying"
-        uuid pending_changes_requested_by_user_id FK
-        timestamptz pending_changes_requested_at
-        uuid work_schedule_id FK
-        string name_ar
-        string name_en "nullable"
-        date starts_on
-        date ends_on
-        bool applies_to_everyone
+        string scope
+        uuid department_id FK
+        uuid employee_id FK
     }
     schedule_override_targets {
         uuid id PK
         uuid schedule_override_id FK
-        uuid department_id FK "nullable (exactly one set)"
-        uuid employee_id FK "nullable (exactly one set)"
+        uuid department_id FK
+        uuid employee_id FK
     }
-    holidays {
+    schedule_overrides {
         uuid id PK
+        uuid work_schedule_id FK
         string name_ar
-        string name_en "nullable"
-        date starts_on
-        date ends_on
-        bool repeats_yearly
+        bool applies_to_everyone
+        string approval_status
+        uuid requested_by_user_id FK
+        uuid approved_by_user_id FK
+        uuid deletion_requested_by_user_id FK
+        uuid pending_changes_requested_by_user_id FK
     }
-    work_schedules ||--o{ work_schedule_versions : "hours versioned by date"
-    work_schedule_versions ||--o{ work_schedule_days : "hours per weekday"
-    work_schedules ||--o{ schedule_assignments : "assigned via"
-    work_schedules ||--o{ schedule_overrides : "used by"
-    schedule_overrides ||--o{ schedule_override_targets : "targets"
-```
-
-Hours on a date come from the schedule **version** with the latest `effective_from` <= that date, so past dates keep
-the hours that applied then. Schedule precedence for an employee on a date: **active override** > **employee** assignment > **department**
-assignment > **company** assignment. Weekend days come from the `weekend_days` setting (default Friday).
-
-## Approval workflow (Phase 2)
-
-```mermaid
-erDiagram
-    approval_chains {
+    work_schedule_days {
         uuid id PK
-        string request_type UK "leave | administrative_need"
-        string name_ar
+        bool crosses_midnight
+        uuid work_schedule_version_id FK
+    }
+    work_schedule_versions {
+        uuid id PK
+        uuid work_schedule_id FK
+    }
+    work_schedules {
+        uuid id PK
+        string name_ar UK
         bool is_active
     }
-    approval_chain_steps {
+    departments {
         uuid id PK
-        uuid approval_chain_id FK
-        smallint position
-        string approver_kind "department_manager | role"
-        string approver_role "nullable"
-        smallint reminder_after_working_days "nullable"
-        smallint escalate_after_working_days "nullable"
     }
-    approval_instances {
+    employees {
         uuid id PK
-        string subject_type "morph"
-        uuid subject_id "morph"
-        string request_type
-        uuid requester_employee_id FK
-        uuid submitted_by_user_id FK "real submitter (on behalf)"
-        string status
-        smallint current_position
     }
-    approval_instance_steps {
-        uuid id PK
-        uuid approval_instance_id FK
-        smallint position "snapshot of the chain step"
-        string status "waiting | pending | approved | rejected | skipped"
-        uuid assigned_employee_id FK "resolved manager"
-        string assigned_role "resolved role"
-        timestamptz remind_at
-        timestamptz escalate_at
-        uuid decided_by_user_id FK
-        uuid on_behalf_of_employee_id FK "delegation"
-    }
-    approval_events {
-        uuid id PK
-        uuid approval_instance_id FK
-        string type "timeline, append-only"
-        timestamptz occurred_at
-    }
-    delegations {
-        uuid id PK
-        uuid delegator_employee_id FK
-        uuid delegate_employee_id FK
-        date starts_on
-        date ends_on
-        timestamptz revoked_at "nullable"
-    }
-    approval_chains ||--o{ approval_chain_steps : "template steps"
-    approval_chains ||--o{ approval_instances : "used by"
-    approval_instances ||--o{ approval_instance_steps : "snapshot"
-    approval_instances ||--o{ approval_events : "timeline"
+    departments |o--o{ schedule_assignments : "department_id"
+    employees |o--o{ schedule_assignments : "employee_id"
+    work_schedules ||--o{ schedule_assignments : "work_schedule_id"
+    departments |o--o{ schedule_override_targets : "department_id"
+    employees |o--o{ schedule_override_targets : "employee_id"
+    schedule_overrides ||--o{ schedule_override_targets : "schedule_override_id"
+    work_schedules ||--o{ schedule_overrides : "work_schedule_id"
+    work_schedule_versions ||--o{ work_schedule_days : "work_schedule_version_id"
+    work_schedules ||--o{ work_schedule_versions : "work_schedule_id"
 ```
 
-## Leave (Phase 2)
+### 2.7 Attendance
+
+Devices, punches, imports, computed days, lateness warnings and corrections.
 
 ```mermaid
 erDiagram
-    leave_types {
+    attendance_days {
         uuid id PK
-        string code UK "annual | sick | unpaid | maternity | hourly | custom"
-        string unit "days | minutes"
-        string counting "working_days | calendar_days"
-        string balance_mode "accrual_monthly | annual_grant | monthly_quota | none"
-        decimal carry_over_max "nullable"
-        bool attachment_restricted "managers can't open"
+        uuid employee_id FK
+        string status
+        bool is_excused
+        uuid work_schedule_id FK
     }
-    leave_entitlement_defaults {
+    attendance_devices {
         uuid id PK
-        uuid leave_type_id FK
-        string employment_type
-        decimal amount
+        string serial_number UK
+        bool is_active
+        uuid registered_by_user_id FK
+        uuid allowed_ips_changed_by_user_id FK
+        string approval_status
+        uuid approved_by_user_id FK
     }
+    attendance_import_batches {
+        uuid id PK
+        string format
+        uuid imported_by_user_id FK
+    }
+    attendance_lateness_warnings {
+        uuid id PK
+        uuid employee_id FK
+        int year
+        int month
+    }
+    attendance_punches {
+        uuid id PK
+        uuid employee_id FK
+        string source
+        uuid device_id FK
+        uuid import_batch_id FK
+        uuid fingerprint_correction_id FK
+        uuid created_by_user_id FK
+        uuid voided_by_user_id FK
+        uuid quarantine_released_by_user_id FK
+    }
+    fingerprint_corrections {
+        uuid id PK
+        uuid employee_id FK
+        bool requested_out_next_day
+        string status
+        uuid submitted_by_user_id FK
+    }
+    employees {
+        uuid id PK
+    }
+    work_schedules {
+        uuid id PK
+    }
+    employees ||--o{ attendance_days : "employee_id"
+    work_schedules |o--o{ attendance_days : "work_schedule_id"
+    employees ||--o{ attendance_lateness_warnings : "employee_id"
+    attendance_devices |o--o{ attendance_punches : "device_id"
+    employees |o--o{ attendance_punches : "employee_id"
+    fingerprint_corrections |o--o{ attendance_punches : "fingerprint_correction_id"
+    attendance_import_batches |o--o{ attendance_punches : "import_batch_id"
+    employees ||--o{ fingerprint_corrections : "employee_id"
+```
+
+### 2.8 Leave
+
+Leave types, entitlements, the balance ledger and leave requests.
+
+```mermaid
+erDiagram
     employee_leave_entitlements {
         uuid id PK
         uuid employee_id FK
         uuid leave_type_id FK
-        decimal amount
-        date effective_from
+        uuid created_by_user_id FK
     }
     leave_balance_entries {
         uuid id PK
         uuid employee_id FK
         uuid leave_type_id FK
-        smallint year
-        smallint month "nullable"
-        string kind "opening | accrual | grant | carry_over | forfeit | adjustment | refund"
-        decimal amount "signed, append-only"
+        int year
+        int month
+        string kind
+        uuid leave_request_id FK
+        uuid created_by_user_id FK
+    }
+    leave_entitlement_defaults {
+        uuid id PK
+        uuid leave_type_id FK
+        string employment_type
+        bool is_eligible
+    }
+    leave_request_days {
+        uuid id PK
+        uuid leave_request_id FK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        int year
+        int month
+        string part
+        bool is_active
     }
     leave_requests {
         uuid id PK
         uuid employee_id FK
         uuid leave_type_id FK
-        date starts_on
-        date ends_on
-        string day_part
-        time starts_at "hourly"
-        decimal amount
         string status
+        uuid submitted_by_user_id FK
+        bool recorded_by_hr
     }
-    leave_request_days {
+    leave_types {
         uuid id PK
-        uuid leave_request_id FK
-        date date
-        string part
-        decimal amount
-        bool is_active "no double booking"
+        string code UK
+        string name_ar UK
+        string unit
+        bool allows_half_day
+        string gender
+        uuid attachment_document_type_id FK
+        bool attachment_restricted
+        bool same_day_only
+        bool start_after_today
+        bool is_active
+        bool is_system
     }
-    leave_types ||--o{ leave_entitlement_defaults : "per employment type"
-    leave_types ||--o{ employee_leave_entitlements : "overrides"
-    leave_types ||--o{ leave_requests : "type"
-    leave_requests ||--o{ leave_request_days : "counted days"
-    leave_requests ||--o{ leave_balance_entries : "refunds"
+    document_types {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    employees ||--o{ employee_leave_entitlements : "employee_id"
+    leave_types ||--o{ employee_leave_entitlements : "leave_type_id"
+    employees ||--o{ leave_balance_entries : "employee_id"
+    leave_requests |o--o{ leave_balance_entries : "leave_request_id"
+    leave_types ||--o{ leave_balance_entries : "leave_type_id"
+    leave_types ||--o{ leave_entitlement_defaults : "leave_type_id"
+    employees ||--o{ leave_request_days : "employee_id"
+    leave_requests ||--o{ leave_request_days : "leave_request_id"
+    leave_types ||--o{ leave_request_days : "leave_type_id"
+    employees ||--o{ leave_requests : "employee_id"
+    leave_types ||--o{ leave_requests : "leave_type_id"
+    document_types |o--o{ leave_types : "attachment_document_type_id"
 ```
 
-## Requests and notifications (Phase 2)
+### 2.9 Workflow
+
+Approval chains, per-request instances and steps, the timeline and delegations.
 
 ```mermaid
 erDiagram
-    request_attachments {
+    approval_chain_steps {
         uuid id PK
-        string attachable_type "morph"
-        uuid attachable_id "morph"
-        string file_path "private disk"
-        bool restricted "medical: managers can't open"
-        uuid employee_document_id FK "copy on approval (D5)"
+        uuid approval_chain_id FK
+        string approver_kind
     }
+    approval_chains {
+        uuid id PK
+        string request_type UK
+        string name_ar
+        bool is_active
+    }
+    approval_events {
+        uuid id PK
+        uuid approval_instance_id FK
+        uuid approval_instance_step_id FK
+        string type
+    }
+    approval_instance_steps {
+        uuid id PK
+        uuid approval_instance_id FK
+        string approver_kind
+        string status
+        uuid assigned_employee_id FK
+        uuid assigned_department_id FK
+        uuid decided_by_user_id FK
+        uuid on_behalf_of_employee_id FK
+    }
+    approval_instances {
+        uuid id PK
+        string subject_type
+        string request_type
+        uuid approval_chain_id FK
+        uuid requester_employee_id FK
+        uuid submitted_by_user_id FK
+        string status
+        uuid cancelled_by_user_id FK
+    }
+    delegations {
+        uuid id PK
+        uuid delegator_employee_id FK
+        uuid delegate_employee_id FK
+        uuid created_by_user_id FK
+        uuid revoked_by_user_id FK
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    approval_chains ||--o{ approval_chain_steps : "approval_chain_id"
+    approval_instances ||--o{ approval_events : "approval_instance_id"
+    approval_instance_steps |o--o{ approval_events : "approval_instance_step_id"
+    approval_instances ||--o{ approval_instance_steps : "approval_instance_id"
+    departments |o--o{ approval_instance_steps : "assigned_department_id"
+    employees |o--o{ approval_instance_steps : "assigned_employee_id"
+    employees |o--o{ approval_instance_steps : "on_behalf_of_employee_id"
+    approval_chains |o--o{ approval_instances : "approval_chain_id"
+    employees ||--o{ approval_instances : "requester_employee_id"
+    employees ||--o{ delegations : "delegate_employee_id"
+    employees ||--o{ delegations : "delegator_employee_id"
+```
+
+### 2.10 Requests
+
+Administrative needs, fault reports and request attachments.
+
+```mermaid
+erDiagram
     administrative_needs {
         uuid id PK
         uuid employee_id FK
-        string title
-        text description
         string status
-    }
-    fault_reports {
-        uuid id PK
-        uuid reporter_employee_id FK
-        uuid department_id FK
-        string item_text
-        string status "open | in_progress | resolved | closed_not_fault"
+        uuid completed_by_user_id FK
+        uuid submitted_by_user_id FK
     }
     fault_report_status_changes {
         uuid id PK
         uuid fault_report_id FK
+        string from_status
         string to_status
+        uuid changed_by_user_id FK
     }
-    notifications {
+    fault_reports {
         uuid id PK
-        string notifiable_type "morph"
-        uuid notifiable_id "morph"
-        jsonb data
-        timestamp read_at "nullable"
+        uuid reporter_employee_id FK
+        uuid reported_by_user_id FK
+        uuid department_id FK
+        string status
+        uuid handled_by_user_id FK
+        uuid custody_record_id FK
     }
-    fault_reports ||--o{ fault_report_status_changes : "history"
+    request_attachments {
+        uuid id PK
+        string attachable_type
+        string mime_type
+        bool restricted
+        uuid uploaded_by_user_id FK
+        uuid employee_document_id FK
+    }
+    custody_records {
+        uuid id PK
+    }
+    departments {
+        uuid id PK
+    }
+    employee_documents {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    employees ||--o{ administrative_needs : "employee_id"
+    fault_reports ||--o{ fault_report_status_changes : "fault_report_id"
+    custody_records |o--o{ fault_reports : "custody_record_id"
+    departments ||--o{ fault_reports : "department_id"
+    employees ||--o{ fault_reports : "reporter_employee_id"
+    employee_documents |o--o{ request_attachments : "employee_document_id"
 ```
 
-`users.locale` (default `ar`) stores each account's language for emails and notifications (E7).
+### 2.11 Memos
 
-## Store and custody (Phase 4)
-
-`stock_movements` is append-only (database triggers). `store_items.current_stock` is a cached balance changed only by
-the StockLedger together with a movement, and can never go below zero (CHECK). Custody is opened only by a handover
-line of a returnable item; a write-off decided on a damaged return links to that return.
+Memos and the issues tracked from them.
 
 ```mermaid
 erDiagram
-    store_categories ||--o{ store_items : groups
-    store_items ||--o{ store_item_units : "serial units"
-    store_items ||--o{ stock_movements : ledger
-    store_items ||--o{ item_request_lines : requested
-    item_requests ||--|{ item_request_lines : lines
-    employees ||--o{ item_requests : requests
-    departments ||--o{ item_requests : "shared for"
-    item_requests ||--o{ handovers : "handed over by"
-    handovers ||--|{ handover_lines : lines
-    store_items ||--o{ handover_lines : item
-    store_item_units ||--o{ handover_lines : unit
-    stock_movements ||--o| handover_lines : "stock out"
-    handover_lines ||--o| custody_records : opens
-    employees ||--o{ custody_records : "personal holder"
-    departments ||--o{ custody_records : "shared holder"
-    custody_records ||--o{ custody_returns : returns
-    custody_records ||--o{ custody_write_offs : "write-offs"
-    custody_returns ||--o| custody_write_offs : "damaged decided"
-    custody_records ||--o{ handovers : "transferred from"
-    departments ||--o| department_custody_followers : "follow-up person"
-    inventory_count_schedules ||--o{ inventory_counts : opens
-    departments ||--o{ inventory_counts : counted
-    inventory_counts ||--|{ inventory_count_lines : lines
-    custody_records ||--o{ inventory_count_lines : counted
-    custody_records ||--o{ fault_reports : "fault on"
-
-    store_items {
+    issue_status_changes {
         uuid id PK
-        uuid category_id FK
-        string unit "piece|box|pack|ream|set|kg|litre|metre"
-        string kind "consumable|returnable"
-        bool track_serials
-        decimal min_stock
-        decimal current_stock "CHECK >= 0"
-        bool below_min_alerted
+        uuid issue_id FK
+        string from_status
+        string to_status
+        uuid changed_by_user_id FK
+    }
+    issues {
+        uuid id PK
+        string number UK
+        uuid reporter_employee_id FK
+        uuid memo_id FK
+        string status
+        uuid handled_by_user_id FK
+    }
+    memos {
+        uuid id PK
+        string number UK
+        uuid employee_id FK
+        uuid submitted_by_user_id FK
+        string type
+        uuid leave_type_id FK
+        string status
+        uuid converted_leave_request_id FK
+        uuid converted_issue_id FK
+    }
+    employees {
+        uuid id PK
+    }
+    leave_requests {
+        uuid id PK
+    }
+    leave_types {
+        uuid id PK
+    }
+    issues ||--o{ issue_status_changes : "issue_id"
+    memos |o--o{ issues : "memo_id"
+    employees ||--o{ issues : "reporter_employee_id"
+    issues |o--o{ memos : "converted_issue_id"
+    leave_requests |o--o{ memos : "converted_leave_request_id"
+    employees ||--o{ memos : "employee_id"
+    leave_types |o--o{ memos : "leave_type_id"
+```
+
+### 2.12 Store
+
+Catalog, stock ledger, item requests, handovers and workbook imports.
+
+```mermaid
+erDiagram
+    handover_lines {
+        uuid id PK
+        uuid handover_id FK
+        uuid item_id FK
+        uuid unit_id FK
+        uuid stock_movement_id FK
+    }
+    handovers {
+        uuid id PK
+        string number UK
+        uuid item_request_id FK
+        string recipient_type
+        uuid recipient_employee_id FK
+        uuid recipient_department_id FK
+        uuid received_by_employee_id FK
+        uuid handed_over_by_user_id FK
+        uuid acknowledged_by_user_id FK
+        uuid transferred_from_custody_id FK
+        uuid store_import_id FK
+        bool acknowledged_on_paper
+        string kind
+        uuid room_id FK
+    }
+    item_request_lines {
+        uuid id PK
+        uuid item_request_id FK
+        uuid item_id FK
+    }
+    item_requests {
+        uuid id PK
+        uuid employee_id FK
+        uuid for_department_id FK
+        string status
+        uuid submitted_by_user_id FK
+        string number UK
     }
     stock_movements {
         uuid id PK
         uuid item_id FK
-        string type "receipt|handover|return|adjustment_in|adjustment_out|write_off"
-        smallint direction "+1|-1"
-        decimal quantity
-        decimal balance_after
-        text reason
+        string type
+        int direction
+        uuid actor_user_id FK
+        uuid item_request_id FK
+        uuid handover_id FK
+        uuid custody_record_id FK
+        uuid inventory_count_id FK
+        uuid unit_id FK
+        uuid store_import_id FK
     }
-    item_requests {
+    store_categories {
         uuid id PK
-        string number UK "IR-YYYY-NNNN (G-36)"
-        uuid employee_id FK
-        uuid for_department_id FK "null = personal"
-        string status
-    }
-    item_request_lines {
-        uuid id PK
-        decimal quantity_requested
-        decimal quantity_approved "lowered by Administration"
-        decimal quantity_handed_over
-    }
-    handovers {
-        uuid id PK
-        string number "HO-YYYY-NNNN"
-        uuid item_request_id FK "null = direct"
-        string recipient_type "employee|department"
-        uuid received_by_employee_id FK
-        timestamptz acknowledged_at
-    }
-    custody_records {
-        uuid id PK
-        string holder_type "employee|department"
-        decimal quantity
-        string status "open|returned|written_off|transferred"
-    }
-    custody_returns {
-        uuid id PK
-        string condition "good|damaged|lost"
-        string decision "repaired|written_off"
-    }
-    custody_write_offs {
-        uuid id PK
-        uuid custody_record_id FK "null = from stock"
-        uuid custody_return_id FK "unique"
-        text reason
-    }
-    inventory_counts {
-        uuid id PK
-        uuid department_id FK "one open per department"
-        date due_on
-        string status "open|submitted|reviewed"
-    }
-```
-
-## Complaints (Phase 5)
-
-Never deleted or truncated (database triggers); the history tables are append-only; the level can only be raised
-(never below the forced minimum); a closed complaint is frozen. Subject, description, messages, closing note and
-attachment names are encrypted (APP_KEY); attachment files are encrypted on disk. Complaints never enter
-`audit_logs`; every access goes to `complaint_access_logs` (metadata only).
-
-```mermaid
-erDiagram
-    employees ||--o{ complaints : files
-    departments ||--o{ complaints : "routing (frozen)"
-    complaints ||--o| complaints : "references (CP3)"
-    complaints ||--|{ complaint_parties : accuses
-    employees ||--o{ complaint_parties : accused
-    departments ||--o{ complaint_parties : accused
-    complaints ||--o{ complaint_level_changes : history
-    complaints ||--o{ complaint_assignments : handlers
-    complaints ||--o{ complaint_messages : messages
-    complaints ||--o{ complaint_attachments : files
-    complaint_messages ||--o{ complaint_attachments : "attached to"
-    complaints ||--o{ complaint_access_logs : "access log"
-    complaints ||--o{ complaint_disclosures : "disclosed to"
-    users ||--o{ complaint_delegations : "CEO / owner delegates"
-
-    complaints {
-        uuid id PK
-        string number "CMP-YYYY-NNNN"
-        string level "normal|confidential|very_confidential|owner"
-        string minimum_level "forced by the accused"
-        string channel "department_manager|administration|ceo|owner"
-        string status "open|in_progress|closed"
-        text subject "encrypted"
-        text description "encrypted"
-        uuid handler_user_id FK
-        timestamptz due_at "10 working days"
-        timestamptz escalated_at
-        text closing_note "encrypted"
-    }
-    complaint_parties {
-        uuid id PK
-        string party_type "employee|department"
-        string forced_level
-        string forced_reason
-    }
-    complaint_messages {
-        uuid id PK
-        string audience "shared|internal"
-        text body "encrypted"
-    }
-    complaint_access_logs {
-        uuid id PK
-        uuid complaint_id FK "null only for delegation_granted / delegation_revoked (G-19)"
-        uuid user_id FK
-        string action
-        jsonb meta "never content"
-    }
-    complaint_delegations {
-        uuid id PK
-        string kind "grant|revocation; append-only (G-19)"
-        uuid revokes_delegation_id FK "UK; the grant a revocation revokes"
-        text reason "encrypted (complaints key)"
-        string channel "ceo|owner"
-        date starts_on
-        date ends_on
-        timestamptz revoked_at
-    }
-```
-
-## Evaluations and department reports (Phase 6)
-
-A cycle per month (opened on the 1st of the next month); one form per eligible employee; grades 1–5 per criterion
-(criteria snapshotted per cycle). A department is complete when both its evaluations and its report are submitted.
-
-```mermaid
-erDiagram
-    performance_cycles ||--o{ department_cycles : departments
-    performance_cycles ||--o{ employee_evaluations : forms
-    performance_cycles ||--o{ department_reports : reports
-    departments ||--o{ department_cycles : progress
-    employees ||--o{ employee_evaluations : evaluated
-    employees ||--o{ employee_evaluations : evaluator
-    employee_evaluations ||--|{ employee_evaluation_scores : grades
-    evaluation_criteria ||--o{ employee_evaluation_scores : criterion
-    employees ||--o{ annual_evaluation_summaries : "year-end"
-    users ||--o{ push_subscriptions : "web push"
-
-    performance_cycles {
-        uuid id PK
-        smallint year
-        smallint month
-        date deadline_on "working day 3"
-        date escalation_on
-        jsonb criteria_snapshot
-    }
-    department_cycles {
-        uuid id PK
-        int evaluations_total
-        int evaluations_submitted
-        timestamptz report_submitted_at
-        timestamptz completed_at
-        bool is_late
-    }
-    employee_evaluations {
-        uuid id PK
-        string status "draft|submitted|acknowledged|excluded"
-        jsonb attendance_snapshot
-        text employee_comment
-        bool is_objection
-        text hr_response
-    }
-    employee_evaluation_scores {
-        uuid id PK
-        smallint grade "1-5"
-    }
-    department_reports {
-        uuid id PK
-        jsonb data "compiled sections"
-        text manager_notes
-        string status "draft|submitted"
-    }
-```
-
-## Letters, contract renewals, circulars and memos (Phase 7)
-
-```mermaid
-erDiagram
-    letter_templates ||--o{ thank_you_letters : template
-    employees ||--o{ thank_you_letters : receives
-    employees ||--o{ warnings : "warned"
-    contracts ||--o| contract_renewal_cases : "renewal case"
-    employee_documents ||--o| thank_you_letters : archived
-    employee_documents ||--o| warnings : archived
-    employee_documents ||--o| contract_renewal_cases : "letter archived"
-    circulars ||--|{ circular_recipients : recipients
-    employees ||--o{ circular_recipients : receives
-    employees ||--o{ memos : submits
-    memos ||--o| leave_requests : "leave memo -> approved leave"
-    memos ||--o| issues : "problem memo -> issue"
-    issues ||--o{ issue_status_changes : history
-
-    thank_you_letters {
-        uuid id PK
-        string number "TL-YYYY-NNNN at issue"
-        string status "draft|issued|cancelled"
-        text body "frozen at issue"
-        timestamptz acknowledged_at
-    }
-    warnings {
-        uuid id PK
-        string number "WR-YYYY-NNNN at approval"
-        string source "manager|hr"
-        string status
-        date response_due_on "recorded + 3 working days"
-        string proposed_level "note|warning|final_warning"
-        string decision "approved|rejected"
-    }
-    contract_renewal_cases {
-        uuid id PK
-        decimal proposed_salary "IQD; HR + the case decider only (M-6)"
-        date ends_on
-        date decision_due_on "alert + 5 working days"
-        string hr_recommendation "renew|not_renew"
-        string decision "renew|not_renew"
-    }
-    circulars {
-        uuid id PK
-        string number "CR-YYYY-NNNN"
-        string scope "department|department_heads|all_employees|departments"
-        bool requires_acknowledgment
-    }
-    circular_recipients {
-        uuid id PK
-        timestamptz read_at
-        timestamptz acknowledged_at
-    }
-    memos {
-        uuid id PK
-        string number "MM-YYYY-NNNN"
-        string type "leave|problem"
-        string status "pending|converted|rejected|cancelled"
-    }
-```
-
-## Role model v2: executive seats and termination requests (Phase 9)
-
-`executive_seats` mirrors who holds the `ceo` / `deputy_ceo` roles (database trigger on `model_has_roles`): one row per
-seat, one seat per account and per employee, so there is at most one CEO and one Deputy CEO and never the same person.
-A protected account holder's termination waits in `employee_termination_requests` until the CEO or the Deputy CEO
-approves it.
-
-```mermaid
-erDiagram
-    users ||--o| executive_seats : "holds a seat"
-    employees ||--o| executive_seats : "seat person"
-    employees ||--o{ employee_termination_requests : "termination of"
-    users ||--o{ employee_termination_requests : "requested / decided by"
-
-    executive_seats {
-        string seat PK "ceo | deputy_ceo"
-        uuid user_uuid UK
-        uuid employee_id UK
-        timestamptz assigned_at
-    }
-    employee_termination_requests {
-        uuid id PK
-        uuid employee_id FK "one pending per employee"
-        date terminated_at
-        text termination_reason
-        string status "pending|approved|rejected|cancelled"
-        uuid decided_by_user_id FK
-    }
-```
-
-
-## Exports (Phase 10)
-
-```mermaid
-erDiagram
-    users ||--o{ exports : requests
-    exports {
-        uuid id PK
-        uuid user_id FK
-        string list_key "list or report key"
-        string format "xlsx|pdf"
-        jsonb filters "the list's validated filters"
-        string status "queued|running|done|failed|expired"
-        int row_count
-        string file_path "private disk; deleted after 24 h"
-        bigint file_size
-        string error_code "forbidden|invalid_filters|row_limit_exceeded|timeout|internal"
-        timestamptz finished_at
-        timestamptz expires_at
-    }
-```
-
-Database guards added in Phase 10: `complaint_delegations` refuses UPDATE / DELETE / TRUNCATE, a new owner-channel grant,
-and a revocation that doesn't copy its grant or isn't made by its delegator; `users` and `employees` have unique
-`lower(email)` indexes.
-
-
-## Custody clearance (Phase 11)
-
-```mermaid
-erDiagram
-    employees ||--o{ clearances : "cleared at termination"
-    clearances ||--o{ clearance_items : has
-    clearances ||--o{ clearance_certificates : issues
-    clearance_certificates ||--o| clearance_certificates : supersedes
-    employee_documents ||--o| clearance_certificates : archives
-    clearances {
-        uuid id PK
-        uuid employee_id FK
-        date terminated_at "UK with employee_id (rehire-safe)"
-        string status "open|complete|reopened"
-        timestamptz opened_at
-        timestamptz completed_at
-        uuid completed_by_user_id FK
-        timestamptz last_reminded_at
-    }
-    clearance_items {
-        uuid id PK
-        uuid clearance_id FK
-        string kind "custody_record|item_request|leave_request|administrative_need|fingerprint_correction|memo|schedule_override|delegation|custody_follower|evaluation_as_evaluator|manual"
-        string title "manual items"
-        string subject_type
-        uuid subject_id
-        string status "pending|done|written_off|not_applicable"
-        uuid resolved_by_user_id FK
-        timestamptz resolved_at
-        text note
-    }
-    clearance_certificates {
-        uuid id PK
-        uuid clearance_id FK
-        uuid document_id FK
-        timestamptz issued_at
-        uuid issued_by_user_id FK
-        uuid supersedes_id FK "UK"
-    }
-```
-
-The three tables refuse DELETE and TRUNCATE (records are never deleted).
-
-## Store workbook import (2026-11-23)
-
-```mermaid
-erDiagram
-    users ||--o{ store_imports : uploads
-    store_imports ||--o{ store_import_rows : previews
-    store_imports ||--o{ handovers : "imported handovers"
-    store_imports ||--o{ stock_movements : "imported movements"
-    store_imports ||--o{ custody_import_disputes : disputed
-    custody_import_disputes ||--o{ custody_import_dispute_lines : covers
-    custody_records ||--o{ custody_import_dispute_lines : disputed
-    store_imports {
-        uuid id PK
-        uuid uploaded_by_user_id FK
-        string template "store | rooms"
-        string file_name
-        string file_path "nullable (private; null once applied / expired)"
-        string status "processing | preview_ready | applied | failed | expired"
-        boolean update_details
-        jsonb summary "nullable"
-        timestamptz expires_at "nullable"
-        timestamptz applied_at "nullable"
+        string name_ar UK
+        bool is_active
     }
     store_import_rows {
         uuid id PK
         uuid store_import_id FK
-        string sheet "items | handovers | sheet index (rooms)"
-        int row "Excel row"
-        string status "ok | skipped | error | warning | needs_choice"
-        jsonb data
-        jsonb messages "nullable"
-        jsonb candidates "nullable"
-        jsonb choice "nullable"
+        string sheet
+        string status
+    }
+    store_imports {
+        uuid id PK
+        uuid uploaded_by_user_id FK
+        bool update_details
+        string status
+        string template
+    }
+    store_item_units {
+        uuid id PK
+        uuid item_id FK
+        string status
+    }
+    store_items {
+        uuid id PK
+        uuid category_id FK
+        string code UK
+        string name_ar
+        string unit
+        string kind
+        bool track_serials
+        bool below_min_alerted
+        bool is_active
+    }
+    custody_records {
+        uuid id PK
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    inventory_counts {
+        uuid id PK
+    }
+    rooms {
+        uuid id PK
+    }
+    handovers ||--o{ handover_lines : "handover_id"
+    store_items ||--o{ handover_lines : "item_id"
+    stock_movements |o--o{ handover_lines : "stock_movement_id"
+    store_item_units |o--o{ handover_lines : "unit_id"
+    item_requests |o--o{ handovers : "item_request_id"
+    employees ||--o{ handovers : "received_by_employee_id"
+    departments |o--o{ handovers : "recipient_department_id"
+    employees |o--o{ handovers : "recipient_employee_id"
+    rooms |o--o{ handovers : "room_id"
+    store_imports |o--o{ handovers : "store_import_id"
+    custody_records |o--o{ handovers : "transferred_from_custody_id"
+    store_items ||--o{ item_request_lines : "item_id"
+    item_requests ||--o{ item_request_lines : "item_request_id"
+    employees ||--o{ item_requests : "employee_id"
+    departments |o--o{ item_requests : "for_department_id"
+    custody_records |o--o{ stock_movements : "custody_record_id"
+    handovers |o--o{ stock_movements : "handover_id"
+    inventory_counts |o--o{ stock_movements : "inventory_count_id"
+    store_items ||--o{ stock_movements : "item_id"
+    item_requests |o--o{ stock_movements : "item_request_id"
+    store_imports |o--o{ stock_movements : "store_import_id"
+    store_item_units |o--o{ stock_movements : "unit_id"
+    store_imports ||--o{ store_import_rows : "store_import_id"
+    store_items ||--o{ store_item_units : "item_id"
+    store_categories ||--o{ store_items : "category_id"
+```
+
+### 2.13 Custody
+
+Custody records, rooms, returns, write-offs, counts and import disputes.
+
+```mermaid
+erDiagram
+    custody_import_dispute_lines {
+        uuid id PK
+        uuid dispute_id FK
+        uuid custody_record_id FK
+        string action
     }
     custody_import_disputes {
         uuid id PK
         uuid store_import_id FK
         uuid submitted_by_user_id FK
-        uuid employee_id FK "nullable"
-        uuid department_id FK "nullable"
-        text reason
-        string status "pending | rejected | upheld"
-        uuid decided_by_user_id FK "nullable"
-        text decision_note "nullable"
+        uuid employee_id FK
+        uuid department_id FK
+        string status
+        uuid decided_by_user_id FK
     }
-```
-
-`handovers` gain `store_import_id`, `acknowledged_on_paper`; `stock_movements` gain `store_import_id`, `occurred_on`
-(the file's date).
-
-## Rooms (2026-11-23)
-
-```mermaid
-erDiagram
-    departments ||--o{ rooms : has
-    employees |o--o{ rooms : "responsible (nullable)"
-    rooms |o--o{ custody_records : holds
-    rooms |o--o{ handovers : "to a room"
-    rooms |o--o{ employees : "sits in (nullable)"
-    rooms |o--o{ inventory_counts : counted
-    rooms |o--o{ inventory_count_schedules : scheduled
+    custody_records {
+        uuid id PK
+        uuid item_id FK
+        uuid unit_id FK
+        string holder_type
+        uuid holder_employee_id FK
+        uuid holder_department_id FK
+        uuid handover_line_id FK
+        string status
+        uuid closed_by_user_id FK
+        uuid room_id FK
+        string condition
+    }
+    custody_returns {
+        uuid id PK
+        uuid custody_record_id FK
+        string condition
+        uuid received_by_user_id FK
+        uuid stock_movement_id FK
+        string decision
+        uuid decided_by_user_id FK
+    }
+    custody_write_offs {
+        uuid id PK
+        uuid custody_record_id FK
+        uuid item_id FK
+        uuid approved_by_user_id FK
+        uuid stock_movement_id FK
+        uuid custody_return_id FK,UK
+    }
+    department_custody_followers {
+        uuid id PK
+        uuid department_id FK,UK
+        uuid employee_id FK
+        uuid appointed_by_user_id FK
+    }
+    inventory_count_lines {
+        uuid id PK
+        uuid inventory_count_id FK
+        uuid custody_record_id FK
+        string condition
+    }
+    inventory_count_schedules {
+        uuid id PK
+        uuid department_id FK
+        string frequency
+        bool is_active
+        uuid room_id FK
+    }
+    inventory_counts {
+        uuid id PK
+        uuid schedule_id FK
+        uuid department_id FK
+        string status
+        uuid counted_by_employee_id FK
+        uuid reviewed_by_user_id FK
+        uuid room_id FK
+        uuid signed_by_employee_id FK
+    }
     rooms {
         uuid id PK
         uuid department_id FK
         string name_ar
-        string name_en "nullable"
-        string code "nullable, unique"
-        boolean general "meeting room, kitchen (HR's department)"
-        uuid responsible_employee_id FK "nullable: department follower / head"
-        boolean is_active
+        string code UK
+        bool general
+        uuid responsible_employee_id FK
+        bool is_active
     }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    handover_lines {
+        uuid id PK
+    }
+    stock_movements {
+        uuid id PK
+    }
+    store_imports {
+        uuid id PK
+    }
+    store_item_units {
+        uuid id PK
+    }
+    store_items {
+        uuid id PK
+    }
+    custody_records ||--o{ custody_import_dispute_lines : "custody_record_id"
+    custody_import_disputes ||--o{ custody_import_dispute_lines : "dispute_id"
+    departments |o--o{ custody_import_disputes : "department_id"
+    employees |o--o{ custody_import_disputes : "employee_id"
+    store_imports ||--o{ custody_import_disputes : "store_import_id"
+    handover_lines ||--o{ custody_records : "handover_line_id"
+    departments |o--o{ custody_records : "holder_department_id"
+    employees |o--o{ custody_records : "holder_employee_id"
+    store_items ||--o{ custody_records : "item_id"
+    rooms |o--o{ custody_records : "room_id"
+    store_item_units |o--o{ custody_records : "unit_id"
+    custody_records ||--o{ custody_returns : "custody_record_id"
+    stock_movements |o--o{ custody_returns : "stock_movement_id"
+    custody_records |o--o{ custody_write_offs : "custody_record_id"
+    custody_returns |o--o| custody_write_offs : "custody_return_id"
+    store_items ||--o{ custody_write_offs : "item_id"
+    stock_movements |o--o{ custody_write_offs : "stock_movement_id"
+    departments ||--o| department_custody_followers : "department_id"
+    employees ||--o{ department_custody_followers : "employee_id"
+    custody_records ||--o{ inventory_count_lines : "custody_record_id"
+    inventory_counts ||--o{ inventory_count_lines : "inventory_count_id"
+    departments |o--o{ inventory_count_schedules : "department_id"
+    rooms |o--o{ inventory_count_schedules : "room_id"
+    employees |o--o{ inventory_counts : "counted_by_employee_id"
+    departments ||--o{ inventory_counts : "department_id"
+    rooms |o--o{ inventory_counts : "room_id"
+    inventory_count_schedules |o--o{ inventory_counts : "schedule_id"
+    employees |o--o{ inventory_counts : "signed_by_employee_id"
+    departments ||--o{ rooms : "department_id"
+    employees |o--o{ rooms : "responsible_employee_id"
 ```
 
-Added columns: `custody_records.room_id / condition (new | used | damaged) / serial / notes`; `handovers.kind (store |
-registration) / room_id`; `employees.room_id`; `inventory_counts.room_id / signed_by_employee_id / signed_at`;
-`inventory_count_schedules.room_id`. One open count per room (and one open room-less count per department); a count may
-hold several lines per record (condition parts).
+### 2.14 Clearance
 
-## Correspondence (2026-11-23)
+Clearance of a terminated employee's obligations and its certificates.
 
 ```mermaid
 erDiagram
-    correspondence ||--o{ correspondence_assignees : assigned
-    correspondence ||--o{ correspondence_concerns : "concerns (never see it)"
-    correspondence ||--o{ correspondence_comments : has
-    correspondence ||--o{ correspondence_attachments : has
-    correspondence ||--o{ correspondence_status_events : history
-    correspondence |o--o{ correspondence : "in reply to"
+    clearance_certificates {
+        uuid id PK
+        uuid clearance_id FK
+        uuid document_id FK
+        uuid issued_by_user_id FK
+        uuid supersedes_id FK,UK
+    }
+    clearance_items {
+        uuid id PK
+        uuid clearance_id FK
+        string kind
+        string subject_type
+        string status
+        uuid resolved_by_user_id FK
+    }
+    clearances {
+        uuid id PK
+        uuid employee_id FK
+        string status
+        uuid completed_by_user_id FK
+    }
+    employee_documents {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    clearances ||--o{ clearance_certificates : "clearance_id"
+    employee_documents ||--o{ clearance_certificates : "document_id"
+    clearance_certificates |o--o| clearance_certificates : "supersedes_id"
+    clearances ||--o{ clearance_items : "clearance_id"
+    employees ||--o{ clearances : "employee_id"
+```
+
+### 2.15 Complaints
+
+Confidential complaints; append-only history and access log.
+
+```mermaid
+erDiagram
+    complaint_access_logs {
+        uuid id PK
+        uuid complaint_id FK
+        uuid user_id FK
+        string action
+    }
+    complaint_assignments {
+        uuid id PK
+        uuid complaint_id FK
+        uuid user_id FK
+        uuid assigned_by_user_id FK
+        string kind
+    }
+    complaint_attachments {
+        uuid id PK
+        uuid complaint_id FK
+        uuid message_id FK
+        uuid uploaded_by_user_id FK
+        string mime_type
+    }
+    complaint_delegations {
+        uuid id PK
+        string channel
+        uuid delegator_user_id FK
+        uuid delegate_user_id FK
+        uuid revoked_by_user_id FK
+        string kind
+        uuid revokes_delegation_id FK,UK
+    }
+    complaint_disclosures {
+        uuid id PK
+        uuid complaint_id FK
+        uuid employee_id FK
+        uuid disclosed_by_user_id FK
+    }
+    complaint_level_changes {
+        uuid id PK
+        uuid complaint_id FK
+        uuid actor_user_id FK
+    }
+    complaint_messages {
+        uuid id PK
+        uuid complaint_id FK
+        uuid author_user_id FK
+    }
+    complaint_parties {
+        uuid id PK
+        uuid complaint_id FK
+        string party_type
+        uuid employee_id FK
+        uuid department_id FK
+    }
+    complaints {
+        uuid id PK
+        string number UK
+        uuid complainant_employee_id FK
+        uuid submitted_by_user_id FK
+        uuid routing_department_id FK
+        uuid related_complaint_id FK
+        string level
+        string channel
+        string status
+        uuid handler_user_id FK
+        uuid escalated_to_user_id FK
+        uuid closed_by_user_id FK
+        uuid routing_manager_employee_id FK
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    users {
+        uuid id PK
+    }
+    complaints |o--o{ complaint_access_logs : "complaint_id"
+    users |o--o{ complaint_access_logs : "user_id"
+    complaints ||--o{ complaint_assignments : "complaint_id"
+    users ||--o{ complaint_assignments : "user_id"
+    complaints ||--o{ complaint_attachments : "complaint_id"
+    complaint_messages |o--o{ complaint_attachments : "message_id"
+    complaint_delegations |o--o| complaint_delegations : "revokes_delegation_id"
+    complaints ||--o{ complaint_disclosures : "complaint_id"
+    employees ||--o{ complaint_disclosures : "employee_id"
+    complaints ||--o{ complaint_level_changes : "complaint_id"
+    complaints ||--o{ complaint_messages : "complaint_id"
+    complaints ||--o{ complaint_parties : "complaint_id"
+    departments |o--o{ complaint_parties : "department_id"
+    employees |o--o{ complaint_parties : "employee_id"
+    employees ||--o{ complaints : "complainant_employee_id"
+    complaints |o--o{ complaints : "related_complaint_id"
+    departments ||--o{ complaints : "routing_department_id"
+    employees |o--o{ complaints : "routing_manager_employee_id"
+```
+
+### 2.16 Performance
+
+Monthly evaluation cycles, forms, scores and yearly summaries.
+
+```mermaid
+erDiagram
+    annual_evaluation_summaries {
+        uuid id PK
+        uuid employee_id FK
+        int year
+    }
+    employee_evaluation_scores {
+        uuid id PK
+        uuid evaluation_id FK
+        uuid criterion_id FK
+        int grade
+    }
+    employee_evaluations {
+        uuid id PK
+        uuid cycle_id FK
+        uuid employee_id FK
+        uuid department_id FK
+        uuid evaluator_employee_id FK
+        bool evaluated_by_administration
+        string status
+        uuid submitted_by_user_id FK
+        bool is_objection
+        uuid hr_responded_by_user_id FK
+        uuid reopened_by_user_id FK
+    }
+    evaluation_criteria {
+        uuid id PK
+        string code UK
+        string name_ar
+        bool is_active
+    }
+    performance_cycles {
+        uuid id PK
+        int year
+        int month
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    employees ||--o{ annual_evaluation_summaries : "employee_id"
+    evaluation_criteria ||--o{ employee_evaluation_scores : "criterion_id"
+    employee_evaluations ||--o{ employee_evaluation_scores : "evaluation_id"
+    performance_cycles ||--o{ employee_evaluations : "cycle_id"
+    departments ||--o{ employee_evaluations : "department_id"
+    employees ||--o{ employee_evaluations : "employee_id"
+    employees |o--o{ employee_evaluations : "evaluator_employee_id"
+```
+
+### 2.17 DepartmentReports
+
+Department duties per monthly cycle and the monthly department report.
+
+```mermaid
+erDiagram
+    department_cycles {
+        uuid id PK
+        uuid cycle_id FK
+        uuid department_id FK
+        uuid manager_employee_id FK
+        bool is_late
+    }
+    department_reports {
+        uuid id PK
+        uuid cycle_id FK
+        uuid department_id FK
+        string status
+        uuid submitted_by_user_id FK
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    performance_cycles {
+        uuid id PK
+    }
+    performance_cycles ||--o{ department_cycles : "cycle_id"
+    departments ||--o{ department_cycles : "department_id"
+    employees |o--o{ department_cycles : "manager_employee_id"
+    performance_cycles ||--o{ department_reports : "cycle_id"
+    departments ||--o{ department_reports : "department_id"
+```
+
+### 2.18 Circulars
+
+Circulars and their frozen recipients.
+
+```mermaid
+erDiagram
+    circular_recipients {
+        uuid id PK
+        uuid circular_id FK
+        uuid employee_id FK
+        uuid department_id FK
+    }
+    circulars {
+        uuid id PK
+        string number UK
+        uuid author_user_id FK
+        string scope
+        uuid department_id FK
+        bool requires_acknowledgment
+        uuid withdrawn_by_user_id FK
+    }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    circulars ||--o{ circular_recipients : "circular_id"
+    departments |o--o{ circular_recipients : "department_id"
+    employees ||--o{ circular_recipients : "employee_id"
+    departments |o--o{ circulars : "department_id"
+```
+
+### 2.19 Letters
+
+Letter templates, thank-you letters and warnings.
+
+```mermaid
+erDiagram
+    letter_templates {
+        uuid id PK
+        string kind
+        string name_ar
+        bool is_active
+        uuid updated_by_user_id FK
+    }
+    thank_you_letters {
+        uuid id PK
+        string number UK
+        uuid employee_id FK
+        uuid template_id FK
+        string status
+        uuid drafted_by_user_id FK
+        uuid approved_by_user_id FK
+        uuid acknowledged_by_user_id FK
+        uuid employee_document_id FK
+    }
+    warnings {
+        uuid id PK
+        string number UK
+        uuid employee_id FK
+        string source
+        uuid recommended_by_employee_id FK
+        uuid created_by_user_id FK
+        string status
+        uuid recorded_by_user_id FK
+        uuid proposed_by_user_id FK
+        string decision
+        uuid decided_by_user_id FK
+        uuid informed_by_user_id FK
+        uuid employee_document_id FK
+        uuid dismissed_by_user_id FK
+    }
+    employee_documents {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    employee_documents |o--o{ thank_you_letters : "employee_document_id"
+    employees ||--o{ thank_you_letters : "employee_id"
+    letter_templates |o--o{ thank_you_letters : "template_id"
+    employee_documents |o--o{ warnings : "employee_document_id"
+    employees ||--o{ warnings : "employee_id"
+    employees |o--o{ warnings : "recommended_by_employee_id"
+```
+
+### 2.20 Correspondence
+
+Incoming / outgoing letters register (never deleted).
+
+```mermaid
+erDiagram
     correspondence {
         uuid id PK
-        string direction "incoming | outgoing"
-        string number "IN-YYYY-NNNN / OUT-YYYY-NNNN, unique"
-        smallint year
-        string external_reference "nullable"
-        date letter_date
-        date registered_on
-        string counterparty
-        string subject
-        text summary "nullable"
-        boolean is_confidential
-        string status "registered | assigned | in_progress | closed"
-        date due_on "nullable"
-        uuid in_reply_to_id FK "nullable"
+        string direction
+        string number UK
+        int year
+        bool is_confidential
+        string status
+        uuid in_reply_to_id FK
+        uuid created_by_user_id FK
     }
     correspondence_assignees {
         uuid id PK
         uuid correspondence_id FK
         uuid user_id FK
-        timestamptz assigned_at
-        timestamptz removed_at "nullable (access ends)"
+        uuid assigned_by_user_id FK
+        uuid removed_by_user_id FK
     }
+    correspondence_attachments {
+        uuid id PK
+        uuid correspondence_id FK
+        uuid uploaded_by_user_id FK
+    }
+    correspondence_comments {
+        uuid id PK
+        uuid correspondence_id FK
+        uuid author_user_id FK
+    }
+    correspondence_concerns {
+        uuid id PK
+        uuid correspondence_id FK
+        uuid employee_id FK
+    }
+    correspondence_status_events {
+        uuid id PK
+        uuid correspondence_id FK
+        string from_status
+        string to_status
+        uuid actor_user_id FK
+    }
+    employees {
+        uuid id PK
+    }
+    users {
+        uuid id PK
+    }
+    correspondence |o--o{ correspondence : "in_reply_to_id"
+    correspondence ||--o{ correspondence_assignees : "correspondence_id"
+    users ||--o{ correspondence_assignees : "user_id"
+    correspondence ||--o{ correspondence_attachments : "correspondence_id"
+    correspondence ||--o{ correspondence_comments : "correspondence_id"
+    correspondence ||--o{ correspondence_concerns : "correspondence_id"
+    employees ||--o{ correspondence_concerns : "employee_id"
+    correspondence ||--o{ correspondence_status_events : "correspondence_id"
 ```
 
-Nothing in these tables can be deleted (DELETE and TRUNCATE triggers).
+### 2.21 Recruitment
 
-## Recruitment and training (2026-11-23)
+Candidates, their notes and stage history.
 
 ```mermaid
 erDiagram
-    departments ||--o{ candidates : hiring
-    candidates ||--o{ candidate_notes : has
-    candidates ||--o{ candidate_stage_events : history
-    candidates |o--o| employees : "converted to"
-    employees ||--o{ trainings : has
-    trainings |o--o| employee_documents : "approved certificate"
+    candidate_notes {
+        uuid id PK
+        uuid candidate_id FK
+        uuid author_user_id FK
+        string kind
+    }
+    candidate_stage_events {
+        uuid id PK
+        uuid candidate_id FK
+        uuid actor_user_id FK
+    }
     candidates {
         uuid id PK
-        string full_name "nullable (purged)"
-        string phone "nullable (purged)"
-        string email "nullable (purged)"
-        string cv_path "nullable (PDF; purged)"
         uuid department_id FK
-        uuid job_title_id FK "nullable"
-        string source "referral | advert | other"
-        string stage "new | interview | accepted | rejected"
-        string rejection_reason "nullable (category)"
-        uuid converted_employee_id FK "nullable, unique"
-        timestamptz purge_after "nullable (rejection + 6 months)"
+        uuid job_title_id FK
+        string source
+        string stage
+        uuid converted_employee_id FK,UK
+        uuid created_by_user_id FK
     }
+    departments {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    job_titles {
+        uuid id PK
+    }
+    candidates ||--o{ candidate_notes : "candidate_id"
+    candidates ||--o{ candidate_stage_events : "candidate_id"
+    employees |o--o| candidates : "converted_employee_id"
+    departments ||--o{ candidates : "department_id"
+    job_titles |o--o{ candidates : "job_title_id"
+```
+
+### 2.22 Training
+
+Trainings attended by employees.
+
+```mermaid
+erDiagram
     trainings {
         uuid id PK
         uuid employee_id FK
-        string course_name
-        string provider
-        date starts_on
-        date ends_on
-        decimal hours
-        string status "under_review | approved | rejected | withdrawn"
-        text rejection_reason "nullable"
-        uuid certificate_document_id FK "nullable"
+        string status
+        uuid certificate_document_id FK
+        uuid submitted_by_user_id FK
+        uuid decided_by_user_id FK
     }
+    employee_documents {
+        uuid id PK
+    }
+    employees {
+        uuid id PK
+    }
+    employee_documents |o--o{ trainings : "certificate_document_id"
+    employees ||--o{ trainings : "employee_id"
 ```
 
-## System
+### 2.23 Exports
+
+Queued exports.
 
 ```mermaid
 erDiagram
-    settings {
-        string key PK
-        jsonb value
-        uuid updated_by_user_id FK "nullable"
+    exports {
+        uuid id PK
+        uuid user_id FK
+        string list_key
+        string format
+        string status
     }
+    users {
+        uuid id PK
+    }
+    users ||--o{ exports : "user_id"
+```
+
+### 2.24 Notifications
+
+In-app notifications and Web Push subscriptions.
+
+```mermaid
+erDiagram
+    notifications {
+        uuid id PK
+        string type
+        string notifiable_type
+    }
+    push_subscriptions {
+        uuid id PK
+        uuid user_id FK
+        string endpoint_hash UK
+    }
+    users {
+        uuid id PK
+    }
+    users ||--o{ push_subscriptions : "user_id"
+```
+
+### 2.25 Shared
+
+Audit trail, settings and document number counters.
+
+```mermaid
+erDiagram
     audit_logs {
         uuid id PK
-        timestamptz occurred_at
-        uuid actor_user_id "nullable"
         string action
-        string subject_type "nullable"
-        uuid subject_id "nullable"
-        jsonb old_values "nullable"
-        jsonb new_values "nullable"
-        jsonb meta "nullable"
-        string ip_address "nullable"
-        text user_agent "nullable"
+        string subject_type
+    }
+    document_counters {
+        string key PK
+    }
+    settings {
+        string key PK
+        uuid updated_by_user_id FK
     }
 ```
 
-`audit_logs` is **append-only**: a PostgreSQL trigger rejects every `UPDATE`, `DELETE` and `TRUNCATE`.
+### System
 
-Framework tables (no business relationships): `password_reset_tokens`, `sessions`, `personal_access_tokens`
-(UUID morph), `model_has_roles` / `model_has_permissions` (UUID morph key), `role_has_permissions`,
-`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`.
+Framework and package tables (Laravel cache, queue, sessions, migrations, Sanctum tokens; spatie/laravel-permission
+roles and permissions): `migrations`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens`, `personal_access_tokens`, `permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`. `model_has_roles` carries triggers that keep
+`executive_seats` in sync.
+
+## 3. Database-level rules
+
+- **Append-only** (UPDATE and DELETE refused by triggers, TRUNCATE refused): `audit_logs`, `stock_movements`,
+  `leave_balance_entries`, `approval_events`, and every complaint history table (`complaint_access_logs`,
+  `complaint_attachments`, `complaint_delegations`, `complaint_disclosures`, `complaint_level_changes`,
+  `complaint_messages`, `complaint_parties`). `complaint_assignments` and `complaints` have guard triggers instead
+  (no delete; restricted updates; the routing manager is frozen).
+- **Never deleted** (DELETE and TRUNCATE refused): `clearances`, `clearance_items`, `clearance_certificates`,
+  `correspondence` and its `_assignees`, `_concerns`, `_comments`, `_attachments`, `_status_events` tables.
+- **Seat guards:** `users` (an executive seat holder keeps its employee link) and `model_has_roles` (syncs `executive_seats`).
+- **Partial unique indexes:** one accrual per employee / type / month and one grant or opening per year
+  (`leave_balance_entries`); one active leave day per employee, date and part (`leave_request_days`, hourly excepted);
+  device / import punches unique per fingerprint and time (`attendance_punches`); one pending or approved correction
+  per employee and day (`fingerprint_corrections`); one active template per kind (`letter_templates`); one pending
+  termination request per employee and one pending password reset per user; case-insensitive unique emails
+  (`users`, `employees`); one open count per department without a room and per room (`inventory_counts`); one
+  current assignment per letter and user (`correspondence_assignees`, while `removed_at` is null).
+- CHECK constraints keep stock and balances non-negative and require exactly one target where a row may point at
+  one of several (e.g. `schedule_override_targets`).
+
+## 4. All tables
+
+| table | module | purpose |
+|---|---|---|
+| `administrative_needs` | Requests | Administrative need requests (approval chain) |
+| `annual_evaluation_summaries` | Performance | Year-end summary per employee |
+| `approval_chain_steps` | Workflow | Steps of an approval chain template |
+| `approval_chains` | Workflow | Approval chain template per request type |
+| `approval_events` | Workflow | Append-only timeline of a request |
+| `approval_instance_steps` | Workflow | Snapshot of each chain step for one request, with approver and decision |
+| `approval_instances` | Workflow | One request going through its approval chain |
+| `attendance_days` | Attendance | Computed attendance of one employee on one date |
+| `attendance_devices` | Attendance | Registered fingerprint devices |
+| `attendance_import_batches` | Attendance | Uploaded attendance files and their results |
+| `attendance_lateness_warnings` | Attendance | Monthly lateness warnings already sent |
+| `attendance_punches` | Attendance | Punches from devices, imports or corrections (voided, never deleted) |
+| `audit_logs` | Shared | Append-only audit trail |
+| `cache` | System | Laravel cache store |
+| `cache_locks` | System | Laravel cache locks |
+| `candidate_notes` | Recruitment | Interview / general notes on a candidate |
+| `candidate_stage_events` | Recruitment | Stage history of a candidate |
+| `candidates` | Recruitment | Job candidates (no system account) |
+| `circular_recipients` | Circulars | Recipients of a circular, frozen at publication, with acknowledgment |
+| `circulars` | Circulars | Circulars (published, may be withdrawn) |
+| `clearance_certificates` | Clearance | Issued clearance certificates |
+| `clearance_items` | Clearance | Checklist lines of a clearance |
+| `clearances` | Clearance | Clearance of a terminated employee's obligations |
+| `complaint_access_logs` | Complaints | Append-only log of every read or action on a complaint |
+| `complaint_assignments` | Complaints | Who handled a complaint over time |
+| `complaint_attachments` | Complaints | Encrypted files of a complaint |
+| `complaint_delegations` | Complaints | Append-only grants and revocations of complaint handling rights |
+| `complaint_disclosures` | Complaints | Outcome disclosures to accused people after closing |
+| `complaint_level_changes` | Complaints | History of a complaint's level and channel |
+| `complaint_messages` | Complaints | Shared / internal messages on a complaint (encrypted) |
+| `complaint_parties` | Complaints | Accused parties of a complaint (employee or department) |
+| `complaints` | Complaints | Confidential complaints (encrypted content) |
+| `contract_renewal_cases` | Contracts | Contract renewal cases: HR recommendation, then the decision |
+| `contracts` | Employees | Employment contracts of an employee (never overlapping) |
+| `correspondence` | Correspondence | Incoming / outgoing letters register |
+| `correspondence_assignees` | Correspondence | Users a letter is assigned to (removal kept as history) |
+| `correspondence_attachments` | Correspondence | Files of a letter (private disk) |
+| `correspondence_comments` | Correspondence | Comments on a letter |
+| `correspondence_concerns` | Correspondence | People a letter concerns (excluded from confidential letters) |
+| `correspondence_status_events` | Correspondence | Status history of a letter |
+| `custody_import_dispute_lines` | Custody | Custody records covered by a dispute |
+| `custody_import_disputes` | Custody | Disputes of custody imported in someone's name |
+| `custody_records` | Custody | Items in an employee's or a department's custody (room, condition) |
+| `custody_returns` | Custody | Items given back to the store |
+| `custody_write_offs` | Custody | Write-offs of custody |
+| `delegations` | Workflow | A manager delegates approval steps to an employee for a date range |
+| `department_custody_followers` | Custody | A department's custody follow-up person |
+| `department_cycles` | DepartmentReports | A department's duties in a monthly cycle |
+| `department_reports` | DepartmentReports | Monthly department reports |
+| `departments` | Organization | Department tree (parent, manager, code, admin/HR flags) |
+| `document_counters` | Shared | Yearly counters for document numbers (PREFIX-YYYY-NNNN) |
+| `document_types` | Documents | Catalog of employee document types |
+| `employee_documents` | Documents | Files in an employee record (private disk) |
+| `employee_evaluation_scores` | Performance | Grade per criterion on an evaluation |
+| `employee_evaluations` | Performance | Monthly evaluation form of one employee |
+| `employee_job_history` | Employees | Periods of an employee in a department / job title / employment type |
+| `employee_leave_entitlements` | Leave | Per-employee entitlement overrides |
+| `employee_termination_requests` | Employees | Two-person termination of employees holding protected roles |
+| `employees` | Employees | HR record of an employee (personal data, department, job title, status, room) |
+| `evaluation_criteria` | Performance | Evaluation criteria |
+| `executive_seats` | Identity | The single CEO / Deputy CEO seat holders, kept in sync with role assignments by triggers |
+| `exports` | Exports | Requested exports (filters, status, file path; never the data) |
+| `failed_jobs` | System | Failed queued jobs |
+| `fault_report_status_changes` | Requests | Status history of a fault report |
+| `fault_reports` | Requests | Fault / damage reports handled by Administration |
+| `fingerprint_corrections` | Attendance | Fingerprint correction requests (missing / wrong punch) |
+| `handover_lines` | Store | Lines of a handover (an item quantity or one serial unit) |
+| `handovers` | Store | Numbered handover records (store or registration), to an employee or a department / room |
+| `holidays` | Calendar | Official full-day holidays (single day or range) |
+| `inventory_count_lines` | Custody | Expected vs counted quantity per custody record |
+| `inventory_count_schedules` | Custody | Periodic count schedules (department or room) |
+| `inventory_counts` | Custody | Count sessions of department / room custody (signed by the responsible) |
+| `issue_status_changes` | Memos | Status history of an issue |
+| `issues` | Memos | Issues tracked from approved problem memos |
+| `item_request_lines` | Store | Lines of an item request |
+| `item_requests` | Store | Store item requests (approval chain) |
+| `job_batches` | System | Queued job batches |
+| `job_titles` | Organization | Job title catalog |
+| `jobs` | System | Queued jobs |
+| `leave_balance_entries` | Leave | Append-only leave balance ledger (credits and adjustments) |
+| `leave_entitlement_defaults` | Leave | Default entitlement of a leave type per employment type |
+| `leave_request_days` | Leave | Counted days (or minutes) of a leave request |
+| `leave_requests` | Leave | Leave and hourly leave requests |
+| `leave_types` | Leave | Leave types and their rules |
+| `letter_templates` | Letters | HR-editable letter templates (one active per kind) |
+| `memos` | Memos | Electronic memos on the approval engine |
+| `migrations` | System | Laravel migrations log |
+| `model_has_permissions` | System | Spatie direct permissions of a model |
+| `model_has_roles` | System | Spatie role assignments (triggers keep the executive seats in sync) |
+| `notifications` | Notifications | In-app notifications (Laravel database channel) |
+| `password_reset_requests` | Identity | Two-person password resets for accounts without an email address |
+| `password_reset_tokens` | System | Laravel password reset tokens |
+| `performance_cycles` | Performance | Monthly evaluation cycles |
+| `permissions` | System | Spatie permissions |
+| `personal_access_tokens` | System | Sanctum access tokens |
+| `push_subscriptions` | Notifications | Web Push subscriptions per user / browser |
+| `refresh_tokens` | Identity | Rotating refresh tokens (hash only), one family per login |
+| `request_attachments` | Requests | Files attached to requests (private disk) |
+| `role_has_permissions` | System | Spatie permissions of a role |
+| `roles` | System | Spatie roles |
+| `rooms` | Custody | Rooms of a department (place for department custody) |
+| `schedule_assignments` | Calendar | A schedule assigned to the company, a department or an employee for a date range |
+| `schedule_override_targets` | Calendar | Departments / employees an override applies to |
+| `schedule_overrides` | Calendar | Temporary date-range schedules (e.g. Ramadan), with second-person approval of changes |
+| `sessions` | System | Laravel sessions |
+| `settings` | Shared | Key / value system settings |
+| `stock_movements` | Store | Append-only stock ledger |
+| `store_categories` | Store | Item categories |
+| `store_import_rows` | Store | Parsed rows of an import with their preview result and choices |
+| `store_imports` | Store | Uploaded store / rooms workbooks and their preview status |
+| `store_item_units` | Store | Serial-numbered units of serial-tracked items |
+| `store_items` | Store | Catalog items with cached stock balance |
+| `thank_you_letters` | Letters | Thank-you letters (CEO approval issues them) |
+| `trainings` | Training | Trainings an employee attended, verified by HR |
+| `users` | Identity | Login accounts, linked one-to-one to an employee (system accounts may have none) |
+| `warnings` | Letters | Warning cases with the employee's response and decision |
+| `work_schedule_days` | Calendar | Hours of a schedule version per weekday |
+| `work_schedule_versions` | Calendar | Dated versions of a schedule's hours |
+| `work_schedules` | Calendar | Named work schedules / shifts |

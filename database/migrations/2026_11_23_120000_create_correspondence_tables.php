@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Incoming and outgoing correspondence (الصادر والوارد), Phase 11 group 3 (PHASE_11_PLAN.md §0.5 CO1–CO7, §8, C4).
+ * Incoming and outgoing correspondence (الصادر والوارد), decisions CO1–CO7 and C4.
  * Numbers come from DocumentNumber (IN-YYYY-NNNN / OUT-YYYY-NNNN, gapless per year and direction; no own counter,
- * CLAUDE.md A.18). Records are never deleted. Grants correspondence.manage to HR.
+ * CONTRIBUTING.md §3). Records are never deleted. Grants correspondence.manage to HR.
  */
 return new class extends Migration
 {

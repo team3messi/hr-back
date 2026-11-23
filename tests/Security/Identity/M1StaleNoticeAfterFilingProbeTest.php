@@ -10,7 +10,7 @@ declare(strict_types=1);
  * notification subject_id = request id, url /password-reset-requests) → the employee then files a complaint naming the
  * CEO → the request vanishes from the CEO's list and approve answers 404, while the CEO's earlier in-app notice still
  * points at it. "A request I was told about disappeared" = "this employee has an open complaint against me".
- * SAFE behaviour (needs the owner/auditor call: pinned here as the strict reading of "never sees the request"): once
+ * SAFE behaviour (needs the owner/security review call: pinned here as the strict reading of "never sees the request"): once
  * the CEO is a party, nothing the CEO can read references the request (its notice is gone / hidden from GET
  * notifications), OR the request stays listed for the CEO with approve/reject disabled exactly like a request the CEO
  * may not decide for a non-complaint reason. The probe asserts the first reading on the notifications endpoint.

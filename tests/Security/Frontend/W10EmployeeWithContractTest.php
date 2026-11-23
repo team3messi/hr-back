@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend triage W-10, owner-approved docs/FRONTEND_REQUESTS_TRIAGE.md; F6, H-04; auditor 2, 2026-11-23).
- * Target: tests/Security/Frontend/. Written from the triage answer only (no worker code):
- *   POST /api/v1/employees accepts an optional `contract` block with the SAME validation and rights as
- *   POST employees/{id}/contracts (salary rules included), in ONE transaction: no half-created employee.
+ * SECURITY SPEC (decision W-10, docs/DECISIONS.md; F6, H-04; security review, 2026-11-23).
+ * Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * POST /api/v1/employees accepts an optional `contract` block with the SAME validation and rights as
+ * POST employees/{id}/contracts (salary rules included), in ONE transaction: no half-created employee.
  * Method: rights are checked by EQUIVALENCE (no rule re-typed here): for the same actor and contract body, the
  * standalone POST employees/{existing}/contracts decides; the combined call must succeed exactly when it does, and
  * when it is refused (403/422) no employee is created. Validation errors of the block are 422 under `contract.*`.

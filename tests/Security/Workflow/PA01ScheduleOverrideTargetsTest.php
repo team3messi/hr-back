@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). P-A01 (Low-Med). Scenario: an HR member (schedules.manage) adds their own employee id
+ * SECURITY EXPLOIT SPEC: P-A01 (Low-Med). Scenario: an HR member (schedules.manage) adds their own employee id
  * to a lenient schedule override (PATCH /schedule-overrides/{id} {employee_ids: [own id]}): their lateness and absences
  * for the period disappear (they feed lateness warnings). Targets are bulk-deleted and re-created and
  * ScheduleOverrideTarget is not Auditable, so no audit_logs row records who was added or removed.

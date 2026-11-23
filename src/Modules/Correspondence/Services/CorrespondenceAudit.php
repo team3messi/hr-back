@@ -10,7 +10,7 @@ use Modules\Shared\Services\AuditLogger;
 
 /**
  * Every change of a letter is audited; a CONFIDENTIAL letter's content (subject, summary, counterparty, external
- * reference, comment bodies, file names) never reaches the audit log: only a "[confidential]" mark (master, 2026-11-23).
+ * reference, comment bodies, file names) never reaches the audit log: only a "[confidential]" mark.
  * For other letters the AuditLogResource hides the free-text values from non-HR readers.
  */
 final readonly class CorrespondenceAudit

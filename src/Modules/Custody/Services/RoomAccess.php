@@ -14,7 +14,7 @@ use Modules\Shared\Services\OwnRecordGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Who sees and edits rooms (docs/ROOMS_PLAN.md R1, R2, R11):
+ * Who sees and edits rooms (RM-R1, RM-R2, RM-R11):
  *  - see a room, its custody and its counts: `custody.view_all` (HR, storekeeper), the head of the room's EXACT
  *    department, and the room's responsible (its responsible_employee_id; when empty, the department's custody
  *    follower). Everyone else: 404, the same as an unknown id. Employees see no rooms;

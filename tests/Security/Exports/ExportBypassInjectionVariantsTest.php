@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE. Target: tests/Security/Exports/. Plan §6 item 4 (formula injection, PDF injection).
+ * BYPASS PROBE. Target: tests/Security/Exports/. export decision item 4 (formula injection, PDF injection).
  * Code: src/Modules/Exports/Services/CellValue.php:68-71 guards only the FIRST byte (= + - @ \t \r);
- *       XlsxExportWriter.php:61 writes every text as a StringCell; PdfExportWriter.php:44-64 escapes with e().
+ * XlsxExportWriter.php:61 writes every text as a StringCell; PdfExportWriter.php:44-64 escapes with e.
  * Variants not in the guard list: leading space / NBSP / LF before '=', full-width '＝' (U+FF1D), trailing text.
  * In xlsx a StringCell is never evaluated, so the SAFE behaviour is: no formula cell, no <f> element, and the text
  * exactly as the list returned it (no silent change). Expected to PASS (guard); a failure means a writer regression.
@@ -34,7 +34,7 @@ it('BYPASS formula variants: whitespace / full-width / LF before "=" never becom
     expAssertNoFormula($path);
     $all = explode("\x1F", expAllText($path));
     foreach ($payloads as $p) {
-        // Auditor: a leading-space value may come out trimmed and/or "'"-prefixed (safe); only "dropped" or "a formula" fail.
+        // Security review: a leading-space value may come out trimmed and/or "'"-prefixed (safe); only "dropped" or "a formula" fail.
         $variants = [$p, "'".$p, trim($p), "'".trim($p), "'".ltrim($p)];
         expect(array_intersect($variants, $all))->not->toBeEmpty('BYPASS: the value '.json_encode($p).' was dropped from the xlsx');
     }

@@ -366,7 +366,7 @@ function ltrProposedAbout(array $u, string $subject): string
     return $id;
 }
 
-describe('who decides (owner decision, Phase 9): the decider is never the subject; HR never decides', function () {
+describe('who decides (owner decision): the decider is never the subject; HR never decides', function () {
     it('lets the Deputy CEO decide an ordinary case, never HR (even holding warnings.decide)', function () {
         $id = ltrProposedAbout($this->u, 'E');
 

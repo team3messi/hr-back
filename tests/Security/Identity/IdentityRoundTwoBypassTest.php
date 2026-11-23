@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (auditor, re-verification of slave4's round-2 fixes). Target: tests/Security/Identity/.
+ * BYPASS PROBES (security review, re-verification of the developer round-2 fixes). Target: tests/Security/Identity/.
  * G-24: Rules/EmailNotTaken + trim/lower mutators + unique lower(email). Bypass attempts: surrounding whitespace and
- *   upper case on PATCH /employees (the G-41 pending path) and on POST /employees against a SOFT-DELETED employee's
- *   email: SAFE = 422 on `email`, never 500, never a second login.
+ * upper case on PATCH /employees (the G-41 pending path) and on POST /employees against a SOFT-DELETED employee's
+ * email: SAFE = 422 on `email`, never 500, never a second login.
  * L-A3 half 2: User saving hook stamps password_changed_at; EnsureSignedRequesterUsable refuses links issued before it.
- *   Bypass attempt: the public forgot-password → reset-password flow (not change-password). SAFE = the old link 403,
- *   and a link minted after the reset still opens (no over-refusal).
+ * Bypass attempt: the public forgot-password → reset-password flow (not change-password). SAFE = the old link 403,
+ * and a link minted after the reset still opens (no over-refusal).
  */
 
 use Illuminate\Auth\Notifications\ResetPassword;

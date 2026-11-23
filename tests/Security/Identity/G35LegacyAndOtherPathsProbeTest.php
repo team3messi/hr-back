@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE (re-verification of G-35). Target: tests/Security/Identity/.
  * Fix under review: AuthTokens.php:29-41 (new family → family_started_at = now; rotation passes the start on),
- * RefreshSession.php:91-100, RefreshToken::familyStart() (RefreshToken.php:47-50: family_started_at ?? created_at),
+ * RefreshSession.php:91-100, RefreshToken::familyStart (RefreshToken.php:47-50: family_started_at ?? created_at),
  * migration 2026_11_22_140000 (backfill = MIN(created_at) of the family's SURVIVING rows).
  * Paths that issue refresh tokens: Login.php:78 and ChangePassword.php:32 (both new families, both need the password),
  * RefreshSession (rotation). Reset / temporary password / approval / SensitiveGrant only revoke (no issue), so no other

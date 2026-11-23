@@ -7,8 +7,8 @@ namespace Modules\Circulars\Contracts;
 use Modules\Organization\Models\Department;
 
 /**
- * Circular acknowledgment figures for the Phase 6 monthly department report ("circular acknowledgments").
- * Implemented by the Circulars module (worker 3), bound in its registrar; resolve with app(AcknowledgmentStats::class).
+ * Circular acknowledgment figures for the monthly department report ("circular acknowledgments").
+ * Implemented by the Circulars module, bound in its registrar; resolve with app(AcknowledgmentStats::class).
  */
 interface AcknowledgmentStats
 {

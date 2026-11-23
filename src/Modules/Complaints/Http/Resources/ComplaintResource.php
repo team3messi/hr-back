@@ -16,7 +16,7 @@ use Modules\Complaints\Services\ComplaintAbilities;
 use Modules\Identity\Models\User;
 
 /**
- * One complaint, shaped by the viewer role (Phase 5 plan §2):
+ * One complaint, shaped by the viewer role:
  *  - complainant: own complaint: status, level, a role label (never the handler's name), subject, description,
  *    the accused, closing note;
  *  - handler: everything: the complainant (CP1), the accused with their forced levels, handler, history, deadlines;

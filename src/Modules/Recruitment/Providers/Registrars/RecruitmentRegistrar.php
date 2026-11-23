@@ -13,7 +13,7 @@ use Modules\Recruitment\Events\InterviewScheduled;
 use Modules\Recruitment\Listeners\SendRecruitmentNotifications;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Recruitment (worker 4): the recruitment:purge command (scheduled daily by the lead) and the R9 notifications. */
+/** Recruitment: the recruitment:purge command (scheduled daily in routes/console.php) and the R9 notifications. */
 final class RecruitmentRegistrar implements Registrar
 {
     public function register(Application $app): void {}

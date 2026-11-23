@@ -186,7 +186,7 @@ final readonly class ApproverResolver
 
     public function exclusionsFor(ApprovalInstance $instance, int $position): Exclusions
     {
-        // P-B14 (SECURITY_AUDIT §6.1): the submitter is ALWAYS excluded from the steps, not only when their own manager
+        // P-B14 (docs/security/audit-2026-11.md §6.1): the submitter is ALWAYS excluded from the steps, not only when their own manager
         // step was skipped.
         $exclusions = $this->submitterExclusions($instance);
 

@@ -3,20 +3,20 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). G-46 ROGUE DEVICE (owner rule; G-45 covers only self-punching). Scenario: an HR member
+ * SECURITY EXPLOIT SPEC: G-46 ROGUE DEVICE (owner rule; G-45 covers only self-punching). Scenario: an HR member
  * registers a device (or changes an existing device's allowed IP) to an address they control and pushes punches for a
  * COLLEAGUE: forged attendance with no second person involved. Owner rule: a new device, or ANY allowed-IP change, stays
  * INACTIVE until a SECOND person approves it (the CEO, the Deputy, or another HR member; never the person who made the
  * change); until then EVERY punch from it is QUARANTINED (not refused); the CEO and the Deputy are NOTIFIED of every
- * device registration and allowed-IP change. Written from SECURITY_AUDIT.md only.
+ * device registration and allowed-IP change. Written from docs/security/audit-2026-11.md only.
  *
  * CONTRACT fixed here:
- *   POST /api/v1/attendance/devices/{device}/approve  → 200 (approver ≠ the person who registered it / made the last
- *        allowed-IP change; CEO, Deputy or another HR member), 403 otherwise; audited (an audit row names the device).
- *   Device resource: data.approval_status = "pending" | "approved"; a PATCH of allowed_ips sets it back to "pending".
- *   While pending: /iclock pushes answer OK but every punch is stored quarantined (not applied).
- *   Push routes need the config flag hr.attendance.device_push_enabled (see IclockDisabledByDefaultTest).
- * NOTE for the lead: AttendanceDevice::factory() must keep creating APPROVED devices by default (other specs push
+ * POST /api/v1/attendance/devices/{device}/approve → 200 (approver ≠ the person who registered it / made the last
+ * allowed-IP change; CEO, Deputy or another HR member), 403 otherwise; audited (an audit row names the device).
+ * Device resource: data.approval_status = "pending" | "approved"; a PATCH of allowed_ips sets it back to "pending".
+ * While pending: /iclock pushes answer OK but every punch is stored quarantined (not applied).
+ * Push routes need the config flag hr.attendance.device_push_enabled (see IclockDisabledByDefaultTest).
+ * NOTE: AttendanceDevice::factory must keep creating APPROVED devices by default (other specs push
  * through factory devices); add a pending state for tests that need one.
  */
 
@@ -67,7 +67,7 @@ it('G-46: punches from a newly registered device are quarantined until a second 
     $this->postJson("/api/v1/attendance/devices/{$device->id}/approve")->assertOk();
     app('auth')->forgetGuards();
 
-    // Setup fix (slave2 report): the noon punch must not lie in the future, or H-16 quarantines it as 'future'.
+    // Setup fix (the developer report): the noon punch must not lie in the future, or H-16 quarantines it as 'future'.
     $this->travelTo('2026-11-22 12:05:00');
     g46Push('ROGUE-1', '198.51.100.7', "101\t2026-11-22 12:00:00\t0\t1\t0\t0\t0")->assertOk();
     expect(g46Applied())->toBe(1);

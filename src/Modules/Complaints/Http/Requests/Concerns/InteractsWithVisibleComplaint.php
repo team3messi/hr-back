@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * For the complaint interaction requests (messages, attachments, access log): resolves {complaint} and the
  * viewer's role in authorize(), BEFORE validation. A complaint the user may not use on this surface answers 404,
- * never 403, so nobody can learn that it exists (plan §2).
+ * never 403, so nobody can learn that it exists (M-1).
  *
  * @mixin FormRequest
  */

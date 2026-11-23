@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Room counts (docs/ROOMS_PLAN.md R6, R7, §5): edge cases around the auditor's RoomCountTest. Uses the rooms support
+ * Room counts (RM-R6, RM-R7, the room form): edge cases around the security spec RoomCountTest. Uses the rooms support
  * (rmWorld: IT room, colleague responsible).
  */
 

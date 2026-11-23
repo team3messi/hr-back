@@ -7,7 +7,7 @@ namespace Modules\Attendance\Providers\Registrars;
 use Illuminate\Contracts\Foundation\Application;
 
 /**
- * One per feature (owned by one worker): register commands, bindings and event listeners here instead of
+ * One per feature: register commands, bindings and event listeners here instead of
  * editing AttendanceServiceProvider. Files must be named *Registrar.php in this folder.
  */
 interface Registrar

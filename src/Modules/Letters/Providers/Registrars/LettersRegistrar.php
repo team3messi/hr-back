@@ -23,7 +23,7 @@ use Modules\Letters\Listeners\SendLetterNotifications;
 use Modules\Letters\Services\MpdfLetterRenderer;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Letters bindings, the warnings:response-deadlines command (schedule it daily) and the notification listeners (worker 4). */
+/** Letters bindings, the warnings:response-deadlines command (schedule it daily) and the notification listeners. */
 final class LettersRegistrar implements Registrar
 {
     public function register(Application $app): void

@@ -41,7 +41,7 @@ final class UpdateSettingsRequest extends FormRequest
     private const array TIME_KEYS = ['performance_alert_time', 'performance_reminder_time', 'performance_escalation_time'];
 
     /**
-     * Complaint settings: hard-coded to ROLES, not permissions (Phase 5, A23), so a system admin can't appoint itself as
+     * Complaint settings: hard-coded to ROLES, not permissions (A23), so a system admin can't appoint itself as
      * the escalation director. The director: only an active CEO or Deputy CEO (G-02 / H-14); the overdue days: the hr role.
      */
     public const array ADMINISTRATION_ONLY_KEYS = ['complaints_escalation_user_id', 'complaints_overdue_working_days'];

@@ -25,7 +25,7 @@ use Throwable;
  * POST store/imports (§3 step 1, D9, §4 "File"): checks the workbook by content and the row limit (settings) BEFORE
  * anything is stored, keeps the file on the private disk, audits the upload (who, file name, size, rows), then builds
  * the preview at once, or as a queued job above QUEUE_ABOVE_ROWS rows (the uploader is notified when it is ready).
- * template=rooms reads the room inventory forms (ROOMS_PLAN R10) instead of the store workbook.
+ * template=rooms reads the room inventory forms (RM-R10) instead of the store workbook.
  */
 final class StartStoreImport
 {

@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Recorded delegations of the CEO channel (very confidential complaints, §13.2-4). Created and revoked only by the
- * CEO personally. (Complaints against the CEO go to the Deputy CEO alone and can't be delegated, Phase 9.)
+ * CEO personally. (Complaints against the CEO go to the Deputy CEO alone and can't be delegated.)
  *
  * @tags Complaints: delegations
  */

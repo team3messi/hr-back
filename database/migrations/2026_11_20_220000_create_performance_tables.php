@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** Phase 6 (docs/PHASE_6_PLAN.md): monthly evaluations, department reports, Web Push subscriptions. */
+/** Monthly evaluations, department reports, Web Push subscriptions. */
 return new class extends Migration
 {
     public function up(): void

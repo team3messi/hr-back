@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 
 /*
- * hr:production-check (security audit H-22 / P-B07 / G-20), beyond the auditor's specs in
+ * hr:production-check (security audit H-22 / P-B07 / G-20), beyond the security specs in
  * tests/Security/Complaints/H22DedicatedComplaintKeyTest.php.
  */
 beforeEach(function () {

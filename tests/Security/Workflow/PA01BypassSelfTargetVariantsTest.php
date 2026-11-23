@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE (re-verification, belongs in tests/Security/Workflow/). P-A01 / H-04 self-target on a schedule override.
  * Fix: SaveOverrideRequest.php:24-30 refuses only in_array($user->employee_id, RAW employee_ids, true).
- *  (a) employee_ids = [strtoupper(own id)]: 'uuid' + Rule::exists accept it (case-insensitive), the strict in_array misses.
- *  (b) department_ids = [own department]: targets the whole department, the HR member included; not checked at all.
+ * (a) employee_ids = [strtoupper(own id)]: 'uuid' + Rule::exists accept it (case-insensitive), the strict in_array misses.
+ * (b) department_ids = [own department]: targets the whole department, the HR member included; not checked at all.
  * Safe: 403/422 for both. ((b) is an interpretation of "nobody targets themselves"; the parent department / subtree
  * and applies_to_everyone=true are wider forms of the same thing, owner to rule.)
  */

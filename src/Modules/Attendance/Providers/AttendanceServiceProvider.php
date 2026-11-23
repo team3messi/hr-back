@@ -10,7 +10,7 @@ use Modules\Shared\Http\Middleware\EnsureDevicePushEnabled;
 use Modules\Shared\Providers\ModuleServiceProvider;
 
 /**
- * Several workers build this module in parallel, so nothing here needs editing per feature:
+ * Each feature plugs in without editing this provider:
  * - API routes: every file in routes/*.php is mounted under /api/v1 (see routes.php);
  * - device push routes (ZKTeco ADMS, /iclock/...): routes/device-push.php is mounted at the ROOT (no /api/v1);
  * - each feature registers its commands / listeners in its own Providers/Registrars/*Registrar.php

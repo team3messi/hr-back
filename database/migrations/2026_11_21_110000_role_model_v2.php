@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 9 / V1–V2 (docs/PHASE_9_PLAN.md): Administration is merged into HR; the owner and auditor roles are removed;
+ * V1–V2: Administration is merged into HR; the owner and auditor roles are removed;
  * complaints against the CEO go to the Deputy CEO.
  *
  * - holders of `administration` get `hr`; `administration`, `owner` and `auditor` roles are deleted;

@@ -18,7 +18,7 @@ use Modules\Shared\Services\Settings;
 
 /**
  * M3 / EV2: the employee adds ONE written comment or objection to their submitted (or acknowledged) evaluation,
- * within N working days of its submission (setting performance_comment_window_working_days, default 5, Phase 9 V14).
+ * within N working days of its submission (setting performance_comment_window_working_days, default 5, V14).
  * An objection notifies HR; grades never change automatically.
  */
 final readonly class CommentOnEvaluation

@@ -17,7 +17,7 @@ use Modules\Organization\Models\JobTitle;
 | transaction) with raw inserts only. A model save would write audit_logs through the test's own transaction, and
 | the cleanup must lock that table. Both children are held at the seat insert (an EXCLUSIVE lock on
 | executive_seats) until each has passed every application check, then released together: the race is real.
-| Everything committed is removed afterwards. Run on a worker's own test database only.
+| Everything committed is removed afterwards. Run on a dedicated test database only.
 */
 
 function seatRaceConnection(): Connection

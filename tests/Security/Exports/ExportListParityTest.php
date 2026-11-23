@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 5 bullet 1 + §6b "Exports"; PHASE_11_PLAN §0 C5).
+ * SECURITY SPEC (the decisions item 5 bullet 1 + the API contract (docs/DECISIONS.md); the decisions C5).
  * Scenario: an export builder that reads models directly would bypass the list's scope or H-17 / F6 masking, so an
  * export would hold rows or values the viewer cannot see on screen.
  * SAFE behaviour: for every list key × account type, the export is allowed exactly when the list API is (same filters);
  * the exported rows are the list's rows (same ids, same names / reasons); a value the list hides from this viewer
  * (restricted leave type, reason, salary) is never in the file; restricted leave reads "Leave"; salary only for HR and
  * on the viewer's own rows (C5). Known list the viewer may not open → 403; unknown key → 422 (`list`).
- * Mapping list key → list endpoint (and ASSUMPTIONS where §6b only names the key): see expCases() in ExportsSupport.php.
+ * Mapping list key → list endpoint (and contract notes where the API contract (docs/DECISIONS.md) only names the key): see expCases in ExportsSupport.php.
  * Decision rule per case: list 200 → export 202 + done + same rows; list 422 → export 422; list 403/404 → export 403
  * (or, for a filter naming a record outside the scope, a done export with no data rows), never 5xx.
  * FAILS today: POST /api/v1/exports does not exist (404).

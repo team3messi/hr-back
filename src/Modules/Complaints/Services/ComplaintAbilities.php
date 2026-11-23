@@ -10,7 +10,7 @@ use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
 
 /**
- * F3 flags of a complaint (PHASE_10_PLAN §2, §6b): `true` exactly when the matching route would succeed now for this
+ * F3 flags of a complaint: `true` exactly when the matching route would succeed now for this
  * viewer. M-1 / §2 item 4: they depend only on what the viewer already sees: the viewer role (in the resource), the
  * status and the level; `forward` (handler-only) on the channel, which handlers see. Never on the parties, the
  * minimum level, the handler's identity or the history, so the complainant's flags are the same on every channel.

@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  * Why the fix misses it: Identity/Actions/SyncUserRoles.php:73-77 (and Console/GrantRoleCommand.php:69) only revoke
  * tokens / refresh tokens / sessions. A session is not the only credential: the password HR knows still works. The safe
- * behaviour in SECURITY_AUDIT.md §6.1 (G-22) is "revokes tokens and sessions AND sends a reset link", i.e. the
+ * behaviour in docs/security/audit-2026-11.md §6.1 (G-22) is "revokes tokens and sessions AND sends a reset link", i.e. the
  * credential itself is rotated (unknown random password + link to the holder's own address).
  * Safe: after the sensitive grant the previously known password no longer logs in.
  */

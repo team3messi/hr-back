@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Store workbook import (docs/STORE_IMPORT_PLAN.md, owner 2026-11-23): an upload, its per-row preview, and the
+ * Store workbook import (owner 2026-11-23): an upload, its per-row preview, and the
  * disputes of custody imported in someone's name. Handovers and stock movements record the import they came from.
  * Grants store.import (storekeeper + HR) and custody.import_disputes.decide (HR).
  */

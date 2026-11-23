@@ -20,7 +20,7 @@ use Modules\Custody\Models\CustodyImportDispute;
 use Modules\Identity\Models\User;
 
 /**
- * Disputes of custody imported from the store workbook (STORE_IMPORT_PLAN D3 / D4).
+ * Disputes of custody imported from the store workbook (SI-D3, SI-D4).
  *
  * @tags Custody
  */

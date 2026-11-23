@@ -17,7 +17,7 @@ use Modules\Performance\Models\EmployeeEvaluation;
 require_once __DIR__.'/../Employees/Support/helpers.php';
 
 /*
-| Helpers for the DepartmentReports tests (worker 2). Prefixed `dr`.
+| Helpers for the DepartmentReports tests. Prefixed `dr`.
 */
 
 if (! function_exists('drSetup')) {

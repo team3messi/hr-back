@@ -10,7 +10,7 @@ use Modules\Workflow\Models\ApprovalChain;
 require_once __DIR__.'/../Letters/LetterHelpers.php';
 
 /*
-| Coverage part 2 (worker 2): missing 422 cases on circulars, memos, approval chains, warnings and thank-you letters.
+| Coverage part 2: missing 422 cases on circulars, memos, approval chains, warnings and thank-you letters.
 */
 
 beforeEach(function () {

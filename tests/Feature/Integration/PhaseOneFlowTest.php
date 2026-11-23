@@ -10,7 +10,7 @@ use Illuminate\Testing\TestResponse;
 use Modules\Identity\Models\User;
 
 /*
-| End-to-end Phase 1 flow, driven ONLY through the HTTP API. The only direct writes are
+| End-to-end foundation flow (organization, employees, documents), driven ONLY through the HTTP API. The only direct writes are
 | the seeders (roles, default company schedule) and the first hr / administration accounts.
 */
 
@@ -70,7 +70,7 @@ function hireEmployee(string $hrToken, string $number, string $departmentId, str
     return [$response->json('data.id'), $response->json('account.user_id'), $response->json('account.temporary_password')];
 }
 
-it('runs the Phase 1 flow end to end through the API', function () {
+it('runs the foundation flow end to end through the API', function () {
     // 1. HR builds the organization and hires an employee.
     $hr = loginToken('hr@company.test', 'password1');
 
@@ -141,7 +141,7 @@ it('runs the Phase 1 flow end to end through the API', function () {
     expect(api('GET', "employees/{$employeeId}/documents", $manager)->assertOk()->json('data.*.id'))->toBe([$visibleDocId])
         ->and(api('GET', "employees/{$employeeId}/documents", $employee)->assertOk()->json('data.*.id'))->toEqualCanonicalizing([$visibleDocId, $hiddenDocId]);
 
-    api('GET', "documents/{$hiddenDocId}/download", $manager)->assertNotFound(); // Phase 9: forbidden = unknown
+    api('GET', "documents/{$hiddenDocId}/download", $manager)->assertNotFound(); // Forbidden = unknown
 
     $url = api('GET', "documents/{$hiddenDocId}/download", $employee)->assertOk()->json('data.url');
     app('auth')->forgetGuards();

@@ -49,7 +49,7 @@ final readonly class ListComplaints
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        // PDF §5 (Phase 9): every authorized access is logged, list rows included (one entry per complaint shown).
+        // PDF §5: every authorized access is logged, list rows included (one entry per complaint shown).
         foreach ($page->getCollection() as $complaint) {
             $this->log->record($complaint, $user, ComplaintAccessAction::Listed, ['scope' => $scope]);
         }

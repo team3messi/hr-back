@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE (re-verification, belongs in tests/Security/Workflow/). G-10 "edit its own employee record" is NOT fixed:
- * UpdateEmployeeRequest.php authorize() only blocks sensitive EMAIL changes (diff), EmployeePolicy is unchanged. Worse,
+ * UpdateEmployeeRequest.php authorize only blocks sensitive EMAIL changes (diff), EmployeePolicy is unchanged. Worse,
  * setting one's own fingerprint_id fires the T8 auto-assign (Attendance/Providers/Registrars/ImportRegistrar.php:21-35):
  * every unmatched punch under that PIN becomes the HR member's own → a second route around the link / manual-punch block.
  * Safe: 403 (H-04: another HR member edits an HR member's record); the unmatched punch stays unmatched.

@@ -13,7 +13,7 @@ use Modules\Workflow\Enums\InstanceStatus;
 use Modules\Workflow\Models\ApprovalInstance;
 
 /**
- * F3 (Phase 10): what the viewer may do NOW on a memo or an issue, from the same MemoPolicy methods the controller uses
+ * F3: what the viewer may do NOW on a memo or an issue, from the same MemoPolicy methods the controller uses
  * plus each action's state rule (M-3: never the body). true ⇔ the route would answer 2xx.
  */
 final class MemoAbilities

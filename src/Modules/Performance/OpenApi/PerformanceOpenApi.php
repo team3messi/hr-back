@@ -10,7 +10,7 @@ use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 
 /**
- * Phase 10 A1: EvaluationResource is ONE shape: the list row is the detail view without the detail-only fields. Scramble
+ * A1: EvaluationResource is ONE shape: the list row is the detail view without the detail-only fields. Scramble
  * sees two branches (list / detail); they become one object whose detail-only fields are documented as optional
  * (present on GET evaluations/{id} and the action responses). The JSON bodies do not change.
  */

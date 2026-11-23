@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (Phase 11 §3 clearance, FULL review, auditor 2, 2026-11-22). Target: tests/Security/Clearance/.
+ * BYPASS PROBES (§3 clearance, FULL review, security review, 2026-11-22). Target: tests/Security/Clearance/.
  * Written from the plan's rules (V11 audit redaction, P-B11 "who is terminated" hidden from the system admin, the
  * system document type rules (G-31: coded types locked, never visible to managers), "nothing is ever deleted" / Q-CL3
  * "the certificate stays in the file as history") and the item-of-this-clearance rule. Untagged probes that pass are
@@ -160,7 +160,7 @@ it('CLR bypass: an item id of ANOTHER clearance is never resolved through this c
         ->and(DB::table('clearance_items')->where('id', $item)->value('status'))->toBe('pending');
 });
 
-// L-CL1 scope (lead, 2026-11-22): EVERY document of a coded system type (thank_you_letter, warning, contract_letter,
+// L-CL1 scope (decision, 2026-11-22): EVERY document of a coded system type (thank_you_letter, warning, contract_letter,
 // clearance_certificate and any future coded type) is undeletable through the API: 422 for everyone, HR included.
 it('CLR bypass (L-CL1 scope): no document of ANY coded system type can be deleted through the API (422, kept)', function () {
     $coded = DB::table('document_types')->whereNotNull('code')->pluck('code', 'id')->all();

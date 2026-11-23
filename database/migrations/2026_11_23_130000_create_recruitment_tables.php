@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Recruitment, Phase 11 group 3 (PHASE_11_PLAN.md §0.5 R1–R9, §6): candidates without system accounts, stages, notes,
+ * Recruitment (decisions R1–R9): candidates without system accounts, stages, notes,
  * a PDF CV on the private disk, conversion to an employee, and the 6-month purge of rejected candidates (Q-R1: only an
  * anonymous record stays). Grants recruitment.manage to HR.
  */

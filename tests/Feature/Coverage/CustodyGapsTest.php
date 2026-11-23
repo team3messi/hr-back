@@ -11,7 +11,7 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/../Custody/CustodyFixtures.php';
 
 /*
-| Coverage part 2 (worker 2): authorization and validation gaps on inventory counts and schedules.
+| Coverage part 2: authorization and validation gaps on inventory counts and schedules.
 */
 
 beforeEach(function () {

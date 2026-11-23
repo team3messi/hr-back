@@ -10,7 +10,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(fn () => $this->seed(RolesAndPermissionsSeeder::class));
 
-it('creates the 6 roles (Phase 9) and all permissions', function () {
+it('creates the 6 roles (V1) and all permissions', function () {
     expect(RoleModel::query()->pluck('name')->sort()->values()->all())
         ->toBe(collect(Role::cases())->map->value->sort()->values()->all())
         ->and(Spatie\Permission\Models\Permission::query()->count())->toBe(count(Permission::cases()));
@@ -47,7 +47,7 @@ it('does not overwrite permissions changed by system_admin when re-run', functio
 });
 
 it('grants a permission added in a later phase to the existing roles that have it by default', function () {
-    // Simulate a database seeded before Phase 2: the permission does not exist yet.
+    // Simulate a database seeded before this permission existed: it does not exist yet.
     Spatie\Permission\Models\Permission::findByName(Permission::LeaveViewAll->value)->delete();
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 

@@ -14,7 +14,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
 /*
-| GET users/{user}, POST users/{user}/deactivate | activate (worker 2).
+| GET users/{user}, POST users/{user}/deactivate | activate.
 */
 
 beforeEach(function () {

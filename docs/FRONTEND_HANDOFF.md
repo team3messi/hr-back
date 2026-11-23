@@ -6,7 +6,7 @@
 - **Hidden fields** compare the JSON each account receives for the same record.
 - **Permissions** come from `src/Modules/Identity/Enums/Role.php`; notifications from `lang/en/*.php` and their senders.
 
-Read with: `docs/FRONTEND_GUIDE.md` (per module: flows, button rules, statuses), `docs/FRONTEND_SECURITY_CHANGES.md`,
+Read with: `docs/FRONTEND_GUIDE.md` (per module: flows, button rules, statuses), `CHANGELOG.md` (2026-11-21 security review fixes),
 `docs/openapi.json` (every field). **Every record carries `abilities`** (Phase 10, F3): show each action button from its flag (table "abilities" below);
 the flag column of each account's action table names it.
 
@@ -1576,7 +1576,7 @@ Each action was tried on a record in the right state and on each target account.
 
 ### Security audit changes
 
-See `docs/FRONTEND_SECURITY_CHANGES.md` (full table and UI to-dos).
+See `CHANGELOG.md`, "2026-11-21: Security review fixes" (full table).
 
 ### Phase 10 (built, 2026-11-22) and what comes next
 
@@ -1590,7 +1590,7 @@ See `docs/FRONTEND_SECURITY_CHANGES.md` (full table and UI to-dos).
 | Exports | **Built:** `exports/catalog`, `exports`, 13 lists + 9 reports (FRONTEND_GUIDE §3.17) |
 | F1 | Dashboard: Phase 11 (group 2) |
 
-Full list of changes: `API_CHANGELOG.md` (2026-11-22: Phase 10).
+Full list of changes: `../CHANGELOG.md` (2026-11-22: Phase 10).
 ---
 
 ## Report

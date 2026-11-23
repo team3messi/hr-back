@@ -31,7 +31,7 @@ use Modules\Recruitment\Services\CandidateAccess;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Recruitment (PHASE_11_PLAN §0.5 R1–R9): candidates without system accounts. HR (`recruitment.manage`) manages them;
+ * Recruitment (decisions R1–R9): candidates without system accounts. HR (`recruitment.manage`) manages them;
  * the head of the EXACT hiring department sees its candidates, adds interview notes and downloads the CV; anyone else
  * gets 404 on a candidate and 403 on the list.
  *

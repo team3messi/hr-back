@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Attendance\Http\Controllers\AttendanceController;
 use Modules\Attendance\Http\Controllers\AttendancePunchController;
 
-// Attendance views (T6) and HR manual punches (T5). Worker 3.
+// Attendance views (T6) and HR manual punches (T5).
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::prefix('employees/{employee}/attendance')->whereUuid('employee')->group(function (): void {
         Route::get('/', [AttendanceController::class, 'days'])->name('employees.attendance.days');

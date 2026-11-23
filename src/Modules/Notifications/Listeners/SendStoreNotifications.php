@@ -29,7 +29,7 @@ use Modules\Store\Services\Decimal;
 use Modules\Workflow\Services\ApproverResolver;
 
 /**
- * Phase 4 notifications (store + custody, K2, K6, K7, K9):
+ * Store and custody notifications ( K2, K6, K7, K9):
  *  - ItemRequestReadyForHandover → active storekeepers;
  *  - HandoverRecorded → the person who must acknowledge receipt (and the requester when different);
  *  - StockBelowMinimum → storekeepers + HR;

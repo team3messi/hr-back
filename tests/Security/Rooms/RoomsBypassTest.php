@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (rooms FULL review: S1 slave3, S2 slave2, S3 slave4, S4 slave1; auditor 2, 2026-11-23).
+ * BYPASS PROBES (rooms FULL review: S1 the developer, S2 the developer, S3 the developer, S4 the developer; security review, 2026-11-23).
  * Untagged probes that pass are guards; a failing one is a finding and stays tagged.
- *  (1) R11 through other doors: a plain IT employee reads no room name / id via department or record custody endpoints;
- *  (2) a FORMER responsible (replaced) loses the room, the signing and the file links at once (a link minted before
- *      the change no longer opens);
- *  (3) a transfer never leaves custody in a room of another department than its holder department;
- *  (4) the head cannot make an inactive or terminated employee responsible;
- *  (5) a filter never widens the room list (scope first);
- *  (6) an item name with XML / HTML markup is escaped in the .docx (valid XML, the text kept literally, no injection).
+ * (1) RM-R11 through other doors: a plain IT employee reads no room name / id via department or record custody endpoints;
+ * (2) a FORMER responsible (replaced) loses the room, the signing and the file links at once (a link minted before
+ * the change no longer opens);
+ * (3) a transfer never leaves custody in a room of another department than its holder department;
+ * (4) the head cannot make an inactive or terminated employee responsible;
+ * (5) a filter never widens the room list (scope first);
+ * (6) an item name with XML / HTML markup is escaped in the .docx (valid XML, the text kept literally, no injection).
  */
 
 use Illuminate\Support\Facades\DB;

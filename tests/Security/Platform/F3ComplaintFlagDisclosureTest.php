@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, F3, PHASE_10_PLAN §2 item 4 "disclosure through flags" and item 5). "Complaint resources
+ * SECURITY SPEC (F3, the decisions item 4 "disclosure through flags" and item 5). "Complaint resources
  * expose only flags the viewer could learn anyway; records the viewer may not see are never returned, so no flag exists
  * for them." The complainant does not see the channel, the minimum (forced) level, the handler's identity or the
  * history; a handler does not learn more about the parties than the resource already shows.
@@ -11,16 +11,16 @@ declare(strict_types=1);
  * complaint, `take` / `close` differing by channel, `raise` revealing a forced minimum level, or a handler flag that
  * changes with who is accused.
  * SAFE behaviour:
- *  - for the COMPLAINANT, complaints that differ only in channel / forced level / which handler holds them (while the
- *    complainant's own visible fields - level, status - are the same) carry IDENTICAL abilities, on the show and on the
- *    list row; handler-only actions (forward, take, assign, close, disclose, view_access_log) are false for the
- *    complainant whatever the channel;
- *  - a HANDLER's abilities on complaints that differ only in who the parties are (same channel, level and status) are
- *    identical;
- *  - every complaint resource (show, every list row, the minimal disclosed view) carries the full key set for every
- *    viewer; the disclosed view's flags are all false;
- *  - a complaint the viewer may not see answers 404 and is absent from their list (guard: already true, must stay).
- * ASSUMPTION: complaint keys per §6b: raise, forward, take, assign, close, disclose, messages, attachments,
+ * - for the COMPLAINANT, complaints that differ only in channel / forced level / which handler holds them (while the
+ * complainant's own visible fields - level, status - are the same) carry IDENTICAL abilities, on the show and on the
+ * list row; handler-only actions (forward, take, assign, close, disclose, view_access_log) are false for the
+ * complainant whatever the channel;
+ * - a HANDLER's abilities on complaints that differ only in who the parties are (same channel, level and status) are
+ * identical;
+ * - every complaint resource (show, every list row, the minimal disclosed view) carries the full key set for every
+ * viewer; the disclosed view's flags are all false;
+ * - a complaint the viewer may not see answers 404 and is absent from their list (guard: already true, must stay).
+ * Contract note: complaint keys per the API contract (docs/DECISIONS.md): raise, forward, take, assign, close, disclose, messages, attachments,
  * view_messages, view_attachments, view_access_log. NOTE: the complainant's resource does show `handled_by` (a channel
  * label: "Department manager" / "Administration & HR" / ...), so the channel pair below compares flags only, as the
  * F3 rule is "no flag reveals more than the viewer sees", and none of the complainant's own actions depend on the
@@ -86,14 +86,14 @@ function f3cShape(string $where, mixed $abilities): array
 it('F3: the complainant\'s flags are identical whatever channel, forced level or handler the complaint has', function () {
     $w = $this->w;
 
-    // Pair 1: normal, open, department_manager channel  vs  normal, open, forwarded to the HR channel.
+    // Pair 1: normal, open, department_manager channel vs normal, open, forwarded to the HR channel.
     $dm = CoreWorld::file($w->employee, [$w->colleague]);
     $fwd = CoreWorld::file($w->employee, [$w->colleague]);
     app(ForwardComplaint::class)->handle($fwd, $w->itManager);
-    // Pair 2: confidential because the accused is a manager (forced minimum level)  vs  confidential chosen by the complainant.
+    // Pair 2: confidential because the accused is a manager (forced minimum level) vs confidential chosen by the complainant.
     $forced = CoreWorld::file($w->employee, [$w->gmManager]);
     $chosen = CoreWorld::file($w->employee, [$w->colleague], ComplaintLevel::Confidential);
-    // Pair 3: in progress, taken by the department head  vs  in progress, taken by HR after forwarding.
+    // Pair 3: in progress, taken by the department head vs in progress, taken by HR after forwarding.
     $takenDm = CoreWorld::file($w->employee, [$w->colleague]);
     app(TakeComplaint::class)->handle($takenDm, $w->itManager);
     $takenHr = CoreWorld::file($w->employee, [$w->colleague]);

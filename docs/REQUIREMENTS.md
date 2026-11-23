@@ -41,7 +41,7 @@ HR; nobody decides, approves or administers their own case or account; a vacant 
 - The PDF's single "الإدارة والموارد البشرية" role replaces the earlier split into Administration and HR (V1).
 - Warnings and renewals: the PDF says Administration decides; the owner split it: HR proposes, the Deputy CEO decides
   (V3), and the decider is never the subject (V18).
-- Open business decisions are listed in `SECURITY_AUDIT.md` (e.g. refusing a complaint naming both executives; the
+- Open business decisions are listed in `security/audit-2026-11.md` (e.g. refusing a complaint naming both executives; the
   Deputy CEO deciding cases about the CEO).
 
 **Visibility rules:** unchanged (a department head sees only their own subtree and never financial data; their own
@@ -108,7 +108,7 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
 - **Stock is deducted only when delivery is confirmed**, never on submission or approval. The record holds
   item, quantity, recipient, date and request number.
 
-> **Settled in Phase 4** ([plan](archive/PHASE_4_PLAN.md)):
+> **Settled** (see `DECISIONS.md`):
 > - A `storekeeper` role (granted by Administration) records handovers.
 > - Shared (department) requests may be filed only by the department's manager or its follow-up person.
 > - Administration may lower, never raise, requested quantities. Partial handovers are allowed. Direct handovers
@@ -124,7 +124,7 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
 - A **leave memo becomes a leave request**; a **problem memo becomes a tracked issue report**.
 - A department manager receives their staff's memos according to the memo routing.
 
-> **Settled in Phase 7** (G6, [plan](archive/PHASE_7_PLAN.md)):
+> **Settled** (G6, see `DECISIONS.md`):
 > - Memos follow the approval engine (manager → Administration); on-behalf submission is allowed.
 > - A leave memo becomes an **approved** leave at final approval: balance and overlap rules apply, and a failure
 >   blocks the approval.
@@ -176,7 +176,7 @@ monthly reports, approvals and decisions on requests, circulars, and the departm
   to detect evaluations becoming a formality.
 - **Annual evaluation (v1):** no separate annual form; an **automatic year-end summary** of the monthly evaluations.
 
-> **Settled in Phase 6** (M2–M6, [plan](archive/PHASE_6_PLAN.md)):
+> **Settled** (M2–M6, see `DECISIONS.md`):
 > - Who gets a form: active on the month's last day and hired by the 15th.
 > - Who evaluates: no manager → the next one up; a manager → the parent manager; a top-level manager →
 >   Administration.
@@ -254,7 +254,7 @@ accused's identity requires.
 > **Implementation note:** this is the highest-risk area of the system. Visibility rules are enforced by Policies and
 > query scopes, and covered by feature tests for every role × level × accused combination.
 
-> **Settled in Phase 5** ([plan](archive/PHASE_5_PLAN.md)):
+> **Settled** (see `DECISIONS.md`):
 > - Four levels (adds the owner channel for complaints against the CEO); 1–5 accused, the strictest level wins.
 > - Normal complaints go to the complainant's manager first, Admin & HR only after forwarding or escalation.
 > - Overdue = 10 working days.

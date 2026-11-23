@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, F3, PHASE_10_PLAN §2 item 5 and §6b "abilities naming"). The permanent "flag ⇔ endpoint"
+ * SECURITY SPEC (F3, the decisions item 5 and the API contract (docs/DECISIONS.md)). The permanent "flag ⇔ endpoint"
  * contract test. Every record resource carries `abilities: {key: bool}`; the key is the last path segment of an action
  * route on that record (hyphens → underscores), PATCH/PUT on the record → `update`, DELETE → `delete`, GET of an owned
  * sub-resource → `view_<segment>`. Every key is present on every row for every viewer. `true` ⇔ calling the route now
@@ -20,16 +20,16 @@ declare(strict_types=1);
  * Harness self-checks ("ok"/"no" per scenario) pin a few documented outcomes (e.g. the requester may withdraw their own
  * pending leave) so a wrong body or setup is reported as such and cannot hide as "flag false + 422".
  *
- * ASSUMPTIONS (contract silent):
- *  - Families without a show route (approval steps via GET approvals/inbox, termination requests, password-reset
- *    requests, quarantined punches, schedule overrides) carry `abilities` on each list row.
- *  - Approval-step abilities live on the inbox row (`data[].abilities`), keys `approve` / `reject`.
- *  - Keys derived by the §6b rule also for routes the task list does not name: `signed_copy`, `view_pdf_link`
- *    (warnings, thank-you letters), `attachments` (handovers), `view_messages` / `messages` / `view_attachments` /
- *    `attachments` (complaints).
- *  - The "valid body" of an action whose body selects a target or a level is the natural next step for the record
- *    (e.g. complaint `raise` → the next level up; `assign` → another current handler; `reassign` → another eligible
- *    evaluator); when no such target exists for the record's state, the flag must be false.
+ * contract notes (contract silent):
+ * - Families without a show route (approval steps via GET approvals/inbox, termination requests, password-reset
+ * requests, quarantined punches, schedule overrides) carry `abilities` on each list row.
+ * - Approval-step abilities live on the inbox row (`data[].abilities`), keys `approve` / `reject`.
+ * - Keys derived by the the API contract (docs/DECISIONS.md) rule also for routes the task list does not name: `signed_copy`, `view_pdf_link`
+ * (warnings, thank-you letters), `attachments` (handovers), `view_messages` / `messages` / `view_attachments` /
+ * `attachments` (complaints).
+ * - The "valid body" of an action whose body selects a target or a level is the natural next step for the record
+ * (e.g. complaint `raise` → the next level up; `assign` → another current handler; `reassign` → another eligible
+ * evaluator); when no such target exists for the record's state, the flag must be false.
  * Tagged: FAILS today because no resource carries `abilities` yet.
  */
 

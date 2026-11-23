@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Training, Phase 11 group 3 (PHASE_11_PLAN.md §0.5 T1–T8): one record per training, submitted by the employee (or
+ * Training (decisions T1–T8): one record per training, submitted by the employee (or
  * added by HR), verified by HR. On approval the certificate is archived as an employee document of the system type
  * training_certificate (visible to the employee's head, like the training itself). Grants training.manage to HR.
  */

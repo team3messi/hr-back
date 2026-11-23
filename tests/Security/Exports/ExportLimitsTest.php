@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, PHASE_10_PLAN §6 item 4 "huge exports (memory, disk, denial of service)"; owner decisions
+ * SECURITY SPEC (the decisions item 4 "huge exports (memory, disk, denial of service)"; owner decisions
  * Q4 (always queued) and Q5 (b) max 50,000 rows, (c) 5 exports per user per 10 minutes, (d) 2 running at a time).
  * (b) Scenario: HR exports more than 50,000 employees. SAFE: the export FAILS (status `failed`, error_code
- *     `row_limit_exceeded` (ASSUMPTION on the code name)), no partial file (download-link → 409, no file under
- *     exports/{user}/), "export failed" to the requester only, no mail. Rows are built cheaply: 50,001 employees
- *     bulk-inserted with DB::table()->insert in chunks of 1,000 (a clone of a factory row with unique columns changed).
+ * `row_limit_exceeded` (contract notes on the code name)), no partial file (download-link → 409, no file under
+ * exports/{user}/), "export failed" to the requester only, no mail. Rows are built cheaply: 50,001 employees
+ * bulk-inserted with DB::table->insert in chunks of 1,000 (a clone of a factory row with unique columns changed).
  * (c) Scenario: a user floods POST exports. SAFE: the 6th POST within 10 minutes → 429; another user unaffected; after
- *     10 minutes allowed again.
- * (d) Scenario: a user starts many heavy exports at once. SAFE (auditor decision): a 3rd export WAITS (202, status stays
- *     `queued` and does not run while two of the user's exports are `running`); not 429. Two running exports are
- *     simulated by inserting exports rows (ASSUMPTION: table / columns per §6 item 1).
+ * 10 minutes allowed again.
+ * (d) Scenario: a user starts many heavy exports at once. SAFE (security review decision): a 3rd export WAITS (202, status stays
+ * `queued` and does not run while two of the user's exports are `running`); not 429. Two running exports are
+ * simulated by inserting exports rows (Contract note: table / columns per export decision item 1).
  * FAILS today: POST /api/v1/exports does not exist (404); the exports table does not exist.
  */
 

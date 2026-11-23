@@ -428,7 +428,7 @@ describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
     });
 });
 
-describe('Phase 9: document signed links re-check access at download', function () {
+describe('document signed links re-check access at download', function () {
     it('refuses a valid signed URL once the signer was disabled', function () {
         $hr = w3User(Role::Hr);
         w3ActingAs($hr);

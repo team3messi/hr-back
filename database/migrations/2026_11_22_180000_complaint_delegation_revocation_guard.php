@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Security audit G-19 hardening (auditor bypass probes, 2026-11-22): a revocation row must revoke a GRANT (not another
+ * Security audit G-19 hardening (security review bypass probes, 2026-11-22): a revocation row must revoke a GRANT (not another
  * revocation), copy that grant's channel, delegator, delegate and dates exactly, and be made by the grant's delegator
  * (only the delegator revokes: RevokeComplaintDelegation). Enforced in the database, so a raw INSERT can't forge one.
  */

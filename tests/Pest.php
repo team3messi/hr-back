@@ -23,7 +23,7 @@ pest()->extend(TestCase::class)
 pest()->extend(TestCase::class)
     ->in('Unit');
 
-// Security: exploit tests from the independent audit (SECURITY_AUDIT.md). A test tagged 'security-spec' asserts the SAFE
+// Security: exploit tests from the independent audit (docs/security/audit-2026-11.md). A test tagged 'security-spec' asserts the SAFE
 // behaviour of an open finding, so it fails until the finding is fixed; the normal gate excludes that group, and
 // `composer test:security` runs it. When a finding is fixed, its test loses the tag and joins the normal gate.
 pest()->extend(TestCase::class)

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Custody\Http\Controllers\ImportDisputeController;
 
-// Disputes of custody imported from the store workbook (STORE_IMPORT_PLAN D3 / D4, worker 3).
+// Disputes of custody imported from the store workbook (SI-D3, SI-D4).
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('custody/import-disputes', [ImportDisputeController::class, 'index'])->name('custody.import-disputes.index');
     Route::post('custody/import-disputes', [ImportDisputeController::class, 'store'])->name('custody.import-disputes.store');

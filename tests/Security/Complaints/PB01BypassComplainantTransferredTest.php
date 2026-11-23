@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE P-B01 / H-18 (slave1 re-verify) — LOW / owner-intent check. Asserts the SAFE behaviour.
- * Fix: hrPoolFor() drops HR members who are CURRENTLY a manager of the complainant from a confidential complaint
- * (src/Modules/Complaints/Services/ComplaintVisibilityService.php:389-392, live isManagerOf()).
+ * BYPASS PROBE P-B01 / H-18 (re-verification) — LOW / owner-intent check. Asserts the SAFE behaviour.
+ * Fix: hrPoolFor drops HR members who are CURRENTLY a manager of the complainant from a confidential complaint
+ * (src/Modules/Complaints/Services/ComplaintVisibilityService.php:389-392, live isManagerOf).
  * Scenario: hrStaff (HRD, head = $hr holding hr) files a confidential complaint (to keep it from $hr), then is transferred
  * to OPS. $hr is no longer "the complainant's head" and now reads the complaint the complainant chose to hide from them.
  * Safe (if the owner intends "the head at filing"): $hr stays excluded (freeze the head chain at filing, like G-40).

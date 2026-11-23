@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 CO1, CO3, CO4, Q-CO1 + §8 data / risks, FULL tier, auditor 2, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (no worker code). Picks: CorrespondenceSupport.php.
- *  - CO3: registered → assigned → in_progress → closed; an assignee may set in_progress / closed; only HR reopens (audited);
- *  - CO4: an assignee changes status, attachments and comments only: subject, counterparty, dates, the confidential flag
- *    and the assignees are HR's;
- *  - Q-CO1: numbers IN-YYYY-NNNN / OUT-YYYY-NNNN, sequential and GAPLESS per year and direction (a refused registration
- *    takes no number), unique in the database, restarting each year;
- *  - never deleted: no DELETE route, and the database refuses a delete;
- *  - audit: every change audited; the subject / summary values are [hidden] for the system admin.
+ * SECURITY SPEC (the decisions CO1, CO3, CO4, Q-CO1 + §8 data / risks, FULL tier, security review, 2026-11-23).
+ * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * - CO3: registered → assigned → in_progress → closed; an assignee may set in_progress / closed; only HR reopens (audited);
+ * - CO4: an assignee changes status, attachments and comments only: subject, counterparty, dates, the confidential flag
+ * and the assignees are HR's;
+ * - Q-CO1: numbers IN-YYYY-NNNN / OUT-YYYY-NNNN, sequential and GAPLESS per year and direction (a refused registration
+ * takes no number), unique in the database, restarting each year;
+ * - never deleted: no DELETE route, and the database refuses a delete;
+ * - audit: every change audited; the subject / summary values are [hidden] for the system admin.
  * Tagged: fails today (no correspondence).
  */
 
@@ -36,13 +36,13 @@ it('CORR (CO3): the assignee moves it to in_progress and closed; only HR reopens
         ->and($status($this->w->ceo, 'in_progress'))->toBeIn([403, 422], 'CO3: the CEO reopened a closed letter');
     expect(DB::table('correspondence')->where('id', $this->id)->value('status'))->toBe('closed');
     expect(coCall($this->w->employee, 'POST', "/api/v1/correspondence/{$this->id}/comments", ['body' => 'late'])->status())
-        ->toBeIn([403, 409, 422], 'LEAD PIN: a closed letter is read-only (a comment was added)');
+        ->toBeIn([403, 409, 422], 'DECIDED: a closed letter is read-only (a comment was added)');
     expect($status($this->w->hr, 'in_progress'))->toBe(200, 'CO3: HR cannot reopen');
     expect(DB::table('audit_logs')->where('subject_id', $this->id)->where('actor_user_id', $this->w->hr->id)->where('new_values', 'like', '%in_progress%')->exists())
         ->toBeTrue('CO3: the reopen is not audited');
 });
 
-it('CORR (CO3, lead pin): the first assign makes it assigned; removing the last assignee makes it registered again', function () {
+it('CORR (CO3, decided): the first assign makes it assigned; removing the last assignee makes it registered again', function () {
     expect(DB::table('correspondence')->where('id', $this->id)->value('status'))->toBe('assigned');
     coCall($this->w->hr, 'POST', "/api/v1/correspondence/{$this->id}/unassign", ['user_ids' => [$this->w->employee->id]])->assertOk();
     expect(DB::table('correspondence')->where('id', $this->id)->value('status'))->toBe('registered');
@@ -108,7 +108,7 @@ it('CORR: never deleted (no DELETE route; the database refuses a delete); the sy
     expect(str_contains((string) test()->getJson('/api/v1/audit-logs?per_page=100')->getContent(), 'COAUDITSUBJ'))->toBeTrue('CORR: the registration is not audited');
 });
 
-it('CORR (lead pin): a CONFIDENTIAL letter\'s audit rows keep no content, so even HR (a concerned HR member included) learns nothing', function () {
+it('CORR (decided): a CONFIDENTIAL letter\'s audit rows keep no content, so even HR (a concerned HR member included) learns nothing', function () {
     [$conf] = coRegister($this->w->hr, ['is_confidential' => true, 'subject' => 'COCONFSUBJ', 'summary' => 'COCONFSUM', 'counterparty' => 'COCONFPARTY', 'external_reference' => 'COCONFREF', 'concerns' => [$this->w->admin->employee_id]]);
     expect(DB::table('audit_logs')->where('subject_id', $conf)->exists())->toBeTrue('CORR: the confidential registration is not audited');
     foreach (['hr' => $this->w->hr, 'admin (concerned HR)' => $this->w->admin] as $who => $u) {

@@ -15,7 +15,7 @@ use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Custody\Services\CustodyRecords;
 use Modules\Shared\Providers\Registrars\Registrar;
 
-/** Custody (worker 3): the CustodyRegistry binding, the daily count command and the custody abilities. */
+/** Custody: the CustodyRegistry binding, the daily count command and the custody abilities. */
 final class CustodyRegistrar implements Registrar
 {
     public function register(Application $app): void

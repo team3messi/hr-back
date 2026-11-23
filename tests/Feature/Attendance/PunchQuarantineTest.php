@@ -11,7 +11,7 @@ use Modules\Identity\Enums\Role;
 require_once __DIR__.'/../Leave/Support/helpers.php';
 
 /*
-| Security audit G-04 / H-16 (worker 2): device punches outside the accepted window are quarantined until HR decides.
+| Security audit G-04 / H-16: device punches outside the accepted window are quarantined until HR decides.
 | Complements tests/Security/Attendance (frozen spec): future skew, the unmatched list, the own-punch filter, ranges.
 */
 

@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (docs/ROOMS_PLAN.md R3, R4, R5, R8, R9, FULL tier, auditor 2, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (no worker code). Picks: RoomsSupport.php.
- *  - R4-2 registration handover: HR registers items in a room WITHOUT stock: a numbered handover (HO-YYYY-NNNN, kind
- *    registration), no stock movement, a new item created returnable with zero stock (audited); department custody of
- *    the room's department with room, condition, serial; nobody else may register;
- *  - R4-1: a store handover to a room lowers stock and places the custody in that room; a room of another department → 422;
- *  - R5: splitting by condition makes two records from the same handover line (audited); an invalid quantity → 422;
- *  - R9: moving custody between rooms is a transfer, audited, by those with transfer rights only;
- *  - R8 / R3: HR sets an employee's room; the room view shows that employee's personal custody in a separate read-only
- *    section, never among the room's lines; an employee of the room still sees nothing of it.
+ * SECURITY SPEC (docs/the rooms decisions RM-R3, RM-R4, RM-R5, RM-R8, RM-R9, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
+ * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php.
+ * - RM-R4-2 registration handover: HR registers items in a room WITHOUT stock: a numbered handover (HO-YYYY-NNNN, kind
+ * registration), no stock movement, a new item created returnable with zero stock (audited); department custody of
+ * the room's department with room, condition, serial; nobody else may register;
+ * - RM-R4-1: a store handover to a room lowers stock and places the custody in that room; a room of another department → 422;
+ * - RM-R5: splitting by condition makes two records from the same handover line (audited); an invalid quantity → 422;
+ * - RM-R9: moving custody between rooms is a transfer, audited, by those with transfer rights only;
+ * - RM-R8 / RM-R3: HR sets an employee's room; the room view shows that employee's personal custody in a separate read-only
+ * section, never among the room's lines; an employee of the room still sees nothing of it.
  * Tagged: fails today (no rooms).
  */
 
@@ -31,7 +31,7 @@ beforeEach(function () {
     stStock($this->ac, '5');
 });
 
-it('ROOMS (R4-2): HR registers a room\'s contents without stock: a numbered handover, no movement, a new item at zero stock (audited)', function () {
+it('ROOMS (RM-R4-2): HR registers a room\'s contents without stock: a numbered handover, no movement, a new item at zero stock (audited)', function () {
     $movements = DB::table('stock_movements')->count();
     $r = rmRegister($this->w->hr, $this->room, [
         ['item_id' => $this->ac->id, 'quantity' => 2, 'condition' => 'used', 'serial' => 'AC-778'],
@@ -53,7 +53,7 @@ it('ROOMS (R4-2): HR registers a room\'s contents without stock: a numbered hand
         ->and($records->firstWhere('item_id', $this->ac->id)?->serial)->toBe('AC-778');
 });
 
-it('ROOMS (R4-2): nobody but HR registers room contents (nothing is created)', function () {
+it('ROOMS (RM-R4-2): nobody but HR registers room contents (nothing is created)', function () {
     $before = [DB::table('handovers')->count(), DB::table('custody_records')->count(), DB::table('store_items')->count()];
     foreach (['storekeeper', 'manager', 'colleague', 'employee', 'ceo', 'sysadmin'] as $who) {
         $s = rmRegister($this->w->{$who}, $this->room, [['item_name' => 'مروحة', 'quantity' => 1, 'condition' => 'new']])->status();
@@ -62,7 +62,7 @@ it('ROOMS (R4-2): nobody but HR registers room contents (nothing is created)', f
     expect([DB::table('handovers')->count(), DB::table('custody_records')->count(), DB::table('store_items')->count()])->toBe($before);
 });
 
-it('ROOMS (R4-1): a store handover to a room lowers stock and places the custody there; a room of another department → 422', function () {
+it('ROOMS (RM-R4-1): a store handover to a room lowers stock and places the custody there; a room of another department → 422', function () {
     $hand = fn (string $room) => rmCall($this->w->storekeeper, 'POST', '/api/v1/handovers', [
         'recipient_type' => 'department', 'recipient_id' => $this->w->it->id, 'room_id' => $room, 'reason' => 'Room kit',
         'lines' => [['item_id' => $this->ac->id, 'quantity' => 1]],
@@ -75,7 +75,7 @@ it('ROOMS (R4-1): a store handover to a room lowers stock and places the custody
         ->and(collect(rmRoomRecords($this->room))->where('item_id', $this->ac->id)->count())->toBe(1, 'R4-1: the custody is not in the room');
 });
 
-it('ROOMS (R5): splitting by condition makes two records of the same handover line (audited); invalid quantities and non-HR are refused', function () {
+it('ROOMS (RM-R5): splitting by condition makes two records of the same handover line (audited); invalid quantities and non-HR are refused', function () {
     rmRegister($this->w->hr, $this->room, [['item_id' => $this->ac->id, 'quantity' => 4, 'condition' => 'used']])->assertCreated();
     $record = rmRoomRecords($this->room)[0];
     foreach (['manager', 'colleague', 'employee'] as $who) {
@@ -93,7 +93,7 @@ it('ROOMS (R5): splitting by condition makes two records of the same handover li
         ->and(DB::table('audit_logs')->where('actor_user_id', $this->w->hr->id)->whereIn('subject_id', $records->pluck('id'))->exists())->toBeTrue('R5: the split is not audited');
 });
 
-it('ROOMS (R9): moving custody between rooms is a transfer, audited; no transfer right → refused', function () {
+it('ROOMS (RM-R9): moving custody between rooms is a transfer, audited; no transfer right → refused', function () {
     rmRegister($this->w->hr, $this->room, [['item_id' => $this->ac->id, 'quantity' => 1, 'condition' => 'used']])->assertCreated();
     $record = rmRoomRecords($this->room)[0];
     foreach (['manager', 'colleague', 'employee'] as $who) {
@@ -106,7 +106,7 @@ it('ROOMS (R9): moving custody between rooms is a transfer, audited; no transfer
         ->toBeTrue('R9: the room move is not audited');
 });
 
-it('ROOMS (R8/R3): HR sets an employee\'s room; personal custody shows in a separate read-only section; the employee still sees nothing', function () {
+it('ROOMS (RM-R8/RM-R3): HR sets an employee\'s room; personal custody shows in a separate read-only section; the employee still sees nothing', function () {
     expect(rmCall($this->w->manager, 'PATCH', "/api/v1/employees/{$this->w->employee->employee_id}", ['room_id' => $this->room])->status())->toBeIn([403, 422]);
     expect(DB::table('employees')->where('id', $this->w->employee->employee_id)->value('room_id'))->toBeNull('R8: the head set an employee\'s room');
     expect(rmCall($this->w->hr, 'PATCH', "/api/v1/employees/{$this->w->employee->employee_id}", ['room_id' => $this->room])->status())->toBe(200);

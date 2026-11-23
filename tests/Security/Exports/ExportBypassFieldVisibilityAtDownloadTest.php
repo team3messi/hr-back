@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE (auditor, re-verification of slave1's download re-check). Target: tests/Security/Exports/.
+ * BYPASS PROBE (security review, re-verification of the developer download re-check). Target: tests/Security/Exports/.
  * Fix under review: ServeExportFile::stillGiven compares the stored row ids with a fresh read; the file is served when
  * every row is still given. Rows are not fields: the same rows can be visible with FEWER fields after a role change.
  * Scenario: the GM head also holds HR, exports leave_requests (HR sees the restricted sick type and its reason).

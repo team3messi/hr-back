@@ -3,24 +3,24 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 2). Owner decisions on the no-email reset flow (§6.3, DECIDED) and gap G-44.
+ * SECURITY EXPLOIT SPEC: Owner decisions on the no-email reset flow (§6.3, DECIDED) and gap G-44.
  *
  * Decision 2 (SUPERSEDED by the owner, 2026-11-22, M-1 general rule): BOTH seat holders parties (or the other seat
- *   vacant) → the request stays pending, invisible (404) to the party seats, and HR sees only "waiting", no reason.
+ * vacant) → the request stays pending, invisible (404) to the party seats, and HR sees only "waiting", no reason.
  * G-44 (High): adding a FIRST email to an account that has EVER logged in bypasses G-41 (HR adds an address it controls,
- *   confirms it itself, then sends a reset link). Owner rule: it goes through the same two-person approval as a no-email
- *   reset (the CEO or the Deputy, never a party to an open complaint of that employee, never the subject); after the
- *   approval the normal G-41 confirmation of the new address follows. An account that never logged in gets a first email
- *   normally.
- *   CONTRACT: PATCH /employees/{id} {email} on such an account → 202 {data: {id, kind: "first_email", status: "pending"}}
- *   (a pending password_reset_requests row); the login email stays unset and NOTHING is mailed to the new address;
- *   approval through POST /password-reset-requests/{id}/approve (same party rules) then mails the G-41 confirmation to
- *   the new address (the login email still stays unset until it is confirmed).
- * Written from SECURITY_AUDIT.md only (owner independence rule): observables are HEAD columns, HTTP status and the
- *   notification mail routes, never worker internals.
+ * confirms it itself, then sends a reset link). Owner rule: it goes through the same two-person approval as a no-email
+ * reset (the CEO or the Deputy, never a party to an open complaint of that employee, never the subject); after the
+ * approval the normal G-41 confirmation of the new address follows. An account that never logged in gets a first email
+ * normally.
+ * CONTRACT: PATCH /employees/{id} {email} on such an account → 202 {data: {id, kind: "first_email", status: "pending"}}
+ * (a pending password_reset_requests row); the login email stays unset and NOTHING is mailed to the new address;
+ * approval through POST /password-reset-requests/{id}/approve (same party rules) then mails the G-41 confirmation to
+ * the new address (the login email still stays unset until it is confirmed).
+ * Written from docs/security/audit-2026-11.md only (owner independence rule): observables are HEAD columns, HTTP status and the
+ * notification mail routes, never implementation internals.
  * Decision 3: the one-time password is never stored (hash only), never in logs, queued job payloads, failed_jobs,
- *   notifications or audit values; shown ONCE in the approve response with Cache-Control: no-store; the audit records
- *   only who requested, who approved, when and for whom.
+ * notifications or audit values; shown ONCE in the approve response with Cache-Control: no-store; the audit records
+ * only who requested, who approved, when and for whom.
  * Tagged tests FAIL on d2b4500; the untagged guard passes.
  */
 

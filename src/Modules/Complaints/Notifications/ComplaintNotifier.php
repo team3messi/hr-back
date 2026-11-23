@@ -18,7 +18,7 @@ use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 
 /**
- * Complaint notifications are CONTENT-FREE (plan §3): only "a complaint needs your attention" + a link to the
+ * Complaint notifications are CONTENT-FREE: only "a complaint needs your attention" + a link to the
  * complaint, never its subject, number, names or level, in-app, by email or push alike. Recipients come ONLY from
  * ComplaintVisibility::recipients(); the user who caused the event is never notified about it.
  */
@@ -147,7 +147,7 @@ final readonly class ComplaintNotifier
 
     /**
      * After a forward, raise, reassignment or escalation: in-app notifications about this complaint are removed from
-     * everyone who can no longer open it, so an earlier handler keeps no badge or link (plan §1 "earlier handlers lose
+     * everyone who can no longer open it, so an earlier handler keeps no badge or link ("earlier handlers lose
      * access, counts and notifications at once"). Returns how many were removed.
      */
     public function purgeStale(Complaint $complaint): int

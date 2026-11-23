@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 10, owner decision 2026-11-22 on the M-5 observation). The CEO AND the Deputy CEO get a READ-ONLY
+ * SECURITY SPEC (owner decision 2026-11-22 on the M-5 observation). The CEO AND the Deputy CEO get a READ-ONLY
  * view (GET users/{id}, and their rows in GET users if they can list) of EXACTLY the accounts each of them may act on
  * under V6 / V7 (role grants, account status, temporary password), showing only: login, roles, active flag, last login.
  * Every other account stays 404 for them, including their own when V7 doesn't let them act on it.
  * Who may act on what (V6 / V7 / H-09 / H-20, as built):
- *  - CEO: grants / removes roles on every other employee-linked account (hr, system_admin, storekeeper) and is the V7
- *    actor for the Deputy, HR and system-admin accounts → sees every account except their own.
- *  - Deputy: no role grants; V7 actor for the CEO, HR and system-admin accounts → sees only those.
+ * - CEO: grants / removes roles on every other employee-linked account (hr, system_admin, storekeeper) and is the V7
+ * actor for the Deputy, HR and system-admin accounts → sees every account except their own.
+ * - Deputy: no role grants; V7 actor for the CEO, HR and system-admin accounts → sees only those.
  * CONTRACT fixed here: the view's `data` keys ⊆ {id, login, email, roles, is_active, last_login_at, abilities}
  * (`email` or `login` = the login identifier); no employee record, name, phone, sessions or tokens.
  */
@@ -26,7 +26,7 @@ beforeEach(function () {
     $this->w = CoreWorld::build();
 });
 
-// Auditor (A1, 2026-11-22): `view` is allowed as a constant discriminator and must then be exactly "executive".
+// Security review (A1, 2026-11-22): `view` is allowed as a constant discriminator and must then be exactly "executive".
 const CEO_DEPUTY_VIEW_KEYS = ['id', 'login', 'email', 'roles', 'is_active', 'last_login_at', 'abilities', 'view'];
 
 function cdvView($test, User $viewer, User $target): ?array

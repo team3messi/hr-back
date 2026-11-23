@@ -23,7 +23,7 @@ use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Shared\Providers\Registrars\Registrar;
 
 /**
- * Clearance reactions (worker 4): the clearance:remind command (scheduled daily); the termination opens the clearance; the custody flows close (or, for a custody
+ * Clearance reactions: the clearance:remind command (scheduled daily); the termination opens the clearance; the custody flows close (or, for a custody
  * found later, add) custody items inside their own transaction; appointing another custody follower / reassigning an
  * evaluation closes those items; notifications.
  */

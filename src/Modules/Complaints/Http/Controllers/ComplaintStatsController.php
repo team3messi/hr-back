@@ -21,7 +21,7 @@ final class ComplaintStatsController
     /**
      * Monthly complaint counts (Deputy CEO).
      *
-     * Deputy CEO only (V4: the former auditor view). Counts only, no names or details: confidential (confidential +
+     * Deputy CEO only (V4). Counts only, no names or details: confidential (confidential +
      * very confidential, combined) and overdue (every level but complaints against the CEO). Complaints the Deputy CEO
      * is party to are excluded; 1–2 → "<3".
      */

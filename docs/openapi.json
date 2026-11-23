@@ -977,7 +977,7 @@
                     {
                         "name": "role",
                         "in": "query",
-                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
+                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                         "schema": {
                             "$ref": "#/components/schemas/Role"
                         }
@@ -10047,7 +10047,7 @@
         "/complaints/stats/monthly": {
             "get": {
                 "operationId": "complaints.stats.monthly",
-                "description": "Deputy CEO only (V4: the former auditor view). Counts only, no names or details: confidential (confidential +\nvery confidential, combined) and overdue (every level but complaints against the CEO). Complaints the Deputy CEO\nis party to are excluded; 1\u20132 \u2192 \"<3\".",
+                "description": "Deputy CEO only (V4). Counts only, no names or details: confidential (confidential +\nvery confidential, combined) and overdue (every level but complaints against the CEO). Complaints the Deputy CEO\nis party to are excluded; 1\u20132 \u2192 \"<3\".",
                 "summary": "Monthly complaint counts (Deputy CEO)",
                 "tags": [
                     "Complaints"
@@ -33834,7 +33834,7 @@
         "/handovers/{handover}/print": {
             "get": {
                 "operationId": "handovers.print",
-                "description": "Same visibility as the record: an Arabic HTML page to print and sign (PDF in Phase 7).",
+                "description": "Same visibility as the record: an Arabic HTML page to print and sign.",
                 "summary": "Printable record",
                 "tags": [
                     "Store"
@@ -37915,7 +37915,7 @@
             },
             "ComplaintChannel": {
                 "type": "string",
-                "description": "Who handles the complaint now (Phase 9 / V1\u2013V2). A normal complaint moves from the department manager to HR (Administration & HR, one role); very confidential goes to the CEO; a complaint against the CEO to the Deputy CEO.\n",
+                "description": "Who handles the complaint now (V1\u2013V2). A normal complaint moves from the department manager to HR (Administration & HR, one role); very confidential goes to the CEO; a complaint against the CEO to the Deputy CEO.\n",
                 "enum": [
                     "department_manager",
                     "hr",
@@ -39549,7 +39549,7 @@
                         "description": "Role names. `employee` is not allowed: this account has no employee record.",
                         "items": {
                             "type": "string",
-                            "description": "The 6 system roles (Phase 9 / V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
+                            "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                             "enum": [
                                 "hr",
                                 "ceo",
@@ -42036,7 +42036,7 @@
             },
             "ExportList": {
                 "type": "string",
-                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `correspondence` <br/> PHASE_11 X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `store_workbook` <br/> D8 (STORE_IMPORT_PLAN): the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> ROOMS_PLAN R10 / \u00a75: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
+                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
                 "enum": [
                     "employees",
                     "attendance_daily",
@@ -43051,7 +43051,7 @@
             },
             "ImportDisputeStatus": {
                 "type": "string",
-                "description": "A dispute of imported custody (STORE_IMPORT_PLAN D4).\n",
+                "description": "A dispute of imported custody (SI-D4).\n",
                 "enum": [
                     "pending",
                     "rejected",
@@ -46112,7 +46112,7 @@
             },
             "Role": {
                 "type": "string",
-                "description": "The 6 system roles (Phase 9 / V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the auditor's counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> Phase 4 (K11): runs the store; optional, granted/revoked by HR (V5). |",
+                "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                 "enum": [
                     "employee",
                     "hr",
@@ -48394,7 +48394,7 @@
             },
             "StoreImportTemplate": {
                 "type": "string",
-                "description": "Which workbook an import reads: the store workbook (STORE_IMPORT_PLAN) or the room inventory forms (ROOMS_PLAN R10).\n",
+                "description": "Which workbook an import reads: the store workbook (SI-D1\u2013SI-D9) or the room inventory forms (RM-R10).\n",
                 "enum": [
                     "store",
                     "rooms"
@@ -48774,7 +48774,7 @@
                 "properties": {
                     "item_text": {
                         "type": "string",
-                        "description": "What is faulty or damaged (free text; a custody item comes in Phase 4).",
+                        "description": "What is faulty or damaged (free text).",
                         "maxLength": 255
                     },
                     "location": {

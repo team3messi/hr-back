@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * D8 (docs/STORE_IMPORT_PLAN.md §1): the `store_workbook` export: the import's two-sheet layout, computed columns,
+ * D8 (SI-D8 layout): the `store_workbook` export: the import's two-sheet layout, computed columns,
  * store.import holders only, xlsx only, no filters, re-checked at download.
  */
 

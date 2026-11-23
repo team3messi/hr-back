@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 10, M-6 (owner, 2026-11-22): HR's renewal recommendation carries a structured proposed salary (IQD), so no figure
+ * M-6 (owner, 2026-11-22): HR's renewal recommendation carries a structured proposed salary (IQD), so no figure
  * is ever written in free-text notes. Protected like salary: visible to HR and the case's decider only (while the case
  * awaits their decision), absent from lists and exports, [hidden] in audit values for the system admin.
  */

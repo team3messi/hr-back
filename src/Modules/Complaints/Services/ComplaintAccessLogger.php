@@ -18,7 +18,7 @@ use Modules\Identity\Models\User;
  * Writes complaint_access_logs (§13.2-7): every authorized read or action, metadata only (never content).
  * Complaints NEVER use AuditLogger / audit_logs, which HR and system_admin can read.
  *
- * `meta.as` records the actor's standing on the complaint AT THAT MOMENT (owner decision #2, Phase 9): handler (an
+ * `meta.as` records the actor's standing on the complaint AT THAT MOMENT (owner decision #2): handler (an
  * assigned / current handler of its channel), delegate (a CEO complaint delegate), complainant, disclosed. The Deputy
  * CEO's oversight shows `assigned_handler` (no identity) for `handler` rows and the full name for everyone else, so the
  * answer stays right historically. Callers that change the complaint before logging pass `as` themselves (asOf()).

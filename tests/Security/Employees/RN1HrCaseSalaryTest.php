@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner row RN-1, triage file; extends M-6 / F6; auditor 2, 2026-11-23). Target: tests/Security/Employees/.
- * Written from the owner's row only (no worker code):
- *   GET contract-renewals/{id}: an HR preparer (contracts.renewals.manage) WITH employees.view_financial also receives
- *   `current_salary` on the case DETAIL, like proposed_salary.
+ * SECURITY SPEC (owner row RN-1, triage file; extends M-6 / F6; security review, 2026-11-23). Target: tests/Security/Employees/.
+ * Written from the owner's row only (not from the implementation):
+ * GET contract-renewals/{id}: an HR preparer (contracts.renewals.manage) WITH employees.view_financial also receives
+ * `current_salary` on the case DETAIL, like proposed_salary.
  * Kept (pinned here): never to the case's own subject (an HR member never sees its own case); never in lists or for
  * other viewers (managers, the CEO / Deputy outside the M-6 decider rule, the system admin); EVERY HR view is audited
  * like the decider's (`salary_viewed`, no value); the system admin's audit view never holds the value; salary figures in
  * notes stay refused (covered by F6M6DeciderSalaryTest).
- * LEAD PIN (2026-11-23, owner "like proposed_salary"): current_salary is present on the case for HR EXACTLY when
+ * DECIDED (2026-11-23, owner "like proposed_salary"): current_salary is present on the case for HR EXACTLY when
  * proposed_salary is (same statuses, same viewers, never one's own case): asserted as an equivalence.
  * Tagged: fails today (HR gets no current_salary on the case).
  */
@@ -59,7 +59,7 @@ beforeEach(function () {
     $this->url = "/api/v1/contract-renewals/{$this->case->id}";
 });
 
-it('RN-1 (lead pin: "like proposed_salary"): HR gets current_salary on the case EXACTLY when it gets proposed_salary; each reveal audited without the value', function () {
+it('RN-1 (decided: "like proposed_salary"): HR gets current_salary on the case EXACTLY when it gets proposed_salary; each reveal audited without the value', function () {
     $fail = [];
     $seen = 0;
     $step = function (string $state) use (&$fail, &$seen): void {

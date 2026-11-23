@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 11 group 2, Q-D1 DECIDED + lead pin D5). Target: tests/Security/Dashboard/.
+ * SECURITY SPEC (Q-D1 DECIDED + decided D5). Target: tests/Security/Dashboard/.
  * The dashboard is cached up to 60 s, keyed PER USER (never per role), and the cache is cleared IMMEDIATELY when that
  * user's roles, permissions or managed departments change; D5: a permission edit on a ROLE clears every holder, a
  * re-parent inside / into a head's subtree clears that head.

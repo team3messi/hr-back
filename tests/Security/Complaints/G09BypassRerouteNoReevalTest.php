@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-09 / H-06 via the NEW G-40 path (slave1 re-verify). Asserts the SAFE behaviour; FAILS while it works.
+ * BYPASS PROBE G-09 / H-06 via the NEW G-40 path (re-verification). Asserts the SAFE behaviour; FAILS while it works.
  * RerouteComplaintsOnManagerChange moves an open department-manager complaint to HR when the manager changes, but routes it
  * with the FROZEN level (src/Modules/Complaints/Actions/RerouteComplaintsOnManagerChange.php:61
- * `channelFor($complaint, $complaint->level, ComplaintChannel::Hr)`), no PreviewComplaintLevel::liveLevel() — unlike
+ * `channelFor($complaint, $complaint->level, ComplaintChannel::Hr)`), no PreviewComplaintLevel::liveLevel — unlike
  * ForwardComplaint / ProcessOverdueComplaints. It is a forward to HR in all but name.
  * Scenario: normal complaint against a colleague; the colleague joins HR; IT gets a new manager → the complaint is
  * rerouted to HR at level normal → the other HR members read a complaint against their HR colleague.

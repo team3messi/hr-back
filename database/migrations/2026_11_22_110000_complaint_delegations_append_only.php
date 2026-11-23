@@ -8,9 +8,9 @@ use Illuminate\Support\Str;
 use Modules\Complaints\Services\ComplaintCrypt;
 
 /**
- * Phase 10, G-19 (owner, 2026-11-22): CEO complaint delegations are APPEND-ONLY. A revocation is a new row
+ * G-19 (owner, 2026-11-22): CEO complaint delegations are APPEND-ONLY. A revocation is a new row
  * (kind = revocation, revokes_delegation_id = the grant) carrying who revoked and when; the grant row never changes.
- * The database refuses UPDATE (added here), DELETE and TRUNCATE (already refused since Phase 5). The reason is encrypted with the dedicated complaints key (H-22):
+ * The database refuses UPDATE (added here), DELETE and TRUNCATE (already refused since the complaints tables were created). The reason is encrypted with the dedicated complaints key (H-22):
  * existing plaintext reasons are encrypted here, before the guard exists. Grant / revoke are logged in the complaint
  * access log (never audit_logs).
  */
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->foreignUuid('revokes_delegation_id')->nullable()->unique()->constrained('complaint_delegations');
         });
 
-        // Phase 9's "no new owner delegation" rule was CHECK (channel = 'ceo' OR revoked_at IS NOT NULL); with append-only
+        // V2's "no new owner delegation" rule was CHECK (channel = 'ceo' OR revoked_at IS NOT NULL); with append-only
         // rows a revoked legacy owner GRANT no longer carries revoked_at, so the rule becomes an INSERT guard instead:
         // a new owner-channel grant is refused; legacy rows stay as they are.
         DB::statement('ALTER TABLE complaint_delegations DROP CONSTRAINT IF EXISTS complaint_delegations_no_new_owner');
@@ -74,7 +74,7 @@ return new class extends Migration
             (kind = 'grant' AND revokes_delegation_id IS NULL AND revoked_at IS NULL AND revoked_by_user_id IS NULL)
             OR (kind = 'revocation' AND revokes_delegation_id IS NOT NULL AND revoked_at IS NOT NULL AND revoked_by_user_id IS NOT NULL))");
 
-        // DELETE and TRUNCATE are already refused (hr_block_changes, Phase 5); add UPDATE.
+        // DELETE and TRUNCATE are already refused (hr_block_changes); add UPDATE.
         DB::unprepared('CREATE TRIGGER complaint_delegations_no_update BEFORE UPDATE ON complaint_delegations FOR EACH ROW EXECUTE FUNCTION hr_block_changes()');
     }
 

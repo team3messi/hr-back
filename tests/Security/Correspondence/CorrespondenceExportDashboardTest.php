@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (PHASE_11_PLAN §0.5 X1, X2 + C4 + the lead's pins, FULL tier, auditor 2, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (no worker code). Picks: CorrespondenceSupport.php.
- *  - X1: the correspondence register exports through the Exports module (key `correspondence`) for HR, the CEO and the
- *    Deputy only; the file holds exactly the exporter's visible letters (never one concerning the exporter), text cells
- *    formula-escaped;
- *  - X2 / lead pin: HR's dashboard `letters_overdue` == the total of its link (correspondence?overdue=1) as the viewer,
- *    and never counts a letter concerning that HR member.
+ * SECURITY SPEC (the decisions X1, X2 + C4 + the decided pins, FULL tier, security review, 2026-11-23).
+ * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * - X1: the correspondence register exports through the Exports module (key `correspondence`) for HR, the CEO and the
+ * Deputy only; the file holds exactly the exporter's visible letters (never one concerning the exporter), text cells
+ * formula-escaped;
+ * - X2 / decided: HR's dashboard `letters_overdue` == the total of its link (correspondence?overdue=1) as the viewer,
+ * and never counts a letter concerning that HR member.
  * Tagged: fails today (no correspondence).
  */
 

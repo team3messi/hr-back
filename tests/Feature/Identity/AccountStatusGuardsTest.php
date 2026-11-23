@@ -19,7 +19,7 @@ use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\RoleGrantGuard;
 
 /*
-| Guards around closing accounts (worker 4): employee termination goes through the account rules, the last active
+| Guards around closing accounts: employee termination goes through the account rules, the last active
 | owner is kept, and every check is re-done on the LOCKED rows (actor still active, the target's current roles).
 */
 

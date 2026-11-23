@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (auditor, re-verification of slave2 round 3: H-32/H-33 deletion pending). Target: tests/Security/Workflow/.
+ * BYPASS PROBES (security review, re-verification of the developer round 3: H-32/H-33 deletion pending). Target: tests/Security/Workflow/.
  * Attempts to get around "deleting a past / started override needs a second person":
- *  (1) while the deletion is pending: PATCH or DELETE again → 422; the requester's approve → 403.
- *  (2) shrinking an applied past override to future-only dates by PATCH (then deleting it at once): the PATCH itself
- *      changes past coverage, so it must wait (202) and the past dates stay covered.
- *  (3) removing the department target from an applied past override by PATCH: same, 202 and still applied.
+ * (1) while the deletion is pending: PATCH or DELETE again → 422; the requester's approve → 403.
+ * (2) shrinking an applied past override to future-only dates by PATCH (then deleting it at once): the PATCH itself
+ * changes past coverage, so it must wait (202) and the past dates stay covered.
+ * (3) removing the department target from an applied past override by PATCH: same, 202 and still applied.
  */
 
 use Database\Seeders\RolesAndPermissionsSeeder;

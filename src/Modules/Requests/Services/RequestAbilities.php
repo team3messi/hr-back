@@ -13,7 +13,7 @@ use Modules\Workflow\Enums\InstanceStatus;
 use Modules\Workflow\Models\ApprovalInstance;
 
 /**
- * F3 (Phase 10): what the viewer may do NOW on an administrative need or a fault report, from the same policy methods
+ * F3: what the viewer may do NOW on an administrative need or a fault report, from the same policy methods
  * the endpoints use plus each action's state rule. A flag never depends on the request body (M-3) and reads only the
  * record itself (M-1). true ⇔ the route would answer 2xx.
  */

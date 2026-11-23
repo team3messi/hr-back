@@ -8,7 +8,7 @@ use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Models\Room;
 
 /**
- * One room sheet to apply as a registration handover (ROOMS_PLAN R4-2, R10). Each line names an existing active
+ * One room sheet to apply as a registration handover (RM-R4, RM-R10). Each line names an existing active
  * returnable item (item_id) or a new one by name (item_name); a mixed condition is already split into lines.
  */
 final readonly class PlannedRoom

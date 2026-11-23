@@ -9,7 +9,7 @@ use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Identity\Models\User;
 
 /**
- * F3 (Phase 10): what the viewer may do NOW on a contract-renewal case, from the same RenewalAccess methods the
+ * F3: what the viewer may do NOW on a contract-renewal case, from the same RenewalAccess methods the
  * controller and the actions use plus each action's state rule (M-3: never the body). true ⇔ the route answers 2xx.
  */
 final class RenewalAbilities

@@ -25,7 +25,7 @@ require_once __DIR__.'/MatrixDataset.php';
 require_once __DIR__.'/MatrixHelpers.php';
 
 /*
-| The rules that sit on top of the matrix cells (worker 4, rebased for Phase 9): U1–U5 edge cases, raises,
+| The rules that sit on top of the matrix cells (updated for the V1 roles): U1–U5 edge cases, raises,
 | delegations, the Deputy CEO (a party, the monthly counts, the oversight), the role-grant bypass (A23), 404-not-403
 | (A22) and the general audit log.
 */

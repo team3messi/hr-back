@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Phase 11 group 2, lead item 4, 2026-11-22). Target: tests/Security/Workflow/.
- * PROPOSED CONTRACT (auditor; the lead confirms the path): GET /api/v1/approvals/pending — a PAGE-paginated list
+ * SECURITY SPEC (decision item 4, 2026-11-22). Target: tests/Security/Workflow/.
+ * PROPOSED CONTRACT (security review; the project confirms the path): GET /api/v1/approvals/pending — a PAGE-paginated list
  * (meta.total) of pending approval steps; `overdue=1` keeps only steps past their deadline (the step's escalate_at is
  * in the past; a step without a deadline is never overdue). Rows name the request (request_type + subject id).
  * Scope: a department head sees the steps of requests made by employees of its managed subtree; `requests.view_all`

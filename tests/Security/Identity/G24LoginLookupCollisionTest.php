@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Phase 10, Low). Target: tests/Security/Identity/. G-24 (Low): Login::findUser() matches
- * `lower(email) = ?` OR `employee_number = ?` and takes first() with no ORDER BY. HR (employees.manage) sets an ordinary
+ * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. G-24 (Low): Login::findUser matches
+ * `lower(email) = ?` OR `employee_number = ?` and takes first with no ORDER BY. HR (employees.manage) sets an ordinary
  * employee's employee_number to the CEO's login email; the lookup then resolves the CEO's email to the wrong account
  * (that row sits first in the heap: it was created before the CEO's), the password never matches and the CEO cannot
  * log in (denial of service against any account).

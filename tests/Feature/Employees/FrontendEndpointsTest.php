@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
-| Worker 4 (frontend triage): B2-2 employees/options, W-2 employees/{id}/overview, W-3 me/photo, W-4 me/profile.
-| The auditor's contracts are in tests/Security/Frontend/; these cover the module's own behaviour around them.
+| B2-2 employees/options, W-2 employees/{id}/overview, W-3 me/photo, W-4 me/profile.
+| The security specs are in tests/Security/Frontend/; these cover the module's own behaviour around them.
 */
 
 use Illuminate\Http\UploadedFile;

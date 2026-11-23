@@ -15,7 +15,7 @@ use Modules\Store\Models\StoreImportRow;
 use Modules\Store\Services\Decimal;
 
 /**
- * The store-workbook rules (docs/STORE_IMPORT_PLAN.md D1, D2, D5, D6, D7, D9), run on the stored rows + the uploader's
+ * The store-workbook rules (SI-D1, SI-D2, SI-D5, SI-D6, SI-D7, SI-D9), run on the stored rows + the uploader's
  * choices against the CURRENT database. preview() saves each row's status / messages / candidates and the summary;
  * plan() does the same and returns what to apply (the confirm calls it inside its transaction, after locking the items).
  */

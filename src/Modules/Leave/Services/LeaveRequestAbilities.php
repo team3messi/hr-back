@@ -11,7 +11,7 @@ use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Models\LeaveRequest;
 
 /**
- * F3 (Phase 10): what the viewer may do on a leave request NOW, from the same policy methods the endpoints use plus each
+ * F3: what the viewer may do on a leave request NOW, from the same policy methods the endpoints use plus each
  * action's state rule (a flag never depends on the request body; M-3). true ⇔ the route would answer 2xx.
  */
 final class LeaveRequestAbilities

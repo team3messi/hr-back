@@ -10,7 +10,7 @@ use Tests\Feature\Complaints\Core\Support\CoreWorld;
 require_once __DIR__.'/../../Security/Correspondence/CorrespondenceSupport.php';
 
 /*
-| Correspondence (PHASE_11_PLAN §0.5 CO1–CO7): the workflow details the auditor's specs leave to the builder:
+| Correspondence (decisions CO1–CO7): the workflow details beyond the security specs:
 | abilities, status mechanics, read-only closed letters, concerns, replies, filters, the reminder command.
 */
 

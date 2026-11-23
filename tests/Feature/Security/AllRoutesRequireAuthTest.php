@@ -25,12 +25,12 @@ const SIGNED_API_ROUTES = [
     'GET api/v1/attachments/{attachment}/file',
     'GET api/v1/complaint-attachments/{attachment}/file',
     'GET api/v1/documents/{document}/file',
-    'GET api/v1/exports/{export}/file',          // Phase 10: the requester's export (re-checked at download)
-    'GET api/v1/handovers/{handover}/print-file', // Phase 10 A3: the handover print (re-checked at open)
+    'GET api/v1/exports/{export}/file',          // P10-Q4: the requester's export (re-checked at download)
+    'GET api/v1/handovers/{handover}/print-file', // FG-A3: the handover print (re-checked at open)
     'GET api/v1/files/contracts/{contract}',
     'GET api/v1/files/employee-photos/{employee}',
     'GET api/v1/letters/{type}/{id}/pdf',
-    'GET api/v1/inventory-counts/{count}/form.{format}', // ROOMS_PLAN §5: the room count form (PDF / Word), from pdf-link / docx-link
+    'GET api/v1/inventory-counts/{count}/form.{format}', // RM-R6: the room count form (PDF / Word), from pdf-link / docx-link
     'GET api/v1/correspondence-attachments/{attachment}/file', // from …/attachments/{a}/link (fresh access check at open)
     'GET api/v1/trainings/{training}/certificate', // T2: from trainings/{id}/certificate-link (re-checked at open)
     'GET api/v1/candidates/{candidate}/cv-file', // R4: from the candidate's CV link (re-checked at open)

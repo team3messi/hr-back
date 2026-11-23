@@ -31,7 +31,7 @@ final class DepartmentReportsServiceProvider extends ModuleServiceProvider
 {
     public function register(): void
     {
-        // Report order. Phase 7 (Circulars) only binds AcknowledgmentStats: CircularsSection reads it when bound.
+        // Report order. The Circulars module only binds AcknowledgmentStats: CircularsSection reads it when bound.
         $this->app->tag([
             AttendanceSection::class,
             LeaveSection::class,
