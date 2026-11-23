@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role as RoleName;
 use Modules\Identity\Events\SensitivePermissionsChanged;
+use Modules\Identity\Models\RolePermissionRemoval;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Shared\Enums\AuditAction;
@@ -65,6 +66,7 @@ final readonly class SyncRolePermissions
             }
 
             $role->syncPermissions($permissions);
+            $this->recordRemovals($role->name, $added, $removed, $actor);
 
             $new = $permissions;
             sort($new);
@@ -110,6 +112,29 @@ final readonly class SyncRolePermissions
 
         if ($seatBound !== []) {
             throw new AuthorizationException(__('identity.seat_permissions_locked', ['permissions' => implode(', ', $seatBound)]));
+        }
+    }
+
+    /**
+     * V26: a permission removed here is remembered, so `identity:sync-role-defaults` never re-adds it; a permission
+     * granted here again clears that record.
+     *
+     * @param  list<string>  $added
+     * @param  list<string>  $removed
+     */
+    private function recordRemovals(string $role, array $added, array $removed, ?User $actor): void
+    {
+        if ($added !== []) {
+            RolePermissionRemoval::query()->where('role_name', $role)->whereIn('permission_name', $added)->delete();
+        }
+
+        $now = now();
+
+        foreach ($removed as $permission) {
+            RolePermissionRemoval::query()->updateOrCreate(
+                ['role_name' => $role, 'permission_name' => $permission],
+                ['removed_by_user_id' => $actor?->id, 'removed_at' => $now],
+            );
         }
     }
 }

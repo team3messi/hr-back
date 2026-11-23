@@ -12,6 +12,7 @@ use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Console\ChangeEmailCommand;
 use Modules\Identity\Console\GrantRoleCommand;
 use Modules\Identity\Console\RevokeRoleCommand;
+use Modules\Identity\Console\SyncRoleDefaultsCommand;
 use Modules\Identity\Events\AccountStatusChanged;
 use Modules\Identity\Events\PasswordResetDecided;
 use Modules\Identity\Events\PasswordResetRequested;
@@ -45,7 +46,7 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         Event::listen(PasswordResetDecided::class, [NotifyPasswordResetRequests::class, 'decided']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class, ChangeEmailCommand::class]);
+            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class, ChangeEmailCommand::class, SyncRoleDefaultsCommand::class]);
         }
 
         Sanctum::authenticateAccessTokensUsing(

@@ -29,10 +29,11 @@ class DemoAccountsSeeder extends Seeder
      * @var array<string, array{0: string, 1: string, 2: list<Role>, 3: bool}>
      */
     private const array ACCOUNTS = [
-        'hr.manager@demo.test' => ['E2001', 'ADM', [Role::Hr], true],
+        'hr.manager@demo.test' => ['E2001', 'ADM', [Role::Hr], false],
         'hr@demo.test' => ['E2002', 'ADM', [Role::Hr], false],
         'ceo@demo.test' => ['E3001', 'ADM', [Role::Ceo], false],
-        'deputy.ceo@demo.test' => ['E3002', 'ADM', [Role::DeputyCeo], false],
+        // The Deputy CEO heads the HR department (owner, 2026-11-23): HR staff leave routes to the Deputy.
+        'deputy.ceo@demo.test' => ['E3002', 'ADM', [Role::DeputyCeo], true],
         'it.manager@demo.test' => ['E4001', 'IT', [], true],
         'support.manager@demo.test' => ['E4002', 'IT-SUP', [], true],
         'storekeeper@demo.test' => ['E5001', 'ADM', [Role::Storekeeper], false],

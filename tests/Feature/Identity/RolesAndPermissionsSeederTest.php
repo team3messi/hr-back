@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
+use Modules\Identity\Models\RolePermissionRemoval;
 use Spatie\Permission\Models\Role as RoleModel;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -38,12 +39,35 @@ it('only lets hr view financial data', function () {
     expect($roles)->toBe(['hr']);
 });
 
-it('does not overwrite permissions changed by system_admin when re-run', function () {
+it('V26: keeps permissions removed in the app (recorded) when re-run, and re-adds a default lost without a record', function () {
+    $ceo = array_map(fn (Permission $p): string => $p->value, Role::Ceo->defaultPermissions());
+    foreach ($ceo as $permission) {
+        RolePermissionRemoval::query()->create(['role_name' => Role::Ceo->value, 'permission_name' => $permission, 'removed_at' => now()]);
+    }
     RoleModel::findByName(Role::Ceo->value)->syncPermissions([]);
+    RoleModel::findByName(Role::Hr->value)->revokePermissionTo(Permission::LeaveViewAll->value); // lost, never removed in the app
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     $this->seed(RolesAndPermissionsSeeder::class);
 
-    expect(RoleModel::findByName(Role::Ceo->value)->permissions)->toBeEmpty();
+    expect(RoleModel::findByName(Role::Ceo->value)->permissions)->toBeEmpty()
+        ->and(RoleModel::findByName(Role::Hr->value)->hasPermissionTo(Permission::LeaveViewAll->value))->toBeTrue();
+});
+
+it('V26: after migrate + db:seed every role holds exactly its code defaults minus the recorded removals', function () {
+    RolePermissionRemoval::query()->create(['role_name' => Role::Storekeeper->value, 'permission_name' => Permission::StoreImport->value, 'removed_at' => now()]);
+    RoleModel::findByName(Role::Storekeeper->value)->revokePermissionTo(Permission::StoreImport->value);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    foreach (Role::cases() as $role) {
+        $removed = RolePermissionRemoval::query()->where('role_name', $role->value)->pluck('permission_name')->all();
+        $expected = array_values(array_diff(array_map(fn (Permission $p): string => $p->value, $role->defaultPermissions()), $removed));
+        sort($expected);
+        $actual = RoleModel::findByName($role->value)->permissions->pluck('name')->sort()->values()->all();
+        expect($actual)->toBe($expected, "role {$role->value}");
+    }
 });
 
 it('grants a permission added in a later phase to the existing roles that have it by default', function () {
