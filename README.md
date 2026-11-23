@@ -151,6 +151,9 @@ Full rules: [`CLAUDE.md`](CLAUDE.md), section C.
 
 Full guide: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Before go-live, **every item of the pre-launch checklist in
 [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) §7 must be done** (it is mandatory), and `php artisan hr:production-check` must pass.
+It also fails on active demo accounts (`@demo.test`), active accounts with a known demo / default password
+(`ProductionCheckCommand::DEMO_PASSWORDS`) and any `Demo*Seeder` without the `RefusesProduction` guard; demo seeders
+throw when `APP_ENV=production`.
 
 Decisions to make when the server is set up (hosting: cloud, decision C7):
 

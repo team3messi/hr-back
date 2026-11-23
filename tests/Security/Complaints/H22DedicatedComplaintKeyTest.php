@@ -27,6 +27,7 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Modules\Complaints\Actions\Attachments\UploadComplaintAttachment;
@@ -124,6 +125,9 @@ it('production check baseline: a correct production configuration passes', funct
         'filesystems.disks.local.serve' => false,
     ]);
     $this->app['env'] = 'production';
+    // Setup re-alignment (auditor 2, 2026-11-23, demo-account check): the factory's default password is a demo one, so
+    // the baseline world's users get strong passwords; the assertion is unchanged.
+    DB::table('users')->update(['password' => Hash::make('Str0ng-'.bin2hex(random_bytes(8)))]);
 
     $this->artisan('hr:production-check')->assertSuccessful();
 });

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Concerns\RefusesProduction;
 use Illuminate\Database\Seeder;
 use Modules\Documents\Models\DocumentType;
 use Modules\Employees\Models\Employee;
@@ -16,6 +17,8 @@ use Modules\Organization\Models\JobTitle;
  */
 class DemoDataSeeder extends Seeder
 {
+    use RefusesProduction;
+
     public function run(): void
     {
         $admin = Department::factory()->create(['code' => 'ADM', 'name_ar' => 'الإدارة والموارد البشرية', 'name_en' => 'Administration & HR']);
