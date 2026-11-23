@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // G-47: UUIDs are canonicalized before route-model binding (and so before authorization and validation).
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: CanonicalizeUuids::class);
         $middleware->alias(['account.usable' => EnsureAccountIsUsable::class]);
+        // OBS-1: a pure JSON API never redirects guests (there is no login page): /api/* answers a JSON 401 whatever the
+        // Accept header (the exception handler renders JSON for api/*).
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

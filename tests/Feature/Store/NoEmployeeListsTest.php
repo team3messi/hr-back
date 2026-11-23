@@ -6,6 +6,7 @@ use Database\Seeders\LeaveSetupSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
@@ -35,7 +36,9 @@ it('lists handovers and leave requests for an account without an employee (empty
 | account type, including the system admin without an employee record. Found by the role probe: GET item-requests
 | answered 500 for such an account.
 */
-it('never answers a 5xx on any parameter-free GET route, for any account type', function () {
+/** @return array<string, User> one account per account type, incl. the system admin without an employee record */
+function nelAccounts(): array
+{
     $department = Department::factory()->create();
     $employeeUser = fn (array $roles) => tap(User::factory()->forEmployee(
         Employee::factory()->inDepartment($department)->create()
@@ -44,7 +47,7 @@ it('never answers a 5xx on any parameter-free GET route, for any account type', 
     $manager = $employeeUser([]);
     $department->update(['manager_employee_id' => $manager->employee_id]);
 
-    $accounts = [
+    return [
         'employee' => $employeeUser([]),
         'department_head' => $manager,
         'hr' => $employeeUser([Role::Hr->value]),
@@ -53,30 +56,74 @@ it('never answers a 5xx on any parameter-free GET route, for any account type', 
         'storekeeper' => $employeeUser([Role::Storekeeper->value]),
         'system_admin (no employee)' => tap(User::factory()->create())->assignRole(Role::SystemAdmin->value),
     ];
+}
 
+/** @return list<string> every parameter-free GET route under /api/v1 */
+function nelRoutes(): array
+{
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($r) => in_array('GET', $r->methods(), true) && str_starts_with($r->uri(), 'api/v1/') && ! str_contains($r->uri(), '{'))
-        ->map(fn ($r) => $r->uri())->values();
+        ->map(fn ($r) => $r->uri())->values()->all();
 
-    expect($routes->count())->toBeGreaterThan(50);
+    expect(count($routes))->toBeGreaterThan(50);
 
+    return $routes;
+}
+
+/**
+ * Calls every route as every account, each call in a savepoint (a failing SQL statement would otherwise abort the
+ * test's transaction), and returns the calls that $wrong flags.
+ *
+ * @param  callable(string): TestResponse  $call
+ * @param  callable(TestResponse): ?string  $wrong
+ * @return list<string>
+ */
+function nelSweep(callable $call, callable $wrong): array
+{
     $errors = [];
-    foreach ($accounts as $label => $user) {
+    $routes = nelRoutes();
+
+    foreach (nelAccounts() as $label => $user) {
         foreach ($routes as $uri) {
-            // A savepoint per call: a failing SQL statement would otherwise abort the test's transaction.
             DB::beginTransaction();
             try {
                 app('auth')->forgetGuards();
                 Sanctum::actingAs($user->fresh());
-                $status = $this->getJson('/'.$uri)->getStatusCode();
-                if ($status >= 500) {
-                    $errors[] = "{$label}: GET {$uri} → {$status}";
+                $problem = $wrong($call('/'.$uri));
+                if ($problem !== null) {
+                    $errors[] = "{$label}: GET {$uri} → {$problem}";
                 }
             } finally {
                 DB::rollBack();
             }
         }
     }
+
+    return $errors;
+}
+
+it('never answers a 5xx on any parameter-free GET route, for any account type', function () {
+    $errors = nelSweep(
+        fn (string $uri) => $this->getJson($uri),
+        fn ($response): ?string => $response->getStatusCode() >= 500 ? (string) $response->getStatusCode() : null,
+    );
+
+    expect($errors)->toBe([]);
+});
+
+/*
+| OBS-1 (owner, 2026-11-23): the same sweep WITHOUT an Accept header: every /api request answers JSON whatever the
+| Accept header, so no account type ever gets a 5xx or a non-JSON body.
+*/
+it('never answers a 5xx or a non-JSON body without an Accept header, for any account type (OBS-1)', function () {
+    $errors = nelSweep(
+        fn (string $uri) => $this->call('GET', $uri, [], [], [], ['HTTP_ACCEPT' => null]),
+        function ($response): ?string {
+            $json = str_contains((string) $response->headers->get('Content-Type'), 'json') && is_array(json_decode((string) $response->getContent(), true));
+
+            return $response->getStatusCode() >= 500 || ! $json ? $response->getStatusCode().($json ? '' : ' (not JSON)') : null;
+        },
+    );
 
     expect($errors)->toBe([]);
 });

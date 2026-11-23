@@ -132,6 +132,33 @@ it('answers 401 without a token on every authenticated route', function () {
     expect($wrong)->toBe([]);
 });
 
+// OBS-1 (owner, 2026-11-23): every /api request answers JSON whatever the Accept header. A client that sends no
+// Accept header, an empty one, curl's "any type" or a browser's text/html still gets a 401 JSON body, never a
+// redirect to a login page or a 500.
+/** `null` removes the header the test client would otherwise default to (text/html). */
+const NON_JSON_ACCEPT_HEADERS = ['none' => null, 'empty' => '', 'any' => '*/*', 'browser' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'];
+
+it('answers 401 JSON without a token on every authenticated route, whatever the Accept header (OBS-1)', function () {
+    $wrong = [];
+
+    foreach (apiRoutes() as ['key' => $key, 'method' => $method, 'uri' => $uri]) {
+        if (in_array($key, [...PUBLIC_API_ROUTES, ...SIGNED_API_ROUTES, ...DEVICE_ROUTES], true) || str_starts_with($uri, 'iclock')) {
+            continue;
+        }
+
+        foreach (NON_JSON_ACCEPT_HEADERS as $label => $accept) {
+            $response = $this->call($method, placeholderUri($uri), [], [], [], ['HTTP_ACCEPT' => $accept]);
+            $json = str_contains((string) $response->headers->get('Content-Type'), 'json') && is_array(json_decode((string) $response->getContent(), true));
+
+            if ($response->getStatusCode() !== 401 || ! $json) {
+                $wrong[] = "{$key} (Accept: {$label}) → {$response->getStatusCode()} ".($json ? 'JSON ' : 'not JSON ').mb_substr((string) $response->getContent(), 0, 120);
+            }
+        }
+    }
+
+    expect($wrong)->toBe([]);
+});
+
 // Route-model binding runs before the signature check, so an unknown id answers 404 (a real one with a forged
 // signature answers 403, covered in each module's tests). Either way: never the file.
 it('never serves a signed route without a valid signature', function () {
