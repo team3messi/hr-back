@@ -102,23 +102,3 @@ it('EXP: (7) a key the catalog lists without per-record filters is exportable (2
         expect(expPost($u, $key, [])->status())->toBe(202, "EXP: catalog offers {$key} to {$viewer} but the export is refused");
     }
 })->with(EXP_VIEWERS);
-
-it('EXP: (7) an active HR account without an employee record exports like HR; other accounts without one still export nothing', function () {
-    $hr = expViewer($this->x, 'hr');
-    $hr->forceFill(['employee_id' => null])->save();
-    $hr = $hr->fresh();
-    expect($hr->employee_id)->toBeNull()->and($hr->hasRole('hr'))->toBeTrue();
-
-    $keys = expCatalogKeys($hr);
-    expect($keys)->toContain('employees', 'leave_requests', 'store_workbook', 'correspondence');
-    expect(expPost($hr, 'employees', [])->status())->toBe(202);
-
-    // Deactivated: closed again (is_active still gates everything).
-    $hr->forceFill(['is_active' => false])->save();
-    expect(expPost($hr->fresh(), 'employees', [])->status())->toBeIn([401, 403]);
-
-    // A non-HR account without an employee record stays closed.
-    $sa = expViewer($this->x, 'sysadmin');
-    expect($sa->employee_id)->toBeNull();
-    expect(expCatalogKeys($sa))->toBe([]);
-});

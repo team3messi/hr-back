@@ -6,7 +6,6 @@ namespace Modules\Exports\Services;
 
 use Generator;
 use Modules\Exports\Enums\ExportList;
-use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
@@ -28,7 +27,7 @@ final readonly class ListSource
      */
     public function mayExport(User $user, ExportList $list): bool
     {
-        return $user->is_active && ($user->employee_id !== null || $user->hasRole(Role::Hr->value));
+        return $user->is_active && $user->employee_id !== null;
     }
 
     /**
