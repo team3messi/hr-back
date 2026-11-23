@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Concerns\RefusesProduction;
 use Illuminate\Database\Seeder;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
@@ -17,6 +18,8 @@ use Modules\Organization\Models\JobTitle;
  */
 class DemoAccountsSeeder extends Seeder
 {
+    use RefusesProduction;
+
     public const string PASSWORD = 'password1';
 
     /**
