@@ -5,6 +5,7 @@ All project documentation lives in this folder, except `README.md` (setup), `CLA
 
 | Document | For | Read it when |
 |---|---|---|
+| [`FRONTEND_COVERAGE_CHECKLIST.md`](FRONTEND_COVERAGE_CHECKLIST.md) | Frontend developer | Everything the frontend must handle: linked routes, special responses, screens per role, files, settings |
 | [`SYSTEM_TREE.md`](SYSTEM_TREE.md) | Owner, managers | One-page map: modules, features, who uses what, strengths, what's next |
 | [`SYSTEM_STUDY.md`](SYSTEM_STUDY.md) | Everyone | You need the roles, modules and business rules from the requirements |
 | [`PROGRESS.md`](PROGRESS.md) | Supervisor, owner | You want the phase status, the decisions log and the open questions |
