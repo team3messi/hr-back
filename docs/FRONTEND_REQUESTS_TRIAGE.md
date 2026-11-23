@@ -90,6 +90,86 @@ security-relevant) · ⛔ **refused** · ℹ️ **info** (nothing to do now).
 | CO-2, CO-4 | Not built in the UI yet | ℹ️ info | The endpoints exist. |
 | CO-3 | Accused options and the CEO | ✅ solved (confirmed) | A complaint naming the CEO goes to the Deputy alone; naming both is refused (V2, V17). |
 
+
+
+## Answers by hr-front's numbering (`hr-front/docs/BACKEND_REQUESTS.md`, 2026-11-23)
+
+Status: **done** (built for this request) · **already solved** (it existed, or Phase 10 solved it) · **refused** · **later**
+(after go-live). Every endpoint is in `docs/openapi.json` (typed; one tag per module).
+
+| hr-front row | Status | Use | Explanation |
+|---|---|---|---|
+| Batch 1 #1 | refused | — | A person who took over an account could dismiss the notice before the owner sees it; it clears only on a password change (owner). |
+| Batch 1 #2 | done | `POST auth/confirm-email` → `{data: {code: "email_confirmed", email_masked}, message}` | Machine code + the masked new address; show your own i18n text from `code`. |
+| Batch 1 #3 | done | `GET complaint-access-logs?from=&to=&action=` | Inclusive dates on `occurred_at`; `action` is the action as you see it; no filter by person (V23). |
+| Batch 1 #4 | done | `GET complaint-access-logs/summary` | Deputy only: `{complaint_ref, entry_count, last_access_at}` per opaque reference, page-paginated. |
+| Batch 1 #5 | already solved | `{FRONTEND_URL}/auth/confirm-email?token=…` | The emailed link (`HR_CONFIRM_EMAIL_PATH`); the page calls `POST auth/confirm-email {token}`. |
+| Batch 2 #1 | already solved | `EmployeeResource` in the OpenAPI | Fully typed: `name` (request language), `full_name_ar`, `full_name_en`; `current_salary` optional. |
+| Batch 2 #2 | done | `GET employees/options?search=&team=1` | `{id, employee_number, name}` of active employees; HR, CEO, Deputy and department heads (a delegate can be anyone); 60 / minute. |
+| Batch 2 #3 | already solved | `GET delegations?page=&per_page=` | Page-paginated; `delegations.manage` sees all, others the delegations they gave or received (empty list, never 403). |
+| Batch 2 #4 | done | `GET termination-requests/{id}` | The same row as the list (incl. `abilities`); 404 if you can't see it. |
+| Batch 2 #5 | done | `POST termination-requests/{id}/reject {note}` | `note` required (max 2000), now in the OpenAPI. |
+| Batch 2 #6 | already solved | `requested_by.id` | It is the **user** id of the HR member who requested; compare it with `auth/me.id`, or just use `abilities.cancel`. |
+| Batch 2 #7 | already solved | `POST employees/{id}/terminate` | 200 = `EmployeeResource` (typed); protected accounts answer 202 with the termination request. |
+| Batch 2 #8 | already solved | `GET approvals/decisions` | `request_type` = the `RequestType` enum, `decision` = `approved` \| `rejected`. |
+| Batch 2 #9 | already solved | `GET departments/tree` → `manager: {id, name}` | `manager.id` **is** the manager's employee id. |
+| Batch 3 #1 | already solved | Chain / instance resources | `steps` and `timeline` items are typed objects. |
+| Batch 3 #2 | done | every `leave_type` | One shape `{id, code, name, unit}`, masked `{id: null, code: null, name: "Leave", unit}`; `leave-calendar` returned `null` before. |
+| Batch 3 #3 | already solved | `GET leave-balances` → `balances: list<BalanceResource>` | Typed; restricted types follow the one masked shape. |
+| Batch 3 #4 | done | `GET employees/options` (Batch 2 #2) | Use `team=1` for the on-behalf picker. |
+| Batch 3 #5 | done | `GET administrative-needs?search=&from=&to=` | `search` on title, description, requester name / number; dates on the submission day. |
+| Batch 3 #6 | already solved | `GET document-types`; `gender` enum in `SaveLeaveTypeRequest` | Pick `attachment_document_type_id` from the document types; `gender` is a typed enum (null = everyone). |
+| Batch 3 #7 | already solved | `GET employees/{id}/leave-balances/history` | Typed; the body is Laravel's flat page (`current_page`, `data`, `links`, …). |
+| Batch 4 #1 | done | `POST …/release {reason}`, `POST …/void {reason}` | Own request bodies; a reason is **required for both** (audited). |
+| Batch 4 #2 | already solved | `meta.offline_period` | Typed and always present (`null` without `device_id`). |
+| Batch 4 #3 | done | quarantined rows → `employee: {id, name}`, `device: {id, name}` | `null` when the fingerprint matches nobody. |
+| Batch 4 #4 | done | `PATCH thank-you-letters/{id}` | The body (`subject`, `body`, …) is now in the OpenAPI. |
+| Batch 4 #5 | already solved | `GET documents/{letter_document_id}/download` → `url` | A 5-minute signed link, same rules as other documents. |
+| Batch 4 #6 | done | `GET contract-renewals/{id}` → `current_salary` | HR with financial view sees it exactly where it sees `proposed_salary`; never on its own case; every view audited. |
+| Wiring #1 | already solved | `EmployeeResource`; `departments/tree` manager; `GET employees/{id}/schedule` | Typed; manager from the department tree; salary for the employee and HR only. |
+| Wiring #2 | done | `GET employees/{id}/overview` | 11 parts (profile, contracts, documents, leave_balances, custody, schedule, job_history, evaluations, warnings, thank_you_letters, request_history); a part you can't see is absent. |
+| Wiring #3 | done | `POST me/photo` | Your own photo only; must be a real image; audited. |
+| Wiring #4 | done | `PATCH me/profile {phone, address}` | Other keys ignored; email only through the confirm-email flow; audited. |
+| Wiring #5 | already solved | `GET attendance/department?from=&to=&status=&employee_id=` | Range ≤ 93 days; `status` filter added for this pass. |
+| Wiring #6 | already solved | `POST attendance/corrections` with a `reason`, or a `problem` memo | No separate "disputed absence" flow (owner); see FRONTEND_GUIDE §3.8. |
+| Wiring #7 | already solved | `GET contracts?status=&ends_before=&employment_type=` | HR only (F5). |
+| Wiring #8 | done | `GET circulars/{id}/recipients` | Rows carry `department: {id, name}`; `meta.acknowledged` and `meta.recipients` for the whole circular. |
+| Wiring #9 | done (counts) · later (trends) | `GET dashboard` | Per-viewer widgets, each count equal to its linked list; previous-period change and trends come after go-live. |
+| Wiring #10 | done | `POST employees` with an optional `contract` block | Same rules and rights as `POST employees/{id}/contracts`, one transaction (errors under `contract.*`). |
+| Memoranda #1 | already solved | `MemoResource`, `IssueResource` | `history` and `approval` are typed. |
+| Memoranda #2 | done | `employee.department` on memo rows; `GET memos?type=problem&status=` | The author's department; managers list their team's memos with the filters. |
+| Memoranda #3 | already solved | `POST memos` multipart `attachments[]` | Up to 5 files, the usual upload rules. |
+| Memoranda #4 | already solved | `GET issues?status=` | The issues list exists (paginated). |
+| Warnings #1 | done | `respond` / `propose` / `decide` / `dismiss` bodies | Now documented in the OpenAPI. |
+| Warnings #2 | already solved | `employee_document_id`, `attachments` | Download through `documents/{id}/download` and `attachments/{id}/download` (signed). |
+| Warnings #3 | already solved | `GET warnings?employee_id=` | Scoped to what you may see. |
+| Warnings #4 | already solved | `abilities.decide` | The CEO decides cases about the Deputy (V18); drop the role check and use the flag. |
+| Evaluations #1 | already solved | `EvaluationResource` | `scores`, `attendance`, `employee_comment` and the 8 `abilities` are typed. |
+| Evaluations #2 | already solved | `PUT …/scores`, `POST …/comment`, `POST …/reassign` | Bodies documented. |
+| Evaluations #3 | already solved | `GET performance/consistency` | `departments` and `evaluators` are typed (completion + `uniform_grades`, no grades). |
+| Evaluations #4 | already solved | `GET employees/{id}/evaluations/summary?year=` | `{data: YearSummaryResource \| null}`. |
+| Evaluations #5 | already solved | `GET/POST evaluation-criteria`, `PATCH evaluation-criteria/{id}` | Criteria management exists. |
+| Department reports #1 | already solved | `DepartmentReportResource.data` | Sections typed. |
+| Department reports #2 | already solved | `PATCH department-reports/{id} {manager_notes}` | Body documented. |
+| Department reports #3 | already solved | `GET department-reports?cycle_id=&department_id=&status=`, `GET department-reports/{id}` | HR (`department_reports.view_all`) compares by cycle and department with these filters. |
+| Department reports #4 | already solved | — | `performance.monitor` is the **Deputy CEO's only** (H-10); remove it from HR in your role map. |
+| Complaints #1 | already solved | complaint resources, `accused-options`, `level-preview`, dashboard | Typed; the views are a union with the discriminator `viewer_role`. |
+| Complaints #2 | already solved | attachments, `assign`, `…/access-log`, `complaint-delegations`, `complaints/stats/monthly` | The endpoints exist; `related_complaint_id` is `null` unless you may see that complaint. |
+| Complaints #3 | already solved | `accused-options` | A complaint naming the CEO goes to the Deputy alone; naming both is refused (V2, V17). |
+| Complaints #4 | already solved | `GET complaints?level=&overdue=1&status=&scope=` | The filters exist. |
+| Frontend follow-ups #1–#4 | — (frontend) | `leave-calendar?department_id=` for #4 | Nothing for the backend; the calendar already filters by department. |
+| Backend observation | done | every `/api/*` | Answers JSON (401 / 403 / 404 / 422 …) whatever the `Accept` header (was 500 for guests without `Accept: application/json`). |
+
+## Added 2026-11-23 (hr-front's file, rows not in the first list)
+
+| # | Request | Status | Answer |
+|---|---|---|---|
+| OBS-1 | Unauthenticated `/api/*` without `Accept: application/json` → 500 (backend observation) | ✅ done | Every `/api/*` request answers JSON (401, 403, 404, 422, …) whatever the `Accept` header. |
+| W-9b | Dashboard: totals with previous-period change, trend, by department | ⏸ after go-live (not blocking) | Today's dashboard gives current counts per viewer (each linked to its list); trends and period comparisons come later. |
+| FU-1…FU-4 | Frontend follow-ups (MSW handlers, decision-log links, calendar department filter) | ℹ️ info (frontend) | Nothing for the backend; `leave-calendar` already accepts `department_id`. |
+
+Note: hr-front numbers the evaluation and department-report rows differently (its EV-4 = year summary, DR-4 = HR's `performance.monitor`); both are covered above (EV-4 / EV-5 / DR-3).
+
 ## Cross-cutting build item
 
 | # | What | Why |

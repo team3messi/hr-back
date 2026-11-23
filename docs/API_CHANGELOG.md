@@ -16,6 +16,8 @@ Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.
   the leave calendar returned `null` and request-history memo rows returned a **string** before.
 - ⚠ Photo uploads (`employees/{id}/photo`, `me/photo`) must be real images (dimensions checked).
 - Every write documents its request body in the OpenAPI.
+- Every `/api/*` request answers JSON (401 / 403 / 404 / 405 / 422 / 429 …) whatever the `Accept` header; a guest without
+  `Accept: application/json` got a 500 before (OBS-1).
 
 ## 2026-11-22: Phase 11 group 2: dashboard, custody clearance, employment-type filters (additive)
 

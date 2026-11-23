@@ -1492,6 +1492,26 @@ The specs live in `tests/Security/Frontend/`. They were written from the triage 
 
 **End state of the frontend-triage round: the `security-spec` group is EMPTY.** No test anywhere is tagged, and `php artisan test --group=security-spec` finds no tests. Note for the gate: Pest reports "No tests found" with a failing exit status for an empty group, so `composer test:security` may exit non-zero while there is nothing to run.
 
+## 12. OBS-1: every /api request answers JSON (owner item, 2026-11-23)
+
+**Tier: FULL** (platform-wide; an error page could leak stack details when APP_DEBUG is on). Spec: `Platform/OBS1JsonAlwaysTest.php`.
+
+| Test | State |
+|---|---|
+| (1) every `auth:sanctum` API route, taken from the router, unauthenticated, with no Accept header, `text/html` and `*/*` → 401 JSON `{message}`; never a 5xx, redirect or HTML. Route parameters are filled per each route's constraint, so the auth layer is reached. | **Tagged, failing:** 927 answers (309 routes × 3) are 500, because the guest redirect calls `route('login')`. |
+| (2) signed in, no Accept: 403 JSON (a plain employee on GET users), 404 JSON (unknown employee id), 422 JSON `{message, errors}` (POST leave-requests {}, POST employees invalid) | Already passes; an untagged guard. |
+| (3) an unknown /api/v1 path → 404 JSON, as a guest (3 Accept variants) and signed in | Already passes; an untagged guard. |
+
+**Tagged now: 1.**
+
+**OBS-1 re-verified (lead fix + slave3 sweeps): ACCEPTED.**
+- `bootstrap/app.php`: `redirectGuestsTo` returns null for `api/*` (and `/` elsewhere), so the existing `shouldRenderJsonWhen(api/* || expectsJson)` renders the 401 as JSON.
+- `OBS1JsonAlwaysTest` passes 3/3 and is untagged.
+- New bypass guard (untagged, passes): a wrong method (405), a guest with `Accept: application/xml` (401) and a throttled call with no Accept (429) all answer JSON.
+- slave3's `tests/Feature/Security/AllRoutesRequireAuthTest` adds every authenticated route × 4 Accept variants (none, empty, `*/*`, a browser header) → 401 JSON. The `NoEmployeeListsTest` sweep gained no-Accept variants. These are normal gate tests.
+
+**The `security-spec` group is EMPTY again.**
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.
