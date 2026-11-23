@@ -45,12 +45,7 @@ final class LeaveRequestResource extends JsonResource
                     : null,
             ]),
             /** id and code are null, name is "Leave", for a restricted type the viewer may not see (H-17). */
-            'leave_type' => $this->whenLoaded('leaveType', fn (): array => [
-                'id' => $seesType ? $leave->leaveType->id : null,
-                'code' => $seesType ? $leave->leaveType->code : null,
-                'name' => $seesType ? $leave->leaveType->name : __('leave.generic_type'),
-                'unit' => $leave->leaveType->unit,
-            ]),
+            'leave_type' => $this->whenLoaded('leaveType', fn (): array => $leave->leaveType->shapeFor($seesType)),
             /** pending | approved | rejected | cancelled | completed */
             'status' => $leave->status,
             'status_label' => __('leave.statuses.'.$leave->status->value),

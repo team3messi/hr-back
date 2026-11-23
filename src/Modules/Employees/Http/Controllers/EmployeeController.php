@@ -12,24 +12,32 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Actions\CreateEmployee;
 use Modules\Employees\Actions\CreateEmployeePhotoUrl;
+use Modules\Employees\Actions\ListEmployeeOptions;
 use Modules\Employees\Actions\ListEmployees;
 use Modules\Employees\Actions\ListJobHistory;
 use Modules\Employees\Actions\RequestOrTerminateEmployee;
 use Modules\Employees\Actions\UpdateEmployee;
+use Modules\Employees\Actions\UpdateMyProfile;
 use Modules\Employees\Actions\UploadEmployeePhoto;
+use Modules\Employees\Http\Requests\EmployeeOptionsRequest;
 use Modules\Employees\Http\Requests\ListEmployeesRequest;
+use Modules\Employees\Http\Requests\MyPhotoRequest;
 use Modules\Employees\Http\Requests\PaginationRequest;
 use Modules\Employees\Http\Requests\StoreEmployeeRequest;
 use Modules\Employees\Http\Requests\TerminateEmployeeRequest;
 use Modules\Employees\Http\Requests\UpdateEmployeeRequest;
+use Modules\Employees\Http\Requests\UpdateMyProfileRequest;
 use Modules\Employees\Http\Requests\UploadEmployeePhotoRequest;
+use Modules\Employees\Http\Resources\EmployeeOptionResource;
 use Modules\Employees\Http\Resources\EmployeeResource;
 use Modules\Employees\Http\Resources\JobHistoryResource;
 use Modules\Employees\Http\Resources\TerminationRequestResource;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeTerminationRequest;
+use Modules\Employees\Services\EmployeeOverview;
 use Modules\Identity\Http\Resources\PasswordResetRequestResource;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -57,6 +65,18 @@ final class EmployeeController extends Controller
     }
 
     /**
+     * Employee picker options.
+     *
+     * B2-2: ACTIVE employees as `{id, employee_number, name}` only. HR, the CEO, the Deputy CEO and every department
+     * head; others 403. `search` matches the name or the employee number; `team=1` narrows to the subtree(s) you
+     * manage. Throttled (60 / minute).
+     */
+    public function options(EmployeeOptionsRequest $request, ListEmployeeOptions $action): AnonymousResourceCollection
+    {
+        return EmployeeOptionResource::collection($action->handle($request->viewer(), $request->search(), $request->team(), $request->perPage()));
+    }
+
+    /**
      * Show an employee.
      *
      * Allowed for the employee themself, their department manager (whole subtree) and users with
@@ -67,6 +87,28 @@ final class EmployeeController extends Controller
         Gate::authorize('view', $employee);
 
         return new EmployeeResource($employee->load(['department', 'jobTitle']));
+    }
+
+    /**
+     * Employee overview (the record tabs in one call).
+     *
+     * W-2: each part is exactly the `data` of its own endpoint for you (same permissions and masking), and is ABSENT
+     * when that endpoint refuses you: profile (GET employees/{id}), contracts, documents, leave_balances, custody,
+     * schedule, job_history, evaluations (evaluations/summary), warnings and thank_you_letters (their lists filtered by
+     * this employee, first page), request_history (first page). Never complaints. When you may not open the employee at
+     * all, answers what GET employees/{id} answers (403 / 404).
+     *
+     * @response array{data: array{profile: EmployeeResource, contracts?: list<array<string, string|int|bool|null>>, documents?: list<array<string, string|int|bool|null>>, leave_balances?: list<array<string, string|int|float|bool|null>>, custody?: list<array<string, string|int|float|bool|null>>, schedule?: array<string, string|int|bool|null>, job_history?: list<array<string, string|int|bool|null>>, evaluations?: array<string, string|int|float|bool|null>, warnings?: list<array<string, string|int|bool|null>>, thank_you_letters?: list<array<string, string|int|bool|null>>, request_history?: list<array<string, string|int|bool|null>>}}
+     */
+    public function overview(Request $request, Employee $employee, EmployeeOverview $overview): JsonResponse|Response
+    {
+        $result = $overview->build($request, $employee->id);
+
+        if ($result['response'] instanceof Response) {
+            return $result['response'];
+        }
+
+        return response()->json(['data' => (object) $result['parts']]);
     }
 
     /**
@@ -86,11 +128,39 @@ final class EmployeeController extends Controller
     }
 
     /**
+     * Update my profile.
+     *
+     * W-4: your own `phone` and `address` only; any other key is ignored. The login email changes only through the
+     * email-confirmation flow. Audited. 404 for accounts without an employee record.
+     */
+    public function updateMe(UpdateMyProfileRequest $request, UpdateMyProfile $action): EmployeeResource
+    {
+        return new EmployeeResource($action->handle($request->ownEmployee(), $request->changes())->load(['department', 'jobTitle']));
+    }
+
+    /**
+     * Upload my photo.
+     *
+     * W-3: replaces your own photo (multipart `photo`, JPG / PNG, max 2 MB). Audited. 404 for accounts without an
+     * employee record.
+     */
+    public function uploadMyPhoto(MyPhotoRequest $request, UploadEmployeePhoto $action): EmployeeResource
+    {
+        $photo = $request->file('photo');
+        abort_unless($photo instanceof UploadedFile, 422);
+
+        return new EmployeeResource($action->handle($request->ownEmployee(), $photo)->load(['department', 'jobTitle']));
+    }
+
+    /**
      * Create an employee.
      *
      * Requires `employees.manage`. Also creates the first job-history period (from the hire date) and the
      * login account (role `employee`, must change password at first login), in one transaction.
      * The generated temporary password is returned ONCE in `account.temporary_password`: show it to HR.
+     * W-10: an optional `contract` block (the fields of POST employees/{id}/contracts) adds the first contract in the
+     * same transaction, with the same rules and rights (`contracts.manage`, salary rules); errors are under
+     * `contract.*`, and any refusal (403 / 422) creates no employee.
      */
     public function store(StoreEmployeeRequest $request, CreateEmployee $action): JsonResponse
     {

@@ -16,8 +16,12 @@ use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('me/profile', [EmployeeController::class, 'me'])->name('me.profile');
+    Route::patch('me/profile', [EmployeeController::class, 'updateMe'])->name('me.profile.update'); // W-4
+    Route::post('me/photo', [EmployeeController::class, 'uploadMyPhoto'])->name('me.photo.upload');  // W-3
 
     Route::get('employees', [EmployeeController::class, 'index'])->name('employees.index');
+    // B2-2: the employee picker (throttled).
+    Route::get('employees/options', [EmployeeController::class, 'options'])->middleware('throttle:60,1')->name('employees.options');
     Route::post('employees', [EmployeeController::class, 'store'])->name('employees.store');
 
     Route::whereUuid('employee')->group(function (): void {
@@ -27,12 +31,15 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('employees/{employee}/photo', [EmployeeController::class, 'uploadPhoto'])->name('employees.photo.upload');
         Route::get('employees/{employee}/photo', [EmployeeController::class, 'photo'])->name('employees.photo');
         Route::get('employees/{employee}/job-history', [EmployeeController::class, 'jobHistory'])->name('employees.job-history');
+        Route::get('employees/{employee}/overview', [EmployeeController::class, 'overview'])->name('employees.overview'); // W-2
         Route::get('employees/{employee}/contracts', [ContractController::class, 'index'])->name('employees.contracts.index');
         Route::post('employees/{employee}/contracts', [ContractController::class, 'store'])->name('employees.contracts.store');
     });
 
     // V19: terminations of protected account holders, decided by the CEO / Deputy CEO.
     Route::get('termination-requests', [TerminationRequestController::class, 'index'])->name('termination-requests.index');
+    // B2-4: the show takes the plain id (no model binding): hidden and unknown ids answer the same 404.
+    Route::get('termination-requests/{termination}', [TerminationRequestController::class, 'show'])->whereUuid('termination')->name('termination-requests.show');
     Route::whereUuid('terminationRequest')->group(function (): void {
         Route::post('termination-requests/{terminationRequest}/approve', [TerminationRequestController::class, 'approve'])->name('termination-requests.approve');
         Route::post('termination-requests/{terminationRequest}/reject', [TerminationRequestController::class, 'reject'])->name('termination-requests.reject');

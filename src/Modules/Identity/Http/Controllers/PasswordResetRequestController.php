@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Identity\Actions\CancelPasswordResetRequest;
@@ -49,6 +50,7 @@ final class PasswordResetRequestController
     }
 
     /** Reject a reset request (`note` required). Same deciders as approve. */
+    #[BodyParameter('note', 'Why the request is rejected (shown to the requester).', required: true, type: 'string')]
     public function reject(PasswordResetRequestActionRequest $request, PasswordResetRequest $passwordResetRequest, DecidePasswordResetRequest $action): PasswordResetRequestResource
     {
         $result = $action->handle($passwordResetRequest, $this->actor($request), false, $request->string('note')->toString());

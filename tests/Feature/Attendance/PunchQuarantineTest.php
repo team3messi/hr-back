@@ -151,3 +151,17 @@ it('releases on device approval only the held punches inside the H-16 window; th
     $old = AttendancePunch::query()->where('device_id', $deviceId)->where('quarantine_reason', 'backdated')->sole();
     $this->postJson("/api/v1/attendance/quarantined-punches/{$old->id}/release", ['reason' => 'x'])->assertForbidden();
 });
+
+it('names the employee and the device on quarantined rows (B4-3); unmatched punches name nobody', function () {
+    $this->device->update(['name' => 'Main gate']);
+    $this->employee->update(['full_name_en' => 'Sara Ali', 'full_name_ar' => 'سارة علي']);
+    qPush("101\t2026-11-17 08:00:00\t0\t1\n555\t2026-11-17 08:05:00\t0\t1\n")->assertOk();
+    Sanctum::actingAs($this->hr);
+
+    $rows = collect($this->getJson('/api/v1/attendance/quarantined-punches')->assertOk()->json('data'))->keyBy('fingerprint_id');
+
+    expect($rows['101']['employee'])->toBe(['id' => $this->employee->id, 'name' => $this->employee->fresh()->translatedName()])
+        ->and($rows['101']['device'])->toBe(['id' => $this->device->id, 'name' => 'Main gate'])
+        ->and($rows['555']['employee'])->toBeNull()
+        ->and($rows['555']['device'])->toBe(['id' => $this->device->id, 'name' => 'Main gate']);
+});

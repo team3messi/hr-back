@@ -15,7 +15,7 @@ use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
 /** @mixin ContractRenewalCase */
 final class RenewalCaseResource extends JsonResource
 {
-    /** M-6: set only by `show` for the case's decider while it awaits their decision (the view is audited there). */
+    /** M-6 / RN-1: set only by `show` for the waiting decider and for an HR preparer with view_financial (audited there). */
     private bool $showSalary = false;
 
     private ?string $salary = null;
@@ -76,7 +76,8 @@ final class RenewalCaseResource extends JsonResource
             'letter_document_id' => $this->letter_document_id,
             /**
              * M-6: the employee's current salary (IQD string decimal, or null), ONLY on `GET contract-renewals/{id}` for
-             * the case's decider while it awaits their decision (each view audited). Absent everywhere else.
+             * the case's decider while it awaits their decision and (RN-1) for an HR preparer with
+             * `employees.view_financial`, never on its own case; each view audited. Absent everywhere else.
              *
              * @var string|null
              */

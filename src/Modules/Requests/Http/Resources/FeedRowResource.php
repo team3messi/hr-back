@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * One row of the unified requests feed (F2).
  *
- * @property array{type: string, id: string, employee: array{id: string, name: string}|null, status: string|null, submitted_at: string|null, leave_type: array{id: string|null, code: string|null, name: string}|null, abilities: array{decide: bool, withdraw: bool, cancel: bool}} $resource
+ * @property array{type: string, id: string, employee: array{id: string, name: string}|null, status: string|null, submitted_at: string|null, leave_type: array{id: string|null, code: string|null, name: string, unit: string}|null, abilities: array{decide: bool, withdraw: bool, cancel: bool}} $resource
  */
 final class FeedRowResource extends JsonResource
 {

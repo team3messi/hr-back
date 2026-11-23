@@ -15,6 +15,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('complaints/dashboard', [ComplaintStatsController::class, 'dashboard'])->name('complaints.dashboard');
     Route::get('complaints/stats/monthly', [ComplaintStatsController::class, 'monthly'])->name('complaints.stats.monthly');
     Route::get('complaint-access-logs', [ComplaintAccessLogController::class, 'index'])->name('complaints.access-logs.index');
+    Route::get('complaint-access-logs/summary', [ComplaintAccessLogController::class, 'summary'])->name('complaints.access-logs.summary');
 
     Route::whereUuid(['complaint', 'attachment'])->group(function (): void {
         Route::get('complaints/{complaint}/messages', [ComplaintMessageController::class, 'index'])->name('complaints.messages.index');

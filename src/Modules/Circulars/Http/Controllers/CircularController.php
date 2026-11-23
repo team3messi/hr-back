@@ -90,7 +90,7 @@ final class CircularController
             $circular,
             $request->has('acknowledged') ? $request->boolean('acknowledged') : null,
             $request->integer('per_page', 50),
-        ));
+        ))->additional(['meta' => $action->counts($circular)]);
     }
 
     private function user(Request $request): User

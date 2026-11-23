@@ -9,6 +9,7 @@ use Modules\Circulars\Contracts\AcknowledgmentStats;
 use Modules\Circulars\Models\Circular;
 use Modules\Circulars\Models\CircularRecipient;
 use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
 
 require_once __DIR__.'/../Requests/w3_needs_helpers.php';
@@ -119,6 +120,24 @@ describe('reading and acknowledging', function (): void {
         w3ActingAs($this->w->admin);
         $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=0")->assertOk()->assertJsonCount(2, 'data'); // manager + colleague
         $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=1")->assertOk()->assertJsonCount(1, 'data');
+    });
+
+    it('gives each recipient row its department at publication and circular-wide counts (W-8)', function (): void {
+        w3ActingAs($this->w->employee);
+        $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
+        $this->w->colleague->employee->update(['department_id' => $this->w->ops->id]); // moved after publication
+        $frozen = CircularRecipient::query()->where('circular_id', $this->circular->id)->where('employee_id', $this->w->colleague->employee_id)->firstOrFail();
+
+        w3ActingAs($this->w->admin);
+        $response = $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=0")->assertOk()
+            ->assertJsonPath('meta.total', 2) // Laravel's row count for the filter
+            ->assertJsonPath('meta.acknowledged', 1) // the whole circular, filter ignored
+            ->assertJsonPath('meta.recipients', 3);
+        $row = collect($response->json('data'))->firstWhere('employee.id', $this->w->colleague->employee_id);
+        $department = Department::query()->findOrFail($frozen->department_id);
+        expect($row['department'])->toBe(['id' => $department->id, 'name' => $department->name])
+            ->and($row['department_id'])->toBe($department->id)
+            ->and($department->id)->not->toBe($this->w->ops->id);
     });
 
     it('withdraws with a reason, notifies recipients, and blocks acknowledgment', function (): void {

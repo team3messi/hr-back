@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Requests\Http\Requests;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,12 @@ final class ListAdministrativeNeedsRequest extends FormRequest
             'employee_id' => ['sometimes', 'uuid'],
             /** 1 = only my own needs. */
             'mine' => ['sometimes', 'boolean'],
+            /** Title, description, or the requester's name / employee number (case-insensitive; narrows only). */
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            /** Submitted on or after this day (Y-m-d). */
+            'from' => ['sometimes', 'date_format:Y-m-d'],
+            /** Submitted on or before this day (Y-m-d). */
+            'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from'],
         ];
     }
 
@@ -46,6 +53,16 @@ final class ListAdministrativeNeedsRequest extends FormRequest
     public function employeeId(): ?string
     {
         return $this->has('employee_id') ? $this->string('employee_id')->toString() : null;
+    }
+
+    /** @return array{search: ?string, from: ?CarbonImmutable, to: ?CarbonImmutable} */
+    public function filters(): array
+    {
+        return [
+            'search' => $this->filled('search') ? $this->string('search')->trim()->toString() : null,
+            'from' => $this->filled('from') ? CarbonImmutable::parse($this->string('from')->toString()) : null,
+            'to' => $this->filled('to') ? CarbonImmutable::parse($this->string('to')->toString()) : null,
+        ];
     }
 
     public function mineOnly(): bool

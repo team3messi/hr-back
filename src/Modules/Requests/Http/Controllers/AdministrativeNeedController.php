@@ -38,6 +38,7 @@ final class AdministrativeNeedController
             $request->employeeId(),
             $request->mineOnly(),
             $request->perPage(),
+            $request->filters(),
         ));
     }
 

@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * One row of an employee's request history.
  *
- * @property array{type: string, id: string, number: string|null, title: string|null, leave_type: string|null, period: array<string, string|null>|null, status: string, awaiting: string|null, submitted_at: string, submitted_by: array{id: string, name: string}|null, decision: array<string, mixed>|null, outcome: array<string, mixed>|null, path: string} $resource
+ * @property array{type: string, id: string, number: string|null, title: string|null, leave_type: array{id: string|null, code: string|null, name: string, unit: string}|null, period: array<string, string|null>|null, status: string, awaiting: string|null, submitted_at: string, submitted_by: array{id: string, name: string}|null, decision: array<string, mixed>|null, outcome: array<string, mixed>|null, path: string} $resource
  */
 final class RequestHistoryEntryResource extends JsonResource
 {
@@ -27,7 +27,7 @@ final class RequestHistoryEntryResource extends JsonResource
             'number' => $row['number'],
             /** Leave type name, need title, memo subject, fault item, "N items", fingerprint date. */
             'title' => $row['title'],
-            /** Memos only: the leave type of a leave memo. */
+            /** Leave and hourly-leave rows, and leave memos: {id, code, name, unit}; a restricted type the viewer may not see is {id: null, code: null, name: "Leave", unit}. Null on other rows. */
             'leave_type' => $row['leave_type'],
             /** Dates (and times for hourly leave / fingerprint corrections), when the type has them. */
             'period' => $row['period'],

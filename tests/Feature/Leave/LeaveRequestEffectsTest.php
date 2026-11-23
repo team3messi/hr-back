@@ -138,7 +138,7 @@ describe('leave calendar (D4, E8)', function () {
         expect($rows)->toHaveCount(2)
             ->and($rows[0]['leave_type']['code'])->toBe('annual')
             ->and($rows[0]['days'])->toHaveCount(2)
-            ->and($rows[1]['leave_type'])->toBeNull()
+            ->and($rows[1]['leave_type'])->toBe(['id' => null, 'code' => null, 'name' => 'Leave', 'unit' => 'days']) // B3-2: one masked shape
             ->and($rows[1]['status'])->toBe('pending');
 
         Sanctum::actingAs(w2User([Role::Hr]));

@@ -146,7 +146,7 @@ final class LeaveRequestController
      * approved and completed leave with days between `from` and `to` (at most 93 days). Managers see restricted
      * types (sick, maternity) as "on leave": `leave_type` is null (E8).
      *
-     * @response array{data: list<array{id: string, employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, leave_type: array{id: string, code: string|null, name: string}|null, status: string, starts_on: string, ends_on: string, day_part: string, starts_at: string|null, ends_at: string|null, days: list<array{date: string, part: string}>}>}
+     * @response array{data: list<array{id: string, employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, leave_type: array{id: string|null, code: string|null, name: string, unit: string}, status: string, starts_on: string, ends_on: string, day_part: string, starts_at: string|null, ends_at: string|null, days: list<array{date: string, part: string}>}>}
      */
     public function calendar(LeaveCalendarRequest $request, LeaveCalendar $action): JsonResponse
     {

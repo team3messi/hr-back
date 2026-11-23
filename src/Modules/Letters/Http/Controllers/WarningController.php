@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Letters\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\ValidationException;
@@ -85,6 +86,7 @@ final class WarningController
      * Requires `warnings.manage` (HR), while the case is only a manager's recommendation (not recorded), with a
      * reason. The recommending manager is notified; the employee is never told and never sees the case.
      */
+    #[BodyParameter('reason', 'Why the recommendation is dismissed (shown to the recommending manager; max 5000).', required: true, type: 'string')]
     public function dismiss(WarningRequest $request, DismissWarningRecommendation $action): WarningResource
     {
         return new WarningResource($action->handle($request->warning(), $request->viewer(), $request->string('reason')->toString())->load('employee'));
@@ -95,6 +97,8 @@ final class WarningController
      *
      * The employee, once, until the end of the response due date: text + an optional file.
      */
+    #[BodyParameter('response', 'The response of the employee (max 10000).', required: true, type: 'string')]
+    #[BodyParameter('file', 'Optional supporting file: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: false, type: 'string', format: 'binary')]
     public function respond(WarningRequest $request, RespondToWarning $action): WarningResource
     {
         return new WarningResource($action->handle($request->warning(), $request->viewer(), $request->string('response')->toString(), $request->uploaded())->load('employee'));
@@ -105,6 +109,8 @@ final class WarningController
      *
      * Requires `warnings.manage` (HR), after the response or once the window ended. The Deputy CEO is notified.
      */
+    #[BodyParameter('level', 'note | warning | final_warning', required: true, type: 'string')]
+    #[BodyParameter('proposal_text', 'The proposal of HR (max 10000).', required: true, type: 'string')]
     public function propose(WarningRequest $request, ProposeWarningLevel $action): WarningResource
     {
         $level = WarningLevel::from($request->string('level')->toString());
@@ -117,6 +123,8 @@ final class WarningController
      *
      * Requires `warnings.decide` (the Deputy CEO, V3). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.
      */
+    #[BodyParameter('decision', 'approved | rejected', required: true, type: 'string')]
+    #[BodyParameter('note', 'Required when rejecting; on approval it fills {{decision_note}} in the letter (max 5000).', required: false, type: 'string')]
     public function decide(WarningRequest $request, DecideWarning $action): WarningResource
     {
         $decision = WarningDecision::from($request->string('decision')->toString());
@@ -155,6 +163,7 @@ final class WarningController
      * Requires `warnings.manage` (HR), once an approved warning was informed. Also copied into the employee file
      * (hidden from managers).
      */
+    #[BodyParameter('file', 'The signed copy: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: true, type: 'string', format: 'binary')]
     public function signedCopy(WarningRequest $request, UploadLetterSignedCopy $action): JsonResponse
     {
         $warning = $request->warning();

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Employees\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Employees\Actions\CancelTerminationRequest;
 use Modules\Employees\Actions\DecideTerminationRequest;
 use Modules\Employees\Actions\ListTerminationRequests;
+use Modules\Employees\Actions\ShowTerminationRequest;
 use Modules\Employees\Http\Requests\ListTerminationRequestsRequest;
+use Modules\Employees\Http\Requests\ShowTerminationRequestRequest;
 use Modules\Employees\Http\Requests\TerminationRequestActionRequest;
 use Modules\Employees\Http\Resources\TerminationRequestResource;
 use Modules\Employees\Models\EmployeeTerminationRequest;
@@ -31,6 +34,17 @@ final class TerminationRequestController
     }
 
     /**
+     * Show one termination request: exactly the row the viewer's list shows (same `abilities`; `current_salary` only for
+     * the pending request's decider, each view audited).
+     *
+     * 404 when the request is not in the viewer's list (the same answer as an unknown id).
+     */
+    public function show(ShowTerminationRequestRequest $request, string $termination, ShowTerminationRequest $action): TerminationRequestResource
+    {
+        return new TerminationRequestResource($action->handle($this->actor($request), $termination));
+    }
+
+    /**
      * Approve a pending termination request: runs the termination and closes the account (every session revoked).
      *
      * The CEO or the Deputy CEO: the CEO's termination only by the Deputy, the Deputy's only by the CEO; never one's own.
@@ -43,6 +57,7 @@ final class TerminationRequestController
     }
 
     /** Reject a pending termination request (`note` required). Same deciders as approve. */
+    #[BodyParameter('note', 'Why the request is rejected (shown to the requester).', required: true, type: 'string')]
     public function reject(TerminationRequestActionRequest $request, EmployeeTerminationRequest $terminationRequest, DecideTerminationRequest $action): TerminationRequestResource
     {
         return $this->resource($action->reject($terminationRequest, $this->actor($request), $request->string('note')->toString()));
@@ -59,7 +74,7 @@ final class TerminationRequestController
         return new TerminationRequestResource($termination->load(['employee', 'requestedBy']));
     }
 
-    private function actor(ListTerminationRequestsRequest|TerminationRequestActionRequest $request): User
+    private function actor(ListTerminationRequestsRequest|ShowTerminationRequestRequest|TerminationRequestActionRequest $request): User
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);

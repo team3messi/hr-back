@@ -21,8 +21,8 @@ final class UploadEmployeePhotoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** JPG or PNG, max 2 MB (P11). Replaces the current photo. */
-            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
+            /** JPG or PNG (the content must be a real image), max 2 MB (P11). Replaces the current photo. */
+            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:2048', 'dimensions:min_width=1,min_height=1'],
         ];
     }
 }

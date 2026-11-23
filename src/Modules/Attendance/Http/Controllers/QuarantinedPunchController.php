@@ -12,6 +12,8 @@ use Modules\Attendance\Actions\ListQuarantinedPunches;
 use Modules\Attendance\Actions\ReviewQuarantinedPunch;
 use Modules\Attendance\Http\Requests\QuarantineBatchRequest;
 use Modules\Attendance\Http\Requests\QuarantineRequest;
+use Modules\Attendance\Http\Requests\ReleaseQuarantinedPunchRequest;
+use Modules\Attendance\Http\Requests\VoidQuarantinedPunchRequest;
 use Modules\Attendance\Http\Resources\AttendancePunchResource;
 use Modules\Attendance\Models\AttendanceDevice;
 use Modules\Attendance\Models\AttendancePunch;
@@ -62,7 +64,7 @@ final class QuarantinedPunchController
      *
      * `attendance.manage`, never for your own punch. The punch counts from now on and its day is recalculated.
      */
-    public function release(QuarantineRequest $request, AttendancePunch $punch, ReviewQuarantinedPunch $action): AttendancePunchResource
+    public function release(ReleaseQuarantinedPunchRequest $request, AttendancePunch $punch, ReviewQuarantinedPunch $action): AttendancePunchResource
     {
         return new AttendancePunchResource($action->handle($punch, $request->viewer(), true, $request->reason()));
     }
@@ -72,7 +74,7 @@ final class QuarantinedPunchController
      *
      * `attendance.manage`, never for your own punch. Kept for the record, never applied.
      */
-    public function void(QuarantineRequest $request, AttendancePunch $punch, ReviewQuarantinedPunch $action): AttendancePunchResource
+    public function void(VoidQuarantinedPunchRequest $request, AttendancePunch $punch, ReviewQuarantinedPunch $action): AttendancePunchResource
     {
         return new AttendancePunchResource($action->handle($punch, $request->viewer(), false, $request->reason()));
     }

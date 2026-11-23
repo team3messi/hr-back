@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Employees\Models\Employee;
+use Modules\Organization\Models\Department;
 
 /**
  * One recipient of a circular, frozen at publication (department = their department then, for the monthly report).
@@ -23,6 +24,7 @@ use Modules\Employees\Models\Employee;
  * @property Carbon|null $last_reminded_at
  * @property-read Circular $circular
  * @property-read Employee $employee
+ * @property-read Department|null $department
  */
 #[Fillable(['circular_id', 'employee_id', 'department_id', 'read_at', 'acknowledged_at', 'last_reminded_at'])]
 final class CircularRecipient extends Model
@@ -39,6 +41,12 @@ final class CircularRecipient extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Department, $this> the recipient's department at publication */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
     }
 
     protected function casts(): array

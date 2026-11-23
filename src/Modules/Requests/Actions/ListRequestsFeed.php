@@ -197,16 +197,9 @@ final readonly class ListRequestsFeed
         ];
     }
 
-    /** @return array{id: ?string, code: ?string, name: string} */
+    /** @return array{id: string|null, code: string|null, name: string, unit: string} B3-2: the one shape (LeaveType::shapeFor) */
     private function leaveType(LeaveRequest $leave, User $viewer): array
     {
-        $type = $leave->leaveType;
-        $visible = $leave->typeVisibleTo($viewer);
-
-        return [
-            'id' => $visible ? $type->id : null,
-            'code' => $visible ? $type->code : null,
-            'name' => $visible ? $type->name : (string) __('leave.generic_type'),
-        ];
+        return $leave->leaveType->shapeFor($leave->typeVisibleTo($viewer));
     }
 }

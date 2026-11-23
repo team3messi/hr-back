@@ -54,11 +54,15 @@ final class AttendancePunchResource extends JsonResource
             'delivered_at' => $this->quarantined_at === null ? null : $this->created_at?->toIso8601String(),
             'fingerprint_id' => $this->fingerprint_id,
             'device_id' => $this->device_id,
+            /** B4-3 (quarantine list): the matched employee (null when the fingerprint matches nobody). */
+            'employee' => $this->whenLoaded('employee', fn (): ?array => $this->employee === null ? null : ['id' => $this->employee->id, 'name' => $this->employee->translatedName()]),
+            /** B4-3 (quarantine list): the device that pushed it (null for imports / manual punches). */
+            'device' => $this->whenLoaded('device', fn (): ?array => $this->device === null ? null : ['id' => $this->device->id, 'name' => $this->device->name]),
         ];
     }
 
     /**
-     * QuarantineRequest + ReviewQuarantinedPunch: attendance.manage, never one's own punch (H-04) nor a punch of a device
+     * AuthorizesQuarantineReview + ReviewQuarantinedPunch: attendance.manage, never one's own punch (H-04) nor a punch of a device
      * one set up (G-46); a 'device_pending' punch is released only by approving its device.
      *
      * @return array{release: bool, void: bool}

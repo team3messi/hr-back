@@ -15,6 +15,7 @@ use Modules\Contracts\Http\Resources\RenewalCaseResource;
 use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Contracts\Services\RenewalAccess;
 use Modules\Employees\Services\CaseSalary;
+use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 
 /**
@@ -46,7 +47,8 @@ final class RenewalController
     /**
      * Show a renewal case.
      *
-     * M-6: the case's decider sees `current_salary` while the case awaits their decision; each such view is audited.
+     * M-6: the case's decider sees `current_salary` while the case awaits their decision; RN-1: so does an HR preparer
+     * with `employees.view_financial` (never on its own case). Each such view is audited (`salary_viewed`, no value).
      */
     public function show(Request $request, ContractRenewalCase $renewal): RenewalCaseResource
     {
@@ -59,6 +61,12 @@ final class RenewalController
             $resource->withSalary($this->salary->reveal($renewal, $renewal->employee_id, 'renewal'))->withProposedSalary();
         } elseif ($this->access->canPrepare($user, $renewal)) {
             $resource->withProposedSalary();
+
+            // RN-1: an HR preparer who may see salaries also gets the current salary wherever it gets the proposed one
+            // (never its own case: canPrepare excludes the subject); every such view is audited.
+            if ($user->can(Permission::EmployeesViewFinancial->value)) {
+                $resource->withSalary($this->salary->reveal($renewal, $renewal->employee_id, 'renewal'));
+            }
         }
 
         return $resource;

@@ -211,7 +211,9 @@ final class ListEmployeeRequestHistory
             'id' => $row->id,
             'number' => $row->number,
             'title' => is_string($title) ? $title : null,
-            'leave_type' => $type === RequestHistoryType::Memo && $leaveType instanceof LeaveType ? $typeName : null,
+            // B3-2: the one shape (LeaveType::shapeFor), masked for viewers who may not see a restricted type; null on
+            // rows without a leave type (like the requests feed).
+            'leave_type' => $leaveType?->shapeFor($maskedFor === null),
             'period' => $hasPeriod && $row->startsOn !== null ? [
                 'starts_on' => $row->startsOn,
                 'ends_on' => $row->endsOn,

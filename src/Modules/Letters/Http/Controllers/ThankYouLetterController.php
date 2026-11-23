@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Letters\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\UploadedFile;
@@ -76,6 +77,8 @@ final class ThankYouLetterController
      *
      * Requires `thank_you.draft`, while the letter is a draft. `body` is plain text.
      */
+    #[BodyParameter('subject', 'The letter subject (max 255).', required: false, type: 'string')]
+    #[BodyParameter('body', 'Plain text replacing the letter text; {{number}} / {{date}} are filled at issue (max 20000).', required: false, type: 'string')]
     public function update(ThankYouLetterRequest $request, UpdateThankYouDraft $action): ThankYouLetterResource
     {
         $letter = $action->handle(
@@ -134,6 +137,7 @@ final class ThankYouLetterController
      * Drafters, the CEO or HR, once the letter is issued. multipart/form-data: PDF/JPG/PNG up to 10 MB; also copied
      * into the employee file.
      */
+    #[BodyParameter('file', 'The signed copy: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: true, type: 'string', format: 'binary')]
     public function signedCopy(ThankYouLetterRequest $request, UploadLetterSignedCopy $action): JsonResponse
     {
         if (! $request->isIssued()) {

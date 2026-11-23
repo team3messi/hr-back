@@ -58,12 +58,8 @@ final class LeaveCalendar
                     'name' => $request->employee->translatedName(),
                     'department' => ['id' => $request->employee->department->id, 'name' => $request->employee->department->name],
                 ],
-                /** null for managers on restricted types (E8): shown as "on leave". */
-                'leave_type' => $hideType ? null : [
-                    'id' => $request->leaveType->id,
-                    'code' => $request->leaveType->code,
-                    'name' => $request->leaveType->name,
-                ],
+                /** B3-2: a restricted type a manager may not see is {id: null, code: null, name: "Leave", unit} (E8). */
+                'leave_type' => $request->leaveType->shapeFor(! $hideType),
                 'status' => $request->status,
                 'starts_on' => $request->starts_on->toDateString(),
                 'ends_on' => $request->ends_on->toDateString(),

@@ -20,6 +20,7 @@ final class ListQuarantinedPunches
     {
         return AttendancePunch::query()
             ->inQuarantine()
+            ->with(['employee' => fn ($q) => $q->withTrashed(), 'device'])
             ->when($viewer->employee_id !== null, fn ($q) => $q->where(fn ($own) => $own->whereNull('employee_id')->orWhere('employee_id', '!=', $viewer->employee_id)))
             ->when($deviceId !== null, fn ($q) => $q->where('device_id', $deviceId))
             ->orderBy('quarantined_at')

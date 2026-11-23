@@ -341,3 +341,37 @@ describe('GET administrative-needs and GET administrative-needs/{id}', function 
         $this->getJson('/api/v1/administrative-needs')->assertUnauthorized();
     });
 });
+
+describe('GET administrative-needs filters (B3-5)', function () {
+    it('narrows by search (title, description, requester) and by submission day, never beyond the scope', function () {
+        $this->w->employee->employee->update(['full_name_ar' => 'سارة الفلاني', 'employee_number' => 'E90001']);
+        $this->w->hr->employee->update(['full_name_ar' => 'منى العلاني', 'employee_number' => 'E90002']);
+        $this->travelTo('2026-11-17 09:00:00');
+        $ink = w3SubmitNeed($this->w->employee, ['title' => 'Printer ink', 'description' => 'Black']);
+        $this->travelTo('2026-11-19 23:30:00'); // late evening (Asia/Baghdad) still counts as the 19th
+        $chair = w3SubmitNeed($this->w->colleague, ['title' => 'Chair', 'description' => 'For the printer room']);
+        $paper = w3SubmitNeed($this->w->hr, ['title' => 'Printer paper']); // outside the IT head's scope
+
+        $ids = function (User $as, array $query): array {
+            w3ActingAs($as);
+
+            return collect($this->getJson('/api/v1/administrative-needs?'.http_build_query($query))->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+        };
+        $sorted = fn (AdministrativeNeed ...$needs): array => collect($needs)->pluck('id')->sort()->values()->all();
+
+        expect($ids($this->w->manager, ['search' => 'PRINTER']))->toBe($sorted($ink, $chair)) // title or description, any case
+            ->and($ids($this->w->manager, ['search' => 'سارة']))->toBe($sorted($ink))
+            ->and($ids($this->w->manager, ['search' => 'e90001']))->toBe($sorted($ink))
+            ->and($ids($this->w->manager, ['search' => '%']))->toBe([]) // a literal %, not a wildcard
+            ->and($ids($this->w->manager, ['from' => '2026-11-18']))->toBe($sorted($chair))
+            ->and($ids($this->w->manager, ['to' => '2026-11-17']))->toBe($sorted($ink))
+            ->and($ids($this->w->manager, ['from' => '2026-11-19', 'to' => '2026-11-19']))->toBe($sorted($chair))
+            ->and($ids($this->w->manager, ['search' => 'منى']))->toBe([]) // out of scope stays out
+            ->and($ids($this->w->hr, ['search' => 'printer']))->toBe($sorted($ink, $chair, $paper))
+            ->and($ids($this->w->employee, ['search' => 'printer']))->toBe($sorted($ink));
+
+        w3ActingAs($this->w->manager);
+        $this->getJson('/api/v1/administrative-needs?from=2026-11-19&to=2026-11-18')->assertUnprocessable()->assertJsonValidationErrors('to');
+        $this->getJson('/api/v1/administrative-needs?from=19-11-2026')->assertUnprocessable()->assertJsonValidationErrors('from');
+    });
+});

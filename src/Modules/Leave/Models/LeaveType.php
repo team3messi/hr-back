@@ -127,4 +127,20 @@ use Modules\Shared\Concerns\HasTranslatedName;
         return ! $this->attachment_restricted
             || ($viewer instanceof User && ($viewer->employee_id === $employeeId || $viewer->can(Permission::LeaveViewAll->value)));
     }
+
+    /**
+     * B3-2: the ONE leave-type shape every endpoint shows. A type the viewer may not see (visibleTo() false) is
+     * {id: null, code: null, name: "Leave", unit}; never null, never another shape.
+     *
+     * @return array{id: string|null, code: string|null, name: string, unit: string}
+     */
+    public function shapeFor(bool $visible): array
+    {
+        return [
+            'id' => $visible ? $this->id : null,
+            'code' => $visible ? $this->code : null,
+            'name' => $visible ? $this->name : (string) __('leave.generic_type'),
+            'unit' => $this->unit->value,
+        ];
+    }
 }
