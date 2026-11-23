@@ -22,6 +22,11 @@ Notes for G-S4 (auditor, `SECURITY_AUDIT.md` §10.3): `ClearanceResource` has `a
 - Phase 11 group 3 (onboarding, recruitment, training, correspondence): after go-live; its open questions are in
   `PHASE_11_PLAN.md` §0.3.
 
+## Later (owner, 2026-11-23)
+
+- Make the renewal timings editable settings if needed (today fixed: case opens 30 days before the contract ends, per the
+  requirements PDF; decision due 5 working days later).
+
 ## Before go-live
 
 The mandatory pre-launch checklist in `SECURITY_AUDIT.md` §7 (incl. #14: the device connection decided and tested on the

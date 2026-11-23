@@ -158,6 +158,8 @@ Status: **done** (built for this request) · **already solved** (it existed, or 
 | Complaints #3 | already solved | `accused-options` | A complaint naming the CEO goes to the Deputy alone; naming both is refused (V2, V17). |
 | Complaints #4 | already solved | `GET complaints?level=&overdue=1&status=&scope=` | The filters exist. |
 | Frontend follow-ups #1–#4 | — (frontend) | `leave-calendar?department_id=` for #4 | Nothing for the backend; the calendar already filters by department. |
+| Settings & hierarchy #1 | already solved (fixed rules) | — (not `settings` keys) | Evaluation cycles follow the calendar month (no start day); a renewal case opens 30 days before the contract ends (requirements PDF) and its decision is due 5 working days later. Fixed for go-live (owner, 2026-11-23); don't offer them in the settings UI. |
+| Settings & hierarchy #2 | already solved | `departments` (`parent_id`, `manager_employee_id`) + `approval-chains` | No second hierarchy: the department head and the tree come from the departments; `approval-chains` (approver kind / role) cover all approval routing. |
 | Backend observation | done | every `/api/*` | Answers JSON (401 / 403 / 404 / 422 …) whatever the `Accept` header (was 500 for guests without `Accept: application/json`). |
 
 ## Added 2026-11-23 (hr-front's file, rows not in the first list)
