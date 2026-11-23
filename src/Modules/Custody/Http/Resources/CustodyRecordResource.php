@@ -59,6 +59,12 @@ final class CustodyRecordResource extends JsonResource
                 'number' => $this->handoverLine->handover->number,
                 /** Until acknowledged, the custody is not the holder's personal responsibility (K2). */
                 'acknowledged_at' => $this->handoverLine->handover->acknowledged_at?->toIso8601String(),
+                /** The user who handed it over; null when the handover has no recorded user (legacy rows). */
+                'handed_over_by' => $this->handoverLine->handover->handedOverBy === null ? null : [
+                    'id' => $this->handoverLine->handover->handedOverBy->id,
+                    'name' => $this->handoverLine->handover->handedOverBy->name,
+                ],
+                'handed_over_at' => $this->handoverLine->handover->handed_over_at->toIso8601String(),
             ]),
             'opened_at' => $this->opened_at->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),

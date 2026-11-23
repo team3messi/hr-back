@@ -20,7 +20,7 @@ final class ListCustodyRecords
     public function handle(array $filters, int $perPage): LengthAwarePaginator
     {
         return CustodyRecord::query()
-            ->with(['item', 'unit', 'handoverLine.handover', 'holderEmployee', 'holderDepartment'])
+            ->with(['item', 'unit', 'handoverLine.handover.handedOverBy', 'holderEmployee', 'holderDepartment'])
             ->withSum('returns', 'quantity')
             ->withSum(['writeOffs' => fn ($q) => $q->whereNull('custody_return_id')], 'quantity')
             ->when($filters['status'] !== null, fn (Builder $q) => $q->where('status', $filters['status']))

@@ -17,7 +17,7 @@ final class ListHolderCustody
     public function handle(HolderType $type, string $holderId, ?CustodyStatus $status, int $perPage): LengthAwarePaginator
     {
         return CustodyRecord::query()
-            ->with(['item', 'unit', 'handoverLine.handover'])
+            ->with(['item', 'unit', 'handoverLine.handover.handedOverBy'])
             ->withSum('returns', 'quantity')
             ->withSum(['writeOffs' => fn ($q) => $q->whereNull('custody_return_id')], 'quantity')
             ->where('holder_type', $type)

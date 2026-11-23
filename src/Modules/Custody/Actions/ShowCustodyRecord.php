@@ -12,7 +12,7 @@ final class ShowCustodyRecord
     public function handle(CustodyRecord $record): CustodyRecord
     {
         return $record->load([
-            'item', 'unit', 'handoverLine.handover', 'holderEmployee', 'holderDepartment', 'returns', 'writeOffs',
+            'item', 'unit', 'handoverLine.handover.handedOverBy', 'holderEmployee', 'holderDepartment', 'returns', 'writeOffs',
             'countLines' => fn ($q) => $q->with('count')
                 ->join('inventory_counts', 'inventory_counts.id', '=', 'inventory_count_lines.inventory_count_id')
                 ->orderByDesc('inventory_counts.due_on')
