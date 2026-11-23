@@ -13,6 +13,7 @@ use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Properties;
 use OpenSpout\Writer\XLSX\Writer;
@@ -60,6 +61,88 @@ final readonly class XlsxExportWriter
             }
 
             $writer->addRow(new Row($cells));
+        }
+
+        $writer->close();
+        $this->keepCarriageReturns($path);
+    }
+
+    /**
+     * Several named sheets (the store workbook, D8): a bold header row, then typed rows. Every string is text (formula
+     * guard), numbers are numeric, dates are date cells; null is an empty cell.
+     *
+     * @param  array<string, array{headers: list<string>, rows: list<list<string|int|float|DateTimeImmutable|null>>}>  $sheets
+     */
+    public function writeSheets(array $sheets, string $path, string $title): void
+    {
+        $name = (string) config('app.name');
+        $writer = new Writer(new Options(properties: new Properties(
+            title: $title, application: $name, creator: $name, lastModifiedBy: $name,
+        )));
+        $writer->openToFile($path);
+        $dateStyle = new Style(format: 'yyyy-mm-dd');
+        $header = new Style(fontBold: true);
+        $first = true;
+
+        foreach ($sheets as $sheetName => $sheet) {
+            if (! $first) {
+                $writer->addNewSheetAndMakeItCurrent();
+            }
+
+            $first = false;
+            $writer->getCurrentSheet()->setName($sheetName);
+            $writer->addRow(new Row(array_map(
+                fn (string $label): Cell => new StringCell(CellValue::guard($label), $header),
+                $sheet['headers'],
+            )));
+
+            foreach ($sheet['rows'] as $row) {
+                $writer->addRow(new Row(array_map(fn (string|int|float|DateTimeImmutable|null $value): Cell => match (true) {
+                    $value instanceof DateTimeImmutable => new DateTimeCell($value, $dateStyle),
+                    is_int($value), is_float($value) => new NumericCell($value),
+                    is_string($value) && $value !== '' => new StringCell(CellValue::guard($value)),
+                    default => new EmptyCell(null),
+                }, $row)));
+            }
+        }
+
+        $writer->close();
+        $this->keepCarriageReturns($path);
+    }
+
+    /**
+     * Form-like sheets (the room inventory, ROOMS_PLAN §5): free rows, no header row of their own; the first row (the
+     * form's title) is bold. Every string is text (formula guard), numbers numeric, null an empty cell. Right-to-left.
+     *
+     * @param  array<string, list<array<int, string|int|float|null>>>  $sheets  sheet name → rows
+     */
+    public function writeForms(array $sheets, string $path, string $title): void
+    {
+        $name = (string) config('app.name');
+        $writer = new Writer(new Options(properties: new Properties(
+            title: $title, application: $name, creator: $name, lastModifiedBy: $name,
+        )));
+        $writer->openToFile($path);
+        $bold = new Style(fontBold: true);
+        $first = true;
+
+        foreach ($sheets as $sheetName => $rows) {
+            if (! $first) {
+                $writer->addNewSheetAndMakeItCurrent();
+            }
+
+            $first = false;
+            $sheet = $writer->getCurrentSheet();
+            $sheet->setName($sheetName);
+            $sheet->setSheetView((new SheetView)->withRightToLeft(true));
+
+            foreach ($rows as $i => $row) {
+                $writer->addRow(new Row(array_values(array_map(fn (string|int|float|null $value): Cell => match (true) {
+                    is_int($value), is_float($value) => new NumericCell($value),
+                    is_string($value) && $value !== '' => new StringCell(CellValue::guard($value), $i === 0 ? $bold : null),
+                    default => new EmptyCell(null),
+                }, $row))));
+            }
         }
 
         $writer->close();

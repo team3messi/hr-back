@@ -7,6 +7,7 @@ use Modules\Circulars\Providers\CircularsServiceProvider;
 use Modules\Clearance\Providers\ClearanceServiceProvider;
 use Modules\Complaints\Providers\ComplaintsServiceProvider;
 use Modules\Contracts\Providers\ContractsServiceProvider;
+use Modules\Correspondence\Providers\CorrespondenceServiceProvider;
 use Modules\Custody\Providers\CustodyServiceProvider;
 use Modules\Dashboard\Providers\DashboardServiceProvider;
 use Modules\DepartmentReports\Providers\DepartmentReportsServiceProvider;
@@ -20,9 +21,11 @@ use Modules\Memos\Providers\MemosServiceProvider;
 use Modules\Notifications\Providers\NotificationsServiceProvider;
 use Modules\Organization\Providers\OrganizationServiceProvider;
 use Modules\Performance\Providers\PerformanceServiceProvider;
+use Modules\Recruitment\Providers\RecruitmentServiceProvider;
 use Modules\Requests\Providers\RequestsServiceProvider;
 use Modules\Shared\Providers\SharedServiceProvider;
 use Modules\Store\Providers\StoreServiceProvider;
+use Modules\Training\Providers\TrainingServiceProvider;
 use Modules\Workflow\Providers\WorkflowServiceProvider;
 
 return [
@@ -52,4 +55,7 @@ return [
     ExportsServiceProvider::class,
     DashboardServiceProvider::class,
     ClearanceServiceProvider::class,
+    CorrespondenceServiceProvider::class,
+    RecruitmentServiceProvider::class,
+    TrainingServiceProvider::class,
 ];

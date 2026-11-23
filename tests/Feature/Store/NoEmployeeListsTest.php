@@ -89,7 +89,7 @@ function nelSweep(callable $call, callable $wrong): array
             try {
                 app('auth')->forgetGuards();
                 Sanctum::actingAs($user->fresh());
-                $problem = $wrong($call('/'.$uri));
+                $problem = $wrong($call('/'.$uri), $uri);
                 if ($problem !== null) {
                     $errors[] = "{$label}: GET {$uri} → {$problem}";
                 }
@@ -116,9 +116,15 @@ it('never answers a 5xx on any parameter-free GET route, for any account type', 
 | Accept header, so no account type ever gets a 5xx or a non-JSON body.
 */
 it('never answers a 5xx or a non-JSON body without an Accept header, for any account type (OBS-1)', function () {
+    // Parameter-free GET routes whose SUCCESS is a file download (errors from them must still be JSON).
+    $fileDownloads = ['api/v1/store/imports/template'];
+
     $errors = nelSweep(
         fn (string $uri) => $this->call('GET', $uri, [], [], [], ['HTTP_ACCEPT' => null]),
-        function ($response): ?string {
+        function ($response, string $uri = '') use ($fileDownloads): ?string {
+            if ($response->getStatusCode() === 200 && in_array(ltrim($uri, '/'), $fileDownloads, true)) {
+                return null;
+            }
             $json = str_contains((string) $response->headers->get('Content-Type'), 'json') && is_array(json_decode((string) $response->getContent(), true));
 
             return $response->getStatusCode() >= 500 || ! $json ? $response->getStatusCode().($json ? '' : ' (not JSON)') : null;

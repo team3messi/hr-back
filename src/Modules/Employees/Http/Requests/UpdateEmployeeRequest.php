@@ -88,6 +88,8 @@ final class UpdateEmployeeRequest extends FormRequest
             'address' => ['sometimes', 'nullable', 'string', 'max:2000'],
             /** Must be an active department. A change closes the current job-history period and opens a new one. */
             'department_id' => ['sometimes', 'required', 'bail', 'uuid', Rule::exists('departments', 'id')],
+            /** R8 (HR only): the employee's room (an active room), or null for none. */
+            'room_id' => ['sometimes', 'nullable', 'bail', 'uuid', Rule::exists('rooms', 'id')->where('is_active', true)],
             /** Must be an active job title. A change closes the current job-history period and opens a new one. */
             'job_title_id' => ['sometimes', 'required', 'bail', 'uuid', Rule::exists('job_titles', 'id')],
             /**

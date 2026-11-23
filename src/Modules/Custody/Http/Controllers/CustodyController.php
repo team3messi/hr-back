@@ -106,13 +106,15 @@ final class CustodyController
      * Transfer custody.
      *
      * Storekeeper (`custody.manage`): to another employee or department, with a new numbered handover record that the
-     * new holder acknowledges (K8). Returns the new handover id and number.
+     * new holder acknowledges (K8). Returns the new handover id and number. `room_id` (R9) places department custody in
+     * an active room of the new holder department; `room_id` alone moves department custody to another room of its own
+     * department (any other room → 422 `room_id`).
      *
      * @response array{data: array{handover_id: string, number: string}}
      */
     public function transfer(TransferCustodyRequest $request, CustodyRecord $custody, TransferCustody $action): JsonResponse
     {
-        $handover = $action->handle($custody, $request->toType(), $request->toId(), $request->receivedBy(), $this->user($request), $request->notes());
+        $handover = $action->handle($custody, $request->toType(), $request->toId(), $request->receivedBy(), $this->user($request), $request->notes(), $request->roomId());
 
         return response()->json(['data' => ['handover_id' => $handover->id, 'number' => $handover->number]], 201);
     }

@@ -35,11 +35,14 @@ use Modules\Store\Enums\StockMovementType;
  * @property string|null $reason
  * @property string|null $supplier
  * @property string|null $reference_no
+ * @property string|null $store_import_id the workbook import it came from
+ * @property Carbon|null $occurred_on imported movements: the file's date (recorded on the import day)
  * @property-read StoreItem $item
  */
 #[Fillable([
     'item_id', 'type', 'direction', 'quantity', 'balance_after', 'occurred_at', 'actor_user_id', 'item_request_id',
     'handover_id', 'custody_record_id', 'inventory_count_id', 'unit_id', 'reason', 'supplier', 'reference_no',
+    'store_import_id', 'occurred_on',
 ])]
 #[UseFactory(StockMovementFactory::class)]
 final class StockMovement extends Model
@@ -73,6 +76,7 @@ final class StockMovement extends Model
             'type' => StockMovementType::class,
             'direction' => 'integer',
             'quantity' => 'decimal:3',
+            'occurred_on' => 'date',
             'balance_after' => 'decimal:3',
             'occurred_at' => 'datetime',
         ];

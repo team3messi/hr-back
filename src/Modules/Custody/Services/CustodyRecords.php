@@ -6,6 +6,7 @@ namespace Modules\Custody\Services;
 
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Contracts\CustodyRegistry;
+use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
@@ -22,7 +23,8 @@ final class CustodyRecords implements CustodyRegistry
 {
     public const int SCALE = 3;
 
-    public function open(HandoverLine $line): CustodyRecord
+    /** @param  array{condition?: CustodyCondition|null, serial?: string|null, notes?: string|null}  $details */
+    public function open(HandoverLine $line, array $details = []): CustodyRecord
     {
         $handover = $line->handover;
         $toDepartment = $handover->recipient_type === RecipientType::Department;
@@ -37,6 +39,10 @@ final class CustodyRecords implements CustodyRegistry
             'handover_line_id' => $line->id,
             'status' => CustodyStatus::Open,
             'opened_at' => $handover->handed_over_at,
+            'room_id' => $toDepartment ? $handover->room_id : null,
+            'condition' => $details['condition'] ?? null,
+            'serial' => $details['serial'] ?? null,
+            'notes' => $details['notes'] ?? null,
         ]);
     }
 

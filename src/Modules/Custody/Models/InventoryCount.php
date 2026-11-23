@@ -34,11 +34,16 @@ use Modules\Shared\Concerns\Auditable;
  * @property string|null $reviewed_by_user_id
  * @property Carbon|null $reviewed_at
  * @property string|null $notes
+ * @property string|null $room_id R7: a room count (one per room); null = the department's room-less shared custody
+ * @property string|null $signed_by_employee_id R6: the room's responsible who signed (the submit with password)
+ * @property Carbon|null $signed_at
  * @property Carbon|null $created_at
  * @property-read Department $department
+ * @property-read Room|null $room
+ * @property-read Employee|null $signedBy
  * @property-read Collection<int, InventoryCountLine> $lines
  */
-#[Fillable(['schedule_id', 'department_id', 'due_on', 'status', 'counted_by_employee_id', 'submitted_at', 'reviewed_by_user_id', 'reviewed_at', 'notes'])]
+#[Fillable(['schedule_id', 'department_id', 'due_on', 'status', 'counted_by_employee_id', 'submitted_at', 'reviewed_by_user_id', 'reviewed_at', 'notes', 'room_id', 'signed_by_employee_id', 'signed_at'])]
 #[UseFactory(InventoryCountFactory::class)]
 final class InventoryCount extends Model
 {
@@ -53,6 +58,18 @@ final class InventoryCount extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /** @return BelongsTo<Room, $this> */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class);
+    }
+
+    /** @return BelongsTo<Employee, $this> */
+    public function signedBy(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'signed_by_employee_id')->withTrashed();
     }
 
     /** @return BelongsTo<Employee, $this> */
@@ -80,6 +97,7 @@ final class InventoryCount extends Model
             'status' => CountStatus::class,
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'signed_at' => 'datetime',
         ];
     }
 }

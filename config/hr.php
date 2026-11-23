@@ -37,6 +37,9 @@ return [
         'contract_renewal_inform_working_days' => 2,       // HR marks a renewal decision "informed" within (V13)
         // Phase 11 (§3): HR is reminded of an incomplete clearance every N working days.
         'clearance_reminder_working_days' => 3,
+        // Store workbook import (owner 2026-11-23): limits per upload (HR / system admin).
+        'store_import_max_mb' => 10,
+        'store_import_max_rows' => 10000,
     ],
 
     /*

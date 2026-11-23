@@ -36,6 +36,34 @@ enum ExportList: string
     case ReportEvaluationCompletion = 'report_evaluation_completion';
     case ReportComplaintCounts = 'report_complaint_counts';
 
+    /** PHASE_11 X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. */
+    case Correspondence = 'correspondence';
+
+    /** D8 (STORE_IMPORT_PLAN): the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. */
+    case StoreWorkbook = 'store_workbook';
+
+    /** ROOMS_PLAN R10 / §5: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. */
+    case RoomInventory = 'room_inventory';
+
+    /**
+     * Built from the module itself, not from a list route: the store workbook (StoreWorkbookSource) and the room
+     * inventory forms (RoomInventorySource). Spreadsheets meant for re-import: xlsx only.
+     */
+    public function isWorkbook(): bool
+    {
+        return $this === self::StoreWorkbook || $this === self::RoomInventory;
+    }
+
+    /**
+     * The formats this export is offered in (the workbook is a re-importable spreadsheet: xlsx only).
+     *
+     * @return list<ExportFormat>
+     */
+    public function formats(): array
+    {
+        return $this->isWorkbook() ? [ExportFormat::Xlsx] : ExportFormat::cases();
+    }
+
     /** Ready-made reports are not employee lists (the no-employee-record rule does not apply to them). */
     public function isReport(): bool
     {
@@ -98,12 +126,13 @@ enum ExportList: string
     {
         return match ($this) {
             self::Employees, self::LeaveRequests, self::LeaveBalances, self::Contracts, self::ItemRequests,
-            self::DepartmentReports => [],
+            self::DepartmentReports, self::Correspondence => [],
             self::Requests => ['scope' => 'mine'],
             self::ReportAttendanceMonthly, self::ReportLateness, self::ReportEvaluationCompletion, self::ReportComplaintCounts => [
                 'year' => (int) now()->format('Y'), 'month' => (int) now()->format('n'),
             ],
             self::ReportLeaveBalances, self::ReportContractsEnding, self::ReportCustody, self::ReportHeadcount, self::ReportRequests => [],
+            self::StoreWorkbook, self::RoomInventory => [],
             default => null,
         };
     }
@@ -141,8 +170,9 @@ enum ExportList: string
             self::CustodyDepartment => ["departments/{$this->segment($filters, 'department_id')}/custody", $without('department_id')],
             self::EvaluationSummaries => ["employees/{$this->segment($filters, 'employee_id')}/evaluations/summary", $without('employee_id')],
             self::DepartmentReports => ['department-reports', $filters],
+            self::Correspondence => ['correspondence', $filters],
             self::CircularAcknowledgments => ["circulars/{$this->segment($filters, 'circular_id')}/recipients", $without('circular_id')],
-            default => throw new LogicException("{$this->value} is a report: see ReportSource."),
+            default => throw new LogicException("{$this->value} is a report or the store workbook: see ReportSource / StoreWorkbookSource."),
         };
     }
 

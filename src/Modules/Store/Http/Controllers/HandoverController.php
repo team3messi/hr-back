@@ -65,6 +65,7 @@ final class HandoverController
             $this->user($request),
             $request->string('reason')->toString(),
             $request->optional('notes'),
+            $request->roomId(),
         );
 
         return (new HandoverResource($handover->load(self::RELATIONS)))->response()->setStatusCode(201);

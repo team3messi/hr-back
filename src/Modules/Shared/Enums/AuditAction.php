@@ -38,4 +38,30 @@ enum AuditAction: string
 
     // Phase 10 M-6: a renewal / termination decider viewed the employee's salary on the case (meta: case type, employee_id; never the value).
     case SalaryViewed = 'salary_viewed';
+    // Store workbook import (owner 2026-11-23).
+    case StoreImportUploaded = 'store_import.uploaded';
+    case StoreImportChoicesSaved = 'store_import.choices_saved';
+    case StoreImportApplied = 'store_import.applied';
+    case CustodyImportDisputed = 'custody_import.disputed';
+    case CustodyImportDisputeRejected = 'custody_import.dispute_rejected';
+    case CustodyImportDisputeUpheld = 'custody_import.dispute_upheld';
+    // Correspondence (Phase 11 group 3).
+    case CorrespondenceRegistered = 'correspondence.registered';
+    case CorrespondenceAssigned = 'correspondence.assigned';
+    case CorrespondenceUnassigned = 'correspondence.unassigned';
+    case CorrespondenceStatusChanged = 'correspondence.status_changed';
+    case CorrespondenceReopened = 'correspondence.reopened';
+    case CorrespondenceAttachmentAdded = 'correspondence.attachment_added';
+    case CorrespondenceCommentAdded = 'correspondence.comment_added';
+    // Recruitment (Phase 11 group 3).
+    case CandidateStageChanged = 'candidate.stage_changed';
+    case CandidateNoteAdded = 'candidate.note_added';
+    case CandidateCvUploaded = 'candidate.cv_uploaded';
+    case CandidateConverted = 'candidate.converted';
+    case CandidatePurged = 'candidate.purged';
+    // Training (Phase 11 group 3).
+    case TrainingSubmitted = 'training.submitted';
+    case TrainingApproved = 'training.approved';
+    case TrainingRejected = 'training.rejected';
+    case TrainingWithdrawn = 'training.withdrawn';
 }

@@ -4,17 +4,38 @@ declare(strict_types=1);
 
 namespace Modules\Custody\Actions;
 
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\CountStatus;
+use Modules\Custody\Events\RoomCountDifferencesFound;
 use Modules\Custody\Models\InventoryCount;
+use Modules\Custody\Services\RoomCountDifferences;
 use Modules\Identity\Models\User;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Services\AuditLogger;
 
-/** Submits an OPEN count for Administration's review; every line must have a counted quantity (K7). */
-final class SubmitInventoryCount
+/**
+ * Submits an OPEN count for Administration's review; every line must have a counted quantity (K7).
+ *
+ * R6: a room count is the room's responsible's electronic signature: their password is re-checked (a wrong one is a 422
+ * and signs nothing; 5 wrong tries a minute → 429), then signed_by / signed_at are recorded with the submit. When the
+ * count differs from the room's records (quantity or condition), HR is notified after the commit.
+ */
+final readonly class SubmitInventoryCount
 {
-    public function handle(InventoryCount $count, User $counter, ?string $notes): InventoryCount
+    public const int PASSWORD_TRIES_PER_MINUTE = 5;
+
+    public function __construct(private RoomCountDifferences $differences, private AuditLogger $audit) {}
+
+    public function handle(InventoryCount $count, User $counter, ?string $notes, ?string $password = null): InventoryCount
     {
+        if ($count->room_id !== null) {
+            $this->checkPassword($counter, $password);
+        }
+
         return DB::transaction(function () use ($count, $counter, $notes): InventoryCount {
             $locked = InventoryCount::query()->lockForUpdate()->findOrFail($count->id);
 
@@ -26,14 +47,42 @@ final class SubmitInventoryCount
                 throw ValidationException::withMessages(['lines' => __('custody.count_incomplete')]);
             }
 
+            $now = now();
             $locked->update([
                 'status' => CountStatus::Submitted,
                 'counted_by_employee_id' => $counter->employee_id,
-                'submitted_at' => now(),
+                'submitted_at' => $now,
                 'notes' => $notes,
+                ...($locked->room_id !== null ? ['signed_by_employee_id' => $counter->employee_id, 'signed_at' => $now] : []),
             ]);
+
+            if ($locked->room_id !== null) {
+                $differs = $this->differences->any($locked);
+                $this->audit->record(AuditAction::Updated, $locked, meta: ['operation' => 'room_count_signed', 'differences' => $differs], actorUserId: $counter->id);
+
+                if ($differs) {
+                    DB::afterCommit(fn () => RoomCountDifferencesFound::dispatch($locked->id));
+                }
+            }
 
             return $locked->load('lines.record');
         });
+    }
+
+    private function checkPassword(User $counter, ?string $password): void
+    {
+        $key = 'room-count-sign:'.$counter->id;
+
+        if (RateLimiter::tooManyAttempts($key, self::PASSWORD_TRIES_PER_MINUTE)) {
+            throw new ThrottleRequestsException(__('custody.room_counts.sign_too_many'), null, ['Retry-After' => (string) RateLimiter::availableIn($key)]);
+        }
+
+        if ($password === null || ! Hash::check($password, $counter->getAuthPassword())) {
+            RateLimiter::hit($key, 60);
+
+            throw ValidationException::withMessages(['password' => __('validation.current_password')]);
+        }
+
+        RateLimiter::clear($key);
     }
 }

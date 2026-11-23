@@ -27,6 +27,8 @@ final class DirectHandoverRequest extends StoreFormRequest
             'recipient_id' => ['required', 'uuid'],
             /** Department handovers: who receives (default: the follow-up person, else the manager). */
             'received_by_employee_id' => ['sometimes', 'nullable', 'uuid'],
+            /** Department handovers: an active room of that department to place the custody in (R4-1). */
+            'room_id' => ['sometimes', 'nullable', 'uuid'],
             /** Required: why there is no request (e.g. new-hire kit). */
             'reason' => ['required', 'string', 'max:2000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -36,6 +38,11 @@ final class DirectHandoverRequest extends StoreFormRequest
             'lines.*.unit_ids' => ['sometimes', 'array'],
             'lines.*.unit_ids.*' => ['uuid', 'distinct'],
         ];
+    }
+
+    public function roomId(): ?string
+    {
+        return $this->filled('room_id') ? $this->string('room_id')->toString() : null;
     }
 
     /** @return list<array{item_id: string, quantity: string, unit_ids: list<string>}> */

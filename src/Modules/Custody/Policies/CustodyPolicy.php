@@ -8,10 +8,13 @@ use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
+use Modules\Custody\Models\Room;
+use Modules\Custody\Services\RoomAccess;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
+use Modules\Shared\Services\OwnRecordGuard;
 
 /**
  * Custody access (K7–K11), registered as named abilities by CustodyRegistrar:
@@ -19,7 +22,8 @@ use Modules\Organization\Models\Department;
  *  - a department's shared custody: its managers (subtree), its follow-up person, custody.view_all;
  *  - returns / transfers: custody.manage (storekeeper); write-offs and damaged-return decisions: custody.write_off
  *    (administration); count schedules and reviews: inventory.manage (administration);
- *  - counting: the department's follow-up person or its managers; termination checks: employees.manage or view_all.
+ *  - counting: the department's follow-up person or its managers; a room count (R6, R11): seen by the room's viewers
+ *    (RoomAccess), filled and signed by the room's responsible only; termination checks: employees.manage or view_all.
  */
 final class CustodyPolicy
 {
@@ -86,6 +90,10 @@ final class CustodyPolicy
 
     public function viewCount(User $user, InventoryCount $count): bool
     {
+        if ($count->room_id !== null) {
+            return $this->viewRoomCount($user, $count);
+        }
+
         return $user->can(Permission::InventoryManage->value)
             || $user->can(Permission::CustodyViewAll->value)
             || $this->managesOrFollows($user, $count->department_id);
@@ -93,7 +101,28 @@ final class CustodyPolicy
 
     public function fillCount(User $user, InventoryCount $count): bool
     {
+        if ($count->room_id !== null) {
+            return $this->isRoomResponsible($user, $count);
+        }
+
         return $this->managesOrFollows($user, $count->department_id);
+    }
+
+    /** R11: a room count is seen exactly by those who see the room (HR, storekeeper, its department's head, its responsible). */
+    public function viewRoomCount(User $user, InventoryCount $count): bool
+    {
+        $room = $count->room;
+
+        return $room instanceof Room && app(RoomAccess::class)->mayView($user, $room);
+    }
+
+    /** R6: a room count is filled and signed by the room's responsible only (an active employee). */
+    public function isRoomResponsible(User $user, InventoryCount $count): bool
+    {
+        $room = $count->room;
+
+        return $room instanceof Room && $user->employee_id !== null && $user->employee?->isActive() === true
+            && OwnRecordGuard::same($room->responsibleEmployeeId(), $user->employee_id);
     }
 
     public function terminationChecks(User $user): bool

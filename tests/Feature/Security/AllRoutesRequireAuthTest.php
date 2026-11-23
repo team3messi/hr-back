@@ -30,6 +30,10 @@ const SIGNED_API_ROUTES = [
     'GET api/v1/files/contracts/{contract}',
     'GET api/v1/files/employee-photos/{employee}',
     'GET api/v1/letters/{type}/{id}/pdf',
+    'GET api/v1/inventory-counts/{count}/form.{format}', // ROOMS_PLAN §5: the room count form (PDF / Word), from pdf-link / docx-link
+    'GET api/v1/correspondence-attachments/{attachment}/file', // from …/attachments/{a}/link (fresh access check at open)
+    'GET api/v1/trainings/{training}/certificate', // T2: from trainings/{id}/certificate-link (re-checked at open)
+    'GET api/v1/candidates/{candidate}/cv-file', // R4: from the candidate's CV link (re-checked at open)
 ];
 
 /** Authenticated routes that must stay usable while the temporary password has not been changed. */

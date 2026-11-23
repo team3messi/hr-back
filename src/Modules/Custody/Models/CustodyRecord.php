@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Employees\Models\Employee;
@@ -40,6 +41,10 @@ use Modules\Store\Models\StoreItemUnit;
  * @property Carbon|null $closed_at
  * @property string|null $closed_by_user_id
  * @property string|null $close_reason
+ * @property string|null $room_id the room (department custody only, R3); null = no room yet
+ * @property CustodyCondition|null $condition room custody (R5); null for personal custody
+ * @property string|null $serial free-text serial of a registered item (R5)
+ * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read StoreItem $item
@@ -47,8 +52,9 @@ use Modules\Store\Models\StoreItemUnit;
  * @property-read HandoverLine $handoverLine
  * @property-read Employee|null $holderEmployee
  * @property-read Department|null $holderDepartment
+ * @property-read Room|null $room
  */
-#[Fillable(['item_id', 'unit_id', 'quantity', 'holder_type', 'holder_employee_id', 'holder_department_id', 'handover_line_id', 'status', 'opened_at', 'closed_at', 'closed_by_user_id', 'close_reason'])]
+#[Fillable(['item_id', 'unit_id', 'quantity', 'holder_type', 'holder_employee_id', 'holder_department_id', 'handover_line_id', 'status', 'opened_at', 'closed_at', 'closed_by_user_id', 'close_reason', 'room_id', 'condition', 'serial', 'notes'])]
 #[UseFactory(CustodyRecordFactory::class)]
 final class CustodyRecord extends Model
 {
@@ -95,6 +101,12 @@ final class CustodyRecord extends Model
         return $this->belongsTo(Department::class, 'holder_department_id');
     }
 
+    /** @return BelongsTo<Room, $this> */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class, 'room_id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function closedBy(): BelongsTo
     {
@@ -124,6 +136,7 @@ final class CustodyRecord extends Model
             'quantity' => 'decimal:3',
             'holder_type' => HolderType::class,
             'status' => CustodyStatus::class,
+            'condition' => CustodyCondition::class,
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
         ];

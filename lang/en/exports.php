@@ -35,6 +35,9 @@ return [
         'report_requests' => 'Requests by type and status',
         'report_evaluation_completion' => 'Evaluation completion',
         'report_complaint_counts' => 'Monthly complaint counts',
+        'store_workbook' => 'Store workbook',
+        'room_inventory' => 'Room inventory',
+        'correspondence' => 'Correspondence register',
     ],
 
     'notifications' => [

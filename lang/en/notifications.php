@@ -133,6 +133,18 @@ return [
             'title' => 'Low stock',
             'body' => 'Stock of :item is :current (minimum :minimum).',
         ],
+        'custody_import_summary' => [
+            'title' => 'Custody imported in your name',
+            'body' => ':count custody records were imported in your name from the store workbook: :items. You can dispute them until :until.',
+        ],
+        'import_applied' => [
+            'title' => 'Import applied',
+            'body' => 'The file :file was applied.',
+        ],
+        'import_failed' => [
+            'title' => 'Import could not be applied',
+            'body' => 'The file :file could not be applied. Check the errors in the preview.',
+        ],
     ],
     'custody' => [
         'count_due' => [

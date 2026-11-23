@@ -79,6 +79,11 @@ enum Role: string
                 Permission::MemosViewAll,
                 Permission::IssuesManage,
                 Permission::ClearanceManage,
+                Permission::StoreImport,
+                Permission::CustodyImportDisputesDecide,
+                Permission::CorrespondenceManage,
+                Permission::RecruitmentManage,
+                Permission::TrainingManage,
             ],
             self::Ceo => [
                 Permission::EmployeesViewAll,
@@ -106,6 +111,7 @@ enum Role: string
                 Permission::StoreViewAll,
                 Permission::CustodyViewAll,
                 Permission::CustodyManage,
+                Permission::StoreImport,
             ],
             self::Employee => [],
         };

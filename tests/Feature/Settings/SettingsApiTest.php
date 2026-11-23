@@ -31,6 +31,8 @@ it('shows the settings to system_admin and HR', function (string $role) {
         'circular_reminder_interval_working_days' => 2,
         'contract_renewal_inform_working_days' => 2,
         'clearance_reminder_working_days' => 3,
+        'store_import_max_mb' => 10,
+        'store_import_max_rows' => 10000,
     ]]);
 })->with(['system_admin', 'hr']);
 

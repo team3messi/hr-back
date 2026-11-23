@@ -26,9 +26,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class ExportController extends Controller
 {
     /**
-     * The lists and reports the current user may export (drives the "Export" buttons).
+     * The lists and reports the current user may export (drives the "Export" buttons). `store_workbook` (kind
+     * `workbook`, xlsx only, no filters): the store's two-sheet import layout, for `store.import` holders only.
      *
-     * @response array{data: list<array{key: string, kind: 'report'|'list', name: string, formats: list<'xlsx'|'pdf'>, required_filters: list<string>}>}
+     * @response array{data: list<array{key: string, kind: 'report'|'list'|'workbook', name: string, formats: list<'xlsx'|'pdf'>, required_filters: list<string>}>}
      */
     public function catalog(Request $request, ShowExportCatalog $action): JsonResponse
     {

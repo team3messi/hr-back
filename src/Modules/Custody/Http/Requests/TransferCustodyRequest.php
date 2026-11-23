@@ -23,22 +23,29 @@ final class TransferCustodyRequest extends FormRequest
     {
         return [
             /** employee | department */
-            'to_type' => ['required', Rule::enum(HolderType::class)],
-            'to_id' => ['required', 'uuid'],
+            'to_type' => ['required_without:room_id', Rule::enum(HolderType::class)],
+            'to_id' => ['required_without:room_id', 'uuid'],
+            /** R9: an active room of the new holder department; alone, it moves department custody to another room of its department. */
+            'room_id' => ['sometimes', 'nullable', 'uuid'],
             /** For a department: its follow-up person or manager (default: the follow-up person, else the manager). */
             'received_by_employee_id' => ['sometimes', 'nullable', 'uuid'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }
 
-    public function toType(): HolderType
+    public function toType(): ?HolderType
     {
-        return HolderType::from($this->string('to_type')->toString());
+        return $this->filled('to_type') ? HolderType::from($this->string('to_type')->toString()) : null;
     }
 
-    public function toId(): string
+    public function toId(): ?string
     {
-        return $this->string('to_id')->toString();
+        return $this->filled('to_id') ? $this->string('to_id')->toString() : null;
+    }
+
+    public function roomId(): ?string
+    {
+        return $this->filled('room_id') ? $this->string('room_id')->toString() : null;
     }
 
     public function receivedBy(): ?string

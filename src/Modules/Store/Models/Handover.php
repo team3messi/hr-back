@@ -22,6 +22,7 @@ use Modules\Organization\Models\Department;
 use Modules\Requests\Contracts\HasAttachments;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Shared\Concerns\Auditable;
+use Modules\Store\Enums\HandoverKind;
 use Modules\Store\Enums\RecipientType;
 use Modules\Store\Policies\HandoverPolicy;
 
@@ -43,6 +44,11 @@ use Modules\Store\Policies\HandoverPolicy;
  * @property Carbon|null $acknowledged_at
  * @property string|null $acknowledged_by_user_id
  * @property string|null $transferred_from_custody_id
+ * @property string|null $store_import_id the workbook import that recorded it
+ * @property bool $acknowledged_on_paper imported: signed on paper, recorded by the importer
+ * @property HandoverKind $kind store (moves stock) | registration (R4-2: no stock)
+ * @property string|null $room_id the room a department handover places the custody in (R4)
+ * @property-read User|null $handedOverBy
  * @property-read Employee|null $recipientEmployee
  * @property-read Department|null $recipientDepartment
  * @property-read Employee $receivedBy
@@ -51,7 +57,8 @@ use Modules\Store\Policies\HandoverPolicy;
 #[Fillable([
     'number', 'item_request_id', 'recipient_type', 'recipient_employee_id', 'recipient_department_id',
     'received_by_employee_id', 'handed_over_by_user_id', 'handed_over_at', 'reason', 'notes', 'acknowledged_at',
-    'acknowledged_by_user_id', 'transferred_from_custody_id',
+    'acknowledged_by_user_id', 'transferred_from_custody_id', 'store_import_id', 'acknowledged_on_paper',
+    'kind', 'room_id',
 ])]
 #[UseFactory(HandoverFactory::class)]
 #[UsePolicy(HandoverPolicy::class)]
@@ -149,8 +156,10 @@ final class Handover extends Model implements HasAttachments
     {
         return [
             'recipient_type' => RecipientType::class,
+            'kind' => HandoverKind::class,
             'handed_over_at' => 'datetime',
             'acknowledged_at' => 'datetime',
+            'acknowledged_on_paper' => 'boolean',
         ];
     }
 }

@@ -30,7 +30,7 @@ final class AuditLogResource extends JsonResource
         'national', 'birth', 'address', 'phone', 'email', 'photo', 'gender', 'full_name',
         // free text
         'note', 'reason', 'description', 'comment', 'response', 'body', 'text', 'subject', 'proposal', 'recommendation',
-        'original_name', 'title',
+        'original_name', 'title', 'summary', 'counterparty', 'external_reference',
         // financial
         'salary', 'wage', 'allowance', 'bank', 'iban', 'financial', 'amount', 'price', 'cost',
         // V21: outcomes and categories that reveal a person's case (warning level / decision, renewal decision,

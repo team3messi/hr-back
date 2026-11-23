@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\Store\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Contracts\CustodyRegistry;
+use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\DepartmentCustodyFollower;
+use Modules\Custody\Models\Room;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
@@ -17,6 +20,7 @@ use Modules\Organization\Models\Department;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 use Modules\Shared\Services\OwnRecordGuard;
+use Modules\Store\Enums\HandoverKind;
 use Modules\Store\Enums\ItemRequestStatus;
 use Modules\Store\Enums\RecipientType;
 use Modules\Store\Enums\StockMovementType;
@@ -103,13 +107,15 @@ final readonly class HandoverService
     }
 
     /**
-     * Direct handover without a request (K5, e.g. a new-hire kit): reason required, audited.
+     * Direct handover without a request (K5, e.g. a new-hire kit): reason required, audited. A department handover may
+     * place the custody in one of that department's active rooms (R4-1); any other room → 422 `room_id`.
      *
      * @param  list<array{item_id: string, quantity: string, unit_ids?: list<string>}>  $lines
      */
-    public function direct(RecipientType $type, string $recipientId, ?string $receivedByEmployeeId, array $lines, User $actor, string $reason, ?string $notes): Handover
+    public function direct(RecipientType $type, string $recipientId, ?string $receivedByEmployeeId, array $lines, User $actor, string $reason, ?string $notes, ?string $roomId = null): Handover
     {
-        return DB::transaction(function () use ($type, $recipientId, $receivedByEmployeeId, $lines, $actor, $reason, $notes): Handover {
+        return DB::transaction(function () use ($type, $recipientId, $receivedByEmployeeId, $lines, $actor, $reason, $notes, $roomId): Handover {
+            self::assertRoomOf($type, $recipientId, $roomId);
             $receivedBy = $this->receiver($type, $recipientId, $receivedByEmployeeId);
             $prepared = [];
 
@@ -123,18 +129,21 @@ final readonly class HandoverService
                 $prepared[] = ['item' => $item, 'quantity' => Quantity::valid($item, $input['quantity'], "lines.{$i}.quantity"), 'unit_ids' => $input['unit_ids'] ?? [], 'request_line' => null, 'index' => $i];
             }
 
-            return $this->record($type, $recipientId, $receivedBy, $prepared, $actor, $reason, $notes);
+            return $this->record($type, $recipientId, $receivedBy, $prepared, $actor, $reason, $notes, roomId: $roomId);
         });
     }
 
     /**
      * K8 transfer, inside the custody module's transaction: a new numbered handover to the new holder with one line
      * (same item / unit / quantity) and NO stock movement, then a new custody record. The caller closes $from.
+     * Department custody may go to a room of that department (R9: moving between rooms is a transfer); the record keeps
+     * its serial and notes, and its condition while it stays department custody.
      */
-    public function transfer(CustodyRecord $from, string $toHolderType, string $toHolderId, string $receivedByEmployeeId, User $actor, ?string $notes): Handover
+    public function transfer(CustodyRecord $from, string $toHolderType, string $toHolderId, string $receivedByEmployeeId, User $actor, ?string $notes, ?string $roomId = null): Handover
     {
-        return DB::transaction(function () use ($from, $toHolderType, $toHolderId, $receivedByEmployeeId, $actor, $notes): Handover {
+        return DB::transaction(function () use ($from, $toHolderType, $toHolderId, $receivedByEmployeeId, $actor, $notes, $roomId): Handover {
             $type = RecipientType::from($toHolderType);
+            self::assertRoomOf($type, $toHolderId, $roomId);
             $own = $actor->employee_id;
 
             // Security audit G-11 / H-04: never a custody transfer to oneself (as the new holder or the receiver).
@@ -153,6 +162,7 @@ final readonly class HandoverService
                 'reason' => 'transfer',
                 'notes' => $notes,
                 'transferred_from_custody_id' => $from->id,
+                'room_id' => $roomId,
             ]);
 
             $line = HandoverLine::query()->create([
@@ -162,9 +172,139 @@ final readonly class HandoverService
                 'quantity' => $from->getAttribute('quantity'),
             ]);
             $line->setRelation('handover', $handover);
-            app(CustodyRegistry::class)->open($line);
+            app(CustodyRegistry::class)->open($line, [
+                'condition' => $type === RecipientType::Department ? $from->condition : null,
+                'serial' => $from->serial,
+                'notes' => $from->notes,
+            ]);
 
             HandoverRecorded::dispatch($handover->id);
+
+            return $handover;
+        });
+    }
+
+    /**
+     * R4-2 registration handover: records what is already in a room, WITHOUT stock. A numbered handover (kind
+     * registration) to the room's department, received by the room's responsible (R2), one line per input and one
+     * department custody record each, in the room, with its condition / serial / notes. Items are returnable and
+     * resolved by the caller (HR, RegisterRoomContents). The responsible acknowledges it as any handover (K2).
+     *
+     * @param  list<array{item: StoreItem, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>  $lines
+     */
+    public function registration(Room $room, array $lines, User $actor): Handover
+    {
+        return DB::transaction(function () use ($room, $lines, $actor): Handover {
+            if ($lines === []) {
+                throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
+            }
+
+            $receivedBy = $room->responsibleEmployeeId();
+
+            if ($receivedBy === null || ! $this->isActive($receivedBy)) {
+                throw ValidationException::withMessages(['room' => __('store.receiver_required')]);
+            }
+
+            $own = $actor->employee_id;
+
+            if ($own !== null && OwnRecordGuard::same($receivedBy, $own)) {
+                throw ValidationException::withMessages(['room' => __('store.handover_to_self')]);
+            }
+
+            $handover = Handover::query()->create([
+                'number' => $this->numbers->next('handover', 'HO'),
+                'kind' => HandoverKind::Registration,
+                'recipient_type' => RecipientType::Department,
+                'recipient_department_id' => $room->department_id,
+                'received_by_employee_id' => $receivedBy,
+                'handed_over_by_user_id' => $actor->id,
+                'handed_over_at' => now(),
+                'reason' => 'registration',
+                'room_id' => $room->id,
+            ]);
+
+            foreach ($lines as $input) {
+                $line = HandoverLine::query()->create([
+                    'handover_id' => $handover->id,
+                    'item_id' => $input['item']->id,
+                    'quantity' => $input['quantity'],
+                ]);
+                $line->setRelation('handover', $handover);
+                app(CustodyRegistry::class)->open($line, ['condition' => $input['condition'], 'serial' => $input['serial'], 'notes' => $input['notes']]);
+            }
+
+            HandoverRecorded::dispatch($handover->id);
+
+            return $handover->load('lines');
+        });
+    }
+
+    /** R4 / R9: a room is given only for department custody, and must be an active room of that department (422 `room_id`). */
+    public static function assertRoomOf(RecipientType $type, string $departmentId, ?string $roomId): void
+    {
+        if ($roomId === null) {
+            return;
+        }
+
+        $room = Room::query()->where('is_active', true)->find($roomId);
+
+        if ($type !== RecipientType::Department || ! $room instanceof Room || ! OwnRecordGuard::same($room->department_id, $departmentId)) {
+            throw ValidationException::withMessages(['room_id' => __('store.room_not_of_department')]);
+        }
+    }
+
+    /**
+     * Store workbook import (D3, D5, D6), inside the import's transaction: one numbered handover of one line, dated on
+     * the file's day and acknowledged on paper. The stock movement is recorded now, names the import and keeps the
+     * file's date; a returnable item opens custody (opened_at = the file's day), a consumable does not. No per-handover
+     * notification (the import sends one summary per recipient). The caller (store.import) resolved the recipient and
+     * receiver; serial-tracked items are never imported (hand them over on screen).
+     */
+    public function imported(string $importId, RecipientType $type, string $recipientId, string $receivedBy, StoreItem $item, string $quantity, CarbonImmutable $on, User $actor, ?string $notes): Handover
+    {
+        return DB::transaction(function () use ($importId, $type, $recipientId, $receivedBy, $item, $quantity, $on, $actor, $notes): Handover {
+            $own = $actor->employee_id;
+
+            if ($own !== null && (OwnRecordGuard::same($receivedBy, $own) || ($type === RecipientType::Employee && OwnRecordGuard::same($recipientId, $own)))) {
+                throw ValidationException::withMessages(['recipient_id' => __('store.handover_to_self')]);
+            }
+
+            if ($item->track_serials) {
+                throw ValidationException::withMessages(['item_id' => __('store.units_count_mismatch')]);
+            }
+
+            $handedOverAt = $on->startOfDay();
+            $handover = Handover::query()->create([
+                'number' => $this->numbers->next('handover', 'HO'),
+                'recipient_type' => $type,
+                'recipient_employee_id' => $type === RecipientType::Employee ? $recipientId : null,
+                'recipient_department_id' => $type === RecipientType::Department ? $recipientId : null,
+                'received_by_employee_id' => $receivedBy,
+                'handed_over_by_user_id' => $actor->id,
+                'handed_over_at' => $handedOverAt,
+                'notes' => $notes,
+                'acknowledged_at' => $handedOverAt,
+                'acknowledged_on_paper' => true,
+                'store_import_id' => $importId,
+            ]);
+
+            $movement = $this->ledger->post($item, StockMovementType::Handover, $quantity, $actor, [
+                'handover_id' => $handover->id,
+                'store_import_id' => $importId,
+                'occurred_on' => $on->toDateString(),
+            ]);
+
+            $line = HandoverLine::query()->create([
+                'handover_id' => $handover->id,
+                'item_id' => $item->id,
+                'quantity' => $movement->quantity,
+                'stock_movement_id' => $movement->id,
+            ]);
+
+            if ($item->isReturnable()) {
+                $line->setRelation('handover', $handover);
+                app(CustodyRegistry::class)->open($line);
+            }
 
             return $handover;
         });
@@ -209,7 +349,7 @@ final readonly class HandoverService
     /**
      * @param  list<array{item: StoreItem, quantity: string, unit_ids: list<string>, request_line: ItemRequestLine|null, index: int}>  $lines
      */
-    private function record(RecipientType $type, string $recipientId, string $receivedBy, array $lines, User $actor, ?string $reason, ?string $notes, ?ItemRequest $request = null): Handover
+    private function record(RecipientType $type, string $recipientId, string $receivedBy, array $lines, User $actor, ?string $reason, ?string $notes, ?ItemRequest $request = null, ?string $roomId = null): Handover
     {
         if ($lines === []) {
             throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
@@ -241,6 +381,7 @@ final readonly class HandoverService
             'handed_over_at' => now(),
             'reason' => $reason,
             'notes' => $notes,
+            'room_id' => $roomId,
         ]);
 
         foreach ($lines as $line) {

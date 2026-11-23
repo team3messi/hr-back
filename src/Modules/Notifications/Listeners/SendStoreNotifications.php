@@ -196,12 +196,26 @@ final readonly class SendStoreNotifications
         }
     }
 
-    /** The count's counter: the department's follow-up person, else its manager (when usable). */
+    /**
+     * The count's counter: the department's follow-up person, else its manager (when usable). A room count (R6): the
+     * room's responsible (Room::responsibleEmployeeId: its own responsible, else the follower, else the head).
+     */
     private function notifyCounter(string $countId, string $kind): void
     {
-        $count = InventoryCount::query()->with('department.manager.user')->find($countId);
+        $count = InventoryCount::query()->with(['department.manager.user', 'room'])->find($countId);
 
         if (! $count instanceof InventoryCount) {
+            return;
+        }
+
+        if ($count->room !== null) {
+            $responsibleId = $count->room->responsibleEmployeeId();
+            $responsible = $responsibleId === null ? null : Employee::query()->with('user')->find($responsibleId);
+
+            if ($responsible instanceof Employee && $responsible->user instanceof User) {
+                $this->notifier->send([$responsible->user], $this->countMessage($count, $kind));
+            }
+
             return;
         }
 

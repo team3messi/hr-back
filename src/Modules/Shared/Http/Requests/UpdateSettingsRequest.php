@@ -32,6 +32,9 @@ final class UpdateSettingsRequest extends FormRequest
         'circular_reminder_interval_working_days' => [Permission::SettingsManage, Permission::CircularsPublishOrg],
         'contract_renewal_inform_working_days' => [Permission::SettingsManage, Permission::ContractRenewalsManage],
         'clearance_reminder_working_days' => [Permission::SettingsManage, Permission::ClearanceManage],
+        // HR (clearance.manage is HR-only) or the system admin, as the owner decided.
+        'store_import_max_mb' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'store_import_max_rows' => [Permission::SettingsManage, Permission::ClearanceManage],
     ];
 
     /** Time-of-day settings (HH:MM, 24h). */
@@ -56,6 +59,8 @@ final class UpdateSettingsRequest extends FormRequest
         'circular_reminder_interval_working_days' => [1, 30],
         'contract_renewal_inform_working_days' => [1, 30],
         'clearance_reminder_working_days' => [1, 30],
+        'store_import_max_mb' => [1, 50],
+        'store_import_max_rows' => [100, 100000],
     ];
 
     public function authorize(): bool

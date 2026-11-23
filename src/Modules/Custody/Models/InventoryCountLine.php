@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $custody_record_id
  * @property string $expected_quantity decimal(12,3)
  * @property string|null $counted_quantity decimal(12,3)
- * @property string|null $condition good | damaged
+ * @property string|null $condition good | damaged; a room count: new | used | damaged (several lines per record when split)
  * @property string|null $note
  * @property-read CustodyRecord $record
  * @property-read InventoryCount $count

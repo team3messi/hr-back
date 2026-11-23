@@ -18,6 +18,8 @@ final class CountScheduleResource extends JsonResource
             'id' => $this->id,
             /** Null = every department holding shared custody. */
             'department_id' => $this->department_id,
+            /** R7: a one-room schedule; null = the department's rooms (one count per room) and its room-less custody. */
+            'room_id' => $this->room_id,
             'frequency' => $this->frequency,
             /** Y-m-d */
             'next_due_on' => $this->next_due_on->toDateString(),

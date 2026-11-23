@@ -86,7 +86,7 @@ final class EmployeeController extends Controller
     {
         Gate::authorize('view', $employee);
 
-        return new EmployeeResource($employee->load(['department', 'jobTitle']));
+        return new EmployeeResource($employee->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -124,7 +124,7 @@ final class EmployeeController extends Controller
             throw new NotFoundHttpException(__('employees.no_employee_record'));
         }
 
-        return new EmployeeResource($employee->load(['department', 'jobTitle']));
+        return new EmployeeResource($employee->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -135,7 +135,7 @@ final class EmployeeController extends Controller
      */
     public function updateMe(UpdateMyProfileRequest $request, UpdateMyProfile $action): EmployeeResource
     {
-        return new EmployeeResource($action->handle($request->ownEmployee(), $request->changes())->load(['department', 'jobTitle']));
+        return new EmployeeResource($action->handle($request->ownEmployee(), $request->changes())->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -149,7 +149,7 @@ final class EmployeeController extends Controller
         $photo = $request->file('photo');
         abort_unless($photo instanceof UploadedFile, 422);
 
-        return new EmployeeResource($action->handle($request->ownEmployee(), $photo)->load(['department', 'jobTitle']));
+        return new EmployeeResource($action->handle($request->ownEmployee(), $photo)->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -166,7 +166,7 @@ final class EmployeeController extends Controller
     {
         $result = $action->handle($request->validated());
 
-        return (new EmployeeResource($result['employee']->load(['department', 'jobTitle'])))
+        return (new EmployeeResource($result['employee']->load(['department', 'jobTitle', 'room'])))
             ->additional([
                 /** @var array{user_id: string, temporary_password: string} */
                 'account' => [
@@ -203,7 +203,7 @@ final class EmployeeController extends Controller
             return (new PasswordResetRequestResource($result['first_email_request']->load(['user', 'requestedBy'])))->response()->setStatusCode(202);
         }
 
-        return new EmployeeResource($result['employee']->load(['department', 'jobTitle']));
+        return new EmployeeResource($result['employee']->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -228,7 +228,7 @@ final class EmployeeController extends Controller
             return (new TerminationRequestResource($result->load(['employee', 'requestedBy'])))->response()->setStatusCode(202);
         }
 
-        return new EmployeeResource($result->load(['department', 'jobTitle']));
+        return new EmployeeResource($result->load(['department', 'jobTitle', 'room']));
     }
 
     /**
@@ -241,7 +241,7 @@ final class EmployeeController extends Controller
         $photo = $request->file('photo');
         abort_unless($photo instanceof UploadedFile, 422);
 
-        return new EmployeeResource($action->handle($employee, $photo)->load(['department', 'jobTitle']));
+        return new EmployeeResource($action->handle($employee, $photo)->load(['department', 'jobTitle', 'room']));
     }
 
     /**

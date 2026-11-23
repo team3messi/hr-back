@@ -35,6 +35,9 @@ return [
         'report_requests' => 'الطلبات حسب النوع والحالة',
         'report_evaluation_completion' => 'إنجاز التقييمات',
         'report_complaint_counts' => 'أعداد الشكاوى الشهرية',
+        'store_workbook' => 'سجل المخزن',
+        'room_inventory' => 'جرد محتويات الغرف',
+        'correspondence' => 'سجل المراسلات',
     ],
 
     'notifications' => [

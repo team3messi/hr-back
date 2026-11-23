@@ -52,4 +52,8 @@ return [
     'receiver_not_in_department' => 'يجب أن يكون المستلم من القسم.',
     'not_receiver' => 'يؤكد الاستلام الموظف المستلم فقط.',
     'already_acknowledged' => 'تم تأكيد استلام هذا المحضر مسبقاً.',
+    'import_already_applied' => 'تم تطبيق هذا الاستيراد مسبقاً.',
+    'import_invalid' => 'يحتوي الاستيراد على أخطاء.',
+    'room_not_of_department' => 'اختر غرفة فعّالة تابعة للقسم المستلم.',
+    'import_uploader_forbidden' => 'لم يعد بإمكان رافع الملف تطبيق الاستيراد.',
 ];

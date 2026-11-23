@@ -79,6 +79,19 @@ it('EXP: (7) the catalog answers 200 for every account type and never lists comp
     // Every key the catalog offers is a known key (lists or reports of §6b).
     $known = [...EXP_LIST_KEYS, 'report_attendance_monthly', 'report_lateness', 'report_leave_balances', 'report_contracts_ending',
         'report_custody', 'report_headcount', 'report_requests', 'report_evaluation_completion', 'report_complaint_counts'];
+    // Store workbook (STORE_IMPORT_PLAN D8, auditor 2, 2026-11-23): known ONLY for holders of store.import (storekeeper, HR),
+    // and listed exactly for them; the system admin and everyone else never see it.
+    $mayStore = $u->fresh()->can('store.import');
+    if ($mayStore) {
+        $known[] = 'store_workbook';
+    }
+    expect(in_array('store_workbook', $keys, true))->toBe($mayStore, "EXP: catalog `store_workbook` for {$viewer} disagrees with store.import");
+    // Correspondence register (PHASE_11_PLAN X1, auditor 2, 2026-11-23): exactly HR, the CEO and the Deputy.
+    $mayLetters = $u->fresh()->can('correspondence.manage') || $u->fresh()->hasRole(['ceo', 'deputy_ceo']);
+    if ($mayLetters) {
+        $known[] = 'correspondence';
+    }
+    expect(in_array('correspondence', $keys, true))->toBe($mayLetters, "EXP: catalog `correspondence` for {$viewer} disagrees with X1");
     expect(array_diff($keys, $known))->toBe([]);
 })->with(EXP_VIEWERS);
 

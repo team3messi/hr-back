@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  * stable code / kind), so later edits by HR or Administration are never overwritten.
  *
  * - The 5 monthly evaluation criteria (SYSTEM_STUDY §10).
- * - System document types for archived letters (code: thank_you_letter, warning, contract_letter, clearance_certificate).
+ * - System document types for archived letters (code: thank_you_letter, warning, contract_letter, clearance_certificate, training_certificate).
  * - One default letter template per kind (HR edits them; placeholders use {{name}}).
  */
 class HrContentSeeder extends Seeder
@@ -41,6 +41,8 @@ class HrContentSeeder extends Seeder
             ['contract_letter', 'كتاب عقد', 'Contract letter', false],
             // Phase 11: the clearance certificate (براءة ذمة), archived in the employee's file.
             ['clearance_certificate', 'براءة ذمة', 'Clearance certificate', false],
+            // Phase 11 group 3: approved training certificates (the head sees its staff's trainings, T5).
+            ['training_certificate', 'شهادة تدريب', 'Training certificate', true],
         ];
 
         foreach ($documentTypes as [$code, $ar, $en, $visibleToManager]) {

@@ -147,6 +147,8 @@ final readonly class DashboardWidgets
                 'reopened' => ['clearances', ['status' => 'reopened']],
             ])),
             $this->count($user, 'low_stock', 'store/items', ['below_min' => 1]),
+            // X2: the viewer's overdue letters (the list leaves out letters concerning the viewer, C4).
+            $this->count($user, 'letters_overdue', 'correspondence', ['overdue' => 1]),
         ]);
     }
 

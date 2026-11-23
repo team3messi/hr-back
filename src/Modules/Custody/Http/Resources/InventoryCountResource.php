@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountLine;
+use Modules\Custody\Services\RoomCountDifferences;
 use Modules\Store\Services\Decimal;
 
 /** @mixin InventoryCount */
@@ -19,6 +20,11 @@ final class InventoryCountResource extends JsonResource
         return [
             'id' => $this->id,
             'department' => $this->whenLoaded('department', fn (): array => ['id' => $this->department->id, 'name' => $this->department->name]),
+            /** R7: the room counted; null = the department's room-less shared custody. */
+            'room' => $this->whenLoaded('room', fn (): ?array => $this->room === null ? null : ['id' => $this->room->id, 'name' => $this->room->name]),
+            /** R6: a room count's electronic signature (the room's responsible, at submit); null until signed. */
+            'signed_by' => $this->whenLoaded('signedBy', fn (): ?array => $this->signedBy === null ? null : ['id' => $this->signedBy->id, 'name' => $this->signedBy->full_name_ar]),
+            'signed_at' => $this->signed_at?->toIso8601String(),
             /** Y-m-d */
             'due_on' => $this->due_on->toDateString(),
             /** open | submitted | reviewed */
@@ -28,8 +34,11 @@ final class InventoryCountResource extends JsonResource
             'reviewed_by_user_id' => $this->reviewed_by_user_id,
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),
             'notes' => $this->notes,
-            /** Lines whose counted quantity differs from the expected one (flag only, C4: Administration then writes off / adjusts). */
-            'discrepancy_count' => $this->whenLoaded('lines', fn (): int => $this->lines->filter(
+            /**
+             * Lines whose counted quantity differs from the expected one (flag only, C4: Administration then writes off /
+             * adjusts). A room count: the RECORDS whose counted quantity or condition differs from the room's record.
+             */
+            'discrepancy_count' => $this->whenLoaded('lines', fn (): int => $this->room_id !== null ? $this->roomDifferences() : $this->lines->filter(
                 fn (InventoryCountLine $line): bool => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
             )->count()),
             'lines' => $this->whenLoaded('lines', fn (): array => $this->lines->map(fn (InventoryCountLine $line): array => [
@@ -42,9 +51,18 @@ final class InventoryCountResource extends JsonResource
                 /** counted − expected; null until counted. */
                 'difference' => $line->counted_quantity === null ? null : Decimal::sub($line->counted_quantity, $line->expected_quantity),
                 'has_discrepancy' => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
+                /** good | damaged; a room count: new | used | damaged (a record split by condition has several lines). */
                 'condition' => $line->condition,
                 'note' => $line->note,
             ])->values()->all()),
         ];
+    }
+
+    private function roomDifferences(): int
+    {
+        return count(array_filter(
+            app(RoomCountDifferences::class)->perRecord($this->resource),
+            fn (array $d): bool => $d['quantity_differs'] || $d['condition_differs'],
+        ));
     }
 }

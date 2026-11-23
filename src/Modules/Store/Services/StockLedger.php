@@ -29,7 +29,7 @@ use Modules\Store\Models\StoreItemUnit;
 final class StockLedger
 {
     /** @var list<string> refs accepted by post() */
-    private const array REFS = ['item_request_id', 'handover_id', 'custody_record_id', 'inventory_count_id', 'unit_id', 'supplier', 'reference_no'];
+    private const array REFS = ['item_request_id', 'handover_id', 'custody_record_id', 'inventory_count_id', 'unit_id', 'supplier', 'reference_no', 'store_import_id', 'occurred_on'];
 
     /** @param  list<string>  $itemIds */
     public function lockItems(array $itemIds): void

@@ -26,7 +26,7 @@ final class ListEmployees
      */
     public function handle(User $viewer, array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = Employee::query()->with(['department', 'jobTitle']);
+        $query = Employee::query()->with(['department', 'jobTitle', 'room']);
 
         // F6: the salary columns are loaded / used only for salary viewers (the request refuses the rest).
         $financial = $viewer->can(Permission::EmployeesViewFinancial->value);

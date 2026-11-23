@@ -52,4 +52,8 @@ return [
     'receiver_not_in_department' => 'The receiver must belong to the department.',
     'not_receiver' => 'Only the receiving employee can acknowledge this handover.',
     'already_acknowledged' => 'This handover was already acknowledged.',
+    'import_already_applied' => 'This import has already been applied.',
+    'import_invalid' => 'The import has errors.',
+    'room_not_of_department' => 'Choose an active room of the receiving department.',
+    'import_uploader_forbidden' => 'The uploader may no longer apply this import.',
 ];

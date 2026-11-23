@@ -133,6 +133,18 @@ return [
             'title' => 'انخفاض المخزون',
             'body' => 'رصيد :item أصبح :current (الحد الأدنى :minimum).',
         ],
+        'custody_import_summary' => [
+            'title' => 'عهد مستوردة باسمك',
+            'body' => 'سُجّلت :count عهدة باسمك من ملف المخزن: :items. يمكنك الاعتراض حتى :until.',
+        ],
+        'import_applied' => [
+            'title' => 'تم تطبيق الاستيراد',
+            'body' => 'تم تطبيق ملف :file.',
+        ],
+        'import_failed' => [
+            'title' => 'تعذّر تطبيق الاستيراد',
+            'body' => 'تعذّر تطبيق ملف :file. راجع الأخطاء في المعاينة.',
+        ],
     ],
     'custody' => [
         'count_due' => [

@@ -42,6 +42,10 @@ final readonly class RequestExport
             throw new AuthorizationException(__('exports.forbidden'));
         }
 
+        if (! in_array($format, $list->formats(), true)) {
+            throw ValidationException::withMessages(['format' => __('validation.in', ['attribute' => 'format'])]);
+        }
+
         $filters = $this->normalize($list, $filters);
         $unknown = $this->source->unknownFilters($user, $list, $filters);
 

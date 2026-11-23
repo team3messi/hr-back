@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Modules\Custody\Models\Room;
 use Modules\Documents\Models\EmployeeDocument;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
@@ -33,6 +34,8 @@ use Modules\Shared\Support\FingerprintId;
  *
  * @property string $id
  * @property string $employee_number
+ * @property string|null $room_id R8: the employee's room (optional; HR sets it)
+ * @property-read Room|null $room
  * @property string|null $fingerprint_id
  * @property string $full_name_ar
  * @property string|null $full_name_en
@@ -57,7 +60,7 @@ use Modules\Shared\Support\FingerprintId;
 #[Fillable([
     'employee_number', 'fingerprint_id', 'full_name_ar', 'full_name_en', 'gender', 'date_of_birth',
     'national_id_number', 'phone', 'email', 'address', 'photo_path', 'department_id', 'job_title_id',
-    'hire_date', 'employment_type', 'status', 'terminated_at', 'termination_reason',
+    'hire_date', 'employment_type', 'status', 'terminated_at', 'termination_reason', 'room_id',
 ])]
 #[UseFactory(EmployeeFactory::class)]
 final class Employee extends Model
@@ -77,6 +80,12 @@ final class Employee extends Model
      * @var list<string>
      */
     public const array FINANCIAL_ATTRIBUTES = ['current_salary'];
+
+    /** @return BelongsTo<Room, $this> */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class, 'room_id');
+    }
 
     /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo

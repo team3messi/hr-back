@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Exports\Enums\ExportError;
 use Modules\Exports\Enums\ExportFormat;
+use Modules\Exports\Enums\ExportList;
 use Modules\Exports\Enums\ExportStatus;
 use Modules\Exports\Models\Export;
 use Modules\Exports\Services\ColumnLabels;
@@ -17,7 +18,9 @@ use Modules\Exports\Services\ExportTable;
 use Modules\Exports\Services\ListSource;
 use Modules\Exports\Services\PdfExportWriter;
 use Modules\Exports\Services\ReportSource;
+use Modules\Exports\Services\RoomInventorySource;
 use Modules\Exports\Services\RowFlattener;
+use Modules\Exports\Services\StoreWorkbookSource;
 use Modules\Exports\Services\XlsxExportWriter;
 use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
@@ -40,6 +43,8 @@ final readonly class RunExport
     public function __construct(
         private ListSource $source,
         private ReportSource $reports,
+        private StoreWorkbookSource $workbook,
+        private RoomInventorySource $rooms,
         private RowFlattener $flattener,
         private ColumnLabels $labels,
         private XlsxExportWriter $xlsx,
@@ -85,46 +90,75 @@ final readonly class RunExport
         $keys = [];
 
         try {
-            foreach ($this->pages($user, $export, $locale) as $page) {
-                if ($page['status'] !== 200) {
-                    $this->fail($export, $page['status'] === 422 ? ExportError::InvalidFilters : ExportError::Forbidden);
-
-                    return false;
-                }
-
-                if ($page['total'] !== null && $page['total'] > self::MAX_ROWS) {
-                    $this->fail($export, ExportError::RowLimitExceeded);
-
-                    return false;
-                }
-
-                foreach ($page['rows'] as $row) {
-                    $key = ListSource::rowKey($row);
-
-                    if ($key !== null) {
-                        $keys[$key] = true;
-                    }
-
-                    foreach ($this->flattener->flatten($row) as $flat) {
-                        $table->add($flat);
-                    }
-                }
-
-                if ($table->count() > self::MAX_ROWS) {
-                    $this->fail($export, ExportError::RowLimitExceeded);
-
-                    return false;
-                }
-            }
-
-            $labels = $this->labels->for($table->columns(), $locale);
-            $title = $this->title($export, $locale);
             $local = (string) tempnam(sys_get_temp_dir(), 'export-file-');
 
-            match ($export->format) {
-                ExportFormat::Xlsx => $this->xlsx->write($table, $labels, $local, $title),
-                ExportFormat::Pdf => $this->pdf->write($table, $labels, $local, $title, $locale === 'ar'),
-            };
+            if ($export->list_key === ExportList::RoomInventory) {
+                // R10: one sheet per room in the paper form's layout, within the requester's rooms (scope, then filters).
+                $forms = $this->rooms->build($user, $export->filterValues(), self::MAX_ROWS);
+
+                if ($forms === null) {
+                    $this->fail($export, ExportError::RowLimitExceeded);
+
+                    return false;
+                }
+
+                $this->xlsx->writeForms($forms, $local, $this->title($export, $locale));
+                $rowCount = array_sum(array_map(fn (array $rows): int => max(0, count($rows) - 5), $forms));
+                $keys = array_fill_keys($this->rooms->keys($user, $export->filterValues()) ?? [], true);
+            } elseif ($export->list_key->isWorkbook()) {
+                // D8: the two sheets of the store workbook, read from the store (xlsx only, no filters).
+                $sheets = $this->workbook->build(self::MAX_ROWS);
+
+                if ($sheets === null) {
+                    $this->fail($export, ExportError::RowLimitExceeded);
+
+                    return false;
+                }
+
+                $this->xlsx->writeSheets($sheets, $local, $this->title($export, $locale));
+                $rowCount = array_sum(array_map(fn (array $sheet): int => count($sheet['rows']), $sheets));
+            } else {
+                foreach ($this->pages($user, $export, $locale) as $page) {
+                    if ($page['status'] !== 200) {
+                        $this->fail($export, $page['status'] === 422 ? ExportError::InvalidFilters : ExportError::Forbidden);
+
+                        return false;
+                    }
+
+                    if ($page['total'] !== null && $page['total'] > self::MAX_ROWS) {
+                        $this->fail($export, ExportError::RowLimitExceeded);
+
+                        return false;
+                    }
+
+                    foreach ($page['rows'] as $row) {
+                        $key = ListSource::rowKey($row);
+
+                        if ($key !== null) {
+                            $keys[$key] = true;
+                        }
+
+                        foreach ($this->flattener->flatten($row) as $flat) {
+                            $table->add($flat);
+                        }
+                    }
+
+                    if ($table->count() > self::MAX_ROWS) {
+                        $this->fail($export, ExportError::RowLimitExceeded);
+
+                        return false;
+                    }
+                }
+
+                $labels = $this->labels->for($table->columns(), $locale);
+                $title = $this->title($export, $locale);
+
+                match ($export->format) {
+                    ExportFormat::Xlsx => $this->xlsx->write($table, $labels, $local, $title),
+                    ExportFormat::Pdf => $this->pdf->write($table, $labels, $local, $title, $locale === 'ar'),
+                };
+                $rowCount = $table->count();
+            }
 
             $path = "exports/{$export->user_id}/{$export->id}.{$export->format->value}";
             $stream = fopen($local, 'rb');
@@ -140,16 +174,16 @@ final readonly class RunExport
             }
 
             // The rows' identities, re-checked at every download (the requester must still be given those rows).
-            $identities = $export->list_key->isReport()
+            $identities = $export->list_key === ExportList::RoomInventory ? array_keys($keys) : ($export->list_key->isWorkbook() ? [] : ($export->list_key->isReport()
                 ? ($this->reports->keys($user, $export->list_key, $export->filterValues(), $locale) ?? [])
-                : array_keys($keys);
+                : array_keys($keys)));
             Storage::disk('local')->put(ExportSource::keysPath($path), json_encode($identities, JSON_THROW_ON_ERROR));
 
             $finished = now();
             // Only while still running: an export already failed meanwhile (timeout) stays failed, its file removed.
             $saved = Export::query()->whereKey($export->id)->where('status', ExportStatus::Running)->update([
                 'status' => ExportStatus::Done,
-                'row_count' => $table->count(),
+                'row_count' => $rowCount,
                 'file_path' => $path,
                 'file_size' => Storage::disk('local')->size($path),
                 'error_code' => null,
@@ -166,7 +200,7 @@ final readonly class RunExport
 
             $export->refresh();
 
-            $this->completed($export, $table->count(), null);
+            $this->completed($export, $rowCount, null);
             $this->notifier->ready($export);
 
             return false;

@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class SettingsResource extends JsonResource
 {
-    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed, performance_reminder_time: mixed, performance_escalation_time: mixed, performance_comment_window_working_days: mixed, performance_acknowledgment_reminder_working_days: mixed, circular_reminder_interval_working_days: mixed, contract_renewal_inform_working_days: mixed, clearance_reminder_working_days: mixed} */
+    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed, performance_reminder_time: mixed, performance_escalation_time: mixed, performance_comment_window_working_days: mixed, performance_acknowledgment_reminder_working_days: mixed, circular_reminder_interval_working_days: mixed, contract_renewal_inform_working_days: mixed, clearance_reminder_working_days: mixed, store_import_max_mb: mixed, store_import_max_rows: mixed} */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;
@@ -116,6 +116,8 @@ final class SettingsResource extends JsonResource
              * @var int
              */
             'clearance_reminder_working_days' => $settings['clearance_reminder_working_days'] ?? null,
+            'store_import_max_mb' => $settings['store_import_max_mb'] ?? null,
+            'store_import_max_rows' => $settings['store_import_max_rows'] ?? null,
         ];
     }
 }

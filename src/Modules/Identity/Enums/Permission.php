@@ -77,6 +77,15 @@ enum Permission: string
     case IssuesManage = 'issues.manage';
     // Phase 11 (group 2): custody clearance and the clearance certificate (HR; never one's own).
     case ClearanceManage = 'clearance.manage';
+    // Store workbook import (owner 2026-11-23): import the store workbook; decide disputes of imported custody.
+    case StoreImport = 'store.import';
+    case CustodyImportDisputesDecide = 'custody.import_disputes.decide';
+    // Phase 11 group 3: register, edit, assign and reopen correspondence (HR; CO1).
+    case CorrespondenceManage = 'correspondence.manage';
+    // Phase 11 group 3: candidates, stages, notes, CVs and conversion (HR).
+    case RecruitmentManage = 'recruitment.manage';
+    // Phase 11 group 3: verify, approve or reject trainings; add one for an employee (HR).
+    case TrainingManage = 'training.manage';
 
     /** V8: permission names (or `prefix.*` families) only an active CEO may add or remove from a role. */
     public const array SENSITIVE = [
@@ -92,6 +101,12 @@ enum Permission: string
         'attendance.devices', 'organization.manage',
         // Phase 11: closing a former employee's obligations and issuing the clearance certificate.
         'clearance.manage',
+        // Store workbook import: bulk stock and custody in other people's names; deciding their disputes.
+        'store.import', 'custody.import_disputes.decide',
+        // Correspondence, incl. confidential letters.
+        'correspondence.manage',
+        // Candidates' personal data.
+        'recruitment.manage',
     ];
 
     /**

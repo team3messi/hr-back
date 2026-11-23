@@ -25,9 +25,11 @@ use Modules\Shared\Concerns\Auditable;
  * @property CountFrequency $frequency
  * @property Carbon $next_due_on
  * @property bool $is_active
+ * @property string|null $room_id R7: a schedule for one room (department_id = the room's department)
  * @property-read Department|null $department
+ * @property-read Room|null $room
  */
-#[Fillable(['department_id', 'frequency', 'next_due_on', 'is_active'])]
+#[Fillable(['room_id', 'department_id', 'frequency', 'next_due_on', 'is_active'])]
 #[UseFactory(InventoryCountScheduleFactory::class)]
 final class InventoryCountSchedule extends Model
 {
@@ -42,6 +44,12 @@ final class InventoryCountSchedule extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /** @return BelongsTo<Room, $this> */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class);
     }
 
     protected function casts(): array

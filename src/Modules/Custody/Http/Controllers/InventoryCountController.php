@@ -22,6 +22,7 @@ use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Inventory counts of shared custody (K7): Administration's schedules; counts opened by the daily job, filled and
@@ -31,6 +32,8 @@ use Modules\Identity\Models\User;
  */
 final class InventoryCountController
 {
+    private const array WITH = ['department', 'room', 'signedBy', 'lines.record.item'];
+
     /** List count schedules (`inventory.manage`). */
     public function schedules(Request $request): AnonymousResourceCollection
     {
@@ -57,30 +60,40 @@ final class InventoryCountController
         return InventoryCountResource::collection($action->handle($this->user($request), $request->status(), $request->departmentId(), $request->perPage()));
     }
 
-    /** Show a count with its lines. */
-    public function show(InventoryCount $count): InventoryCountResource
+    /** Show a count with its lines. A room count is seen by the room's viewers only (R11): anyone else gets 404. */
+    public function show(Request $request, InventoryCount $count): InventoryCountResource
     {
+        if ($count->room_id !== null && ! Gate::allows(CustodyPolicy::VIEW_COUNT, [$count])) {
+            throw new NotFoundHttpException;
+        }
+
         Gate::authorize(CustodyPolicy::VIEW_COUNT, [$count]);
 
-        return new InventoryCountResource($count->load(['department', 'lines.record.item']));
+        return new InventoryCountResource($count->load(self::WITH));
     }
 
     /** Fill in counted quantities (the follow-up person or the department's managers), while open. */
     public function saveLines(CountActionRequest $request, InventoryCount $count, SaveInventoryCountLines $action): InventoryCountResource
     {
-        return new InventoryCountResource($action->handle($count, $request->lines())->load(['department', 'lines.record.item']));
+        return new InventoryCountResource($action->handle($count, $request->lines())->load(self::WITH));
     }
 
-    /** Submit a count for review (every line counted). */
+    /**
+     * Submit a count for review (every line counted). R6: a room count is signed by the room's responsible only, who
+     * re-enters their password (`password`; a wrong one → 422, nothing signed); differences are sent to HR.
+     */
     public function submit(CountActionRequest $request, InventoryCount $count, SubmitInventoryCount $action): InventoryCountResource
     {
-        return new InventoryCountResource($action->handle($count, $this->user($request), $request->notes())->load(['department', 'lines.record.item']));
+        return new InventoryCountResource($action->handle($count, $this->user($request), $request->notes(), $request->password())->load(self::WITH));
     }
 
-    /** Review a submitted count (`inventory.manage`). Discrepancies are resolved with write-offs / returns. */
+    /**
+     * Review a submitted count (`inventory.manage`; never whoever counted or signed). Quantity discrepancies are resolved
+     * with write-offs / returns / registrations; a room count's condition differences are applied (split when needed).
+     */
     public function review(CountActionRequest $request, InventoryCount $count, ReviewInventoryCount $action): InventoryCountResource
     {
-        return new InventoryCountResource($action->handle($count, $this->user($request), $request->notes())->load(['department', 'lines.record.item']));
+        return new InventoryCountResource($action->handle($count, $this->user($request), $request->notes())->load(self::WITH));
     }
 
     private function user(Request $request): User

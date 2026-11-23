@@ -6,6 +6,7 @@ namespace Modules\Employees\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Custody\Services\RoomAccess;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Services\FinancialAttributeFilter;
 use Modules\Identity\Enums\Permission;
@@ -52,6 +53,16 @@ final class EmployeeResource extends JsonResource
                 'code' => $employee->department->code,
                 'name' => $employee->department->name,
             ]),
+            /**
+             * R8 / R11: the employee's room ({id, name}, or null for none); the key is absent for viewers who may not see
+             * that room (employees see nothing of rooms).
+             *
+             * @var array{id: string, name: string}|null
+             */
+            'room' => $this->when($employee->relationLoaded('room') && $this->mayViewRoom($viewer), fn (): ?array => $employee->room === null ? null : [
+                'id' => $employee->room->id,
+                'name' => $employee->room->name,
+            ]),
             'job_title_id' => $employee->job_title_id,
             /** @var array{id: string, name: string} */
             'job_title' => $this->whenLoaded('jobTitle', fn (): array => [
@@ -78,5 +89,17 @@ final class EmployeeResource extends JsonResource
              */
             'current_salary' => $this->when($financial, fn (): ?string => $employee->activeContract?->salary),
         ];
+    }
+
+    /** R11: the room (or that there is none) only for viewers who may see rooms: custody.view_all, or RoomAccess::mayView. */
+    private function mayViewRoom(?User $viewer): bool
+    {
+        if (! $viewer instanceof User) {
+            return false;
+        }
+
+        $room = $this->resource->room;
+
+        return $room === null ? $viewer->can(Permission::CustodyViewAll->value) : app(RoomAccess::class)->mayView($viewer, $room);
     }
 }

@@ -18,7 +18,7 @@ final readonly class ShowExportCatalog
 {
     public function __construct(private ExportSource $source) {}
 
-    /** @return list<array{key: string, kind: string, name: string, formats: list<string>, required_filters: list<string>}> */
+    /** @return list<array{key: string, kind: 'report'|'list'|'workbook', name: string, formats: list<string>, required_filters: list<string>}> */
     public function handle(User $viewer): array
     {
         $items = [];
@@ -37,9 +37,9 @@ final readonly class ShowExportCatalog
             $name = __('exports.lists.'.$list->value);
             $items[] = [
                 'key' => $list->value,
-                'kind' => $list->isReport() ? 'report' : 'list',
+                'kind' => $list->isWorkbook() ? 'workbook' : ($list->isReport() ? 'report' : 'list'),
                 'name' => is_string($name) ? $name : $list->value,
-                'formats' => array_map(fn (ExportFormat $f): string => $f->value, ExportFormat::cases()),
+                'formats' => array_map(fn (ExportFormat $f): string => $f->value, $list->formats()),
                 'required_filters' => $list->requiredFilters(),
             ];
         }

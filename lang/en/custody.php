@@ -16,4 +16,37 @@ return [
     'count_incomplete' => 'Every line must be counted before submitting.',
     'follower_not_in_department' => 'The follow-up person must be an active employee of this department.',
     'record_not_reportable' => 'Only your own open custody or your department\'s shared custody can be linked.',
+    'import_disputes' => [
+        'import_unknown' => 'This import does not exist or has not been applied.',
+        'window_closed' => 'Imported custody can only be disputed within :days days of the import.',
+        'not_your_import' => 'Only open custody imported in your name (or your department\'s, when you head it) can be disputed, one holder per dispute.',
+        'already_disputed' => 'This import summary has already been disputed.',
+        'already_decided' => 'This dispute has already been decided.',
+        'imported_in_error' => 'Imported in error.',
+        'notifications' => [
+            'custody_import_dispute_submitted' => ['title' => 'Imported custody disputed', 'body' => ':submitter disputed :lines imported custody line(s).'],
+            'custody_import_dispute_rejected' => ['title' => 'Custody dispute rejected', 'body' => 'Your dispute of :lines imported custody line(s) was rejected: the custody stands.'],
+            'custody_import_dispute_upheld' => ['title' => 'Custody dispute upheld', 'body' => 'Your dispute of :lines imported custody line(s) was upheld.'],
+        ],
+    ],
+    'rooms' => [
+        'department_invalid' => 'The department must exist and be active.',
+        'general_outside_hr' => 'A general room must belong to the HR department.',
+        'general_needs_responsible' => 'A general room needs a responsible employee.',
+        'responsible_inactive' => 'The responsible must be an active employee.',
+        'responsible_not_in_department' => 'The responsible must be an active employee of the room\'s department.',
+        'department_has_custody' => 'The room still holds custody: move it before changing the room\'s department.',
+    ],
+    'split_not_room_custody' => 'Only department custody can be split by condition (not a serial unit).',
+    'split_partial' => 'Custody partly returned or written off cannot be split.',
+    'split_quantity' => 'The quantity must be more than zero and less than :max.',
+    'split_same_condition' => 'Choose another condition than the one the custody has.',
+    'registration_not_returnable' => 'Only returnable items can be registered in a room.',
+    'room_counts' => [
+        'conditions_sum' => 'The quantities per condition must add up to the counted quantity.',
+        'sign_too_many' => 'Too many wrong passwords. Try again in a minute.',
+        'notifications' => [
+            'room_count_differences' => ['title' => 'Room count with differences', 'body' => 'The count of :room was signed with quantity or condition differences: it needs a review.'],
+        ],
+    ],
 ];

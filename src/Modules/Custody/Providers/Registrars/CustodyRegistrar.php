@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Modules\Custody\Providers\Registrars;
 
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Modules\Custody\Console\ProcessInventoryCountsCommand;
 use Modules\Custody\Contracts\CustodyRegistry;
+use Modules\Custody\Events\RoomCountDifferencesFound;
+use Modules\Custody\Listeners\NotifyRoomCountDifferences;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Custody\Services\CustodyRecords;
 use Modules\Shared\Providers\Registrars\Registrar;
@@ -27,6 +30,8 @@ final class CustodyRegistrar implements Registrar
                 $artisan->resolveCommands([ProcessInventoryCountsCommand::class]);
             });
         }
+
+        Event::listen(RoomCountDifferencesFound::class, NotifyRoomCountDifferences::class); // R6: room count differences → HR
 
         Gate::define(CustodyPolicy::VIEW_EMPLOYEE, [CustodyPolicy::class, 'viewEmployee']);
         Gate::define(CustodyPolicy::VIEW_DEPARTMENT, [CustodyPolicy::class, 'viewDepartment']);
