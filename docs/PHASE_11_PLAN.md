@@ -52,7 +52,7 @@ Nothing that depends on an OPEN item is built before it is answered.
 | Q-CL3 | A custody record found after the certificate was issued. | **DECIDED:** the certificate stays in the file as history; HR adds the new item, which reopens the clearance; once resolved, a new certificate is issued and marked as superseding the old one; audited. |
 | Q-D1 | Dashboard refresh. | **DECIDED:** computed on request, cached up to 60 s, keyed **per user** (never per role), and **cleared immediately** when that user's roles, permissions or managed departments change. The auditor tests both. |
 | Q-E1 | Trainees: anything beyond the filter? | **DECIDED:** the filter and grouping only; trainee maternity eligibility stays a go-live item to confirm with HR / legal (I2). |
-| Q-O1 | Auto-complete onboarding tasks from real events (account created, device handed over)? | **OPEN.** Recommendation: yes for those two; the others manual. |
+| Q-O1 | (Onboarding DROPPED 2026-11-23.) Auto-complete onboarding tasks from real events (account created, device handed over)? | **OPEN.** Recommendation: yes for those two; the others manual. |
 | Q-O2 | Tasks owned by the new employee (conflict C6). | **DECIDED:** self-acknowledgement tasks only. |
 | Q-R1 | Retention of rejected candidates. | **DECIDED:** **6 months** after rejection, then the CV and notes are deleted; an anonymous record is kept. |
 | Q-R2 | "Hiring department head": exact department or also heads above? | **OPEN.** Recommendation: that department's head and the heads above it (subtree rule). |
@@ -66,6 +66,41 @@ Nothing that depends on an OPEN item is built before it is answered.
 | Q-CO3 | Who registers correspondence? | **OPEN.** Recommendation: HR only. |
 | Q-C2 | A confidential letter about a person (conflict C4). | **DECIDED:** the "concerns" list. |
 
+
+### 0.5 Group 3 decisions (owner, 2026-11-23)
+
+**Onboarding is DROPPED** (HR handles new hires with the existing screens). Order: rooms (`ROOMS_PLAN.md`) first, then
+correspondence, recruitment, training; the auditor's tests first for each. Tiers: training **light**; recruitment and
+correspondence **full**. Where this list differs from §5–§8 below, this list wins.
+
+| # | Topic | Decision |
+|---|---|---|
+| T1 | Training model | No course catalog: one **training record** per training (course name, provider, start / end date, hours, certificate, status under review / approved / rejected, reject reason). The **employee submits their own**; HR verifies, approves or rejects with a reason; HR may also add one directly. |
+| T2 | Certificate | PDF / JPG / PNG ≤ 10 MB, private, signed links; on approval it becomes an employee document of a new type "training certificate". |
+| T3 | Rejected | Not editable; the employee submits a new one (the rejected one stays as history); a submission under review may be withdrawn. |
+| T4 | Who decides | HR; an HR member's own submission → another HR member, or the CEO / Deputy if none (H-04). Self-submission only. |
+| T5 | Visibility | Employee: own; head: own department (view only, no submitting for others, Q-T1); HR: all; CEO / Deputy: all, read-only (C7). |
+| T6 | Cost | Not stored (Q-T4). |
+| T7 | Limits | Hours 0.5–500; end ≥ start; past dates, or future for a booked course. |
+| T8 | Notifications | HR: new submission; employee: approved / rejected with the reason; nothing for the head. |
+| R1 | Hiring head | The **exact** hiring department's head only (Q-R2). |
+| R2 | Stages | HR only, incl. scheduling an interview; the head adds **interview notes** only (Q-R3). |
+| R3 | Notes | `interview` (head + HR) and `general` (HR only). |
+| R4 | CV | **PDF only** (no DOCX: no content check), ≤ 10 MB, private, served only as a signed download. |
+| R5 | Candidate fields | Full name, phone, email, hiring department, job title (optional), source (referral / advert / other). No national id, no birth date. |
+| R6 | Convert | HR converts an accepted candidate **once**, through the existing employee creation, pre-filled; the candidate links to the employee and becomes read-only. **Nothing onboarding-related starts.** |
+| R7 | Purge (Q-R1) | 6 months after rejection: CV, notes, name and contacts deleted; the anonymous record keeps department, job title, source, stage dates and the rejection reason category. |
+| R8 | Rejection reason | Required: a short list + "other", optional free text (deleted with the notes). |
+| R9 | Notifications | Hiring head: "new candidate for your department", "interview scheduled"; HR: "interview notes added"; push generic. |
+| CO1 | Register / edit | HR only, new sensitive `correspondence.manage` (Q-CO3). |
+| CO2 | Non-confidential | HR, the CEO, the Deputy, the assignees (Q-CO2). Confidential: HR, CEO, Deputy and assignees, **never a person it concerns** (C4). |
+| CO3 | Statuses | registered → assigned → in_progress → closed; assignees may set in_progress / closed; HR may reopen (audited); never deleted. |
+| CO4 | Assignee rights | Status, attachments and comments only; subject, counterparty, dates, confidential flag and assignees are HR's. |
+| CO5 | Replies | An outgoing letter may reference the incoming one it answers; shown only to people who see both. |
+| CO6 | Due dates | Assignees reminded 1 working day before; overdue → HR daily until closed; confidential letters → generic text. |
+| CO7 | Attachments | PDF / JPG / PNG ≤ 10 MB, up to 10 per letter, signed links. |
+| X1 | Exports | Correspondence register (HR, CEO, Deputy) and trainings (HR) through the Exports module; no candidate export. |
+| X2 | Dashboard | HR: "trainings to verify", "letters overdue"; head: "candidates in interview" (own department); each count = its linked list. |
 
 ### 0.4 Audit tier per module (owner, 2026-11-22; CLAUDE.md A.20)
 
