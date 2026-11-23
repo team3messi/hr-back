@@ -40,6 +40,12 @@ How to put hr-back on a cloud server and keep it healthy. Start from **`.env.pro
 
 **5. Migrate and seed:** `php artisan migrate --force` → `php artisan db:seed --force` (roles, permissions, schedule, criteria, document types, first system admin).
 
+**5b. Role defaults:** `php artisan identity:sync-role-defaults` (decision V26) on every deploy, after `migrate`. It
+adds any default permission a role is missing (for example after a release that gives HR a new right), never removes
+anything, and never re-adds a permission the CEO or the system admin removed in the app. Each addition is audit-logged;
+sensitive ones are flagged in the output for the CEO. Use `--dry-run` to preview. Removals made before this command
+existed are unknown, so its first run re-adds them: review its output once.
+
 **6. Permissions:** `chown -R www-data: storage bootstrap/cache` with `chmod -R ug+rwX` (this includes storage/app/private and storage/app/mpdf-tmp). Do NOT run `storage:link` unless something needs the public disk.
 
 **7. Optimize:** `php artisan config:cache route:cache event:cache view:cache` (re-run on every deploy). `php artisan about` must show Environment = production and Debug = OFF.

@@ -261,6 +261,10 @@ Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, 
 - **V17** — Complaints against the Deputy handled by the CEO; naming both refused (2026-11-21).
 - **V22** — No eligible HR handler: the complaint waits (2026-11-21).
 - **V23** — Oversight shows "assigned handler" for current handlers, names for others (2026-11-21).
+- **V24** — The CEO and the Deputy CEO may read the account list (read-only: no secrets, no password or token fields); granting protected roles stays CEO-only (V6, V8) (2026-11-23).
+- **V25** — The storekeeper's handover and custody-transfer pickers use a minimal lookup of active employees: id, name, employee number, department only (2026-11-23).
+- **V26** — Default role permissions reach existing databases through `identity:sync-role-defaults` (run on deploy): it adds missing defaults, never removes, never re-adds a permission the CEO / system admin removed in the app (a later re-grant clears that), audits each addition and flags sensitive ones (2026-11-23).
+- **V27** — In the demo organization the Deputy CEO heads the HR department, so HR staff leave routes to the Deputy (2026-11-23).
 - **F8** — No complaints on the employee record (2026-11-21).
 
 ## Performance

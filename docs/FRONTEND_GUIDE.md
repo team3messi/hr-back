@@ -317,6 +317,10 @@ employee per day, paged by employee. The CEO / Deputy see the pending devices wa
 **Phase 10:** item requests show `number` (`IR-YYYY-NNNN`). Print a handover in a new tab via
 `GET handovers/{id}/print-link` → open `url` (no token, 5 minutes).
 
+**Pickers:** the storekeeper picks a recipient for direct handovers and custody transfers with
+`GET store/recipients?search=` (V25; active employees only: id, name, employee number, department). Upload pickers
+hide document types with `is_system: true` (system documents are created by the app only).
+
 ### 3.10 Complaints (most sensitive)
 
 Rules for the whole module:
@@ -397,6 +401,10 @@ Admin/HR. Anyone else (including the CEO and the Deputy CEO) gets **404**. Nobod
 | Issues | the reporter, their managers, `issues.manage` / `memos.view_all` | `GET issues?status=`, `GET issues/{id}` (with history), `POST issues/{id}/status` `{status, note?}` (`issues.manage`) | open → in_progress → resolved \| closed (open may go straight to resolved/closed); note required to close; final states can't change. Numbered `IS-YYYY-NNNN`. |
 
 ### 3.16 Settings, audit log, users & roles
+
+**CEO and Deputy CEO (V24):** they also read `GET users` and `GET users/{id}`, read-only, as the executive row (name,
+email, roles, active, last login, employee number). Show action buttons only from `abilities`; the Deputy never gets
+`roles` (granting protected roles is the CEO's).
 
 | Screen | Who | Endpoints | Notes |
 |---|---|---|---|

@@ -32683,6 +32683,81 @@
                 }
             }
         },
+        "/store/recipients": {
+            "get": {
+                "operationId": "store.recipients.index",
+                "description": "V25: `store.handover` or `custody.manage` (the storekeeper); others 403. ACTIVE employees only, never yourself;\n`search` matches the name or the employee number; at most 50 rows, ordered by name; no pagination. Throttled\n(60 / minute).",
+                "summary": "Handover recipients (picker)",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Name (Arabic / English) or employee number.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `StoreRecipientResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/StoreRecipientResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/item-requests": {
             "get": {
                 "operationId": "item-requests.index",
@@ -41088,6 +41163,10 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "is_system": {
+                        "type": "boolean",
+                        "description": "A system type (it has a code): produced by the application only, never uploaded by hand (#14)."
                     }
                 },
                 "required": [
@@ -41098,7 +41177,8 @@
                     "visible_to_manager",
                     "is_financial",
                     "has_expiry",
-                    "is_active"
+                    "is_active",
+                    "is_system"
                 ],
                 "title": "DocumentTypeResource"
             },
@@ -47311,14 +47391,49 @@
                         "type": "array",
                         "description": "Targeted departments (each covers its whole subtree). Empty when applies_to_everyone.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
                         }
                     },
                     "employees": {
                         "type": "array",
                         "description": "Targeted employees. Empty when applies_to_everyone.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "employee_number": {
+                                    "type": "string"
+                                },
+                                "full_name_ar": {
+                                    "type": "string"
+                                },
+                                "full_name_en": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "employee_number",
+                                "full_name_ar",
+                                "full_name_en"
+                            ]
                         }
                     }
                 },
@@ -48619,6 +48734,43 @@
                     "reason"
                 ],
                 "title": "StoreManualPunchRequest"
+            },
+            "StoreRecipientResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "In the request language (English falls back to Arabic)."
+                    },
+                    "employee_number": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "employee_number",
+                    "department"
+                ],
+                "title": "StoreRecipientResource"
             },
             "StoreRoomRequest": {
                 "type": "object",
@@ -50397,7 +50549,7 @@
                     "document_type_id": {
                         "type": "string",
                         "format": "uuid",
-                        "description": "An active document type."
+                        "description": "An active document type that is not a system type (coded types are produced by the application only, #14)."
                     },
                     "title": {
                         "type": [
@@ -50479,7 +50631,7 @@
                             },
                             "view": {
                                 "type": "string",
-                                "description": "full (HR, the system admin) | executive (the CEO / Deputy CEO: login, roles, active flag, last login).",
+                                "description": "full (HR, the system admin) | executive (the CEO / Deputy CEO: name, login, roles, active flag, last login, HR record).",
                                 "const": "full"
                             },
                             "name": {
@@ -50590,6 +50742,10 @@
                                 "description": "The view (OpenAPI discriminator): a constant of the view, never derived from the account's data.",
                                 "const": "executive"
                             },
+                            "name": {
+                                "type": "string",
+                                "description": "V24: the account's name, so the CEO / Deputy can find it in the list."
+                            },
                             "email": {
                                 "type": [
                                     "string",
@@ -50610,16 +50766,37 @@
                                 "items": {
                                     "type": "string"
                                 }
+                            },
+                            "employee": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "The linked HR record, or null for accounts without one.",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "employee_number": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "employee_number"
+                                ]
                             }
                         },
                         "required": [
                             "id",
                             "abilities",
                             "view",
+                            "name",
                             "email",
                             "is_active",
                             "last_login_at",
-                            "roles"
+                            "roles",
+                            "employee"
                         ]
                     }
                 ],

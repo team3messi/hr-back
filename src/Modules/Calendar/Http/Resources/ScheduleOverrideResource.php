@@ -56,12 +56,20 @@ final class ScheduleOverrideResource extends JsonResource
             'requested_by_user_id' => $this->requested_by_user_id,
             'approved_by_user_id' => $this->approved_by_user_id,
             'approved_at' => $this->approved_at?->toIso8601String(),
-            /** Targeted departments (each covers its whole subtree). Empty when applies_to_everyone. */
+            /**
+             * Targeted departments (each covers its whole subtree). Empty when applies_to_everyone.
+             *
+             * @var list<array{id: string, name: string}>
+             */
             'departments' => $this->whenLoaded('targets', fn (): array => $this->targets
                 ->filter(fn (ScheduleOverrideTarget $target): bool => $target->department !== null)
                 ->map(fn (ScheduleOverrideTarget $target): array => ['id' => $target->department?->id, 'name' => $target->department?->name])
                 ->values()->all()),
-            /** Targeted employees. Empty when applies_to_everyone. */
+            /**
+             * Targeted employees. Empty when applies_to_everyone.
+             *
+             * @var list<array{id: string, employee_number: string, full_name_ar: string, full_name_en: string|null}>
+             */
             'employees' => $this->whenLoaded('targets', fn (): array => $this->targets
                 ->filter(fn (ScheduleOverrideTarget $target): bool => $target->employee !== null)
                 ->map(fn (ScheduleOverrideTarget $target): array => [

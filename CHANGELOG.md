@@ -3,6 +3,21 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-23: Integration fixes for hr-front (mostly additive; one refusal)
+
+- **CEO and Deputy CEO read the account list (V24):** `GET users` and `GET users/{id}` answer them with the read-only
+  executive row `{id, view: "executive", name, email, is_active, last_login_at, roles, employee: {id, employee_number}
+  | null, abilities}` for every account (no secrets). Granting protected roles stays CEO-only: use `abilities.roles`.
+- **Storekeeper recipient picker (V25):** new `GET store/recipients?search=` (storekeeper: `store.handover` or
+  `custody.manage`) → `{data: [{id, name, employee_number, department: {id, name}}]}`, active employees only, at most
+  50, the caller excluded. Use it for direct handovers and custody transfers instead of `GET employees`.
+- **System document types:** `GET document-types` rows gain `is_system`. ⚠ Uploading into a system type
+  (`POST employees/{id}/documents`) and choosing one as a leave type's attachment type now answer 422
+  (`documents.system_type`); hide those types in pickers.
+- **Schedule overrides:** the OpenAPI document now shows the real shapes `departments: [{id, name}]` and
+  `employees: [{id, employee_number, full_name_ar, full_name_en}]` (unchanged on the wire).
+- **Deploy:** `php artisan identity:sync-role-defaults` after `migrate` (V26, see `docs/DEPLOYMENT.md`).
+
 ## 2026-11-23: Store workbook import, rooms, correspondence, recruitment, training (additive)
 
 Details and screens: `FRONTEND_GUIDE.md` §3.18–§3.22. Every new endpoint is in `docs/openapi.json`.
