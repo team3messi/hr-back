@@ -1512,6 +1512,59 @@ The specs live in `tests/Security/Frontend/`. They were written from the triage 
 
 **The `security-spec` group is EMPTY again.**
 
+## 13. Owner items: demo accounts in production, custody "handed over by" (2026-11-23)
+
+**(A) Demo accounts and seeders in production. FULL tier.** Spec `Platform/DemoAccountsProductionCheckTest.php`: 4 tagged + 1 guard (the baseline passes).
+
+| Test | Pins | Fails today because |
+|---|---|---|
+| (1) | An ACTIVE user with any `@demo.test` email (any case) fails `hr:production-check`, which names the email. A disabled one is ignored. | the check is missing |
+| (2) | An ACTIVE user whose password is ANY entry of `ProductionCheckCommand::DEMO_PASSWORDS` fails. That constant is the one list (assumed name, public) and must include at least password1, password, 12345678, 123456789, 123456, qwerty123, admin123, password123. The output never holds the password or its hash; disabled users are ignored. | no constant, no check |
+| (3) | Every `database/seeders/Demo*Seeder.php` throws in production and writes nothing. Control: outside production it runs and writes rows, so the throw is proved to be the guard. | DemoDataSeeder runs in production |
+| (4) (owner) | The check fails, naming the class, when a Demo*Seeder in `database_path('seeders')` does NOT refuse production; the guarded DemoDataSeeder passes; the check NEVER executes a seeder to find out. The test points the database path at a temporary copy holding an unguarded probe seeder. | the check is missing |
+
+**Setup re-alignment:** `Complaints/H22DedicatedComplaintKeyTest` "baseline passes" now gives its users strong passwords, because the factory default `password1` is a demo password. The assertion is unchanged; 11/11 pass. `tests/Feature/Integration/ProductionCheckTest` creates no users and is unaffected.
+
+**(B) Custody `handover.handed_over_by` / `handed_over_at`. LIGHT tier.** Spec `Custody/CustodyHandedOverByTest.php`, 3 tagged.
+- Every viewer who may open the record (holder, manager, HR, keeper) sees `handed_over_by = {id: the keeper's user id, name}` and `handed_over_at`. An outsider gets neither the record nor the keeper.
+- Every custody record has a handover line, so the null case is a handover with no recorded user (legacy or factory rows): `handed_over_by` is null, never an error.
+- N+1 guard: the employee custody list makes no more queries for 5 records than for 1.
+- **Fails today:** the fields don't exist.
+
+**Tagged now: 7.**
+
+**(B) re-verified (slave2): ACCEPTED.** `CustodyHandedOverByTest` 3/3 pass (`tests/Security/Custody` 12/12), untagged.
+- `handed_over_by` / `handed_over_at` sit inside the existing `whenLoaded('handoverLine')` block, so the visibility is the record's own.
+- `handedOverBy` is eager-loaded in every caller that loads `handoverLine.handover` (show, list, holder list, termination checks); a grep finds none left without it.
+
+**Tagged now: 4** ((A), being built).
+
+**(A) re-verified (slave1 command, lead trait): (1), (2), (3) ACCEPTED; (4) REJECTED (bypass).**
+- `ProductionCheckCommand`: `DEMO_ACCOUNTS` checks active users with lower(email) like `%@demo.test`. `DEMO_PASSWORDS` is a public constant (the owner's 8 entries) with `Hash::check` per active user; the output names only the count and the emails. `DEMO_SEEDERS` reads each `Demo*Seeder.php` with `token_get_all` and never loads or runs it; it passes only when the class body uses `Database\Seeders\Concerns\RefusesProduction`.
+- The trait overrides `__invoke` and throws in production before `parent::__invoke`. `DemoDataSeeder` uses it.
+- Specs (1) to (3) pass and are untagged; the baseline guard passes.
+- **Bypass L-DEMO1 (Low, tagged, failing):** `DemoAccountsProductionCheckTest` "DEMO (4) bypass". A `Demo*Seeder` that does `use RefusesProduction;` but declares its own `__invoke` (a class method overrides the trait's) passes the check and runs in production. **Safe form:** the check also fails when the class body declares `__invoke`, or adapts the trait's `__invoke` (`insteadof` / `as`). (Or the guard moves to a place a seeder can't override.) The original (4) stays tagged with it, per the rejected-finding convention.
+- **Info:** (a) `app()->isProduction()` is an exact `APP_ENV=production` match, so a server deployed with another env name would neither guard the seeder nor be refused by it (checklist §7 #1 already mandates `production`). (b) `passwordIs` treats a hash of another algorithm as no match (a `RuntimeException` is caught), so a demo password hashed with a different driver would not be detected; there is one driver today.
+
+**Tagged now: 2** ((4), (4) bypass).
+
+**L-DEMO1 re-verified (slave1): REJECTED (one variant left).**
+- The `__invoke`-override probe now passes and is untagged.
+- New variants probe `DemoAccountsProductionCheckTest` "DEMO (4) bypass variants". These are refused: an upper-case `__INVOKE` declaration, an alias block (`__invoke as protected guarded`), and another trait's `__invoke` via `insteadof`.
+- **Still passing the check:** a file holding a helper class that uses the guard trait AND an unguarded `DemoTwoClassSeeder`. The check accepts a guard in ANY class body of the file.
+- **Safe form:** the class named after the file (the class `db:seed` loads) must itself use the guard, with no adaptation and no own `__invoke`.
+- The variants test and the original (4) stay tagged.
+
+**Tagged now: 2** ((4), (4) bypass variants).
+
+**L-DEMO1 re-verified again (slave1): ACCEPTED.**
+- `usesGuardTrait` now judges only `Database\Seeders\<file basename>`; a missing class or another namespace counts as unguarded.
+- That class's own body must use the guard, with no own `__invoke` (any case, by-ref), no adaptation block on the guard and no adaptation naming `__invoke`. Helper classes don't count, and class-like bodies are tracked as a stack.
+- Every probe passes: the override, upper case, alias, `insteadof` and the two-class file. The guarded DemoDataSeeder still passes the check. The production-check files pass 23/23 here (32/32 across the 5 files per slave1).
+- Untagged.
+
+**The `security-spec` group is EMPTY.**
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.

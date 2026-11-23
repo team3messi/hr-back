@@ -3,6 +3,11 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-23: Custody handover issuer (additive)
+
+- Custody records: `handover.handed_over_by` (`{id, name}` of the user who handed the item over, or `null` for old
+  rows) and `handover.handed_over_at`, wherever the record shows its `handover`.
+
 ## 2026-11-23: Frontend requests (triage)
 
 Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.

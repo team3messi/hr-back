@@ -25,6 +25,33 @@ Every notification carries a `url_path`; emails link to `{FRONTEND_URL}{url_path
 - [ ] `/exports` · `/profile`
 - [ ] Confidential kinds (complaints, warnings, evaluations, renewals) arrive with a generic text: open the link, the screen loads the details.
 
+### Paths hr-front doesn't route yet (from its `LAUNCH_READINESS.md`, 2026-11-23)
+
+Our `url_path`s stay as they are (owner): an **emailed** link opens the raw path, so each needs a route or an alias in
+hr-front. 19 of the 30 paths:
+
+| Our path | Today in hr-front | Needed |
+|---|---|---|
+| `/requests/{type}/{id}` | `/requests/$requestId` (one segment) | route with the type segment |
+| `/attendance/{employeeId}?date=` | `/attendance` | route (employee + day) |
+| `/attendance/devices/{id}` | inside `/attendance-admin` | detail route |
+| `/complaints/{id}` | list only | detail route |
+| `/evaluations/{id}` | list only | detail route |
+| `/evaluations?cycle_id=` | `cycle_id` not read | read the filter |
+| `/performance/cycles/{id}` | none | route |
+| `/department-reports/{id}` | `/reports` | alias + detail |
+| `/department-reports?cycle_id=` | `/reports` | alias + filter |
+| `/contract-renewals/{id}` | list only | detail route |
+| `/profile/contracts` | `/contracts` | alias |
+| `/circulars/{id}` | list only | detail route |
+| `/issues/{id}` | no issues screen | screen |
+| `/clearances/{id}` | no clearances screen | screen |
+| `/users/{id}` | `/admin/users` | alias |
+| `/roles` | `/admin/roles` | alias |
+| `/password-reset-requests` | `/password-resets` | alias |
+| `/exports` | no exports screen | screen |
+| `/profile` | `/employees/me` | alias |
+
 ## 2. Special responses the UI must handle
 
 - [ ] **401** → refresh once (`POST auth/refresh`), retry; if refresh fails → login. Always JSON.

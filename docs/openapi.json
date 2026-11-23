@@ -34941,12 +34941,36 @@
                                     "null"
                                 ],
                                 "description": "Until acknowledged, the custody is not the holder's personal responsibility (K2)."
+                            },
+                            "handed_over_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "The user who handed it over; null when the handover has no recorded user (legacy rows).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "handed_over_at": {
+                                "type": "string"
                             }
                         },
                         "required": [
                             "id",
                             "number",
-                            "acknowledged_at"
+                            "acknowledged_at",
+                            "handed_over_by",
+                            "handed_over_at"
                         ]
                     },
                     "opened_at": {
