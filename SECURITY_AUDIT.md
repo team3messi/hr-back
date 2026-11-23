@@ -1565,6 +1565,181 @@ The specs live in `tests/Security/Frontend/`. They were written from the triage 
 
 **The `security-spec` group is EMPTY.**
 
+## 14. Store workbook import / export (docs/STORE_IMPORT_PLAN.md, FULL tier, 2026-11-23)
+
+The specs were written first, from the approved plan only. The contract names the plan left open are fixed in ONE place, `tests/Security/StoreImport/StoreImportSupport.php`, and the lead confirmed them. Lead pin: an expired preview gives the uploader 409 `{code: import_expired}`, anyone else 404, and everyone 404 once pruned.
+
+| Group | File (`tests/Security/StoreImport/`) | Tagged | Pins |
+|---|---|---|---|
+| 1 Access | `StoreImportAccessTest` | 5 | `store.import` is SENSITIVE, held by storekeeper + hr only. Upload: those two get 202, everyone else 403 with nothing stored. Show, choices and confirm by anyone but the uploader → 404, like an unknown id. Candidates are exactly {id, employee_number, name}. The upload is audited (file name, size). |
+| 2 File | `StoreImportFileRulesTest` | 4 | `.xlsx` by content (a CSV or plain zip in disguise, or a `.csv` name → 422, nothing kept). Row and size limits come from settings. A formula's cached value is used; a formula without a cached value is a row error; formula text is never stored. Private disk only; the file is deleted after apply; expiry is per the lead's pin, and the sweep `store:imports-prune` deletes the file. |
+| 3 Apply | `StoreImportApplyRulesTest` | 8 | D1 (no stock change; details only with update_details, audited; track_serials locked once serials exist). D2 (numbered rows skipped). D5 (serial row → error; consumable → no custody). D6 (oldest first, below zero / future / before opening → error; file date on the handover and custody, the import day and the import id on the movements). All-or-nothing, including re-validation at confirm. |
+| 4 Matching | `StoreImportMatchingTest` | 5 | D7: the number wins over the name, and an exact name with spaces collapsed matches. A folded match is a suggestion that is never applied without acceptance. Namesakes need a manual choice. Department custody, and a mismatch warning. A terminated match is a warning, then a clearance item, reopening a completed clearance (§6.1). |
+| 5 Disputes | `StoreImportDisputesTest` | 6 | D3: one summary per recipient with only their own custody; the department head gets the department's. Disputes: own lines only, 14 days, one per summary. D4: the importer never decides; another HR member does; the CEO / Deputy only when no HR member may (H-04, own dispute). Reject, uphold close (stock back) and uphold transfer; the employee is notified; all audited. |
+| 6 Export | `StoreWorkbookExportTest` | 3 | D8 `store_workbook`: storekeeper and HR only; two sheets with the computed columns and رقم التسليم; every text cell escaped against formula injection; export → re-import changes nothing. |
+
+**All 31 fail today because the feature is missing** (404 routes, no permission, an unknown setting or export list). The setup steps up to the missing feature were checked: workbooks are built with OpenSpout, including cached and uncached formulas, plus stock, serial units, termination and clearance certificates.
+
+**Tagged now: 31.**
+
+**Catalog spec aligned (auditor, at slave4's report):** `Exports/ExportCatalogAndSysadminTest` (7) adds `store_workbook` to the known keys only for viewers holding `store.import`. It pins `store_workbook` ∈ catalog ⇔ the viewer holds `store.import`, so the system admin and everyone else never see it. It passes for every viewer. On the live tree, `StoreWorkbookExportTest` access and escaping already pass; the re-import case waits for the import routes. They stay tagged until reviewed.
+
+**Store import review (S1 slave1, S2 slave2, S3 slave3, S4 slave4): ACCEPTED, with one new finding.**
+- **Spec fixes (mine, reported by slave1 and slave2; assertions unchanged):**
+  - the size fixture: an Excel cell holds ≤ 32,767 characters; now 60 rows give about 1.4 MB;
+  - cached formula values: OpenSpout never writes `<v>` for a FormulaCell, so `siXlsx` now injects it (`t="str"` for text), verified in the XML;
+  - the matching test's second department now has its own names.
+- **All 31 specs pass on the live tree and are untagged.** The export catalog spec passes.
+- **Reviewed:**
+  - `StoreImportPolicy`: view, choices and confirm go to the uploader WHILE it holds `store.import`, re-checked on every request; others 404.
+  - Upload: `extensions:xlsx` + the size setting + the parser's content checks (`not_xlsx`, `too_large_unpacked` against zip bombs, missing sheets / headers / columns).
+  - Choices: `employee_id` exists (not deleted); `department_id` exists and is active.
+  - Disputes are decided per `ImportDisputeAccess`.
+- **Bypass probes (`StoreImport/StoreImportBypassTest.php`):**
+  - (A) store.import revoked between the preview and a synchronous confirm → 403/404, nothing written. PASS.
+  - (C) an external XML entity (`file:///etc/passwd`) in the sheet is never resolved. PASS.
+  - (D) a terminated employee choice is refused or flagged; an inactive department → 422. PASS.
+  - (E) uphold-transfer to the deciding HR member is refused. PASS.
+  - (F) a decided dispute is final. PASS.
+  - (G) choices or a second confirm on an applied import are refused, with no double apply. PASS.
+- **New finding L-SI1 (Low-Med, tagged, failing):** probe (B). A QUEUED apply (> 1,000 rows) runs `ApplyStoreImport` for the uploader without re-checking `store.import` when the job runs. Confirm, then revoke the role before the job runs: 1,001 items, the movements and the stock are still written. This is the M-12 rule for exports.
+  - **Safe form:** the job re-checks the uploader (active, holds `store.import`) before applying; otherwise it fails with nothing written and tells the uploader.
+  - (The preview job is lower risk: it builds a preview only the uploader sees.)
+
+**Tagged now: 1** (L-SI1), plus the rooms specs below.
+
+**L-SI1 re-verified (slave2 apply, slave1 preview): ACCEPTED.**
+- `ApplyStoreImport` (queued) re-checks the uploader under the import lock: active, no `must_change_password`, `store.import`, plus `inventory.manage` for `template=rooms`.
+- If that fails: status `failed` / `uploader_forbidden`, nothing written, the file deleted, the uploader notified. `BuildStoreImportPreview` has the same check.
+- Probe (B) passes and is untagged; `StoreImportBypassTest` 5/5. The store import group is EMPTY.
+
+## 15. Rooms and room inventory (docs/ROOMS_PLAN.md, FULL tier, 2026-11-23): specs first
+
+The picks live in `tests/Security/Rooms/RoomsSupport.php`, and the lead confirmed them:
+- (a) rooms are created and edited by HR; a head changes only the responsible;
+- (b) "own department" = the exact managed department, so a parent head gets 404;
+- (c) registration is HR only;
+- (d) split: HR and the storekeeper;
+- (e) the room's responsible signs (password);
+- (f) pdf-link / docx-link;
+- (h) the export `room_inventory`;
+- count lines split by condition: `conditions` [{condition, quantity}], 2–10 entries, summing to `counted_quantity`.
+
+The lead's 8 import decisions override (g); the rooms template is HR only.
+
+| Group | File | Tagged | Pins |
+|---|---|---|---|
+| 1 Access | `RoomsAccessTest` | 4 | R1 HR creates; a general room is in the HR department with a responsible. R2 the head sets only the responsible, to its own department's employees, for its own rooms. R11 HR / head / responsible / storekeeper see it; everyone else, the parent head included, gets 404 like an unknown id; the list = the openable rooms. |
+| 2 Custody | `RoomCustodyTest` | 6 | R4-2 registration (numbered, kind registration, no stock, new item at zero stock, audited); HR only. R4-1 a store handover into a room of the recipient department only. R5 split (same handover line, audited, quantity bounds). R9 room transfer (audited, transfer rights). R8 / R3 HR sets the employee's room; the personal-custody section stays separate; an employee still sees nothing. |
+| 3 Counts | `RoomCountTest` | 4 | R7 HR schedules; a department schedule opens one count per room. R6 the responsible signs with the password; differences go to HR; the reviewer is never the counter; the review splits by condition. §5 pdf / docx: the room's viewers only, the form's labels, conditions split, S/N, signature name and date, no-store, 5-minute links. |
+| 4 Import / export | `RoomImportExportTest` | 4 | The lead's decisions (1)–(8): HR only, exact active room or needs_choice (never created), responsible mismatch = warning, condition rules and the mixed split, labels required, registration handovers with no stock; export scope and one sheet per room. |
+
+**All 18 fail today because the feature is missing.** Rooms CRUD is partly built on the live tree; registrations, `template=rooms` and counts are not.
+
+**Rooms review (S1 slave3, S2 slave2, S3 slave4, S4 slave1): ACCEPTED.** All 18 specs pass and are untagged; `tests/Security/Rooms` plus StoreImport pass on the live tree.
+- **`RoomAccess`:**
+  - viewing: `custody.view_all` (HR, storekeeper), the head of the room's EXACT department (`manager_employee_id`, never a parent), or the responsible; when no responsible is set, the department's custody follower;
+  - everyone else: 404;
+  - the list is scoped first;
+  - create / edit: `inventory.manage` (HR);
+  - responsible: HR, or the exact head for a non-general room.
+- **Signing:** the password is re-checked under a per-user limiter (`room-count-sign:<user>`, 5 per minute; Retry-After).
+- **Bypass probes (`Rooms/RoomsBypassTest.php`, untagged guards, all PASS):**
+  - (1) a plain IT employee reads no room name or id through `departments/{id}/custody`, `custody/{id}` or `custody`;
+  - (2) a replaced responsible loses the room, the signing and the pdf-link at once, and a link it minted before no longer opens;
+  - (3) a transfer never leaves custody in a room of another department than its holder;
+  - (4) a terminated employee cannot be made responsible;
+  - (5) no filter widens the room list;
+  - (6) an item name with `</w:t>…` / HTML markup stays literal text in a valid `.docx`;
+  - (7) 12 wrong signing passwords hit a 429, and the RIGHT password is refused while throttled (no oracle).
+- **Info:** the signing limiter is separate from `change-password`'s, so a stolen session gets two small budgets of guesses. Each needs the account's own open room count, so the impact is low.
+
+## 16. Correspondence (PHASE_11_PLAN §0.5 CO1–CO7, X1, X2, §8, C4; FULL tier, 2026-11-23): specs first
+
+The picks live in `tests/Security/Correspondence/CorrespondenceSupport.php`, and the lead confirmed them. The lead also pinned:
+- numbers come from DocumentNumber, by registration year;
+- the database refuses DELETE and TRUNCATE;
+- confidential audit rows keep no content;
+- a concerned person, HR / CEO / Deputy included, gets 404 everywhere;
+- assigning a concerned person, or a concern that hits an assignee, is a generic 422;
+- status: the first assign → assigned; removing the last assignee → registered; closed is read-only until HR reopens it;
+- `in_reply_to` is absent unless the viewer sees the referenced letter;
+- the overdue count and notice exclude letters concerning the receiving HR member.
+
+| Group | File | Tagged | Pins |
+|---|---|---|---|
+| 1 Access | `CorrespondenceAccessTest` | 4 | CO1 `correspondence.manage` sensitive, HR only. CO2 HR / CEO / Deputy / assignees see a letter; everyone else 404, not listed, not found by `q`. C4 a concerned person (HR, Deputy) → 404, not listed or searchable; the assign and concern conflicts → generic 422. Unassigning removes access at once. |
+| 2 Workflow | `CorrespondenceWorkflowTest` | 6 | CO3 statuses (assignee in_progress / closed; only HR reopens, audited; closed is read-only; assigned / registered transitions). CO4 assignee rights. Q-CO1 gapless IN / OUT per year and direction, unique in the database, a year restart. No delete (route and database). The system admin sees no subject or summary; confidential audit rows hold no content, even for HR. |
+| 3 Replies / notices / files | `CorrespondenceRepliesNoticesFilesTest` | 4 | CO5 `in_reply_to` / `replies` only for those who see both. CO6 generic confidential notices; reminders and overdue notices never reach a concerned person. CO7 types by content, 10 MB, 10 files, a closed letter takes none; signed links re-checked (an unassigned person's link fails; a concerned person gets no link; no-store). |
+| 4 Export / dashboard | `CorrespondenceExportDashboardTest` | 3 | X1 the `correspondence` export for HR / CEO / Deputy only, holding only the exporter's visible letters (never one concerning it), formula-escaped. X2 HR's `letters_overdue` equals its list and never counts a letter concerning that member. |
+
+**All 17 fail today because the feature is missing** (no routes).
+
+**Correspondence review (slave3 module, slave2 export and `letters_overdue`): ACCEPTED.** All 17 specs pass and are untagged.
+- **Spec fixes (mine, assertions unchanged):** a streamed download is asserted through `assertOk()`; the export reader formats date cells.
+- **Reviewed `CorrespondenceAccess`:**
+  - viewing: the C4 exclusion first (a concerned person, whatever the role); then `correspondence.manage`, the CEO and the Deputy, or an active assignee;
+  - managing: `correspondence.manage` + visible; working (status / comments / attachments): HR or an active assignee;
+  - the list scope excludes concerned confidential letters first, then limits non-readers to their active assignments.
+- **slave3's picks accepted:** finfo content check; concerns only grow; assignees need an employee record; a closed letter refuses everything but unassign; `letter_date` ≤ today; the reminder and overdue cadence; `concerns` shown to HR only.
+- **Bypass probes (`Correspondence/CorrespondenceBypassTest.php`, untagged guards, all PASS):**
+  - (1) `in_reply_to_id` naming a letter the HR member can't see answers exactly like an unknown id and never links;
+  - (2) `replies` never lists a confidential reply concerning the viewer;
+  - (3) a concerned person gets 404 first on PATCH, assign, unassign, status, comments and attachments;
+  - (4) an export filtered by `q` never reaches a letter concerning the exporter;
+  - (5) a future `letter_date` → 422.
+
+## 17. Recruitment (PHASE_11_PLAN §0.5 R1–R9, §6; FULL tier, 2026-11-23): specs first
+
+The picks live in `tests/Security/Recruitment/RecruitmentSupport.php`, and the lead confirmed them. Lead pin: convert takes the `POST employees` fields CreateEmployee needs, pre-filled from the candidate, and only `{employee_id}` plus the rules are pinned.
+
+| Group | File | Tagged | Pins |
+|---|---|---|---|
+| 1 Access | `RecruitmentAccessTest` | 4 | `recruitment.manage` sensitive, HR only. R1 the EXACT hiring department's head sees its candidates (a parent head, CEO, Deputy, employee, system admin: 404 like unknown; list / q / filters the same; never another department's). R2 stages (interview included) and department are HR's only. R3 interview notes for HR and that head; general notes HR only. |
+| 2 CV / notes / notices | `RecruitmentCvNotesTest` | 4 | R4 a PDF only by content (DOCX, image or disguised file → 422), ≤ 10 MB, HR uploads, private disk; the signed link is bound and re-checked (a head who lost the department can't open it), with attachment, nosniff and no-store. OWNER: candidate audit rows hold who / what / which fields, never values or note text, for anyone (HR included). R9 notices (head: new candidate, interview; HR: notes added) carry no contact data, CV or note text; the parent head gets none. |
+| 3 Lifecycle | `RecruitmentLifecycleTest` | 4 | R5 no national id or birth date column. R6 convert: accepted only, HR only, once (a second convert refused; one employee); then read-only; nothing onboarding-related. R8 the rejection reason is required and from the list. R7 the purge after 6 months (not before) keeps only department, job title, source, stage dates and the reason category; the name, contacts, free text, notes and CV file are gone, and no audit row holds the name, phone, email or note text (owner). |
+
+**All 12 fail today because the feature is missing** (no routes).
+
+**Recruitment review (slave4): ACCEPTED.** All 13 specs (incl. the CV-route probe) pass and are untagged.
+- **`CandidateAccess`:** HR (active, `recruitment.manage`) sees all; a head sees only the EXACT department it currently manages (live `manager_employee_id`, active employee); everyone else 404; scope first.
+- **CV file route:** takes a plain string id, resolved AFTER `signed` + `EnsureSignedRequesterUsable`, so the existence oracle is gone (the probe passes).
+- **Audit (owner Q3 b):** rows carry field names and non-personal values only; the purge logs counts only.
+- **Convert:** locks the candidate row (a second convert → 409), needs `recruitment.manage` + the create-Employee gate, and answers 201 {employee_id, account}.
+- **Minimisation:** the head's views carry no phone, email or rejection note, and the head searches names only.
+- **Bypass probes (`Recruitment/RecruitmentBypassTest.php`, untagged guards, all PASS):**
+  - (1) the head never finds a candidate by phone or email and never reads them or the rejection note;
+  - (2) a head that loses the department loses its candidates at once, and the new head gains them;
+  - (3) create cannot set the stage, a conversion or a purge date;
+  - (4) after a conversion, no candidate audit row holds the name, phone or email.
+
+**The `security-spec` group is EMPTY** (no tag anywhere in `tests/`).
+
+## 18. Training (PHASE_11_PLAN §0.5 T1–T8; LIGHT tier, 2026-11-23): specs first
+
+`tests/Security/Training/TrainingSpecTest.php`, 4 tagged tests. The picks sent to the lead are in the file header: `trainings` CRUD with `employee_id` for HR only; approve / reject {reason} / withdraw; `certificate-link`; the `training_certificate` document type.
+
+| Test | Pins |
+|---|---|
+| T1 / T4 | An employee submits only its own. Only HR decides (the employee, head, CEO, Deputy and system admin are refused). An HR member never approves its own; another HR member does; the CEO is refused while one exists; the Deputy decides when none exists. |
+| T3 / T8 | A rejection needs a reason, and the employee is notified with it. HR is told of a submission; the head is told nothing. A rejected record is neither edited nor withdrawn; only the owner withdraws. |
+| T5 | Show and list: the employee, its head, HR, CEO and Deputy see it; a colleague, OPS worker, parent head and system admin get 404. The head, CEO and Deputy cannot decide; the head cannot submit for its employee. |
+| T2 / T7 | A disguised file or 11 MB → 422; hours outside 0.5–500 or an end before the start → 422. Approval archives a `training_certificate` employee document; an outsider gets 404 for the certificate link. |
+
+**All 4 fail today because the feature is missing.** Per the LIGHT tier, the review will be spec + diff, with a bypass round only if something looks wrong.
+
+**Training LIGHT review (slave1): ACCEPTED.** 4/4 pass and are untagged.
+- `TrainingAccess`: the scope is HR (`training.manage`) / CEO / Deputy = all; otherwise one's own records plus those of employees of the EXACT department one heads. `visible()` scopes first, else 404. Deciding goes through `OwnRecordGuard::mayActOn(…, training.manage)` (H-04 fallback).
+- slave1's picks are accepted: magic-byte check (%PDF-, PNG, JPEG); HR's entries for an employee also start under review; 403 before 409; the approved certificate is copied to `employee_documents` (`training_certificate`); one's own copy is served by a signed route with a plain string id.
+- Nothing looked wrong, so there was no bypass round.
+
+**Pinned lists updated (normal gate, X1 / X2):**
+- `Exports/ExportCatalogAndSysadminTest` (7): `correspondence` is in the catalog ⇔ the viewer holds `correspondence.manage` or is the CEO / Deputy.
+- `Dashboard/DashboardCountersTest`: HR's pinned keys gain `letters_overdue`.
+- Both pass (38/38).
+
+**Recruitment probe added (reported by slave1):** `RecruitmentCvNotesTest` "the CV file route checks the signature BEFORE the candidate exists". It is tagged and **fails today**: an unsigned request gives 403 for a real candidate and 404 for an unknown id, an existence oracle caused by model binding before `signed`. slave4 is fixing it.
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.

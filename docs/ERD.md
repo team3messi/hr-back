@@ -762,6 +762,159 @@ erDiagram
 
 The three tables refuse DELETE and TRUNCATE (records are never deleted).
 
+## Store workbook import (2026-11-23)
+
+```mermaid
+erDiagram
+    users ||--o{ store_imports : uploads
+    store_imports ||--o{ store_import_rows : previews
+    store_imports ||--o{ handovers : "imported handovers"
+    store_imports ||--o{ stock_movements : "imported movements"
+    store_imports ||--o{ custody_import_disputes : disputed
+    custody_import_disputes ||--o{ custody_import_dispute_lines : covers
+    custody_records ||--o{ custody_import_dispute_lines : disputed
+    store_imports {
+        uuid id PK
+        uuid uploaded_by_user_id FK
+        string template "store | rooms"
+        string file_name
+        string file_path "nullable (private; null once applied / expired)"
+        string status "processing | preview_ready | applied | failed | expired"
+        boolean update_details
+        jsonb summary "nullable"
+        timestamptz expires_at "nullable"
+        timestamptz applied_at "nullable"
+    }
+    store_import_rows {
+        uuid id PK
+        uuid store_import_id FK
+        string sheet "items | handovers | sheet index (rooms)"
+        int row "Excel row"
+        string status "ok | skipped | error | warning | needs_choice"
+        jsonb data
+        jsonb messages "nullable"
+        jsonb candidates "nullable"
+        jsonb choice "nullable"
+    }
+    custody_import_disputes {
+        uuid id PK
+        uuid store_import_id FK
+        uuid submitted_by_user_id FK
+        uuid employee_id FK "nullable"
+        uuid department_id FK "nullable"
+        text reason
+        string status "pending | rejected | upheld"
+        uuid decided_by_user_id FK "nullable"
+        text decision_note "nullable"
+    }
+```
+
+`handovers` gain `store_import_id`, `acknowledged_on_paper`; `stock_movements` gain `store_import_id`, `occurred_on`
+(the file's date).
+
+## Rooms (2026-11-23)
+
+```mermaid
+erDiagram
+    departments ||--o{ rooms : has
+    employees |o--o{ rooms : "responsible (nullable)"
+    rooms |o--o{ custody_records : holds
+    rooms |o--o{ handovers : "to a room"
+    rooms |o--o{ employees : "sits in (nullable)"
+    rooms |o--o{ inventory_counts : counted
+    rooms |o--o{ inventory_count_schedules : scheduled
+    rooms {
+        uuid id PK
+        uuid department_id FK
+        string name_ar
+        string name_en "nullable"
+        string code "nullable, unique"
+        boolean general "meeting room, kitchen (HR's department)"
+        uuid responsible_employee_id FK "nullable: department follower / head"
+        boolean is_active
+    }
+```
+
+Added columns: `custody_records.room_id / condition (new | used | damaged) / serial / notes`; `handovers.kind (store |
+registration) / room_id`; `employees.room_id`; `inventory_counts.room_id / signed_by_employee_id / signed_at`;
+`inventory_count_schedules.room_id`. One open count per room (and one open room-less count per department); a count may
+hold several lines per record (condition parts).
+
+## Correspondence (2026-11-23)
+
+```mermaid
+erDiagram
+    correspondence ||--o{ correspondence_assignees : assigned
+    correspondence ||--o{ correspondence_concerns : "concerns (never see it)"
+    correspondence ||--o{ correspondence_comments : has
+    correspondence ||--o{ correspondence_attachments : has
+    correspondence ||--o{ correspondence_status_events : history
+    correspondence |o--o{ correspondence : "in reply to"
+    correspondence {
+        uuid id PK
+        string direction "incoming | outgoing"
+        string number "IN-YYYY-NNNN / OUT-YYYY-NNNN, unique"
+        smallint year
+        string external_reference "nullable"
+        date letter_date
+        date registered_on
+        string counterparty
+        string subject
+        text summary "nullable"
+        boolean is_confidential
+        string status "registered | assigned | in_progress | closed"
+        date due_on "nullable"
+        uuid in_reply_to_id FK "nullable"
+    }
+    correspondence_assignees {
+        uuid id PK
+        uuid correspondence_id FK
+        uuid user_id FK
+        timestamptz assigned_at
+        timestamptz removed_at "nullable (access ends)"
+    }
+```
+
+Nothing in these tables can be deleted (DELETE and TRUNCATE triggers).
+
+## Recruitment and training (2026-11-23)
+
+```mermaid
+erDiagram
+    departments ||--o{ candidates : hiring
+    candidates ||--o{ candidate_notes : has
+    candidates ||--o{ candidate_stage_events : history
+    candidates |o--o| employees : "converted to"
+    employees ||--o{ trainings : has
+    trainings |o--o| employee_documents : "approved certificate"
+    candidates {
+        uuid id PK
+        string full_name "nullable (purged)"
+        string phone "nullable (purged)"
+        string email "nullable (purged)"
+        string cv_path "nullable (PDF; purged)"
+        uuid department_id FK
+        uuid job_title_id FK "nullable"
+        string source "referral | advert | other"
+        string stage "new | interview | accepted | rejected"
+        string rejection_reason "nullable (category)"
+        uuid converted_employee_id FK "nullable, unique"
+        timestamptz purge_after "nullable (rejection + 6 months)"
+    }
+    trainings {
+        uuid id PK
+        uuid employee_id FK
+        string course_name
+        string provider
+        date starts_on
+        date ends_on
+        decimal hours
+        string status "under_review | approved | rejected | withdrawn"
+        text rejection_reason "nullable"
+        uuid certificate_document_id FK "nullable"
+    }
+```
+
 ## System
 
 ```mermaid

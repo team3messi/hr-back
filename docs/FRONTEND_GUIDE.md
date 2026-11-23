@@ -419,6 +419,125 @@ ready / failed" arrives in-app and by push only (no email, no link): open the ex
 `API_CHANGELOG.md` (Phase 10). There is no complaint export and no audit-log export.
 
 
+### 3.18 Store workbook: import, export, disputes (2026-11-23)
+
+The company's Excel workbook (`STORE_IMPORT_PLAN.md`): sheet **"رصيد المواد"** (items) and **"حركة التسليم"**
+(handovers). Storekeeper and HR (`store.import`); the import is **two steps**.
+
+| Step | Endpoint | Notes |
+|---|---|---|
+| Blank template | `GET store/imports/template?template=store` | The exact headers, ready to fill. |
+| Upload | `POST store/imports` multipart `file` (.xlsx only, checked by content), `update_details` (bool), `template=store` | `202 {data: {id, status}}`. Limits are settings (`store_import_max_mb` 10, `store_import_max_rows` 10,000). Above 1,000 rows the preview is built in the background: wait for the `store_import_preview_ready` notification. |
+| Preview | `GET store/imports/{id}` | `status`: processing, preview_ready, applied, failed, expired. `rows[]`: `{sheet, row, status, messages[{code, params, message}], candidates?}`; status ok, skipped, error, warning, needs_choice. |
+| Choices | `PATCH store/imports/{id}/choices {choices: [{sheet, row, employee_id \| department_id \| accept_suggestion: true \| skip: true}]}` | Needed for every `needs_choice` row. A letter-folded name match is only a **suggestion**: show it and let the user click to accept. |
+| Confirm | `POST store/imports/{id}/confirm` | All or nothing: any `error` row → 422 and nothing written (skip it via choices first). Large files → 202, then `store_import_applied`. |
+
+- Only the uploader sees the preview (others: 404). It expires 30 minutes after it is ready: `409 {code: "import_expired"}`.
+- Re-importing never changes an existing item's stock. With `update_details` it changes descriptive fields only.
+  Rows with a **رقم التسليم** (from an export) are skipped as already recorded.
+- Serial-tracked items can't be handed over by import (row error); consumables open no custody.
+- Imported handovers are "acknowledged on paper". Each recipient gets **one** `custody_import_summary` (a department's
+  goes to its head) with a **dispute** action for 14 days: `POST custody/import-disputes {import_id,
+  custody_record_ids, reason}`. HR decides (`custody.import_disputes.decide`, never the importer, never one's own):
+  `GET custody/import-disputes`, `GET …/{id}`, `POST …/{id}/reject {note}`, `POST …/{id}/uphold {note, action:
+  close | transfer, holder_type?, holder_id?}`. Buttons from `abilities`.
+- **Export:** the Exports key `store_workbook` (xlsx; same two sheets with المسلّمة and المتبقي computed and
+  رقم التسليم filled), so export → edit → re-import works.
+- Custody records show `handover.handed_over_by {id, name}` and `handover.handed_over_at`.
+
+### 3.19 Rooms and room inventory (2026-11-23)
+
+Rooms hold **department custody** (AC, furniture, …); personal custody stays per employee (`ROOMS_PLAN.md`).
+**Who sees rooms:** HR, the storekeeper, the head of the room's **exact** department, and the room's responsible person
+(R11). Everyone else gets 404 or an empty list; **employees see no rooms at all**.
+
+| Screen | Endpoints | Notes |
+|---|---|---|
+| Rooms | `GET rooms?department_id=&general=&is_active=&search=`, `GET rooms/{id}`; HR: `POST rooms`, `PATCH rooms/{id}` | A head may only set `responsible_employee_id` (own department's employees). General rooms (meeting room, kitchen …) belong to HR's department and need a responsible. |
+| Room contents | `GET rooms/{id}/custody` → `{room, lines, personal}` | `lines`: the room's custody (item, quantity, `condition` new / used / damaged, `serial`, `notes`). `personal`: read-only, the personal custody of employees whose room this is (not counted). |
+| Register without stock (HR) | `POST rooms/{id}/registrations {lines: [{item_id \| item_name, quantity, condition, serial?, notes?}]}` | A registration handover (`HO-…`, no stock movement); an unknown item name is added to the catalog at zero stock. |
+| From the store | `POST handovers` (department) with `room_id` | Only a room of that department. |
+| Split by condition | `POST custody/{id}/split {condition, quantity}` | HR, storekeeper. |
+| Move to another room | `POST custody/{id}/transfer {room_id}` | Storekeeper (`custody.manage`). |
+| Employee's room | `PATCH employees/{id} {room_id}` (HR) | `EmployeeResource.room` only for viewers who may see that room. |
+
+**Room counts** (the paper form "استمارة جرد محتويات الغرفة"):
+- HR schedules per room or department (`inventory-schedules` with `room_id`); a department schedule opens one count per room.
+- The responsible fills `PUT inventory-counts/{id}/lines`. Lines open pre-filled; a mixed condition goes in
+  `lines.*.conditions: [{condition, quantity}]` summing to `counted_quantity`.
+- The responsible **signs** with `POST inventory-counts/{id}/submit {password}` (wrong password 422; 5 per minute).
+  Differences go to HR; the reviewer is never the counter.
+- **Print / Word:** `GET inventory-counts/{id}/pdf-link` and `…/docx-link` → open `url` (5 minutes). The form's layout
+  on A4, mixed conditions on separate rows, the signature as name + time once signed.
+- **Import:** `POST store/imports` with `template=rooms` (HR only), one sheet per room laid out like the form
+  (blank: `GET store/imports/template?template=rooms`). The room is matched exactly; otherwise choose it with
+  `{sheet: "3", room_id}`. Rooms are never created by import. **Export:** key `room_inventory` (one sheet per room you see;
+  filters `room_id`, `department_id`).
+
+### 3.20 Incoming and outgoing correspondence (الصادر والوارد) (2026-11-23)
+
+Numbers `IN-YYYY-NNNN` / `OUT-YYYY-NNNN` (gapless per year and direction). Records are never deleted.
+
+| Who | Can |
+|---|---|
+| HR (`correspondence.manage`) | register, edit, assign / unassign, reopen, everything below |
+| CEO, Deputy | read every letter (no editing) |
+| Assignees | read their letters; set status `in_progress` / `closed`, comment, attach |
+| Anyone a **confidential** letter concerns | **nothing**: 404 everywhere (list, search, export, files, dashboard), even HR, the CEO or the Deputy |
+
+- `GET correspondence?direction=&status=&assigned=me&q=&year=&overdue=1`, `GET correspondence/{id}`,
+  `POST correspondence {direction, letter_date (≤ today), counterparty, subject, summary?, is_confidential, due_on?,
+  external_reference?, in_reply_to_id?, concerns: [employee_id]}`, `PATCH correspondence/{id}`,
+  `POST …/{id}/assign|unassign {user_ids}`, `POST …/{id}/status {status}`, `POST …/{id}/comments {body}`,
+  `POST …/{id}/attachments` (PDF / JPG / PNG, 10 MB, 10 per letter), `GET …/{id}/attachments/{a}/link` → open `url`.
+- Statuses: registered → assigned → in_progress → closed. A closed letter is read-only until HR reopens it
+  (`status: in_progress`). Buttons from `abilities` (update, assign, set_status, reopen, comment, attach).
+- `in_reply_to` / `replies` appear only for letters you can see. `concerns` is shown to HR only.
+- Confidential letters' notifications are generic (no subject). Assignees are reminded the working day before `due_on`;
+  HR gets overdue notices. **Dashboard:** `letters_overdue` (HR) = `correspondence?overdue=1`. **Export:** key
+  `correspondence` (HR, CEO, Deputy).
+
+### 3.21 Training (2026-11-23)
+
+One record per training (no course catalog). **The employee submits their own**; HR verifies.
+
+| Who | Can |
+|---|---|
+| Employee | `POST trainings` (multipart: `course_name`, `provider`, `starts_on`, `ends_on`, `hours` 0.5–500, `certificate?` PDF / JPG / PNG ≤ 10 MB) for themselves; withdraw while under review |
+| HR (`training.manage`) | add one for an employee (`employee_id`; it still starts under review), approve, reject with a reason |
+| Department head | read its exact department's trainings (no submitting, no deciding) |
+| CEO, Deputy | read everyone's, read-only |
+
+- `GET trainings`, `GET trainings/{id}`, `POST trainings/{id}/approve`, `POST trainings/{id}/reject {reason}`,
+  `POST trainings/{id}/withdraw`, `GET trainings/{id}/certificate-link` → open `url` (5 minutes).
+- Statuses: under_review ("under review"), approved, rejected, withdrawn. A rejected record can't be edited; submit a
+  new one. An HR member's own training is decided by another HR member (the CEO / Deputy only if none).
+- On approval the certificate is archived in the employee file as a document of type `training_certificate`.
+- Errors: deciding without the right → 403; an already decided or withdrawn record → 409; not visible → 404.
+- Notifications: `training_submitted` (HR), `training_approved`, `training_rejected` (with the reason).
+
+### 3.22 Recruitment (2026-11-23)
+
+Candidates have **no system accounts**. HR manages (`recruitment.manage`); the head of the **exact** hiring department
+sees that department's candidates (no phone, email or rejection note) and their interview notes. Everyone else: 404.
+
+- `GET candidates?search=&department_id=&stage=`, `GET candidates/{id}`; HR: `POST candidates {full_name, phone?,
+  email?, department_id, job_title_id?, source: referral | advert | other}`, `PATCH candidates/{id}`.
+- Stages (HR only): `POST candidates/{id}/stage {stage, interview_at?, rejection_reason?, rejection_note?}`:
+  new → interview (needs `interview_at`, not in the past; may be rescheduled) → accepted / rejected; accepted →
+  rejected; rejected is final. Rejecting needs `rejection_reason` (qualifications, experience, salary_expectation,
+  position_filled, withdrew, other) and an optional note.
+- Notes: `GET/POST candidates/{id}/notes {kind: interview | general, body}`: the head reads and adds **interview** notes
+  only; general notes are HR's.
+- CV (HR uploads; PDF only, ≤ 10 MB): `POST candidates/{id}/cv` (multipart `cv`); download via
+  `GET candidates/{id}/cv-link` → open `url` (5 minutes; served as `cv.pdf`).
+- Convert (HR, an accepted candidate, once): `POST candidates/{id}/convert` with the `POST employees` fields the
+  candidate doesn't already provide → `201 {data: {employee_id, account}}` (show the temporary password once, as for a
+  new employee). The candidate becomes read-only; nothing onboarding-related starts.
+- 6 months after rejection the name, contacts, CV and notes are deleted; only an anonymous record remains.
+- Buttons from `abilities`. Notifications: `recruitment_candidate_new`, `recruitment_interview_scheduled` (the head),
+  `recruitment_notes_added` (HR); push is always generic.
+
 ## 4. Notifications
 
 ### 4.1 In-app
@@ -445,6 +564,10 @@ working route in hr-front.
 | `/fault-reports/{id}` | Fault report detail |
 | `/attendance/{employeeId}?date=Y-m-d` | The employee's attendance on that day (e.g. lateness warning) |
 | `/store/requests/{id}` | Item request detail (store notifications; same screen as `/requests/item_request/{id}`) |
+| `/store/imports/{id}` | Store import preview / result (uploader) |
+| `/custody/imported/{importId}` | Custody imported in my name, with the **Dispute** action (14 days) |
+| `/custody/import-disputes/{id}` | Import dispute detail (HR decides) |
+| `/correspondence/{id}` | Letter detail (confidential: generic text; the screen loads the details) |
 | `/store/handovers/{id}` | Handover record |
 | `/store/items/{id}` | Store item (e.g. stock below minimum) |
 | `/custody/employees/{employeeId}` | An employee's custody |

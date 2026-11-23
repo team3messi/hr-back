@@ -3,6 +3,26 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-23: Store workbook import, rooms, correspondence, recruitment, training (additive)
+
+Details and screens: `FRONTEND_GUIDE.md` §3.18–§3.22. Every new endpoint is in `docs/openapi.json`.
+
+- **Store workbook (§3.18):** `POST store/imports` (+ `GET …/{id}`, `PATCH …/{id}/choices`, `POST …/{id}/confirm`),
+  `GET store/imports/template?template=store|rooms`; disputes `custody/import-disputes` (+ reject / uphold); export key
+  `store_workbook`; notification kinds `store_import_preview_ready`, `store_import_applied`, `custody_import_summary`,
+  `custody_import_dispute_*`. New permissions `store.import`, `custody.import_disputes.decide`; settings
+  `store_import_max_mb`, `store_import_max_rows`.
+- **Rooms (§3.19):** `rooms`, `rooms/{id}/custody`, `rooms/{id}/registrations`, `custody/{id}/split`, `room_id` on
+  department handovers, transfers, schedules and `PATCH employees/{id}`; room counts (`conditions` parts, signed submit
+  `{password}`, `pdf-link`, `docx-link`); import `template=rooms`; export key `room_inventory`. Custody records gain
+  `room_id`, `condition`, `serial`, `notes`; `EmployeeResource.room` (when visible).
+- **Correspondence (§3.20):** `correspondence` (+ assign / unassign / status / comments / attachments); export key
+  `correspondence`; dashboard key `letters_overdue` (HR); kind `correspondence_assigned` (+ reminders). Permission
+  `correspondence.manage`.
+- **Recruitment (§3.22):** `candidates` (+ stage, notes, cv, cv-link, convert); permission `recruitment.manage`.
+- **Training (§3.21):** `trainings` (+ approve / reject / withdraw / certificate-link); document type
+  `training_certificate`; permission `training.manage`.
+
 ## 2026-11-23: Custody handover issuer (additive)
 
 - Custody records: `handover.handed_over_by` (`{id, name}` of the user who handed the item over, or `null` for old
