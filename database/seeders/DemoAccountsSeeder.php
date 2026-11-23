@@ -60,7 +60,7 @@ class DemoAccountsSeeder extends Seeder
 
         foreach (self::ACCOUNTS as $email => [$number, $code, $roles, $heads]) {
             $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
-            $employee = $user?->employee
+            $employee = $user->employee
                 ?? Employee::query()->where('employee_number', $number)->first()
                 ?? Employee::factory()->inDepartment($departments[$code])->create([
                     'email' => $email,
