@@ -11,8 +11,11 @@ declare(strict_types=1);
  * - CEO: grants / removes roles on every other employee-linked account (hr, system_admin, storekeeper) and is the V7
  * actor for the Deputy, HR and system-admin accounts → sees every account except their own.
  * - Deputy: no role grants; V7 actor for the CEO, HR and system-admin accounts → sees only those.
- * CONTRACT fixed here: the view's `data` keys ⊆ {id, login, email, roles, is_active, last_login_at, abilities}
- * (`email` or `login` = the login identifier); no employee record, name, phone, sessions or tokens.
+ * SUPERSEDED IN PART BY V24 (owner, 2026-11-23): ONE executive shape everywhere (list and single view): {id, abilities,
+ * view: "executive", name, email, is_active, last_login_at, roles, employee: {id, employee_number} | null}; the name and
+ * the employee number are not secrets. DECIDED (list = show): the list AND the single view cover every account for an
+ * active CEO / Deputy, read-only; the ACTIONS (abilities, endpoints) keep the V6 / V7 scope above. Still never: phone,
+ * salary, sessions, tokens or any secret.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -27,7 +30,7 @@ beforeEach(function () {
 });
 
 // Security review (A1, 2026-11-22): `view` is allowed as a constant discriminator and must then be exactly "executive".
-const CEO_DEPUTY_VIEW_KEYS = ['id', 'login', 'email', 'roles', 'is_active', 'last_login_at', 'abilities', 'view'];
+const CEO_DEPUTY_VIEW_KEYS = ['id', 'abilities', 'view', 'name', 'email', 'is_active', 'last_login_at', 'roles', 'employee']; // V24
 
 function cdvView($test, User $viewer, User $target): ?array
 {
@@ -41,42 +44,51 @@ function cdvView($test, User $viewer, User $target): ?array
     return (array) $r->json('data');
 }
 
-it('CEO/Deputy account view: each sees exactly the accounts they may act on; everything else is 404', function () {
-    $expect = [
-        'ceo' => ['deputy' => true, 'hr' => true, 'sysadmin' => true, 'employee' => true, 'itManager' => true, 'ceo' => false],
-        'deputy' => ['ceo' => true, 'hr' => true, 'admin' => true, 'sysadmin' => true, 'employee' => false, 'itManager' => false, 'deputy' => false],
-    ];
-    foreach ($expect as $viewer => $targets) {
-        foreach ($targets as $target => $visible) {
+it('CEO/Deputy account view (V24, list = show): every account opens read-only in the executive shape; actions keep the V6 / V7 scope', function () {
+    $fail = [];
+    foreach (['ceo' => ['deputy', 'hr', 'admin', 'sysadmin', 'employee', 'itManager', 'ceo'], 'deputy' => ['ceo', 'hr', 'admin', 'sysadmin', 'employee', 'itManager', 'deputy']] as $viewer => $targets) {
+        foreach ($targets as $target) {
             $data = cdvView($this, $this->w->{$viewer}, $this->w->{$target});
-            expect($data !== null)->toBe($visible, "{$viewer} → {$target}: expected ".($visible ? 'visible' : '404'));
+            if ($data === null || ($data['view'] ?? null) !== 'executive') {
+                $fail[] = "{$viewer} → {$target}: ".($data === null ? '404' : 'view '.json_encode($data['view'] ?? null));
+
+                continue;
+            }
+            $abilities = (array) ($data['abilities'] ?? []);
+            if ($target === $viewer && in_array(true, $abilities, true)) {
+                $fail[] = "{$viewer} → own account: an action is offered";
+            }
+            if ($viewer === 'deputy' && in_array($target, ['employee', 'itManager'], true) && in_array(true, $abilities, true)) {
+                $fail[] = "deputy → {$target}: an action is offered outside V7 (".json_encode($abilities).')';
+            }
+            if ($viewer === 'deputy' && ($abilities['roles'] ?? false) === true) {
+                $fail[] = "deputy → {$target}: the roles action is offered";
+            }
         }
     }
+    expect($fail)->toBe([], "V24 list = show:\n".implode("\n", $fail));
 });
 
-it('CEO/Deputy account view: only login, roles, active flag and last login (no employee data)', function () {
+it('CEO/Deputy account view (V24 shape): login, name, roles, active flag, last login and {employee id, number} only', function () {
     foreach ([['ceo', 'hr'], ['deputy', 'ceo'], ['ceo', 'employee']] as [$viewer, $target]) {
         $data = cdvView($this, $this->w->{$viewer}, $this->w->{$target});
         expect($data)->not->toBeNull("{$viewer} can't view {$target}")
             ->and(array_diff(array_keys((array) $data), CEO_DEPUTY_VIEW_KEYS))->toBe([], "{$viewer} → {$target}: extra keys")
             ->and($data['view'] ?? 'executive')->toBe('executive', "{$viewer} → {$target}: view discriminator");
+        if (is_array($data['employee'] ?? null)) {
+            expect(array_diff(array_keys($data['employee']), ['id', 'employee_number']))->toBe([], "{$viewer} → {$target}: employee carries more than id / number");
+        }
     }
 });
 
-it('CEO/Deputy account view guard: list rows (if they can list) follow the same set and fields', function () {
-    foreach (['ceo' => ['ceo'], 'deputy' => ['deputy', 'employee', 'itManager']] as $viewer => $hidden) {
+it('CEO/Deputy account view guard (V24): list rows use the same executive shape (the list scope is pinned by V24)', function () {
+    foreach (['ceo', 'deputy'] as $viewer) {
         Sanctum::actingAs($this->w->{$viewer}->fresh());
         $r = $this->getJson('/api/v1/users?per_page=100');
-        if ($r->status() !== 200) {
-            continue; // listing is optional ("if they can list")
-        }
-        $ids = collect((array) $r->json('data'))->pluck('id')->all();
-        foreach ($hidden as $who) {
-            expect($ids)->not->toContain($this->w->{$who}->id, "{$viewer}'s user list shows {$who}");
-        }
+        expect($r->status())->toBe(200, "{$viewer} cannot list accounts (V24)");
         foreach ((array) $r->json('data') as $row) {
             expect(array_diff(array_keys((array) $row), CEO_DEPUTY_VIEW_KEYS))->toBe([], "{$viewer}'s list row has extra keys")
-                ->and($row['view'] ?? 'executive')->toBe('executive', "{$viewer}'s list row view discriminator");
+                ->and($row['view'] ?? null)->toBe('executive', "{$viewer}'s list row view discriminator");
         }
     }
 });

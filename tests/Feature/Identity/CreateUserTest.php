@@ -30,10 +30,12 @@ it('lets the CEO create a system admin account: 201, no password in the body, a 
 
     $response = $this->postJson('/api/v1/users', ['name' => 'Second Admin', 'email' => 'admin2@x.test', 'roles' => ['system_admin']])
         ->assertCreated()
-        // The CEO has no account-list right: the reduced executive view (login, roles, active flag, last login).
+        // The CEO has no full-view right: the executive view (V24: name, login, roles, active flag, last login, HR record).
+        ->assertJsonPath('data.view', 'executive')
         ->assertJsonPath('data.email', 'admin2@x.test')
         ->assertJsonPath('data.roles', ['system_admin'])
-        ->assertJsonMissingPath('data.employee')
+        ->assertJsonPath('data.employee', null)
+        ->assertJsonMissingPath('data.must_change_password')
         ->assertJsonPath('meta.reset_link_sent', true);
 
     expect($response->json())->not->toHaveKey('data.temporary_password')

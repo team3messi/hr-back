@@ -36,17 +36,6 @@ final readonly class UserAbilities
         ];
     }
 
-    /**
-     * Owner (2026-11-22): the CEO and the Deputy CEO get a read-only view of exactly the accounts they may act on
-     * (V6 role grants, V7 status / temporary password); never their own.
-     */
-    public function executiveMayView(User $viewer, User $target): bool
-    {
-        return $viewer->is_active && ! $viewer->is($target)
-            && $viewer->hasRole([Role::Ceo->value, Role::DeputyCeo->value])
-            && (AccountAuthority::may($viewer, $target) || $this->mayChangeSomeRole($viewer, $target));
-    }
-
     private function temporaryPasswordPossible(User $viewer, User $target): bool
     {
         $sensitive = $this->isSensitive($target);

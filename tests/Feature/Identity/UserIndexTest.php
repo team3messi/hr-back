@@ -61,10 +61,24 @@ it('validates the filters', function () {
 });
 
 it('is forbidden for other roles', function (string $role) {
-    Sanctum::actingAs(tap((in_array($role, ['ceo', 'deputy_ceo'], true) ? User::factory()->forEmployee() : User::factory())->create())->assignRole($role));
+    Sanctum::actingAs(tap(User::factory()->create())->assignRole($role));
 
     $this->getJson('/api/v1/users')->assertForbidden();
-})->with(['employee', 'ceo', 'deputy_ceo', 'storekeeper']);
+})->with(['employee', 'storekeeper']);
+
+it('V24: the CEO and the Deputy read the whole list, in the executive view (read-only, no password-change flag)', function (string $role) {
+    $others = User::factory()->count(2)->create();
+    Sanctum::actingAs(tap(User::factory()->forEmployee()->create())->assignRole(['employee', $role]));
+
+    $rows = collect($this->getJson('/api/v1/users?per_page=100')->assertOk()->json('data'));
+
+    expect($rows->pluck('id')->all())->toContain($others[0]->id, $others[1]->id)
+        ->and($rows->pluck('view')->unique()->values()->all())->toBe(['executive']);
+    foreach ($rows as $row) {
+        expect($row)->not->toHaveKeys(['must_change_password', 'created_at'])
+            ->and($row)->toHaveKeys(['name', 'employee']);
+    }
+})->with(['ceo', 'deputy_ceo']);
 
 it('requires authentication and a usable account', function () {
     $this->getJson('/api/v1/users')->assertUnauthorized();

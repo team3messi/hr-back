@@ -26,17 +26,25 @@ final class UserResource extends JsonResource
             ? app(UserAbilities::class)->for($viewer, $this->resource)
             : ['activate' => false, 'deactivate' => false, 'temporary_password' => false, 'roles' => false];
 
-        // Owner: the CEO / Deputy CEO view (no account-list right) shows only the login, roles, active flag, last login.
-        if ($viewer instanceof User && ! Gate::forUser($viewer)->allows('viewAny', User::class)) {
+        // The CEO / Deputy CEO (no full-view right): the executive view, the same in the account list (V24, read-only)
+        // and on a single account: name, login, roles, active flag, last login and the HR record; never secrets.
+        if ($viewer instanceof User && ! Gate::forUser($viewer)->allows('fullView', User::class)) {
             return [
                 'id' => $this->id,
                 'abilities' => $abilities,
                 /** The view (OpenAPI discriminator): a constant of the view, never derived from the account's data. */
                 'view' => 'executive',
+                /** V24: the account's name, so the CEO / Deputy can find it in the list. */
+                'name' => $this->name,
                 'email' => $this->email,
                 'is_active' => $this->is_active,
                 'last_login_at' => $this->last_login_at?->toIso8601String(),
                 'roles' => $this->getRoleNames()->values()->all(),
+                /** The linked HR record, or null for accounts without one. */
+                'employee' => $employee === null ? null : [
+                    'id' => $employee->id,
+                    'employee_number' => $employee->employee_number,
+                ],
             ];
         }
 
@@ -48,7 +56,7 @@ final class UserResource extends JsonResource
              * @var array{activate: bool, deactivate: bool, temporary_password: bool, roles: bool}
              */
             'abilities' => $abilities,
-            /** full (HR, the system admin) | executive (the CEO / Deputy CEO: login, roles, active flag, last login). */
+            /** full (HR, the system admin) | executive (the CEO / Deputy CEO: name, login, roles, active flag, last login, HR record). */
             'view' => 'full',
             'name' => $this->name,
             'email' => $this->email,

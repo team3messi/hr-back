@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Policies;
 
 use Modules\Identity\Enums\Permission;
+use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\AccountAuthority;
 use Modules\Identity\Services\RoleGrantGuard;
@@ -12,16 +13,29 @@ use Modules\Identity\Services\UserAbilities;
 
 final class UserPolicy
 {
-    /** S12: account list for system_admin (roles.manage) and hr (accounts.manage). */
+    /**
+     * S12: account list for system_admin (roles.manage) and hr (accounts.manage). V24 (owner, 2026-11-23): also the
+     * active CEO and Deputy CEO, read-only, in the executive view (see fullView).
+     */
     public function viewAny(User $actor): bool
+    {
+        return $this->fullView($actor)
+            || ($actor->is_active && $actor->hasRole([Role::Ceo->value, Role::DeputyCeo->value]));
+    }
+
+    /** The full account view (name, password-change flag, linked employee, …): the system admin and HR only. */
+    public function fullView(User $actor): bool
     {
         return $actor->can(Permission::RolesManage->value) || $actor->can(Permission::AccountsManage->value);
     }
 
-    /** One account: the list's audience, plus the CEO / Deputy CEO for the accounts they may act on (read-only view). */
+    /**
+     * One account: the list's audience (V24: the CEO / Deputy CEO see every listed account, read-only, in the executive
+     * view; what they may DO on it stays V6 / V7, see UserAbilities).
+     */
     public function view(User $actor, User $target): bool
     {
-        return $this->viewAny($actor) || app(UserAbilities::class)->executiveMayView($actor, $target);
+        return $this->viewAny($actor);
     }
 
     /** V7: activate / deactivate (see AccountAuthority). */
