@@ -147,7 +147,7 @@ final readonly class SubmitLeaveRequest
             'amount' => $request->amount,
         ], actorUserId: $hr->id);
 
-        $documentTypeId = $request->leaveType->attachment_document_type_id;
+        $documentTypeId = $request->leaveType->attachmentCopyTypeId();
 
         if ($documentTypeId !== null) {
             foreach ($request->attachments()->get() as $attachment) {

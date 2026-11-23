@@ -36,7 +36,7 @@ final readonly class AddLeaveAttachment
             return DB::transaction(function () use ($request, $file, $user, &$storedPath): RequestAttachment {
                 $attachment = $this->attachments->store($request, $file, $user, $request->leaveType->attachment_restricted);
                 $storedPath = $attachment->file_path;
-                $documentTypeId = $request->leaveType->attachment_document_type_id;
+                $documentTypeId = $request->leaveType->attachmentCopyTypeId();
 
                 if ($request->status === LeaveRequestStatus::Approved && $documentTypeId !== null) {
                     $this->attachments->copyToEmployeeDocuments($attachment, $documentTypeId, $user->id);

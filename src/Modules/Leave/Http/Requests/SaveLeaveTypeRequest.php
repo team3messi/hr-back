@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Leave\Http\Requests;
 
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Modules\Documents\Models\DocumentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Leave\Enums\BalanceMode;
 use Modules\Leave\Enums\LeaveCounting;
@@ -59,7 +61,15 @@ final class SaveLeaveTypeRequest extends FormRequest
             /** A supporting document is required when the request is longer than this (0 = always); null = never. */
             'attachment_required_over' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:366'],
             /** Document type used when the attachment is copied to the employee's documents on approval (D5). */
-            'attachment_document_type_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('document_types', 'id')],
+            'attachment_document_type_id' => [
+                'sometimes', 'nullable', 'bail', 'uuid', Rule::exists('document_types', 'id'),
+                // #14 / L-DOC1: never a system (coded) type: those documents are produced by the application only.
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (DocumentType::query()->whereKey($value)->whereNotNull('code')->exists()) {
+                        $fail(__('documents.system_type'));
+                    }
+                },
+            ],
             /** Managers cannot open the attachments nor read the reason (E5). */
             'attachment_restricted' => ['sometimes', 'boolean'],
             'min_notice_working_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],

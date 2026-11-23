@@ -60,7 +60,7 @@ final readonly class InformWarning
             $this->archive->handle($warning->employee, $typeId, $record->title.' ('.($warning->number ?? $warning->incident_date->toDateString()).')', $this->renderer->pdf($record, $warning->number, $warning->decided_at), $hr);
 
             foreach ($warning->attachments()->where('purpose', 'response')->get() as $responseFile) {
-                $this->attachments->copyToEmployeeDocuments($responseFile, $typeId, $hr->id);
+                $this->attachments->copyToEmployeeDocuments($responseFile, $typeId, $hr->id, systemType: true);
             }
 
             $warning->update($changes);

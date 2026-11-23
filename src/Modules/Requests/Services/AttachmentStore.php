@@ -165,9 +165,11 @@ final readonly class AttachmentStore
      * D5: copies the file into the requester's employee documents with the given document type and links the
      * new document (employee_document_id). Idempotent, also under concurrency: the attachment row is locked and
      * re-checked, and an attachment already copied returns its document. A restricted file (medical, D6/E5) is
-     * never copied into a document type that department managers can see (422).
+     * never copied into a document type that department managers can see (422). A system (coded) type only when the
+     * caller is the application's own flow for that type ($systemType, e.g. a letter's signed copy); otherwise 422
+     * `document_type_id` (#14 / L-DOC1).
      */
-    public function copyToEmployeeDocuments(RequestAttachment $attachment, string $documentTypeId, ?string $copiedByUserId): EmployeeDocument
+    public function copyToEmployeeDocuments(RequestAttachment $attachment, string $documentTypeId, ?string $copiedByUserId, bool $systemType = false): EmployeeDocument
     {
         $existing = $this->copiedDocument($attachment);
 
@@ -176,6 +178,10 @@ final readonly class AttachmentStore
         }
 
         $type = DocumentType::query()->findOrFail($documentTypeId);
+
+        if (! $systemType && $type->code !== null) {
+            throw ValidationException::withMessages(['document_type_id' => __('documents.system_type')]);
+        }
 
         if ($attachment->restricted && $type->isVisibleToManager()) {
             throw ValidationException::withMessages(['document_type_id' => __('requests.restricted_copy_visible')]);

@@ -24,6 +24,8 @@ final class DocumentTypeResource extends JsonResource
             'is_financial' => $this->is_financial,
             'has_expiry' => $this->has_expiry,
             'is_active' => $this->is_active,
+            /** A system type (it has a code): produced by the application only, never uploaded by hand (#14). */
+            'is_system' => $this->code !== null,
         ];
     }
 }

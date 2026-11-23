@@ -23,6 +23,7 @@ use Modules\Shared\Concerns\HasTranslatedName;
  * @property bool $is_financial
  * @property bool $has_expiry
  * @property bool $is_active
+ * @property string|null $code a system type's fixed code (null for HR-defined types)
  */
 #[Fillable(['name_ar', 'name_en', 'visible_to_manager', 'is_financial', 'has_expiry', 'is_active'])]
 #[UseFactory(DocumentTypeFactory::class)]

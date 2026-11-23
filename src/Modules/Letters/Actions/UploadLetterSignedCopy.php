@@ -34,7 +34,7 @@ final readonly class UploadLetterSignedCopy
             return $attachment;
         });
 
-        $this->attachments->copyToEmployeeDocuments($attachment, $documentTypeId, $uploader->id);
+        $this->attachments->copyToEmployeeDocuments($attachment, $documentTypeId, $uploader->id, systemType: true);
 
         return $attachment->refresh();
     }

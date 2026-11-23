@@ -70,6 +70,17 @@ use Modules\Shared\Concerns\HasTranslatedName;
     use HasUuids;
 
     /** Hourly leave: counted in minutes against a monthly quota. */
+    /**
+     * D5: the document type approved attachments are copied into, or null. Never a system (coded) type (#14 / L-DOC1):
+     * a type saved before that rule simply stops copying.
+     */
+    public function attachmentCopyTypeId(): ?string
+    {
+        $id = $this->attachment_document_type_id;
+
+        return $id !== null && DocumentType::query()->whereKey($id)->whereNull('code')->exists() ? $id : null;
+    }
+
     public function isHourly(): bool
     {
         return $this->unit === LeaveUnit::Minutes;

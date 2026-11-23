@@ -192,7 +192,7 @@ final class LeaveRequest extends Model implements Approvable, HasAttachments
 
         $this->forceFill(['status' => LeaveRequestStatus::Approved])->save();
 
-        $documentTypeId = $this->leaveType->attachment_document_type_id;
+        $documentTypeId = $this->leaveType->attachmentCopyTypeId();
 
         if ($documentTypeId !== null) {
             $approverId = $instance->steps()->where('status', StepStatus::Approved)->reorder()->orderByDesc('position')->value('decided_by_user_id');
