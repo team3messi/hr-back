@@ -5,6 +5,7 @@ All project documentation lives in this folder, except `README.md` (setup), `CLA
 
 | Document | For | Read it when |
 |---|---|---|
+| [`SYSTEM_TREE.md`](SYSTEM_TREE.md) | Owner, managers | One-page map: modules, features, who uses what, strengths, what's next |
 | [`SYSTEM_STUDY.md`](SYSTEM_STUDY.md) | Everyone | You need the roles, modules and business rules from the requirements |
 | [`PROGRESS.md`](PROGRESS.md) | Supervisor, owner | You want the phase status, the decisions log and the open questions |
 | [`ERD.md`](ERD.md) | Backend developers | You change or read the database (Mermaid diagram, kept in sync with the migrations) |
