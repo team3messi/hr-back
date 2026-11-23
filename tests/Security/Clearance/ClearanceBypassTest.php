@@ -101,7 +101,7 @@ it('CLR bypass (V11): the system admin never reads a manual item\'s title or not
     $this->postJson("/api/v1/clearances/{$c['id']}/items", ['title' => CLB_TITLE, 'note' => CLB_NOTE])->assertCreated();
 
     $sa = clbAuditBody($this->w->sysadmin);
-    expect($sa)->not->toContain('CLBTITLEMARK', 'CLR: the system admin reads a clearance item title (free text) in the audit log')
+    expect(str_contains($sa, 'CLBTITLEMARK'))->toBeFalse('CLR: the system admin reads a clearance item title (free text) in the audit log')
         ->and($sa)->not->toContain('CLBNOTEMARK');
     expect(clbAuditBody($this->w->hr))->toContain('CLBTITLEMARK'); // guard: the redaction is for non-HR only
 });
@@ -109,7 +109,7 @@ it('CLR bypass (V11): the system admin never reads a manual item\'s title or not
 it('CLR bypass (P-B11): the system admin cannot tell from the audit log that an employee got a clearance certificate', function () {
     clbTerminate($this->w->hr, $this->subject);
     clbComplete($this->x, $this->w->hr, $this->subject);
-    expect(clbAuditBody($this->w->sysadmin))->not->toContain($this->typeId, 'CLR: the clearance_certificate document type id is visible to the system admin');
+    expect(str_contains(clbAuditBody($this->w->sysadmin), $this->typeId))->toBeFalse('CLR: the clearance_certificate document type id is visible to the system admin');
 });
 
 it('CLR bypass (G-31): the clearance_certificate type stays hidden from managers; HR cannot flip it visible', function () {

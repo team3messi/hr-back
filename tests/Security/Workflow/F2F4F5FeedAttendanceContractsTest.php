@@ -6,7 +6,7 @@ declare(strict_types=1);
  * SECURITY SPEC (Phase 10: F2 requests feed, F4 attendance range, F5 all-contracts list). From PHASE_10_PLAN §4, §5, §6b.
  * F2: GET requests/feed?scope=mine|team|awaiting_me&type=&status=&from=&to= (cursor, meta.next_cursor); rows
  *     {type, id, employee:{id,name}, status, submitted_at, leave_type?, abilities}; each row passes its type's isVisibleTo;
- *     restricted leave for a viewer who may not see it is {id:null, code:null, name:"Leave"}; awaiting_me never holds the
+ *     restricted leave for a viewer who may not see it is {id:null, code:null, name:"Leave", unit} (B3-2); awaiting_me never holds the
  *     viewer's own request; filters can't widen the scope; system admin: empty, never 5xx; no counts of hidden rows in meta.
  * F4: GET attendance/department?department_id=&from=&to=&employee_id= (extends the single-date endpoint; max 93 days → 422); DH: subtree (never its own row in team
  *     views); HR, CEO, Deputy: all; leave status masked as "leave" for managers / CEO / Deputy.
@@ -67,7 +67,11 @@ it('F2: scope=team is the managed subtree for a department head (not its own, no
 it('F2: a restricted leave type is masked as "Leave" for the department head, visible to HR and the employee', function () {
     Sanctum::actingAs($this->t['managerUser']);
     $row = collect($this->getJson('/api/v1/requests/feed?scope=team')->assertOk()->json('data'))->firstWhere('id', $this->sickLeave->id);
-    expect($row['leave_type'] ?? null)->toBe(['id' => null, 'code' => null, 'name' => 'Leave']);
+    // B3-2 (owner, one masked shape everywhere; auditor 2, 2026-11-23): {id: null, code: null, name: "Leave", unit}.
+    $type = (array) ($row['leave_type'] ?? []);
+    expect(array_keys($type))->toEqualCanonicalizing(['id', 'code', 'name', 'unit'])
+        ->and(array_diff_key($type, ['unit' => true]))->toBe(['id' => null, 'code' => null, 'name' => 'Leave'])
+        ->and($type['unit'] ?? null)->toBe($this->sick->unit instanceof BackedEnum ? $this->sick->unit->value : $this->sick->unit);
 
     Sanctum::actingAs($this->t['hr']);
     expect(collect($this->getJson('/api/v1/requests/feed?scope=team')->json('data'))->firstWhere('id', $this->sickLeave->id)['leave_type']['id'] ?? null)->toBe($this->sick->id);

@@ -1405,6 +1405,93 @@ The specs were written from `docs/PHASE_11_PLAN.md` §0, §2, §3 and §4, the o
 
 **Snapshot note:** the lead ran Pint on `Clearance/ClearanceBypassTest.php` as part of the gate. The changes were style only: an unused import removed and fully-qualified class names turned into imports. Only that file differed from the auditor's snapshot. Pint `--test` now passes on the auditor's files, and the file passes 9/9. The snapshot is refreshed. From now on the auditor runs Pint on its own files before handing over.
 
+## 11. Frontend triage items (owner-approved `docs/FRONTEND_REQUESTS_TRIAGE.md`, 2026-11-23)
+
+**Tier (CLAUDE.md A.20): FULL for all ten security-relevant rows.**
+
+| Row | Why it is FULL |
+|---|---|
+| B2-2 / B3-4 | personal data, the directory of people |
+| B3-2 | medical leave masking |
+| W-2 | an aggregate of personal and financial tabs |
+| W-3 | files |
+| W-4 | personal data, next to the account email |
+| B2-4 | two-person flow, salary (M-6) |
+| B4-1 | the attendance-integrity review |
+| W-10 | salary |
+| B1-3, B1-4 | complaint data |
+
+The specs live in `tests/Security/Frontend/`. They were written from the triage answers and the lead's pins, with no worker code read.
+
+| Row | File | Tagged | Fails today because |
+|---|---|---|---|
+| B2-2 / B3-4 | `B2EmployeeOptionsTest` | 5 | no route |
+| B3-2 | `B3MaskedLeaveTypeShapeTest` | 1 (+1 guard) | `requests/feed` masks without `unit`; `leave-calendar` gives `leave_type: null`. The leave list and detail are already correct. The inbox and decisions carry no leave_type, so they are shape-checked only. |
+| W-2 | `W2EmployeeOverviewTest` | 3 | no route |
+| W-3 / W-4 | `W3W4SelfServiceTest` | 6 | no routes |
+| B2-4 | `B2TerminationRequestShowTest` | 3 | no show route |
+| B4-1 | `B4QuarantineBodiesTest` | 0 (3 guards) | nothing: void already requires a reason, the reason is audited and hidden from the system admin, and release ignores extra fields. What remains is typed OpenAPI bodies (R-1). |
+| W-10 | `W10EmployeeWithContractTest` | 3 | the contract block is ignored |
+| B1-3 | `B1AccessLogFiltersTest` | 3 | `from`, `to` and `action` are ignored |
+| B1-4 | `B1AccessLogSummaryTest` | 3 | no route |
+
+**What each spec pins:**
+- **B2-2 / B3-4:** rows are exactly {id, employee_number, name}, active employees only. A delegate may be any active employee, so the audience is HR, the CEO, the Deputy and every head, who all get every active employee. `team=1` narrows a head to its subtree. A plain employee, the storekeeper and the system admin get 403. Search by email, phone or national id finds nothing. Throttled: 120 calls in a minute reach a 429.
+- **B3-2:** every `leave_type` is an object; a masked one is exactly {id:null, code:null, name:"Leave", unit}.
+- **W-2:** each of the 11 pinned parts (profile, contracts, documents, leave_balances, custody, schedule, job_history, evaluations, warnings, thank_you_letters, request_history) equals the `data` of its own endpoint for the same viewer, and is present exactly when that endpoint answers 200. An unknown part fails; a complaint part never appears (F8). For an employee the viewer can't open, the overview answers the same status as GET employees/{id}. No salary for a head, the CEO or the Deputy.
+- **W-3:** own photo only (an employee_id in the body is ignored, HR included); audited; jpg/png content-checked with a size limit.
+- **W-4:** phone and address only. Email and every other field never change, and no email change is started. Audited; the system admin never reads the values. An account without an employee record gets 403/404/422.
+- **B2-4:** the show equals the actor's list row, abilities included; 404 otherwise. Hidden and unknown ids answer the same 404. M-6: the salary goes to the decider only, audited.
+- **B1-3:** each filter is checked by equivalence with the unfiltered Deputy list. `from`/`to` keep exactly the in-range dates. `action` keeps exactly the rows whose DISPLAYED action matches, so a real masked action (escalated, level_raised, …) never isolates entries: no rows, or 422. A user filter is ignored or gets 422 (V23). The Deputy's party complaint never appears; others get 403.
+- **B1-4:** the rows are exactly {complaint_ref, entry_count, last_access_at}; the key names are an ASSUMPTION for the lead to pin. Their references equal the list's. Each count is the list's `meta.total` for that reference, and each time is its newest `occurred_at`. No ids, numbers, levels, channels or persons. Deputy only (others 403).
+- **W-10:** 422 under `contract.*` and no half-created employee. Rights are checked by equivalence with `POST employees/{id}/contracts`: the combined call succeeds exactly when that call would.
+
+**Spec bug fixed (reported by slave4):** a positive `toContain(x, 'message')` treats the message as a second needle and can never pass. All such calls in the auditor-2 files now use `in_array` / `str_contains` with `toBeTrue` / `toBeFalse`.
+
+**B2-4 re-verified (slave1): ACCEPTED.** `B2TerminationRequestShowTest` 3/3 pass, untagged. Reviewed:
+- The route takes a plain uuid with no model binding, and `ShowTerminationRequest` runs `TerminationRequestAccess::mayList` first, so a viewer with no list gets 404.
+- The query is `ListTerminationRequests::visibleTo`, the list's own query moved unchanged, then `whereKey`.
+- The resource is the same as the list's, so abilities and the M-6 reveal through `CaseSalary` are unchanged.
+- Probe (passes): an upper-cased id gives 200 to the decider and 404 to an employee.
+
+**Round 2 of the frontend items (2026-11-23):**
+
+| Item (worker) | Verdict | Evidence |
+|---|---|---|
+| F2 spec aligned (auditor) | – | `Workflow/F2F4F5…` "F2: a restricted leave type is masked" now expects the B3-2 shape `{id: null, code: null, name: "Leave", unit}` (`unit` = the type's own unit). That is the owner's one-shape rule; the assertion is otherwise unchanged. |
+| B3-2 (slave2) | **ACCEPTED** for the leave resource, feed and calendar; **new finding** for the request history | `LeaveType::shapeFor(bool $visible)` is the one shape. It is used by `LeaveRequestResource`, `LeaveCalendar` and `ListRequestsFeed` with the same visibility decision as before (`typeVisibleTo`, E8). The original B3-2 test and the H-17 specs pass; that test is untagged. **Finding B3-2b (tagged, failing):** `employees/{id}/request-history` gives `leave_type: null` on leave rows and a plain string on memo rows, not the one shape. The masking holds (the title says "Leave"), so this is a contract gap, not a leak. Spec: `B3MaskedLeaveTypeShapeTest` "request history". Other hand-built `leave_type` outputs were reviewed: quote (the requester's own chosen type), `BalanceResource` (restricted rows are omitted for heads, so H-17 holds), entitlement overrides (HR only), the export report (masked through the list). Info: `unit` stays visible on a masked type (owner's shape). |
+| B4-1 (slave2) | **ACCEPTED** | `AuthorizesQuarantineReview` is the old `authorize()` moved without change (G-46 device setter, H-16 own punch through `OwnRecordGuard`). Release and void each have their own FormRequest. The 3 guards pass. **Contract note for the lead:** release still REQUIRES a `reason` (`required`), while the triage answer says "release takes none". That is stricter and audited, so it is safe, but the frontend contract should match one or the other. |
+| W-10 (slave3) | **ACCEPTED** | 3/3 pass, untagged. `authorize()` = may create an employee AND, when the block is sent, `OwnRecordGuard::mayActOn(…, contracts.manage)` (403 before validation). `CreateEmployee` runs the employee, history, account and `CreateContract` in one transaction, re-checks `mayActOn` on the saved employee, and re-keys `ContractRules` errors to `contract.*`. New bypass probe (untagged, passes): a block that passes validation but fails inside `CreateContract` (fixed-term without an end date) → 422 `contract.*`, and the rollback leaves no employee, no account, no notification, no mail and no queued job. |
+| B1-3 (slave1) | **ACCEPTED** | 3/3 pass, untagged. The filters run on the list's own visible set: party complaints are excluded as before, and delegation entries are kept. `from`/`to` are inclusive days on `occurred_at`. `action` matches the DISPLAYED action: real actions for handled complaints and delegation entries, the oversight category for masked ones (`handledBy`, the same rule as `ResolveAccessLogMasking`). An unknown value → 422. There is no user filter (V23). |
+| B1-4 (slave1) | **ACCEPTED** | 3/3 pass, untagged. Spec correction (lead agreed): G-19 delegation entries have `complaint_ref` null and are not complaints, so they have no summary row; the test drops null from the list's references. Reviewed: deputy_ceo only; it groups the list's own visible set per `complaint_id`; rows are exactly {complaint_ref, entry_count, last_access_at}. **Info:** ties on `last_access_at` are broken by `complaint_id` (a UUIDv7), so two references with the same last-access instant come out in filing order. V16 says a reference reveals no order. The effect is negligible; a tiebreak on the reference itself would remove it. |
+
+**Tagged now: 15:** B2-2 ×5, W-2 ×3, W-3/W-4 ×6, B3-2b ×1. These wait for their builders.
+
+**Lead decisions after round 2:**
+- **Release reason:** release KEEPS its required `reason`, and the triage answer is corrected. The B4-1 guard now pins it: a release without a reason → 422.
+- **Assignments:** B3-2b → slave3; the B1-4 tiebreak (by `complaint_ref`) → slave1.
+- **Remaining:** slave4's B2-2, W-2 and W-3/W-4.
+
+**Round 3 of the frontend items (2026-11-23):**
+
+| Item (worker) | Verdict | Evidence |
+|---|---|---|
+| B2-2 / B3-4 picker (slave4) | **ACCEPTED** | 5/5 pass, untagged. `EmployeeOptionsRequest::authorize()` = active AND (`employees.view_all` OR heads a department); others 403, before validation. `ListEmployeeOptions`: active only; `search` uses ilike on the two names and the number only, with `%`, `_` and `\` escaped; `team=1` = the managed subtree. The rows select only id, number and the names. `throttle:60,1`. |
+| W-2 overview (slave4) | **ACCEPTED** | 3/3 pass, untagged. `EmployeeOverview` fetches each of the 11 pinned parts by an internal GET to its own endpoint through the HTTP kernel, with the same headers and the same user resolver, so every part runs that endpoint's full middleware, policy and masking. A non-200 part is absent. A non-200 profile answer is returned as-is. The employee id spliced into the URIs is the route-bound model's key (canonical uuid), never raw input. No complaint part. Info: one overview makes 11 internal requests (performance only). |
+| W-3 me/photo, W-4 me/profile (slave4) | **ACCEPTED** | 6/6 pass, untagged. `UpdateMyProfileRequest` keeps phone (≤32) and address (≤2000) only (`array_intersect_key` on the validated data), so other keys are ignored. The Employee model audits the change and the values are hidden from the system admin. No employee record → 404. `MyPhotoRequest` writes to the caller's own record only. **Tightening (slave4, no spec request):** both photo endpoints now also require real image dimensions (`dimensions:min_width=1,min_height=1`), because a disguised text file passed `mimes`. Confirmed by the W-3 disguised-file case. |
+| B3-2b request history (slave3) | **ACCEPTED** | 3/3 pass, untagged. `leave_type` on leave, hourly-leave and leave-memo rows comes from `LeaveType::shapeFor` with the existing H-17 `maskedFor` decision; rows with no leave type stay null. The H-17 specs still pass. |
+| B1-4 tiebreak (slave1, light) | **ACCEPTED** | The rows are sorted in PHP by last access (ms), descending, then the opaque reference; `complaint_id` no longer orders anything. `page` is validated. B1 specs 6/6. |
+| RN-1 spec (auditor) | – | `Employees/RN1HrCaseSalaryTest.php`, 4 tagged. Lead pin: HR has `current_salary` on the case EXACTLY when it has `proposed_salary`, asserted as an equivalence over awaiting-recommendation, awaiting-decision and decided. It must appear at least once, and every reveal is audited without the value. A preparer without view_financial gets none. Never in the list, nor to the manager, the CEO, the system admin or the not-yet-deciding Deputy, and never on one's own case. The system admin's audit view never holds the value. **On the live tree it already passes 4/4 (slave4 is building).** It stays tagged until reviewed. |
+
+**Tagged now: 4** (RN-1).
+
+**RN-1 re-verified (slave4): ACCEPTED.** `RN1HrCaseSalaryTest` 4/4 pass (and `tests/Security/Employees` 37/37), untagged.
+- The change is one branch of `RenewalController@show`, the `canPrepare` (preparer) branch. That branch already sets `withProposedSalary()`, and `canPrepare` excludes the case's subject.
+- It adds `withSalary(CaseSalary::reveal(…))` only when the viewer also holds `employees.view_financial`. `reveal` writes `salary_viewed` with no value.
+- The decider branch (M-6), lists, recommend answers and exports are unchanged.
+
+**End state of the frontend-triage round: the `security-spec` group is EMPTY.** No test anywhere is tagged, and `php artisan test --group=security-spec` finds no tests. Note for the gate: Pest reports "No tests found" with a failing exit status for an empty group, so `composer test:security` may exit non-zero while there is nothing to run.
+
 ## Appendix A: full route table (303 routes, `php artisan route:list --json`)
 
 Middleware abbreviations: `auth` = `Illuminate\Auth\Middleware\Authenticate:sanctum`; `usable` = `account.usable` (`EnsureAccountIsUsable`); `ValidateSignature` = `signed`; `ThrottleRequests:n,1` = n per minute; `api`/`web` = groups. Actions drop the `Modules\` and `Http\Controllers\` prefixes.
