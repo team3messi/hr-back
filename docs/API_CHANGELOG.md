@@ -3,6 +3,20 @@
 Changes to the `/api/v1` contract that the frontend must follow. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-23: Frontend requests (triage)
+
+Additive unless marked ⚠. Details per row: `FRONTEND_REQUESTS_TRIAGE.md`.
+- New: `GET employees/options`, `GET employees/{id}/overview`, `POST me/photo`, `PATCH me/profile`,
+  `GET termination-requests/{id}`, `GET complaint-access-logs/summary`.
+- Changed: `POST auth/confirm-email` answers `{data: {code, email_masked}, message}`; `POST employees` accepts an optional
+  `contract` block; access-log filters `from` / `to` / `action`; administrative needs `search` / `from` / `to`; circular
+  recipients `department` + `meta.acknowledged` / `meta.recipients`; quarantined punches `employee` / `device`; memo rows
+  `employee.department`; renewal case detail `current_salary` for HR (with financial view).
+- ⚠ One leave-type shape everywhere: `{id, code, name, unit}` or masked `{id: null, code: null, name: "Leave", unit}`;
+  the leave calendar returned `null` and request-history memo rows returned a **string** before.
+- ⚠ Photo uploads (`employees/{id}/photo`, `me/photo`) must be real images (dimensions checked).
+- Every write documents its request body in the OpenAPI.
+
 ## 2026-11-22: Phase 11 group 2: dashboard, custody clearance, employment-type filters (additive)
 
 | Endpoint | Who | Notes |
