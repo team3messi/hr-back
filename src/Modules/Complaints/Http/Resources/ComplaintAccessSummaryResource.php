@@ -20,7 +20,11 @@ final class ComplaintAccessSummaryResource extends JsonResource
         return [
             /** The same opaque reference as in GET complaint-access-logs (filter it with `complaint_ref`). */
             'complaint_ref' => $this->resource['complaint_ref'],
-            /** How many entries the oversight list shows for it. */
+            /**
+             * How many entries the oversight list shows for it.
+             *
+             * @var int
+             */
             'entry_count' => $this->resource['entry_count'],
             /** When the newest of those entries happened (ISO 8601). */
             'last_access_at' => $this->resource['last_access_at'],

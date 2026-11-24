@@ -43,8 +43,13 @@ final class RoomCustodyResource extends JsonResource
                 'room_id' => $r->room_id,
                 ...$this->common($r),
                 'condition' => $r->condition?->value,
-                /** Free-text serial of a registered item. */
+                /**
+                 * Free-text serial of a registered item, or null.
+                 *
+                 * @var string|null
+                 */
                 'serial' => $r->serial,
+                /** @var string|null */
                 'notes' => $r->notes,
                 'handover' => $r->relationLoaded('handoverLine') ? ['id' => $r->handoverLine->handover->id, 'number' => $r->handoverLine->handover->number] : null,
                 'opened_at' => $r->opened_at->toIso8601String(),

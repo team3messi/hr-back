@@ -28,7 +28,7 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Every test response also goes through the OpenAPI contract check (opt-in: OPENAPI_CONTRACT, see OpenApiContract).
+     * Every test response also goes through the OpenAPI contract check (on by default; OPENAPI_CONTRACT=report|off, see OpenApiContract).
      *
      * @param  Response  $response
      * @param  Request  $request

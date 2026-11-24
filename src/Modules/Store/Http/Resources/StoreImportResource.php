@@ -31,11 +31,13 @@ final class StoreImportResource extends JsonResource
             'file_size' => $import->file_size,
             'update_details' => $import->update_details,
             /**
-             * Per sheet: total and the count of each row status; always an object (`{}` while empty).
+             * Per sheet: total and the count of each row status; always an object (`{}` while empty), keyed by
+             * items / handovers (store) or the 1-based sheet index as a string (rooms). Sent as an object, since
+             * JsonResource re-indexes nested arrays with numeric keys into a list.
              *
              * @var array<string, array<string, int>>|null
              */
-            'summary' => $import->summary === [] ? new \stdClass : $import->summary,
+            'summary' => $import->summary === null ? null : (object) $import->summary,
             'failure' => $import->failure,
             'preview_ready_at' => $import->preview_ready_at?->toIso8601String(),
             'expires_at' => $import->expires_at?->toIso8601String(),

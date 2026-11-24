@@ -11,6 +11,7 @@ use Modules\Employees\Events\TerminationRequested;
 use Modules\Employees\Listeners\NotifyTerminationRequests;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\OpenApi\EmployeeOverviewOpenApi;
 use Modules\Employees\Policies\ContractPolicy;
 use Modules\Employees\Policies\EmployeePolicy;
 use Modules\Identity\Events\ProtectedRolesChanged;
@@ -23,6 +24,8 @@ final class EmployeesServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Gate::policy(Employee::class, EmployeePolicy::class);
+        // W-2: the overview's documented parts are the parts' own endpoints' `data` schemas.
+        EmployeeOverviewOpenApi::register();
         Gate::policy(Contract::class, ContractPolicy::class);
 
         Event::listen(TerminationRequested::class, [NotifyTerminationRequests::class, 'submitted']);

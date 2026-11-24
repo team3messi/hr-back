@@ -19,6 +19,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 use Modules\Shared\Services\OwnRecordGuard;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -68,6 +69,8 @@ final class CorrespondenceAttachmentController
      * Download a file (signed link).
      *
      * The signer must still see the letter NOW (an unassigned or concerned person: 404). nosniff, no-store. Audited.
+     *
+     * @throws AccessDeniedHttpException invalid or expired signature
      */
     public function file(Request $request, string $attachment, CorrespondenceAccess $access, CorrespondenceAttachments $files, AuditLogger $audit): StreamedResponse
     {

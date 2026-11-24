@@ -10438,6 +10438,9 @@
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     }
@@ -13143,6 +13146,25 @@
                                     "type": "string",
                                     "enum": [
                                         "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -19612,7 +19634,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "The parts you may see, each the `data` of its own endpoint",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -19622,140 +19644,122 @@
                                             "type": "object",
                                             "properties": {
                                                 "profile": {
-                                                    "$ref": "#/components/schemas/EmployeeResource"
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/EmployeeResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "department",
+                                                                "job_title"
+                                                            ]
+                                                        }
+                                                    ]
                                                 },
                                                 "contracts": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/ContractResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "employee",
+                                                                    "created_by"
+                                                                ]
+                                                            }
+                                                        ]
                                                     }
                                                 },
                                                 "documents": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/EmployeeDocumentResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "document_type"
+                                                                ]
+                                                            }
+                                                        ]
                                                     }
                                                 },
                                                 "leave_balances": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "number",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "$ref": "#/components/schemas/BalanceResource"
                                                     }
                                                 },
                                                 "custody": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "number",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CustodyRecordResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "item",
+                                                                    "unit",
+                                                                    "handover"
+                                                                ]
+                                                            }
+                                                        ]
                                                     }
                                                 },
                                                 "schedule": {
-                                                    "type": "object",
-                                                    "additionalProperties": {
-                                                        "type": [
-                                                            "string",
-                                                            "integer",
-                                                            "boolean",
-                                                            "null"
-                                                        ]
-                                                    }
+                                                    "$ref": "#/components/schemas/EmployeeScheduleResource"
                                                 },
                                                 "job_history": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/JobHistoryResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "department",
+                                                                    "job_title"
+                                                                ]
+                                                            }
+                                                        ]
                                                     }
                                                 },
                                                 "evaluations": {
-                                                    "type": "object",
-                                                    "additionalProperties": {
-                                                        "type": [
-                                                            "string",
-                                                            "number",
-                                                            "boolean",
-                                                            "null"
-                                                        ]
-                                                    }
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/YearSummaryResource"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
                                                 },
                                                 "warnings": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "$ref": "#/components/schemas/WarningResource"
                                                     }
                                                 },
                                                 "thank_you_letters": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "$ref": "#/components/schemas/ThankYouLetterResource"
                                                     }
                                                 },
                                                 "request_history": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "object",
-                                                        "additionalProperties": {
-                                                            "type": [
-                                                                "string",
-                                                                "integer",
-                                                                "boolean",
-                                                                "null"
-                                                            ]
-                                                        }
+                                                        "$ref": "#/components/schemas/RequestHistoryEntryResource"
                                                     }
                                                 }
                                             },
@@ -19766,6 +19770,25 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -35693,6 +35716,7 @@
         "/trainings/{training}/certificate": {
             "get": {
                 "operationId": "trainings.certificate.file",
+                "summary": "Download a training certificate (signed URL)",
                 "tags": [
                     "Training"
                 ],
@@ -35731,6 +35755,25 @@
                                     "type": "string",
                                     "enum": [
                                         "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -39283,7 +39326,7 @@
                         "description": "The same opaque reference as in GET complaint-access-logs (filter it with `complaint_ref`)."
                     },
                     "entry_count": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "How many entries the oversight list shows for it."
                     },
                     "last_access_at": {
@@ -49156,11 +49199,17 @@
                                     ]
                                 },
                                 "serial": {
-                                    "type": "string",
-                                    "description": "Free-text serial of a registered item."
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Free-text serial of a registered item, or null."
                                 },
                                 "notes": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "handover": {
                                     "type": [
@@ -51479,7 +51528,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Per sheet: total and the count of each row status; always an object (`{}` while empty).",
+                        "description": "Per sheet: total and the count of each row status; always an object (`{}` while empty), keyed by\nitems / handovers (store) or the 1-based sheet index as a string (rooms). Sent as an object, since\nJsonResource re-indexes nested arrays with numeric keys into a list.",
                         "additionalProperties": {
                             "type": "object",
                             "additionalProperties": {
@@ -51584,14 +51633,14 @@
                     },
                     "values": {
                         "type": "object",
-                        "description": "The cell values read from the file, as text (never a formula).",
+                        "description": "The cell values read from the file, as text (never a formula); an object, `{}` when none.",
                         "additionalProperties": {
                             "type": "string"
                         }
                     },
                     "messages": {
                         "type": "array",
-                        "description": "Why the row has its status: code + params, and the message in the request language.",
+                        "description": "Why the row has its status: code + params (an object of text values, `{}` when none), and the message in\nthe request language.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -51602,7 +51651,51 @@
                                     "type": "string"
                                 },
                                 "params": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "field": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "row": {
+                                            "type": "string"
+                                        },
+                                        "rows": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "kind": {
+                                            "type": "string"
+                                        },
+                                        "date": {
+                                            "type": "string"
+                                        },
+                                        "available": {
+                                            "type": "string"
+                                        },
+                                        "department": {
+                                            "type": "string"
+                                        },
+                                        "category": {
+                                            "type": "string"
+                                        },
+                                        "number": {
+                                            "type": "string"
+                                        },
+                                        "room": {
+                                            "type": "string"
+                                        },
+                                        "responsible": {
+                                            "type": "string"
+                                        },
+                                        "condition": {
+                                            "type": "string"
+                                        }
+                                    }
                                 }
                             },
                             "required": [
@@ -51613,14 +51706,31 @@
                         }
                     },
                     "choice": {
-                        "type": "string",
-                        "description": "The uploader's choice for this row, if any."
-                    },
-                    "candidates": {
                         "type": [
-                            "array",
+                            "object",
                             "null"
                         ],
+                        "description": "The uploader's choice for this row, or null.",
+                        "properties": {
+                            "employee_id": {
+                                "type": "string"
+                            },
+                            "department_id": {
+                                "type": "string"
+                            },
+                            "room_id": {
+                                "type": "string"
+                            },
+                            "accept_suggestion": {
+                                "type": "boolean"
+                            },
+                            "skip": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "candidates": {
+                        "type": "array",
                         "description": "Employees to choose from (SI-D7): {id, employee_number, name} only; absent when there is no choice to make.",
                         "items": {
                             "type": "object",

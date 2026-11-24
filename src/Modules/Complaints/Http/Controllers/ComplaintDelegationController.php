@@ -7,6 +7,7 @@ namespace Modules\Complaints\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 use Modules\Complaints\Actions\CreateComplaintDelegation;
 use Modules\Complaints\Actions\ListComplaintDelegations;
 use Modules\Complaints\Actions\RevokeComplaintDelegation;
@@ -63,6 +64,7 @@ final class ComplaintDelegationController extends Controller
      * Only by the CEO who recorded it. The delegate loses access at once.
      *
      * @throws AccessDeniedHttpException the delegate (only the CEO who recorded it may revoke)
+     * @throws ValidationException the delegation is no longer revocable (already revoked or ended)
      */
     public function revoke(Request $request, string $delegation, RevokeComplaintDelegation $action): ComplaintDelegationResource
     {

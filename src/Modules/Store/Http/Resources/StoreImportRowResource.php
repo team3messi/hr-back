@@ -21,9 +21,7 @@ final class StoreImportRowResource extends JsonResource
     /** The message parameters used by store_import.rows.*. */
     private const array PARAMS = ['field', 'name', 'row', 'rows', 'unit', 'kind', 'date', 'available', 'department', 'category', 'number', 'room', 'responsible', 'condition'];
 
-    /**
-     * @return array{sheet: string, row_kind: 'room'|'line', row: int, status: 'ok'|'skipped'|'error'|'warning'|'needs_choice', values: array{name?: string, quantity?: string, notes?: string, opened_on?: string, category?: string, unit?: string, kind?: string, track_serials?: string, min_stock?: string, recipient?: string, department?: string, date?: string, employee_number?: string, handover_number?: string, room?: string, responsible?: string, condition?: string, serial?: string}, messages: list<array{code: string, message: string, params: array{field?: string, name?: string, row?: string, rows?: string, unit?: string, kind?: string, date?: string, available?: string, department?: string, category?: string, number?: string, room?: string, responsible?: string, condition?: string}}>, candidates?: list<array{id: string, employee_number: string, name: string}>, choice: array{employee_id?: string, department_id?: string, room_id?: string, accept_suggestion?: bool, skip?: bool}|null}
-     */
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var StoreImportRow $row */
@@ -49,7 +47,8 @@ final class StoreImportRowResource extends JsonResource
                 }
             }
 
-            $messages[] = ['code' => $m['code'], 'message' => StoreImportValidator::message($m['code'], $m['params']), 'params' => $params];
+            // An object even when empty (`{}`): a PHP `[]` would encode as a JSON array.
+            $messages[] = ['code' => $m['code'], 'message' => StoreImportValidator::message($m['code'], $m['params']), 'params' => (object) $params];
         }
 
         $choice = null;
@@ -76,18 +75,32 @@ final class StoreImportRowResource extends JsonResource
             /** Room forms: `room` = the sheet's room row (its room text, date, responsible), `line` = a table line. */
             'row_kind' => ($row->data['_kind'] ?? null) === RoomWorkbookParser::ROOM_KIND ? 'room' : 'line',
             'row' => $row->row,
+            /** @var 'ok'|'skipped'|'error'|'warning'|'needs_choice' */
             'status' => $row->status->value,
             /**
-             * The cell values read from the file, as text (never a formula).
+             * The cell values read from the file, as text (never a formula); an object, `{}` when none.
              *
              * @var array<string, string>
              */
-            'values' => $values,
-            /** Why the row has its status: code + params, and the message in the request language. */
+            'values' => (object) $values,
+            /**
+             * Why the row has its status: code + params (an object of text values, `{}` when none), and the message in
+             * the request language.
+             *
+             * @var list<array{code: string, message: string, params: array{field?: string, name?: string, row?: string, rows?: string, unit?: string, kind?: string, date?: string, available?: string, department?: string, category?: string, number?: string, room?: string, responsible?: string, condition?: string}}>
+             */
             'messages' => $messages,
-            /** The uploader's choice for this row, if any. */
+            /**
+             * The uploader's choice for this row, or null.
+             *
+             * @var array{employee_id?: string, department_id?: string, room_id?: string, accept_suggestion?: bool, skip?: bool}|null
+             */
             'choice' => $choice,
-            /** Employees to choose from (SI-D7): {id, employee_number, name} only; absent when there is no choice to make. */
+            /**
+             * Employees to choose from (SI-D7): {id, employee_number, name} only; absent when there is no choice to make.
+             *
+             * @var list<array{id: string, employee_number: string, name: string}>
+             */
             'candidates' => $this->when($row->candidates !== null, $row->candidates),
         ];
 

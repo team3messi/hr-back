@@ -99,7 +99,7 @@ final class EmployeeController extends Controller
      * this employee, first page), request_history (first page). Never complaints. When you may not open the employee at
      * all, answers what GET employees/{id} answers (403 / 404).
      *
-     * @response array{data: array{profile: EmployeeResource, contracts?: list<array<string, string|int|bool|null>>, documents?: list<array<string, string|int|bool|null>>, leave_balances?: list<array<string, string|int|float|bool|null>>, custody?: list<array<string, string|int|float|bool|null>>, schedule?: array<string, string|int|bool|null>, job_history?: list<array<string, string|int|bool|null>>, evaluations?: array<string, string|int|float|bool|null>, warnings?: list<array<string, string|int|bool|null>>, thank_you_letters?: list<array<string, string|int|bool|null>>, request_history?: list<array<string, string|int|bool|null>>}}
+     * @throws AccessDeniedHttpException you may not open this employee (the profile endpoint's 403)
      */
     public function overview(Request $request, Employee $employee, EmployeeOverview $overview): JsonResponse|Response
     {

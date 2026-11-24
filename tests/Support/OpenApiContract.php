@@ -18,10 +18,11 @@ use Throwable;
  * 3.1 = JSON Schema 2020-12): the operation is found by the matched route URI + method, then the status, then the
  * `application/json` schema ($refs resolved inside the document), and the body is validated with opis/json-schema.
  *
- * Opt-in while the mismatches are being fixed: active only when OPENAPI_CONTRACT is set.
+ * On by default (CONTRIBUTING.md, "OpenAPI contract check"):
+ *  - default (or OPENAPI_CONTRACT=fail): a mismatch fails the test;
  *  - OPENAPI_CONTRACT=report: each mismatch is appended as one JSON line to OPENAPI_CONTRACT_REPORT (a file path);
- *  - OPENAPI_CONTRACT=fail: a mismatch fails the test.
- * OPENAPI_CONTRACT_SPEC overrides the document (default docs/openapi.json). Server errors (5xx) are skipped: they are
+ *  - OPENAPI_CONTRACT=off: no check.
+ * OPENAPI_CONTRACT_SPEC overrides the document; by default it is generated fresh from the current code (specFile()). Server errors (5xx) are skipped: they are
  * not part of the contract, and each test asserts its own status anyway.
  */
 final class OpenApiContract
@@ -38,11 +39,16 @@ final class OpenApiContract
     /** @var array<string, string|null> route template (params blanked) + method → OpenAPI path key */
     private static array $paths = [];
 
+    /** 'fail' by default; OPENAPI_CONTRACT=report only reports; OPENAPI_CONTRACT=off disables the check (null). */
     public static function mode(): ?string
     {
         $mode = getenv('OPENAPI_CONTRACT');
 
-        return in_array($mode, ['report', 'fail'], true) ? $mode : null;
+        return match ($mode) {
+            'off' => null,
+            'report' => 'report',
+            default => 'fail',
+        };
     }
 
     /**
@@ -57,6 +63,11 @@ final class OpenApiContract
         $contentType = (string) $response->headers->get('Content-Type');
 
         if (! $route instanceof Route || ! str_starts_with($route->uri(), self::API_PREFIX) || ! str_contains($contentType, 'json')) {
+            return null;
+        }
+
+        // Test-only probe routes are not part of the API; no real api/v1 route is a closure (NoClosureApiRoutesTest).
+        if ($route->getActionName() === 'Closure') {
             return null;
         }
 
@@ -173,13 +184,123 @@ final class OpenApiContract
     private static function spec(): array
     {
         if (self::$spec === null) {
-            $file = getenv('OPENAPI_CONTRACT_SPEC');
-            $file = is_string($file) && $file !== '' ? $file : dirname(__DIR__, 2).'/docs/openapi.json';
-            $decoded = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode((string) file_get_contents(self::specFile()), true, 512, JSON_THROW_ON_ERROR);
             self::$spec = is_array($decoded) ? $decoded : [];
         }
 
         return self::$spec;
+    }
+
+    /**
+     * The document to check against: OPENAPI_CONTRACT_SPEC when set; otherwise one generated FRESH from the current
+     * code, never the committed docs/openapi.json (it lags the code until regenerated) and never Scramble's cache
+     * (scramble:export uses the uncached generator). Generated once per code state (a fingerprint of the files that
+     * shape the document) in a separate process, and shared by the parallel test processes under a file lock.
+     */
+    private static function specFile(): string
+    {
+        static $file = null;
+
+        if (is_string($file)) {
+            return $file;
+        }
+
+        $override = getenv('OPENAPI_CONTRACT_SPEC');
+
+        if (is_string($override) && $override !== '') {
+            return $file = $override;
+        }
+
+        $root = dirname(__DIR__, 2);
+        $dir = $root.'/storage/framework/testing/openapi-contract';
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $target = $dir.'/'.self::fingerprint($root).'.json';
+        $lock = fopen($dir.'/generate.lock', 'c');
+        if ($lock === false) {
+            throw new AssertionFailedError('OpenAPI contract: cannot open the generation lock in '.$dir);
+        }
+
+        flock($lock, LOCK_EX);
+
+        try {
+            if (! is_file($target)) {
+                self::generate($root, $target);
+
+                foreach (glob($dir.'/*.json') ?: [] as $old) { // documents of earlier code states
+                    if ($old !== $target) {
+                        @unlink($old);
+                    }
+                }
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+
+        return $file = $target;
+    }
+
+    /** Path + mtime + size of every file that shapes the document. */
+    private static function fingerprint(string $root): string
+    {
+        $parts = [];
+        foreach (['src', 'routes', 'app', 'lang'] as $folder) {
+            if (! is_dir($root.'/'.$folder)) {
+                continue;
+            }
+
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$folder, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $info) {
+                if ($info instanceof \SplFileInfo && $info->isFile()) {
+                    $parts[] = $info->getPathname().':'.$info->getMTime().':'.$info->getSize();
+                }
+            }
+        }
+
+        foreach (['config/scramble.php', 'bootstrap/app.php', 'composer.lock'] as $one) {
+            $parts[] = $one.':'.(is_file($root.'/'.$one) ? filemtime($root.'/'.$one).':'.filesize($root.'/'.$one) : '-');
+        }
+
+        sort($parts);
+
+        return sha1(implode("\n", $parts));
+    }
+
+    /** scramble:export into $target (atomically), against this process's own test database. */
+    private static function generate(string $root, string $target): void
+    {
+        $partial = $target.'.'.getmypid().'.tmp';
+        $env = [
+            ...getenv(),
+            'APP_ENV' => 'testing',
+            'DB_DATABASE' => (string) config('database.connections.'.config('database.default').'.database'),
+        ];
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'memory_limit=2G', $root.'/artisan', 'scramble:export', '--path='.$partial],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $root,
+            $env,
+        );
+
+        if (! is_resource($process)) {
+            throw new AssertionFailedError('OpenAPI contract: could not start scramble:export');
+        }
+
+        $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        if (proc_close($process) !== 0 || ! is_file($partial)) {
+            @unlink($partial);
+
+            throw new AssertionFailedError('OpenAPI contract: scramble:export failed: '.mb_substr((string) $output, 0, 2000));
+        }
+
+        rename($partial, $target);
     }
 
     private static function validator(): Validator
@@ -189,9 +310,7 @@ final class OpenApiContract
             $validator->setMaxErrors(10);
             $validator->parser()->setOption('defaultDraft', '2020-12');
             $validator->parser()->setOption('allowKeywordsAlongsideRef', true);
-            $file = getenv('OPENAPI_CONTRACT_SPEC');
-            $file = is_string($file) && $file !== '' ? $file : dirname(__DIR__, 2).'/docs/openapi.json';
-            $validator->resolver()?->registerRaw((string) file_get_contents($file), self::BASE_URI);
+            $validator->resolver()?->registerRaw((string) file_get_contents(self::specFile()), self::BASE_URI);
             self::$validator = $validator;
         }
 

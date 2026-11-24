@@ -79,6 +79,15 @@ UUID columns (accounts without an employee record get empty lists, never a 500);
   (`local_test_<n>_<p>`). Without `--parallel`, also set `TEST_TOKEN=<n>` (a short label, not a credential) so the fake
   disk differs from other sequential runs. Run Pint, PHPStan and Pest only on your own files: a formatter run over a
   shared folder rewrites files someone else is editing.
+- **OpenAPI contract check** (`tests/Support/OpenApiContract`): every JSON response a test gets from `/api/v1` is
+  validated against the OpenAPI document, generated fresh from the current code (once per code change, shared by the
+  parallel processes). It checks that the route + method is documented, that the status is documented, and that the
+  body matches the documented schema. A failure reads `OpenAPI contract: <kind> <METHOD> <path> <status>: <detail>`
+  (`unknown_operation`, `unknown_status`, `missing_schema` or `body_mismatch`, with the JSON pointer of the wrong value).
+  Fix the documentation (Scramble annotations), never the response, unless the response itself is wrong. Modes via
+  `OPENAPI_CONTRACT`: unset or `fail` fails the test (the default, also in the gate); `report` appends each mismatch as
+  a JSON line to the file in `OPENAPI_CONTRACT_REPORT` (`OPENAPI_CONTRACT_SPEC` checks against a given document
+  instead); `off` disables it. 5xx responses and test-only closure routes are not checked.
 
 ## 5. Security process
 
