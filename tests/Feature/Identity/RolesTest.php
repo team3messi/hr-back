@@ -36,10 +36,11 @@ it('lists roles with their permissions and translated labels', function () {
 it('lists every permission with a translated label', function () {
     Sanctum::actingAs($this->admin);
 
-    $response = $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/permissions?per_page=100')->assertOk();
+    $response = $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/permissions')->assertOk();
+    $rows = collect($response->json('data'))->flatMap(fn (array $group): array => $group['permissions']);
 
-    expect($response->json('data.*.name'))->toEqualCanonicalizing(array_column(Permission::cases(), 'value'))
-        ->and(collect($response->json('data'))->firstWhere('name', 'audit.view')['label'])->toBe('عرض سجل التدقيق');
+    expect($rows->pluck('name')->all())->toEqualCanonicalizing(array_column(Permission::cases(), 'value'))
+        ->and($rows->firstWhere('name', 'audit.view')['label'])->toBe('عرض سجل التدقيق');
 });
 
 it('lets the system admin change ORDINARY permissions of a role, audit-logged (V8)', function () {

@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Http\Controllers;
 
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Http\JsonResponse;
 use Modules\Identity\Actions\ListPermissions;
 use Modules\Identity\Http\Requests\ListRolesRequest;
-use Modules\Identity\Http\Resources\PermissionResource;
 
 /**
- * @tags Roles & permissions
+ * @tags Identity: roles & permissions
  */
 final class PermissionController
 {
     /**
-     * List all permissions.
+     * List all permissions, grouped by module.
      *
-     * `roles.manage` only.
+     * `roles.manage` (the system admin) or the active CEO. One group per module (the part of the name before the first
+     * dot), sorted by the module's name; permissions sorted by name. Names (`module_label`, `label`) come from the labels
+     * dictionary (`GET labels`) in the request language. `sensitive`: only the CEO may grant or remove it (V8). Not
+     * paginated (a small, fixed list).
      *
-     * @return AnonymousResourceCollection<LengthAwarePaginator<int, PermissionResource>>
+     * @response array{data: list<array{module: string, module_label: string, permissions: list<array{id: int, name: string, label: string, sensitive: bool}>}>}
      */
-    public function index(ListRolesRequest $request, ListPermissions $listPermissions): AnonymousResourceCollection
+    public function index(ListRolesRequest $request, ListPermissions $listPermissions): JsonResponse
     {
-        return PermissionResource::collection($listPermissions->handle($request->perPage()));
+        return response()->json(['data' => $listPermissions->handle(app()->getLocale())]);
     }
 }

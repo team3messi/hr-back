@@ -3,6 +3,14 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: Permissions catalog grouped by module (⚠ breaking for GET permissions)
+
+- ⚠ **`GET permissions`:** no longer paginated (no `meta` / `links`; `per_page` is ignored). It answers
+  `{"data": [{"module", "module_label", "permissions": [{"id", "name", "label", "sensitive"}]}]}`: one group per module
+  (the part of the name before the first dot), modules sorted by `module_label`, permissions by `label`, both names in
+  the request language from the labels dictionary. `sensitive: true` marks the permissions only the CEO may grant or
+  remove (V8). Access is unchanged (`roles.manage` or the active CEO).
+
 ## 2026-11-24: JSON list exports, names next to ids, labels dictionary (additive)
 
 - **JSON list exports (V31):** `POST exports {"format": "json", …}` answers `200 {"data": [rows]}` at once: the same

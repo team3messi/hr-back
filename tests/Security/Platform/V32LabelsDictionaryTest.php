@@ -327,21 +327,34 @@ describe('V32 (5): language and cache', function () {
     });
 });
 
+/**
+ * Item #13 (owner, 2026-11-24): GET permissions is grouped, without pagination:
+ * {data: [{module, module_label, permissions: [{id, name, label, sensitive}]}]}. Every permission row, flattened.
+ *
+ * @return list<array<string, mixed>>
+ */
+function v32CatalogRows(User $u, string $lang): array
+{
+    $r = v32Get($u, $lang, '/api/v1/permissions');
+    expect($r->status())->toBe(200, "setup ({$lang}): GET permissions answered ".$r->status())
+        ->and($r->json('meta.last_page'))->toBeNull("setup ({$lang}): GET permissions is still paginated");
+    $rows = [];
+    foreach ((array) $r->json('data') as $group) {
+        foreach ((array) ($group['permissions'] ?? []) as $row) {
+            $rows[] = [...$row, '_module' => $group['module'] ?? null, '_module_label' => $group['module_label'] ?? null];
+        }
+    }
+
+    return $rows;
+}
+
 describe('V32 (6): the permissions catalog reads its names from the dictionary', function () {
     it('labels every permission in GET permissions with the dictionary phrase, in both languages', function () {
         foreach (['en', 'ar'] as $lang) {
             $dict = v32Get($this->w->sysadmin, $lang);
             expect($dict->status())->toBe(200, "V32 ({$lang}): GET labels answered ".$dict->status());
             $pairs = v32Pairs($dict->json());
-            $rows = [];
-            $page = 1;
-            do {
-                $r = v32Get($this->w->sysadmin, $lang, "/api/v1/permissions?per_page=50&page={$page}");
-                expect($r->status())->toBe(200, "setup ({$lang}): GET permissions answered ".$r->status());
-                $rows = [...$rows, ...$r->json('data')];
-                $last = (int) ($r->json('meta.last_page') ?? 1);
-                $page++;
-            } while ($page <= $last && $page < 20);
+            $rows = v32CatalogRows($this->w->sysadmin, $lang);
             expect(count($rows))->toBe(count(Permission::cases()), "setup ({$lang}): GET permissions does not list every permission");
             $bad = [];
             foreach ($rows as $row) {
@@ -357,9 +370,7 @@ describe('V32 (6): the permissions catalog reads its names from the dictionary',
     it('L-V32a: GET permissions never shows a translation key or a raw code as a permission name', function () {
         $bad = [];
         foreach (['en', 'ar'] as $lang) {
-            $r = v32Get($this->w->sysadmin, $lang, '/api/v1/permissions?per_page=100');
-            expect($r->status())->toBe(200, "setup ({$lang}): GET permissions answered ".$r->status());
-            foreach ($r->json('data') as $row) {
+            foreach (v32CatalogRows($this->w->sysadmin, $lang) as $row) {
                 $label = (string) ($row['label'] ?? '');
                 if (v32LooksLikeCode($label, $row['name']) || str_starts_with($label, 'identity.')) {
                     $bad[] = "{$lang} {$row['name']}: '{$label}'";
@@ -369,6 +380,31 @@ describe('V32 (6): the permissions catalog reads its names from the dictionary',
             }
         }
         expect($bad)->toBe([], 'L-V32a: '.count($bad)." permission names are not phrases:\n".implode("\n", array_slice($bad, 0, 80)));
+    });
+
+    it('item #13: every permission appears exactly once, `sensitive` matches the code, and module_label is the dictionary phrase', function () {
+        foreach (['en', 'ar'] as $lang) {
+            $dict = v32Get($this->w->sysadmin, $lang);
+            expect($dict->status())->toBe(200, "V32 ({$lang}): GET labels answered ".$dict->status());
+            $modules = (array) $dict->json('data.modules');
+            $rows = v32CatalogRows($this->w->sysadmin, $lang);
+            $names = array_map(fn (array $row): string => (string) $row['name'], $rows);
+            $expected = array_map(fn (Permission $p): string => $p->value, Permission::cases());
+            sort($names);
+            sort($expected);
+            expect($names)->toBe($expected, "item #13 ({$lang}): the catalog does not list every permission exactly once");
+            $bad = [];
+            foreach ($rows as $row) {
+                if (($row['sensitive'] ?? null) !== Permission::from($row['name'])->isSensitive()) {
+                    $bad[] = "{$row['name']}: sensitive ".json_encode($row['sensitive'] ?? null).' vs '.json_encode(Permission::from($row['name'])->isSensitive());
+                }
+                $module = (string) $row['_module'];
+                if (! isset($modules[$module]) || $row['_module_label'] !== $modules[$module]) {
+                    $bad[] = "{$row['name']}: module {$module} label ".json_encode($row['_module_label'], JSON_UNESCAPED_UNICODE).' vs labels.modules '.json_encode($modules[$module] ?? null, JSON_UNESCAPED_UNICODE);
+                }
+            }
+            expect(array_values(array_unique($bad)))->toBe([], "item #13 ({$lang}):\n".implode("\n", array_slice(array_unique($bad), 0, 40)));
+        }
     });
 
     it('guard: GET permissions stays limited to roles.manage (or the active CEO)', function () {

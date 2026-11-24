@@ -91,8 +91,11 @@ it('serves the dictionary in the request language, and GET permissions uses its 
             ->and($labels['audit_action']['export.requested'])->toBe(__('labels.audit_action.export.requested', [], $locale));
 
         Sanctum::actingAs($w->sysadmin);
-        foreach ($this->getJson('/api/v1/permissions?per_page=100', ['Accept-Language' => $locale])->assertOk()->json('data') as $row) {
-            expect($row['label'])->toBe($labels['permissions'][$row['name']]);
+        foreach ($this->getJson('/api/v1/permissions', ['Accept-Language' => $locale])->assertOk()->json('data') as $group) {
+            expect($group['module_label'])->toBe($labels['modules'][$group['module']]);
+            foreach ($group['permissions'] as $row) {
+                expect($row['label'])->toBe($labels['permissions'][$row['name']]);
+            }
         }
     }
 });
