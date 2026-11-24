@@ -41,8 +41,6 @@ final class DelegationController extends Controller
      * the delegate acts "on behalf of" the manager, who can still act. HR (`delegations.manage`) can create one
      * for any manager (e.g. an absent one). One delegation per manager at a time (no overlapping dates).
      *
-     * @status 201
-     *
      * @throws ValidationException 422 when the delegator manages no department or already has a delegation in those dates
      */
     public function store(StoreDelegationRequest $request, CreateDelegation $action): DelegationResource
@@ -50,6 +48,7 @@ final class DelegationController extends Controller
         $delegator = $request->delegator();
         abort_if($delegator === null, 403);
 
+        /** @status 201 */
         return new DelegationResource($action->handle(
             $this->user($request),
             $delegator,

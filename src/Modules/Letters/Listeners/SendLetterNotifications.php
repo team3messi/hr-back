@@ -7,6 +7,7 @@ namespace Modules\Letters\Listeners;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
+use Modules\Letters\Events\ThankYouLetterDrafted;
 use Modules\Letters\Events\ThankYouLetterIssued;
 use Modules\Letters\Events\WarningAwaitingProposal;
 use Modules\Letters\Events\WarningDecided;
@@ -25,6 +26,7 @@ use Modules\Notifications\Notifier;
 /**
  * Letters notifications (in-app + email, in each recipient's language). Warning texts carry no incident details:
  * only the employee's name for staff, the due date for the employee, and a link.
+ *  - thank-you drafted → whoever may approve it (the CEO; the Deputy CEO for a letter to the CEO; V10), never the drafter;
  *  - thank-you issued → the employee (acknowledge);
  *  - warning recommended → HR; recorded → the employee (respond by …); responded / window closed → HR;
  *    proposed → the Deputy CEO (warnings.decide); decided → HR; informed → the employee (+ the recommending manager: status only).
@@ -41,6 +43,33 @@ final readonly class SendLetterNotifications
         if ($letter instanceof ThankYouLetter && $user instanceof User) {
             $this->notifier->send([$user], $this->message('thank_you_issued', 'thank_you_letter', $letter->id, '/thank-you-letters/'.$letter->id, ['number' => $letter->number ?? '']));
         }
+    }
+
+    /** #18: a draft waits for approval: everyone the approve endpoint allows (LetterAccess), except the drafter. */
+    public function thankYouAwaitingApproval(ThankYouLetterDrafted $event): void
+    {
+        $letter = ThankYouLetter::query()->with('employee')->find($event->letterId);
+
+        if (! $letter instanceof ThankYouLetter) {
+            return;
+        }
+
+        $access = app(LetterAccess::class);
+        $candidates = User::permission(Permission::ThankYouApprove->value)->where('is_active', true)->get()
+            ->merge(User::role(Role::DeputyCeo->value)->where('is_active', true)->get());
+        $approvers = $candidates->unique('id')
+            ->filter(fn (User $user): bool => $user->id !== $event->drafterUserId && $access->canApproveThankYou($user, $letter))
+            ->values();
+
+        $this->notifier->send($approvers, new NotificationMessage(
+            kind: 'thank_you.awaiting_approval',
+            titleKey: 'notifications.thank_you.awaiting_approval.title',
+            bodyKey: 'notifications.thank_you.awaiting_approval.body',
+            localizedParams: ['employee' => ['ar' => $letter->employee->full_name_ar, 'en' => $letter->employee->full_name_en]],
+            subjectType: 'thank_you_letter',
+            subjectId: $letter->id,
+            urlPath: '/thank-you-letters/'.$letter->id,
+        ));
     }
 
     public function recommended(WarningRecommended $event): void

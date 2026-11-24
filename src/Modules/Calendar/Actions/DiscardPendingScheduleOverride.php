@@ -7,6 +7,7 @@ namespace Modules\Calendar\Actions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Calendar\Events\ScheduleOverrideDecided;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Clearance\Enums\ClearanceItemKind;
 use Modules\Clearance\Services\ClearanceItems;
@@ -87,11 +88,18 @@ final readonly class DiscardPendingScheduleOverride
             $locked->hasPendingChanges() => 'edit',
             default => 'create',
         };
-        $meta = ['operation' => $mode === self::REJECT ? 'override_rejected' : 'override_withdrawn', 'kind' => $kind, 'note' => $note, 'requested_by_user_id' => ApproveScheduleOverride::requesterOf($locked)];
+        $requester = ApproveScheduleOverride::requesterOf($locked);
+        $pending = ApproveScheduleOverride::pendingKind($locked); // read before the pending part is cleared
+        $meta = ['operation' => $mode === self::REJECT ? 'override_rejected' : 'override_withdrawn', 'kind' => $kind, 'note' => $note, 'requested_by_user_id' => $requester];
+        $decided = fn (bool $stillExists) => ScheduleOverrideDecided::dispatch(
+            $locked->id, $stillExists, $mode === self::REJECT ? ScheduleOverrideDecided::REJECTED : ScheduleOverrideDecided::WITHDRAWN,
+            $pending, $requester, $user?->id, $locked->name_ar, $locked->name_en, $note,
+        );
 
         if ($kind === 'create') {
             $this->audit->record(AuditAction::Deleted, $locked, meta: $meta, actorUserId: $user?->id);
             $locked->delete();
+            $decided(false);
 
             return null;
         }
@@ -100,6 +108,7 @@ final readonly class DiscardPendingScheduleOverride
             ? ['deletion_requested_by_user_id' => null, 'deletion_requested_at' => null]
             : ['pending_changes' => null, 'pending_changes_requested_by_user_id' => null, 'pending_changes_requested_at' => null])->save();
         $this->audit->record(AuditAction::Updated, $locked, meta: $meta, actorUserId: $user?->id);
+        $decided(true);
 
         return $locked->load(['schedule', 'targets.department', 'targets.employee']);
     }

@@ -13,6 +13,15 @@ use Modules\Shared\Support\Summaries;
 /** @mixin DepartmentReport */
 final class DepartmentReportResource extends JsonResource
 {
+    /**
+     * One report is answered UNWRAPPED ({id, status, data: sections, …}): its own `data` key already stops Laravel's
+     * `data` wrapper. Declared here so the OpenAPI document says so too; the output is unchanged. Lists stay wrapped
+     * (the collection's own wrapper). The owner may still choose a wrapped shape (breaking for the frontend).
+     *
+     * @var string|null
+     */
+    public static $wrap = null;
+
     use LoadsSummaries;
 
     /** @return list<string> */

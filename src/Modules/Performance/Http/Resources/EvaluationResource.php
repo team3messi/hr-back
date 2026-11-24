@@ -49,6 +49,7 @@ final class EvaluationResource extends JsonResource
             'submitted_at' => $evaluation->submitted_at?->toIso8601String(),
             'acknowledged_at' => $evaluation->acknowledged_at?->toIso8601String(),
             'has_comment' => $evaluation->commented_at !== null,
+            /** @var bool */
             'is_objection' => $evaluation->is_objection,
             /**
              * F3: what this viewer may do on it now (UX only; every endpoint still checks). Same on the list row.
@@ -69,13 +70,20 @@ final class EvaluationResource extends JsonResource
             'exclusion_reason' => $evaluation->status === EvaluationStatus::Excluded ? $evaluation->exclusion_reason : null,
             /** The cycle's criteria (frozen when the forms opened) with the grade given, if any. */
             'scores' => self::scores($evaluation, $names->values()->all()),
-            /** The month's attendance: live while a draft, frozen at submission. */
+            /**
+             * The month's attendance: live while a draft, frozen at submission.
+             *
+             * @var array<string, int|string>|null
+             */
             'attendance' => $attendance,
+            /** @var string|null */
             'employee_comment' => $evaluation->employee_comment,
             'commented_at' => $evaluation->commented_at?->toIso8601String(),
+            /** @var string|null */
             'hr_response' => $evaluation->hr_response,
             'hr_responded_at' => $evaluation->hr_responded_at?->toIso8601String(),
             'reopened_at' => $evaluation->reopened_at?->toIso8601String(),
+            /** @var string|null */
             'reopen_reason' => $evaluation->reopen_reason,
             /**
              * EARLIER comments / objections and HR responses, from before a reopen (oldest first); shown labelled as

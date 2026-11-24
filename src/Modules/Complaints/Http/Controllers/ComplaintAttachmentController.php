@@ -18,6 +18,7 @@ use Modules\Complaints\Http\Resources\ComplaintAttachmentResource;
 use Modules\Complaints\Http\Resources\ComplaintMessageResource;
 use Modules\Complaints\Models\ComplaintAttachment;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -82,6 +83,8 @@ final class ComplaintAttachmentController
      * Only reachable through the URL returned by the download-link endpoint.
      *
      * @unauthenticated
+     *
+     * @throws AccessDeniedHttpException invalid or expired signature
      */
     public function file(Request $request, string $attachment, StreamComplaintAttachment $action): Response
     {

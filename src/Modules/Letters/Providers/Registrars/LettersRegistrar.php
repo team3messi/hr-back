@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Event;
 use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Letters\Console\CloseWarningResponseWindowsCommand;
 use Modules\Letters\Contracts\LetterRenderer;
+use Modules\Letters\Events\ThankYouLetterDrafted;
 use Modules\Letters\Events\ThankYouLetterIssued;
 use Modules\Letters\Events\WarningAwaitingProposal;
 use Modules\Letters\Events\WarningDecided;
@@ -40,6 +41,7 @@ final class LettersRegistrar implements Registrar
         }
 
         Event::listen(ThankYouLetterIssued::class, [SendLetterNotifications::class, 'thankYouIssued']);
+        Event::listen(ThankYouLetterDrafted::class, [SendLetterNotifications::class, 'thankYouAwaitingApproval']);
         Event::listen(ProtectedRolesChanged::class, NotifySeatBacklog::class);
         Event::listen(WarningRecommended::class, [SendLetterNotifications::class, 'recommended']);
         Event::listen(WarningRecorded::class, [SendLetterNotifications::class, 'recorded']);

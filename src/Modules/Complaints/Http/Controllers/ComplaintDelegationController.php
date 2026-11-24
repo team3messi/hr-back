@@ -15,6 +15,7 @@ use Modules\Complaints\Http\Requests\StoreComplaintDelegationRequest;
 use Modules\Complaints\Http\Resources\ComplaintDelegationResource;
 use Modules\Complaints\Models\ComplaintDelegation;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -45,6 +46,7 @@ final class ComplaintDelegationController extends Controller
      */
     public function store(StoreComplaintDelegationRequest $request, CreateComplaintDelegation $action): ComplaintDelegationResource
     {
+        /** @status 201 */
         return new ComplaintDelegationResource($action->handle(
             $this->user($request),
             $request->channel(),
@@ -59,6 +61,8 @@ final class ComplaintDelegationController extends Controller
      * Revoke a complaint delegation.
      *
      * Only by the CEO who recorded it. The delegate loses access at once.
+     *
+     * @throws AccessDeniedHttpException the delegate (only the CEO who recorded it may revoke)
      */
     public function revoke(Request $request, string $delegation, RevokeComplaintDelegation $action): ComplaintDelegationResource
     {

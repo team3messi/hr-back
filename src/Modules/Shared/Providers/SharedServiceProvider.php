@@ -14,6 +14,7 @@ use Modules\Shared\Console\DemoResetCommand;
 use Modules\Shared\Console\ProductionCheckCommand;
 use Modules\Shared\OpenApi\ConditionalResourceFields;
 use Modules\Shared\OpenApi\ModuleTags;
+use Modules\Shared\OpenApi\SharedNotFoundResponse;
 use Modules\Shared\OpenApi\UnionDiscriminators;
 use Modules\Shared\Services\Settings;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -68,6 +69,8 @@ final class SharedServiceProvider extends ModuleServiceProvider
         Scramble::resolveTagsUsing(ModuleTags::for(...));
         // A1: collapse early-return unions, add the `view` discriminator to multi-view resources.
         Scramble::afterOpenApiGenerated(new UnionDiscriminators);
+        // One shared 404 (owner): every operation with a {parameter} references it; ModelNotFoundException merges in.
+        Scramble::afterOpenApiGenerated(new SharedNotFoundResponse);
         // A key a multi-view resource may omit (when() / MissingValue in one of its returns) is documented as optional.
         Scramble::registerExtension(ConditionalResourceFields::class);
         // A route that answers several methods (apiResource update = PUT and PATCH) is documented under each of them.

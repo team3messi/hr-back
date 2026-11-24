@@ -7,6 +7,7 @@ namespace Modules\Custody\Actions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\ReturnCondition;
+use Modules\Custody\Events\DamagedReturnDecided;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyReturn;
 use Modules\Custody\Models\CustodyWriteOff;
@@ -69,6 +70,9 @@ final readonly class DecideDamagedReturn
                 'decided_at' => now(),
                 'stock_movement_id' => $movementId,
             ]);
+
+            $returnId = $locked->id;
+            DB::afterCommit(fn () => DamagedReturnDecided::dispatch($returnId, $admin->id));
 
             return $locked;
         });

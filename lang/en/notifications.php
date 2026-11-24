@@ -57,6 +57,46 @@ return [
             'body_with_note' => 'The :type request of :requester was cancelled. Reason: :note',
         ],
     ],
+    // Approval progress for the requester (receipt and intermediate steps; never the approvers' names).
+    'approval_progress' => [
+        'received' => [
+            'title' => 'Request received',
+            'body' => 'Your :type request was received and is waiting for: :step.',
+        ],
+        'advanced' => [
+            'title' => 'Your request moved forward',
+            'body' => 'The :type request of :requester passed ":done" and is now waiting for: :step.',
+        ],
+    ],
+
+    // Custody returns, department counts and handover reminders (notifications build).
+    'custody_return' => [
+        'awaiting_decision' => [
+            'title' => 'Damaged item returned: decision needed',
+            'body' => ':quantity × :item came back damaged and waits for your decision (repair or write-off).',
+        ],
+        'decided' => [
+            'title' => 'Decision on a damaged item',
+            'body' => 'The damaged :item (:quantity) you returned was :decision.',
+        ],
+        'decisions' => [
+            'repaired' => 'repaired and returned to stock',
+            'written_off' => 'written off',
+        ],
+    ],
+    'inventory_count' => [
+        'submitted' => [
+            'title' => 'Inventory count submitted',
+            'body' => 'The custody count of :department was submitted and waits for your review.',
+        ],
+    ],
+    'handover_reminder' => [
+        'due' => [
+            'title' => 'Please confirm a handover',
+            'body' => 'You have not yet confirmed receiving handover :number. Please check the items and confirm.',
+        ],
+    ],
+
     'attendance_absent' => [
         'employee' => [
             'title' => 'Recorded absent',
@@ -246,4 +286,26 @@ return [
 
     // G-30: a push endpoint on an internal host is refused.
     'push_endpoint_internal' => 'The push endpoint must be a public push service address (no IP address, internal host or custom port).',
+    // #18: schedule overrides waiting for a second person, delegations, thank-you letters awaiting approval.
+    'schedule_override' => [
+        'pending_create' => ['title' => 'Schedule exception awaiting approval', 'body' => 'The new schedule exception ":name" is waiting for your approval.'],
+        'pending_changes' => ['title' => 'Schedule exception change awaiting approval', 'body' => 'A change to the schedule exception ":name" is waiting for your approval.'],
+        'pending_deletion' => ['title' => 'Schedule exception deletion awaiting approval', 'body' => 'Deleting the schedule exception ":name" is waiting for your approval.'],
+        'approved' => ['title' => 'Schedule exception approved', 'body' => 'Your request on the schedule exception ":name" was approved.'],
+        'rejected' => [
+            'title' => 'Schedule exception rejected',
+            'body' => 'Your request on the schedule exception ":name" was rejected.',
+            'body_with_note' => 'Your request on the schedule exception ":name" was rejected: :note',
+        ],
+        'withdrawn' => ['title' => 'Schedule exception request withdrawn', 'body' => 'Your request on the schedule exception ":name" was withdrawn.'],
+    ],
+    'delegation' => [
+        'created_to_you' => ['title' => 'Approvals delegated to you', 'body' => ':delegator delegated their approvals to you from :from to :to.'],
+        'created_for_you' => ['title' => 'Your approvals were delegated', 'body' => 'Your approvals were delegated to :delegate from :from to :to.'],
+        'revoked_to_you' => ['title' => 'Delegation ended', 'body' => 'The delegation of :delegator\'s approvals to you (:from to :to) was revoked.'],
+        'revoked_for_you' => ['title' => 'Your delegation was revoked', 'body' => 'The delegation of your approvals to :delegate (:from to :to) was revoked.'],
+    ],
+    'thank_you' => [
+        'awaiting_approval' => ['title' => 'Thank-you letter awaiting approval', 'body' => 'A thank-you letter for :employee is waiting for your approval.'],
+    ],
 ];

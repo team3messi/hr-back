@@ -8,6 +8,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
+use Modules\Exports\Exceptions\JsonRowLimitExceeded;
 use Modules\Exports\Services\CellValue;
 use Modules\Exports\Services\ExportTable;
 use Modules\Exports\Services\ListSource;
@@ -22,7 +23,7 @@ use Modules\Shared\Services\AuditLogger;
  * the queued export's checks (mayExport, format, filters, the list's own answer as the requester) and throttle; the
  * same rows and columns (in the same order) the xlsx file holds, every page, no pagination. Values are RAW (no
  * formula escaping: the frontend escapes = + - @ TAB CR). More than config('hr.exports.json_max_rows') rows → 422 on
- * `filters` (narrow them), nothing returned. One `export.requested` audit row per success (list, format json,
+ * `filters` (narrow them), nothing returned; that refusal still uses its rate-limit slot (V31 amendment). One `export.requested` audit row per success (list, format json,
  * filters, row_count; never a value); none for a refused request. No export row, no file. The store workbook and the
  * room inventory stay on the queued path (their formats exclude json → 422).
  */
@@ -49,9 +50,16 @@ final readonly class ExportRowsAsJson
 
         $filters = $this->requests->check($user, $list, ExportFormat::Json, $filters);
 
-        return $this->requests->throttled($user, function () use ($user, $list, $filters): array {
+        // V31 amendment (owner, 2026-11-24): an over-limit request COUNTS against the rate limit. throttled() gives the
+        // slot back for any exception thrown inside it, so the row-limit refusal is returned out of it and thrown here.
+        $result = $this->requests->throttled($user, function () use ($user, $list, $filters): array|JsonRowLimitExceeded {
             $this->requests->probe($user, $list, $filters);
-            $rows = $this->rows($user, $list, $filters, self::maxRows());
+
+            try {
+                $rows = $this->rows($user, $list, $filters, self::maxRows());
+            } catch (JsonRowLimitExceeded $tooMany) {
+                return $tooMany; // nothing audited; the slot stays used
+            }
 
             $this->audit->record(AuditAction::ExportRequested, null, meta: [
                 'list' => $list->value,
@@ -62,6 +70,12 @@ final readonly class ExportRowsAsJson
 
             return $rows;
         });
+
+        if ($result instanceof JsonRowLimitExceeded) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     public static function maxRows(): int
@@ -146,8 +160,8 @@ final readonly class ExportRowsAsJson
         return is_string($value) || is_int($value) || is_float($value) || is_bool($value) ? $value : null;
     }
 
-    private static function tooMany(int $max): ValidationException
+    private static function tooMany(int $max): JsonRowLimitExceeded
     {
-        return ValidationException::withMessages(['filters' => __('exports.json_too_many_rows', ['max' => number_format($max)])]);
+        return JsonRowLimitExceeded::withMessages(['filters' => __('exports.json_too_many_rows', ['max' => number_format($max)])]);
     }
 }

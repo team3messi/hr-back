@@ -10,6 +10,7 @@ use Modules\Identity\Models\User;
 use Modules\Letters\Contracts\LetterRenderer;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Letters\Enums\ThankYouStatus;
+use Modules\Letters\Events\ThankYouLetterDrafted;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Letters\Services\EmployeeLetterValues;
 
@@ -32,7 +33,7 @@ final readonly class DraftThankYouLetter
 
         $letter = $this->renderer->render(LetterKind::ThankYou, [...$this->values->for($employee), 'reason' => $reason]);
 
-        return ThankYouLetter::query()->create([
+        $draft = ThankYouLetter::query()->create([
             'employee_id' => $employee->id,
             'template_id' => $letter->templateId,
             'subject' => $subject,
@@ -40,5 +41,8 @@ final readonly class DraftThankYouLetter
             'status' => ThankYouStatus::Draft,
             'drafted_by_user_id' => $drafter->id,
         ]);
+        ThankYouLetterDrafted::dispatch($draft->id, $drafter->id);
+
+        return $draft;
     }
 }

@@ -57,6 +57,46 @@ return [
             'body_with_note' => 'تم إلغاء طلب :type الخاص بـ :requester. السبب: :note',
         ],
     ],
+    // Approval progress for the requester (receipt and intermediate steps; never the approvers' names).
+    'approval_progress' => [
+        'received' => [
+            'title' => 'تم استلام الطلب',
+            'body' => 'تم استلام طلب :type الخاص بك وهو بانتظار: :step.',
+        ],
+        'advanced' => [
+            'title' => 'تقدّم طلبك إلى المرحلة التالية',
+            'body' => 'اجتاز طلب :type الخاص بـ :requester مرحلة «:done» وهو الآن بانتظار: :step.',
+        ],
+    ],
+
+    // Custody returns, department counts and handover reminders (notifications build).
+    'custody_return' => [
+        'awaiting_decision' => [
+            'title' => 'مادة مُرجَعة تالفة بانتظار قرار',
+            'body' => 'أُرجعت :quantity × :item تالفة وهي بانتظار قرارك (إصلاح أو شطب).',
+        ],
+        'decided' => [
+            'title' => 'قرار بشأن مادة تالفة',
+            'body' => 'تقرّر بشأن :item التالفة (:quantity) التي أرجعتها: :decision.',
+        ],
+        'decisions' => [
+            'repaired' => 'أُصلحت وأُعيدت إلى المخزن',
+            'written_off' => 'شُطبت',
+        ],
+    ],
+    'inventory_count' => [
+        'submitted' => [
+            'title' => 'تم تقديم جرد عهدة',
+            'body' => 'تم تقديم جرد عهدة :department وهو بانتظار مراجعتك.',
+        ],
+    ],
+    'handover_reminder' => [
+        'due' => [
+            'title' => 'يرجى تأكيد استلام عهدة',
+            'body' => 'لم تؤكد بعد استلام التسليم رقم :number. يرجى مراجعة المواد وتأكيد الاستلام.',
+        ],
+    ],
+
     'attendance_absent' => [
         'employee' => [
             'title' => 'سُجّل غيابك',
@@ -246,4 +286,26 @@ return [
 
     // G-30: a push endpoint on an internal host is refused.
     'push_endpoint_internal' => 'يجب أن يكون عنوان الإشعارات عنوان خدمة إشعارات عامة (بلا عنوان IP أو خادم داخلي أو منفذ مخصص).',
+    // #18: schedule overrides waiting for a second person, delegations, thank-you letters awaiting approval.
+    'schedule_override' => [
+        'pending_create' => ['title' => 'دوام استثنائي بانتظار الموافقة', 'body' => 'الدوام الاستثنائي الجديد «:name» بانتظار موافقتك.'],
+        'pending_changes' => ['title' => 'تعديل دوام استثنائي بانتظار الموافقة', 'body' => 'تعديل على الدوام الاستثنائي «:name» بانتظار موافقتك.'],
+        'pending_deletion' => ['title' => 'حذف دوام استثنائي بانتظار الموافقة', 'body' => 'حذف الدوام الاستثنائي «:name» بانتظار موافقتك.'],
+        'approved' => ['title' => 'تمت الموافقة على الدوام الاستثنائي', 'body' => 'تمت الموافقة على طلبك بخصوص الدوام الاستثنائي «:name».'],
+        'rejected' => [
+            'title' => 'رُفض طلب الدوام الاستثنائي',
+            'body' => 'رُفض طلبك بخصوص الدوام الاستثنائي «:name».',
+            'body_with_note' => 'رُفض طلبك بخصوص الدوام الاستثنائي «:name»: :note',
+        ],
+        'withdrawn' => ['title' => 'سُحب طلب الدوام الاستثنائي', 'body' => 'سُحب طلبك بخصوص الدوام الاستثنائي «:name».'],
+    ],
+    'delegation' => [
+        'created_to_you' => ['title' => 'فُوّضت إليك الموافقات', 'body' => 'فوّض :delegator إليك موافقاته من :from إلى :to.'],
+        'created_for_you' => ['title' => 'فُوّضت موافقاتك', 'body' => 'فُوّضت موافقاتك إلى :delegate من :from إلى :to.'],
+        'revoked_to_you' => ['title' => 'انتهى التفويض', 'body' => 'أُلغي تفويض موافقات :delegator إليك (من :from إلى :to).'],
+        'revoked_for_you' => ['title' => 'أُلغي تفويض موافقاتك', 'body' => 'أُلغي تفويض موافقاتك إلى :delegate (من :from إلى :to).'],
+    ],
+    'thank_you' => [
+        'awaiting_approval' => ['title' => 'كتاب شكر بانتظار الموافقة', 'body' => 'كتاب شكر للموظف :employee بانتظار موافقتك.'],
+    ],
 ];

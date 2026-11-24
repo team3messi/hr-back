@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\CountStatus;
+use Modules\Custody\Events\InventoryCountSubmitted;
 use Modules\Custody\Events\RoomCountDifferencesFound;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Services\RoomCountDifferences;
@@ -63,6 +64,9 @@ final readonly class SubmitInventoryCount
                 if ($differs) {
                     DB::afterCommit(fn () => RoomCountDifferencesFound::dispatch($locked->id));
                 }
+            } else {
+                $countId = $locked->id;
+                DB::afterCommit(fn () => InventoryCountSubmitted::dispatch($countId, $counter->id));
             }
 
             return $locked->load('lines.record');

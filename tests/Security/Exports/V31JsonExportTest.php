@@ -19,6 +19,8 @@ declare(strict_types=1);
  *  (5) audit: ALWAYS one export.requested row (actor, list, format json, filters, row_count), also for an empty
  *      result; none for a refused (403 / 422) request; no row value in the audit row;
  *  (6) raw values: a name starting with = + - @ TAB CR comes back unchanged (no leading quote) in JSON;
+ *  (4b) owner amendment (2026-11-24): a JSON export refused for exceeding the limit COUNTS against the rate limit (the
+ *      slot is not given back); still 422 on filters and nothing audited. Built and untagged 2026-11-24;
  *  (7) throttle like other exports: the 6th export (json or xlsx) within 10 minutes → 429;
  *  (8) backend-only exports stay off the JSON path (owner, 2026-11-24): store_workbook and room_inventory with format
  *      json → 422 (nothing returned, nothing audited); the queued xlsx list export stays alongside json (202).
@@ -130,6 +132,25 @@ it('V31 (4): the limit comes from config (default 10,000); above it 422 asking t
     expect(DB::table('audit_logs')->where('action', 'export.requested')->count())->toBe($audits, 'V31 (4): a refused request was audited as a request');
     // A narrowing filter brings it under the limit again.
     expect(v31Json($hr, 'employees', ['department_id' => $this->x->w->it->id])->status())->toBe(200);
+});
+
+it('V31 (4b, owner amendment 2026-11-24): an over-limit JSON export counts against the rate limit (slot not given back)', function () {
+    $hr = expViewer($this->x, 'hr');
+    config(['hr.exports.json_max_rows' => max(1, Employee::query()->count() - 1)]);
+    $audits = DB::table('audit_logs')->where('action', 'export.requested')->count();
+    for ($i = 1; $i <= 5; $i++) {
+        $r = v31Json($hr, 'employees', []);
+        expect($r->status())->toBe(422, "V31 (4b): oversized request {$i} answered ".$r->status())
+            ->and($r->json('errors.filters'))->not->toBeNull("V31 (4b): oversized request {$i} does not point at the filters");
+    }
+    expect(DB::table('audit_logs')->where('action', 'export.requested')->count())->toBe($audits, 'V31 (4b): an oversized request was audited');
+    // The 6th export within 10 minutes, of any format, is throttled.
+    expect(expPost($hr, 'employees', [])->status())->toBe(429, 'V31 (4b): after 5 oversized JSON requests an xlsx export is still accepted');
+    expect(v31Json($hr, 'employees', ['department_id' => $this->x->w->it->id])->status())->toBe(429, 'V31 (4b): after 5 oversized JSON requests a JSON export is still accepted');
+    // Another user is unaffected; the window still expires.
+    expect(v31Json(expViewer($this->x, 'ceo'), 'employees', ['department_id' => $this->x->w->it->id])->status())->not->toBe(429);
+    $this->travel(11)->minutes();
+    expect(v31Json($hr, 'employees', ['department_id' => $this->x->w->it->id])->status())->toBe(200, 'V31 (4b): the window did not expire');
 });
 
 it('V31 (5): every JSON export is audited (actor, list, format json, filters, row_count), also an empty one; no row value', function () {

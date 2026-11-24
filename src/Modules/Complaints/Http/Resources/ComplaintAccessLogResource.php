@@ -68,7 +68,11 @@ final class ComplaintAccessLogResource extends JsonResource
              * for oversight readers only the generic `viewed` (any read) or `updated` (any write), so no action reveals the level or channel.
              */
             'action' => $mask === null ? $this->action->value : $this->action->oversightCategory(),
-            /** Ids and flags only (e.g. message_id, attachment_id, audience, surface); empty for oversight readers. */
+            /**
+             * Ids and flags only (e.g. message_id, attachment_id, audience, surface); empty for oversight readers.
+             *
+             * @var array<string, string|int|bool|list<string>|null>
+             */
             'meta' => $mask === null ? (object) ($this->meta ?? []) : (object) [],
             'ip_address' => $hidden ? null : $this->ip_address,
             'occurred_at' => $this->occurred_at->toIso8601String(),

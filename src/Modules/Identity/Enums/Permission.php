@@ -107,6 +107,8 @@ enum Permission: string
         'correspondence.manage',
         // Candidates' personal data.
         'recruitment.manage',
+        // Every employee's training records and certificate files; approving writes into their employee files.
+        'training.manage',
     ];
 
     /**

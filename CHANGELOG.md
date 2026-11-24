@@ -3,6 +3,27 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: Notifications for every workflow step, documentation (additive)
+
+- **New notifications** (in-app and email, in each recipient's language, linked to the record; never sent to the person
+  who acted):
+  - a request is received (to the requester) and moves to the next approver (to the requester and the employee it was
+    submitted for), for every request type;
+  - a schedule override waits for a second person (to everyone who may approve it), and is approved, rejected or
+    withdrawn (to the requester);
+  - a delegation is created or revoked (to the delegate, and to the delegator when someone else acted);
+  - a thank-you letter draft waits for approval (to the CEO; the Deputy CEO for a letter to the CEO);
+  - a damaged custody return waits for a decision (to those who may decide) and is decided (to the holder);
+  - a department inventory count is submitted (to the reviewers);
+  - a store handover is still unacknowledged after 2 days (to the receiver; daily `store:handover-reminders` at 09:00).
+- **Permissions:** `training.manage` is now sensitive (only the CEO may grant or remove it): it opens every employee's
+  training records and certificate files.
+- **JSON exports:** a request refused for exceeding the row limit now counts against the 5-per-10-minutes export limit,
+  so repeated oversized requests end in 429; narrow the filters first.
+- **Documentation:** one shared 404 response for every route with an id; more response shapes typed (Complaints,
+  Training, Exports, Workflow, Performance and others). A single department report is answered without the `data`
+  wrapper; this is now documented as it is.
+
 ## 2026-11-24: Permissions catalog grouped by module (⚠ breaking for GET permissions)
 
 - ⚠ **`GET permissions`:** no longer paginated (no `meta` / `links`; `per_page` is ignored). It answers

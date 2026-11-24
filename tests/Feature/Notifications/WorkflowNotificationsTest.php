@@ -52,7 +52,7 @@ it('tells the assigned manager, in their language, with the request type, reques
             'subject_id' => $need->id,
             'url_path' => "/requests/administrative_need/{$need->id}",
         ])
-        ->and(w3Inbox($this->w->employee))->toBe([])
+        ->and(w3Kinds($this->w->employee))->toBe(['approval_progress.received'])
         ->and(w3Inbox($this->w->admin))->toBe([]);
 });
 
@@ -85,7 +85,7 @@ it('tells every eligible user of a role step, but not the requester or an earlie
     expect(w3Kinds($this->w->admin))->toBe(['approval.step_activated'])
         ->and(w3Kinds($secondAdmin))->toBe(['approval.step_activated'])
         ->and(w3Kinds($managerAndAdmin))->toBe(['approval.step_activated']) // only their own (manager) step, not the Administration step (E1)
-        ->and(w3Kinds($this->w->employee))->toBe([])
+        ->and(w3Kinds($this->w->employee))->toBe(['approval_progress.received', 'approval_progress.advanced'])
         ->and(w3Kinds($this->w->hr))->toBe(['approval.step_activated']) // Every HR holder is eligible
         ->and(w3Kinds($this->w->deputy))->toBe([]);
 });
@@ -97,7 +97,7 @@ it('tells the requester when the need is completed, with Administration\'s note'
 
     $last = collect(w3Inbox($this->w->employee))->last();
 
-    expect(w3Kinds($this->w->employee))->toBe(['approval.completed'])
+    expect(w3Kinds($this->w->employee))->toBe(['approval_progress.received', 'approval_progress.advanced', 'approval.completed'])
         ->and($last['title'])->toBe('تم إنجاز الطلب')
         ->and($last['body'])->toBe('تم إنجاز طلب الاحتياج الإداري الخاص بـ سارة علي. ملاحظة: سُلّمت المواد');
 });
@@ -119,14 +119,14 @@ it('tells the submitter and the waiting approvers, but not the requester who wit
     $own = w3SubmitNeed($this->w->employee);
     $this->postJson("/api/v1/administrative-needs/{$own->id}/withdraw")->assertOk();
 
-    expect(w3Kinds($this->w->employee))->toBe([])
+    expect(w3Kinds($this->w->employee))->toBe(['approval_progress.received']) // the receipt; never told about their own withdrawal
         ->and(w3Kinds($this->w->manager))->toBe(['approval.step_activated', 'approval.withdrawn']); // the waiting approver
 
     $onBehalf = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
     w3ActingAs($this->w->employee);
     $this->postJson("/api/v1/administrative-needs/{$onBehalf->id}/withdraw", ['reason' => 'لم يعد مطلوباً'])->assertOk();
 
-    expect(w3Kinds($this->w->employee))->toBe(['approval.submitted_on_behalf']) // told at submission, not about their own withdrawal
+    expect(w3Kinds($this->w->employee))->toBe(['approval_progress.received', 'approval.submitted_on_behalf']) // told at submission, not about their own withdrawal
         ->and(collect(w3Inbox($this->w->manager))->last())->toMatchArray([
             'kind' => 'approval.withdrawn',
             'body' => 'تم سحب طلب الاحتياج الإداري الخاص بـ سارة علي. السبب: لم يعد مطلوباً',
@@ -140,7 +140,7 @@ it('does not tell the approver who cancelled it themselves', function () {
     app(ApprovalEngine::class)->cancel(w3InstanceOf($need), $this->w->manager, 'خطأ');
 
     expect(w3Kinds($this->w->manager))->toBe(['approval.step_activated'])
-        ->and(w3Kinds($this->w->employee))->toBe(['approval.cancelled']);
+        ->and(w3Kinds($this->w->employee))->toBe(['approval_progress.received', 'approval.cancelled']);
 });
 
 it('reminds the approver after 2 working days and escalates after 3 to HR: previous approver, requester and HR are told (V29)', function () {
@@ -156,7 +156,7 @@ it('reminds the approver after 2 working days and escalates after 3 to HR: previ
     $this->travelTo('2026-11-23 10:30:00');
     expect($engine->escalate($step->id))->toBeTrue()
         ->and(w3Kinds($this->w->manager))->toBe(['approval.step_activated', 'approval.step_reminded', 'approval.escalated_from_you'])
-        ->and(w3Kinds($this->w->employee))->toBe(['approval.escalated'])
+        ->and(w3Kinds($this->w->employee))->toBe(['approval_progress.received', 'approval.escalated'])
         ->and(w3Kinds($this->w->topManager))->toBe([], 'V29: the manager above is never told (never an approver)')
         ->and(w3Kinds($this->w->admin))->toBe(['approval.step_activated']);
 
@@ -197,4 +197,43 @@ it('tells the other HR member once: a department without a manager skips the man
 
     expect(w3Kinds($this->w->admin))->toBe(['approval.step_activated'])
         ->and(w3PendingStep($need)->assigned_role)->toBe('hr');
+});
+
+it('sends the requester a receipt once, naming the waiting step, never to the approver; not again after an escalation', function () {
+    $need = w3SubmitNeed($this->w->employee);
+
+    expect(w3Kinds($this->w->employee))->toBe(['approval_progress.received'])
+        ->and(collect(w3Inbox($this->w->employee))->last()['url_path'])->toBe("/requests/administrative_need/{$need->id}")
+        ->and(w3Kinds($this->w->manager))->not->toContain('approval_progress.received');
+
+    $this->travelTo('2026-11-23 10:30:00');
+    app(ApprovalEngine::class)->escalate(w3PendingStep($need)->id);
+
+    expect(array_count_values(w3Kinds($this->w->employee))['approval_progress.received'])->toBe(1);
+});
+
+it('sends no receipt for an on-behalf submission (the employee is told by submitted_on_behalf; the submitter acted)', function () {
+    w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+
+    expect(w3Kinds($this->w->employee))->toBe(['approval.submitted_on_behalf'])
+        ->and(w3Kinds($this->w->manager))->not->toContain('approval_progress.received');
+});
+
+it('tells the requester when an intermediate step is approved and the request moves on, never the approver who decided', function () {
+    $need = w3SubmitNeed($this->w->employee);
+    w3Decide($this->w->manager, $need, 'approve');
+
+    $progress = collect(w3Inbox($this->w->employee))->firstWhere('kind', 'approval_progress.advanced');
+    expect($progress)->not->toBeNull()
+        ->and($progress['url_path'])->toBe("/requests/administrative_need/{$need->id}")
+        ->and(w3Kinds($this->w->manager))->not->toContain('approval_progress.advanced');
+});
+
+it('sends no progress for the final approval (the completion notice covers it)', function () {
+    $need = w3SubmitNeed($this->w->employee);
+    w3Decide($this->w->manager, $need, 'approve');
+    w3Decide($this->w->admin, $need, 'approve');
+
+    expect(array_count_values(w3Kinds($this->w->employee))['approval_progress.advanced'])->toBe(1)
+        ->and(w3Kinds($this->w->employee))->toContain('approval.completed');
 });

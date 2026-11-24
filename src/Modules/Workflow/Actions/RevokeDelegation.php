@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
+use Modules\Workflow\Events\DelegationRevoked;
 use Modules\Workflow\Models\Delegation;
 
 /** Ends a delegation now. Not possible once it is revoked or its last day has passed. */
@@ -33,6 +34,7 @@ final readonly class RevokeDelegation
                 'delegate_employee_id' => $delegation->delegate_employee_id,
                 'reason' => $reason,
             ], actorUserId: $actor?->id);
+            DelegationRevoked::dispatch($delegation->id, $actor?->id);
 
             return $delegation->load(['delegator', 'delegate', 'createdBy', 'revokedBy']);
         });

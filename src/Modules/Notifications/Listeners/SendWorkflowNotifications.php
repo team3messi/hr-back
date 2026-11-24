@@ -11,12 +11,14 @@ use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
 use Modules\Notifications\StepApprovers;
 use Modules\Workflow\Enums\ApprovalEventType;
+use Modules\Workflow\Enums\InstanceStatus;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Events\InstanceApproved;
 use Modules\Workflow\Events\InstanceCancelled;
 use Modules\Workflow\Events\InstanceRejected;
 use Modules\Workflow\Events\StepActivated;
+use Modules\Workflow\Events\StepDecided;
 use Modules\Workflow\Events\StepEscalated;
 use Modules\Workflow\Events\StepReminded;
 use Modules\Workflow\Models\ApprovalEvent;
@@ -32,6 +34,11 @@ use Modules\Workflow\Models\ApprovalInstanceStep;
  *  - InstanceApproved / InstanceRejected (with the reason) / InstanceCancelled → the requester and, when
  *    different, the real submitter (D4). A cancellation also tells the approvers of the step that was waiting
  *    (E6, R16), but never the person who cancelled it.
+ *  - Submission receipt (the first step activation of a request the requester submitted themself) → the requester:
+ *    received, waiting for the step's label. An on-behalf submission already tells the employee
+ *    (approval.submitted_on_behalf), and the submitter is the actor: no receipt then. Sent once per request.
+ *  - StepDecided (approved, the request still pending) → the requester side: the step it passed and the step it now
+ *    waits for (labels only, never the approvers' names); never the person who decided.
  * Messages name the request type and the requester and link to /requests/{morph alias}/{subject_id} in hr-front.
  */
 final readonly class SendWorkflowNotifications
@@ -54,6 +61,66 @@ final readonly class SendWorkflowNotifications
         }
 
         $this->notifier->send($this->approversOf($step), $this->message($step->instance, 'approval.step_activated', $step));
+        $this->receipt($step);
+    }
+
+    /** Intermediate progress: an approved step whose request moves on to the next approver. */
+    public function stepDecided(StepDecided $event): void
+    {
+        $decided = $this->step($event->stepId);
+
+        if ($decided === null || $decided->status !== StepStatus::Approved || $decided->instance->status !== InstanceStatus::Pending) {
+            return;
+        }
+
+        $next = $decided->instance->steps()->where('status', StepStatus::Pending)->first();
+
+        if (! $next instanceof ApprovalInstanceStep) {
+            return; // the last step: InstanceApproved tells the requester side
+        }
+
+        $recipients = array_values(array_filter(
+            $this->requesterSide($decided->instance),
+            fn (User $user): bool => $user->id !== $decided->decided_by_user_id,
+        ));
+        $message = $this->message($decided->instance, 'approval_progress.advanced', $next);
+
+        $this->notifier->send($recipients, new NotificationMessage(
+            kind: $message->kind,
+            titleKey: $message->titleKey,
+            bodyKey: $message->bodyKey,
+            params: $message->params,
+            translatedParams: $message->translatedParams,
+            localizedParams: [...$message->localizedParams, 'done' => ['ar' => $decided->label_ar, 'en' => $decided->label_en]],
+            subjectType: $message->subjectType,
+            subjectId: $message->subjectId,
+            urlPath: $message->urlPath,
+        ));
+    }
+
+    /** The submission receipt (once per request, only for a request the requester submitted themself). */
+    private function receipt(ApprovalInstanceStep $step): void
+    {
+        $instance = $step->instance;
+        $requester = $instance->requester->user;
+
+        if (! $requester instanceof User || ! $requester->is_active || $instance->submitted_by_user_id !== $requester->id) {
+            return;
+        }
+
+        if ($instance->steps()->whereNotNull('decided_at')->exists()) {
+            return; // not the start of the request
+        }
+
+        $alreadyTold = DatabaseNotification::query()
+            ->where('type', 'approval_progress.received')
+            ->where('notifiable_id', $requester->id)
+            ->where('data->subject_id', $instance->subject_id)
+            ->exists();
+
+        if (! $alreadyTold) {
+            $this->notifier->send([$requester], $this->message($instance, 'approval_progress.received', $step));
+        }
     }
 
     public function stepReminded(StepReminded $event): void

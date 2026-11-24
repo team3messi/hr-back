@@ -12,6 +12,7 @@ use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 use Modules\Shared\Services\OwnRecordGuard;
+use Modules\Workflow\Events\DelegationCreated;
 use Modules\Workflow\Models\Delegation;
 use Modules\Workflow\Services\ApproverResolver;
 
@@ -70,6 +71,7 @@ final readonly class CreateDelegation
                 'ends_on' => $endsOn->toDateString(),
                 'reason' => $reason,
             ], actorUserId: $actor->id);
+            DelegationCreated::dispatch($delegation->id, $actor->id);
 
             return $delegation->load(['delegator', 'delegate', 'createdBy', 'revokedBy']);
         });

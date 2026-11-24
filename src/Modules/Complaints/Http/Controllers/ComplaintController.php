@@ -83,10 +83,6 @@ final class ComplaintController extends Controller
      *
      * By the employee themselves (no anonymous complaints, no filing on behalf of someone else). The level is raised
      * automatically to what the accused require. Routed automatically; the handler is notified (content-free).
-     *
-     * @status 201
-     *
-     * @response ComplaintResource
      */
     public function store(FileComplaintRequest $request, FileComplaint $action): JsonResponse
     {
@@ -100,6 +96,7 @@ final class ComplaintController extends Controller
             $request->filled('related_complaint_id') ? $request->string('related_complaint_id')->toString() : null,
         );
 
+        /** @status 201 */
         return $this->respond($complaint, $user)->response()->setStatusCode(201);
     }
 

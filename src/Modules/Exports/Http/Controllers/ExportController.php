@@ -87,8 +87,6 @@ final class ExportController extends Controller
 
     /**
      * One of my exports (404 for anyone else's).
-     *
-     * @throws NotFoundHttpException not one of mine (or unknown)
      */
     public function show(Request $request, string $export): ExportResource
     {
@@ -98,7 +96,6 @@ final class ExportController extends Controller
     /**
      * A 5-minute signed link to the file. 409 while the export is not done (or expired).
      *
-     * @throws NotFoundHttpException not one of mine (or unknown)
      * @throws ConflictHttpException not done yet, or expired
      *
      * @response array{data: array{url: string, expires_at: string}}

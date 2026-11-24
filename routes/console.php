@@ -53,5 +53,6 @@ Schedule::command('warnings:response-deadlines')->dailyAt('00:45')->withoutOverl
 Schedule::command('exports:expire')->everyFifteenMinutes()->withoutOverlapping(10); // Deletes export files past 24 h (row kept as expired)
 Schedule::command('clearance:remind')->dailyAt('08:15')->withoutOverlapping(60);
 Schedule::command('store:imports-prune')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('store:handover-reminders')->dailyAt('09:00')->withoutOverlapping(60); // K2: receivers of handovers unacknowledged after 2 days (once a day each)
 Schedule::command('correspondence:remind')->dailyAt('08:30')->withoutOverlapping(60);
 Schedule::command('recruitment:purge')->dailyAt('03:30')->withoutOverlapping(60); // R7: purges the personal data of candidates rejected more than 6 months ago

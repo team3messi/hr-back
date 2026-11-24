@@ -9,13 +9,18 @@ use Illuminate\Support\Facades\Event;
 use Modules\Attendance\Events\DayIncomplete;
 use Modules\Attendance\Events\EmployeeAbsent;
 use Modules\Attendance\Events\LatenessThresholdExceeded;
+use Modules\Calendar\Events\ScheduleOverrideDecided;
+use Modules\Calendar\Events\ScheduleOverridePending;
 use Modules\Circulars\Events\CircularAckReminder;
 use Modules\Circulars\Events\CircularPublished;
 use Modules\Circulars\Events\CircularWithdrawn;
 use Modules\Contracts\Events\RenewalNotice;
+use Modules\Custody\Events\DamagedReturnDecided;
+use Modules\Custody\Events\DamagedReturnRecorded;
 use Modules\Custody\Events\InventoryCountDue;
 use Modules\Custody\Events\InventoryCountOverdue;
 use Modules\Custody\Events\InventoryCountReminder;
+use Modules\Custody\Events\InventoryCountSubmitted;
 use Modules\DepartmentReports\Events\DepartmentReminderDue;
 use Modules\DepartmentReports\Events\DepartmentsEscalated;
 use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
@@ -32,9 +37,12 @@ use Modules\Notifications\Listeners\QueueWebPush;
 use Modules\Notifications\Listeners\RemovePushOnDeactivation;
 use Modules\Notifications\Listeners\SendAttendanceNotifications;
 use Modules\Notifications\Listeners\SendCommunicationNotifications;
+use Modules\Notifications\Listeners\SendCustodyNotifications;
+use Modules\Notifications\Listeners\SendDelegationNotifications;
 use Modules\Notifications\Listeners\SendFaultReportNotifications;
 use Modules\Notifications\Listeners\SendLeaveNotifications;
 use Modules\Notifications\Listeners\SendPerformanceNotifications;
+use Modules\Notifications\Listeners\SendScheduleOverrideNotifications;
 use Modules\Notifications\Listeners\SendStoreNotifications;
 use Modules\Notifications\Listeners\SendWorkflowNotifications;
 use Modules\Notifications\Push\PushSender;
@@ -46,13 +54,17 @@ use Modules\Performance\Events\EvaluationSubmitted;
 use Modules\Requests\Events\FaultReportStatusChanged;
 use Modules\Requests\Events\FaultReportSubmitted;
 use Modules\Shared\Providers\ModuleServiceProvider;
+use Modules\Store\Events\HandoverAcknowledgmentDue;
 use Modules\Store\Events\HandoverRecorded;
 use Modules\Store\Events\ItemRequestReadyForHandover;
 use Modules\Store\Events\StockBelowMinimum;
+use Modules\Workflow\Events\DelegationCreated;
+use Modules\Workflow\Events\DelegationRevoked;
 use Modules\Workflow\Events\InstanceApproved;
 use Modules\Workflow\Events\InstanceCancelled;
 use Modules\Workflow\Events\InstanceRejected;
 use Modules\Workflow\Events\StepActivated;
+use Modules\Workflow\Events\StepDecided;
 use Modules\Workflow\Events\StepEscalated;
 use Modules\Workflow\Events\StepReminded;
 
@@ -102,6 +114,12 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         Event::listen(LeaveAttachmentMissing::class, [SendLeaveNotifications::class, 'attachmentMissing']);
 
         Event::listen(StepActivated::class, [SendWorkflowNotifications::class, 'stepActivated']);
+        Event::listen(StepDecided::class, [SendWorkflowNotifications::class, 'stepDecided']); // intermediate progress
+        // Custody returns, department counts and handover reminders (notifications build, 2026-11-24).
+        Event::listen(DamagedReturnRecorded::class, [SendCustodyNotifications::class, 'damagedReturnRecorded']);
+        Event::listen(DamagedReturnDecided::class, [SendCustodyNotifications::class, 'damagedReturnDecided']);
+        Event::listen(InventoryCountSubmitted::class, [SendCustodyNotifications::class, 'countSubmitted']);
+        Event::listen(HandoverAcknowledgmentDue::class, [SendCustodyNotifications::class, 'handoverDue']);
         Event::listen(StepReminded::class, [SendWorkflowNotifications::class, 'stepReminded']);
         Event::listen(StepEscalated::class, [SendWorkflowNotifications::class, 'stepEscalated']);
         Event::listen(InstanceApproved::class, [SendWorkflowNotifications::class, 'instanceApproved']);
@@ -113,6 +131,11 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         Event::listen(CircularAckReminder::class, [SendCommunicationNotifications::class, 'circularAckReminder']);
         Event::listen(RenewalNotice::class, [SendCommunicationNotifications::class, 'renewal']);
         Event::listen(IssueStatusChanged::class, [SendCommunicationNotifications::class, 'issueStatusChanged']);
+        // #18: schedule overrides waiting for a second person, and delegations.
+        Event::listen(ScheduleOverridePending::class, [SendScheduleOverrideNotifications::class, 'pending']);
+        Event::listen(ScheduleOverrideDecided::class, [SendScheduleOverrideNotifications::class, 'decided']);
+        Event::listen(DelegationCreated::class, [SendDelegationNotifications::class, 'created']);
+        Event::listen(DelegationRevoked::class, [SendDelegationNotifications::class, 'revoked']);
         Event::listen(AccountStatusChanged::class, [RemovePushOnDeactivation::class, 'handle']);
         Event::listen(ProtectedRolesChanged::class, [SendCommunicationNotifications::class, 'seatFilled']);
     }

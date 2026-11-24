@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\ReturnCondition;
+use Modules\Custody\Events\DamagedReturnRecorded;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyReturn;
 use Modules\Custody\Services\CustodyRecords;
@@ -56,6 +57,11 @@ final readonly class ReturnCustody
                 ]), $notes);
 
                 $return->update(['stock_movement_id' => $movement->id]);
+            }
+
+            if ($condition === ReturnCondition::Damaged) {
+                $returnId = $return->id;
+                DB::afterCommit(fn () => DamagedReturnRecorded::dispatch($returnId, $storekeeper->id));
             }
 
             if (Decimal::cmp($this->records->openQuantity($locked), '0') <= 0) {

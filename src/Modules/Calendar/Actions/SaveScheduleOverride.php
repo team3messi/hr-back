@@ -7,6 +7,7 @@ namespace Modules\Calendar\Actions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Calendar\Events\ScheduleOverridePending;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Models\WorkSchedule;
 use Modules\Calendar\Services\OverrideWorkdayStart;
@@ -59,13 +60,22 @@ final class SaveScheduleOverride
         }
 
         if ($applied && $override->isPending()) {
-            return $this->propose($override, $departmentIds, $employeeIds, $actor);
+            $proposed = $this->propose($override, $departmentIds, $employeeIds, $actor);
+            ScheduleOverridePending::dispatch($proposed->id, ScheduleOverridePending::CHANGES, $actor?->id);
+
+            return $proposed;
         }
 
         // Any direct edit replaces a waiting proposal.
         $override->forceFill(['pending_changes' => null, 'pending_changes_requested_by_user_id' => null, 'pending_changes_requested_at' => null]);
 
-        return $this->persist($override, $departmentIds, $employeeIds);
+        $saved = $this->persist($override, $departmentIds, $employeeIds);
+
+        if ($saved->isPending()) {
+            ScheduleOverridePending::dispatch($saved->id, ScheduleOverridePending::CREATE, $actor?->id);
+        }
+
+        return $saved;
     }
 
     /**

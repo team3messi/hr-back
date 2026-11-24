@@ -6,6 +6,7 @@ namespace Modules\Calendar\Actions;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Calendar\Events\ScheduleOverridePending;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Services\OverrideWorkdayStart;
 use Modules\Identity\Models\User;
@@ -44,6 +45,7 @@ final readonly class DeleteScheduleOverride
 
             $locked->forceFill(['deletion_requested_by_user_id' => $actor?->id, 'deletion_requested_at' => now()])->save();
             $this->audit->record(AuditAction::Updated, $locked, meta: ['operation' => 'override_deletion_requested'], actorUserId: $actor?->id);
+            ScheduleOverridePending::dispatch($locked->id, ScheduleOverridePending::DELETION, $actor?->id);
 
             return $locked->load(['schedule', 'targets.department', 'targets.employee']);
         });

@@ -100,7 +100,7 @@ describe('V8 (2): sensitive permissions are CEO-only to add or remove', function
     it('pins the later additions to Permission::SENSITIVE', function () {
         $later = ['approval_chains.manage', 'attendance.manage', 'leave.record_any_date', 'delegations.manage', // V21
             'roles.grant_storekeeper', 'attendance.devices', 'organization.manage', 'clearance.manage', 'store.import',
-            'custody.import_disputes.decide', 'correspondence.manage', 'recruitment.manage'];
+            'custody.import_disputes.decide', 'correspondence.manage', 'recruitment.manage', 'training.manage'];
         foreach ($later as $name) {
             expect(Permission::from($name)->isSensitive())->toBeTrue("V8 (2): {$name} is no longer sensitive");
         }

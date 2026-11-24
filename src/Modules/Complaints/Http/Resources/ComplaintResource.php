@@ -7,11 +7,12 @@ namespace Modules\Complaints\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Complaints\Contracts\ComplaintVisibility;
+use Modules\Complaints\Enums\ComplaintChannel;
+use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintPartyType;
+use Modules\Complaints\Enums\ForcedLevelReason;
 use Modules\Complaints\Enums\ViewerRole;
 use Modules\Complaints\Models\Complaint;
-use Modules\Complaints\Models\ComplaintLevelChange;
-use Modules\Complaints\Models\ComplaintParty;
 use Modules\Complaints\Services\ComplaintAbilities;
 use Modules\Identity\Models\User;
 
@@ -66,8 +67,18 @@ final class ComplaintResource extends JsonResource
             'handled_by' => __('complaints.channels.'.$complaint->channel->value),
             'subject' => $complaint->subject,
             'description' => $complaint->description,
-            'accused' => $complaint->parties->map(fn (ComplaintParty $party): array => $this->party($party, $role === ViewerRole::Handler))->values()->all(),
-            /** P-B02: null unless you may see the related complaint too. */
+            /**
+             * The accused people / departments (`type` employee | department); `forced_level` and `forced_reason` for a
+             * handler only.
+             *
+             * @var list<array{type: string, id: string|null, name: string|null, forced_level?: string, forced_reason?: string}>
+             */
+            'accused' => $this->accused($complaint, $role === ViewerRole::Handler),
+            /**
+             * P-B02: null unless you may see the related complaint too.
+             *
+             * @var string|null
+             */
             'related_complaint_id' => $this->visibleRelatedId($request, $complaint),
             'submitted_at' => $complaint->submitted_at->toIso8601String(),
         ];
@@ -91,28 +102,63 @@ final class ComplaintResource extends JsonResource
             ],
             'handler' => $complaint->handler === null ? null : ['id' => $complaint->handler->id, 'name' => $complaint->handler->name],
             'due_at' => $complaint->due_at?->toIso8601String(),
+            /** @var bool */
             'is_overdue' => $complaint->isOverdue(),
             'escalated_at' => $complaint->escalated_at?->toIso8601String(),
-            'history' => $complaint->relationLoaded('levelChanges') ? $complaint->levelChanges->map(fn (ComplaintLevelChange $change): array => [
+            'history' => $complaint->relationLoaded('levelChanges') ? $this->history($complaint) : [],
+        ];
+    }
+
+    /**
+     * @return list<array{type: ComplaintPartyType, id: string|null, name: string|null, forced_level?: ComplaintLevel, forced_reason?: ForcedLevelReason}>
+     */
+    private function accused(Complaint $complaint, bool $forHandler): array
+    {
+        $rows = [];
+        foreach ($complaint->parties as $party) {
+            $employee = $party->party_type === ComplaintPartyType::Employee;
+            $id = $employee ? $party->employee_id : $party->department_id;
+            $name = $employee ? $party->employee?->translatedName() : $party->department?->name;
+            $row = ['type' => $party->party_type, 'id' => $id, 'name' => $name];
+            if ($forHandler) {
+                $row['forced_level'] = $party->forced_level;
+                $row['forced_reason'] = $party->forced_reason;
+            }
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array{from_level: ComplaintLevel|null, to_level: ComplaintLevel, from_channel: ComplaintChannel|null, to_channel: ComplaintChannel, reason: string, occurred_at: string}>
+     */
+    private function history(Complaint $complaint): array
+    {
+        $rows = [];
+        foreach ($complaint->levelChanges as $change) {
+            $rows[] = [
+                /**
+                 * Null for the filing entry.
+                 *
+                 * @var string|null
+                 */
                 'from_level' => $change->from_level,
                 'to_level' => $change->to_level,
+                /**
+                 * Null for the filing entry.
+                 *
+                 * @var string|null
+                 */
                 'from_channel' => $change->from_channel,
                 'to_channel' => $change->to_channel,
                 /** filed | raised | forwarded | escalated */
                 'reason' => $change->reason,
                 'occurred_at' => $change->occurred_at->toIso8601String(),
-            ])->values()->all() : [],
-        ];
-    }
+            ];
+        }
 
-    /** @return array<string, mixed> */
-    private function party(ComplaintParty $party, bool $forHandler): array
-    {
-        $data = $party->party_type === ComplaintPartyType::Employee
-            ? ['type' => $party->party_type, 'id' => $party->employee_id, 'name' => $party->employee?->translatedName()]
-            : ['type' => $party->party_type, 'id' => $party->department_id, 'name' => $party->department?->name];
-
-        return $forHandler ? [...$data, 'forced_level' => $party->forced_level, 'forced_reason' => $party->forced_reason] : $data;
+        return $rows;
     }
 
     /** P-B02: the related complaint's id only for a viewer who may see that complaint (else even its existence leaks). */
