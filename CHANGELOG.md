@@ -3,6 +3,18 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: HR go-live imports (additive)
+
+- **New:** `hr-imports` for loading existing employees, opening leave balances and current contracts from a workbook
+  (FRONTEND_GUIDE §3.23): `GET hr-imports/{kind}/template`, `POST hr-imports/{kind}`, `GET hr-imports/{id}`,
+  `PATCH hr-imports/{id}/choices`, `POST hr-imports/{id}/confirm`. Preview with per-row errors and choices (skip, or
+  update an existing employee); all or nothing on confirm; values only, never formulas; the store import's file limits.
+- **Permission:** `hr_imports.manage`, held by HR by default; sensitive (only the CEO may grant or remove it).
+- **Accounts:** a new login account is created only for a row with an account email; its temporary password is in the
+  confirm answer's `data.accounts` ONCE (never stored, never shown again) and must be changed at first sign-in.
+- **Audit:** `hr_import.uploaded` and `hr_import.applied` (kind, file name, row counts; never a cell value).
+- **Labels:** `hr_import_kind`, `hr_import_status`, `hr_import_row_status`, `hr_import_choice`; the module tag `HR imports`.
+
 ## 2026-11-24: Notifications for every workflow step, documentation (additive)
 
 - **New notifications** (in-app and email, in each recipient's language, linked to the record; never sent to the person

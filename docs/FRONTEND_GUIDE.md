@@ -574,6 +574,40 @@ sees that department's candidates (no phone, email or rejection note) and their 
 - Buttons from `abilities`. Notifications: `recruitment_candidate_new`, `recruitment_interview_scheduled` (the head),
   `recruitment_notes_added` (HR); push is always generic.
 
+### 3.23 HR go-live imports: employees, opening balances, contracts (2026-11-24)
+
+For loading the company's existing data once, before go-live. HR only: `hr_imports.manage` (a sensitive permission,
+granted or removed by the CEO only). Same two-step pattern as the store workbook (§3.18).
+
+| Step | Call | Notes |
+|---|---|---|
+| Blank workbook | `GET hr-imports/{kind}/template` | `kind` = `employees` \| `opening-balances` \| `contracts`. One sheet (الموظفون / الأرصدة الافتتاحية / العقود) with the Arabic header row the reader expects. Download it, never cache it. |
+| Upload | `POST hr-imports/{kind}` multipart `file` (+ `as_of` Y-m-d, required for `opening-balances`) | 202 with the import. A small file is `preview_ready` at once; a large one is `processing`, then ready. An .xlsx only (checked by content), within the store import's size and row limits; 422 on `file` otherwise. |
+| Preview | `GET hr-imports/{id}` | `status`, `summary` (counts), `rows[]`: `{row, status, errors[{code, params, message}], conflict, choice, values}`. Row `status`: `ok` \| `error` \| `needs_choice` \| `skipped`. The preview expires 30 minutes after it is ready. |
+| Choices | `PATCH hr-imports/{id}/choices` `{choices: [{row, action: skip \| update}]}` | `skip` fits any row; `update` only a row whose `conflict.updatable` is true (an existing employee number: it updates that employee). Returns the rebuilt preview. |
+| Confirm | `POST hr-imports/{id}/confirm` | All or nothing: a row in `error` or still `needs_choice` → 422 (`errors` keyed `rows.<n>`), nothing written. 409 `code`: `import_expired` (upload again), `import_not_ready`, `import_already_applied`. |
+
+- Only the uploader sees an import (anyone else, or an uploader who lost the permission: 404, as an unknown id).
+- Cells: department by its code, job title by its Arabic name, leave type by its Arabic name, gender / employment and
+  contract types by their codes (`male`, `permanent`, `fixed_term`, …), the department-head column نعم / لا, dates
+  Y-m-d. A formula imports its computed value; a formula without one, or text starting with = + - @, is a row error.
+- Employees: a new number creates the employee; an existing number needs a choice (`skip` or `update`); a row that only
+  repeats the stored employee is `skipped` by itself. A login account is created only when the row has **بريد الحساب**
+  (the account email). The department-head column makes the employee head of a department without one; a department
+  that already has a head needs a choice (`skip` keeps the head).
+- Opening balances: `as_of` is the go-live date the balances are as of; it may be in the future (go-live planned
+  ahead) but not before an employee's hire date. One row = one active employee and one leave type with a balance;
+  **الرصيد المستحق** (entitled) is required, **الرصيد المرحّل** (carried over) optional; both ≥ 0 with at most 2
+  decimals. They are stored as ONE opening balance (entitled + carried over) for as_of's year. A type already opened for
+  that year needs a choice: `skip` only (correct it later with a balance adjustment). The same employee and type twice
+  in the file is an error on both rows.
+- **Temporary passwords:** the confirm answer's `data.accounts` = `[{employee_number, email, temporary_password}]`, one
+  entry per NEW account. This is the only time they exist in readable form: show them to HR once (e.g. a dialog to copy
+  or print), never store them (no state cache, local storage, logs or analytics), and never fetch them again: neither
+  `GET hr-imports/{id}` nor any other call returns them. Each account must change its password at first sign-in.
+- Show `errors[].message` as given (request language); label statuses and kinds from `GET labels`
+  (`hr_import_row_status`, `hr_import_status`, `hr_import_kind`, `hr_import_choice`).
+
 ## 4. Notifications
 
 ### 4.1 In-app

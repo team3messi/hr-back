@@ -14,6 +14,7 @@ use Modules\DepartmentReports\Providers\DepartmentReportsServiceProvider;
 use Modules\Documents\Providers\DocumentsServiceProvider;
 use Modules\Employees\Providers\EmployeesServiceProvider;
 use Modules\Exports\Providers\ExportsServiceProvider;
+use Modules\HrImports\Providers\HrImportsServiceProvider;
 use Modules\Identity\Providers\IdentityServiceProvider;
 use Modules\Leave\Providers\LeaveServiceProvider;
 use Modules\Letters\Providers\LettersServiceProvider;
@@ -44,6 +45,7 @@ return [
     NotificationsServiceProvider::class,
     AttendanceServiceProvider::class,
     StoreServiceProvider::class,
+    HrImportsServiceProvider::class,
     CustodyServiceProvider::class,
     ComplaintsServiceProvider::class,
     PerformanceServiceProvider::class,

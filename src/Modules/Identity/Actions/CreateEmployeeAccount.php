@@ -27,9 +27,15 @@ final readonly class CreateEmployeeAccount
         private AuditLogger $audit,
     ) {}
 
-    /** @return array{user: User, temporary_password: string} */
-    public function handle(Employee $employee): array
+    /**
+     * @param  string|null  $email  the login email when it differs from the employee's (HR go-live import's account
+     *                              email column); default: the employee's email
+     * @return array{user: User, temporary_password: string}
+     */
+    public function handle(Employee $employee, ?string $email = null): array
     {
+        $email = $email === null ? $employee->email : mb_strtolower(trim($email));
+
         if ($employee->user()->exists()) {
             throw ValidationException::withMessages([
                 'employee' => __('identity.account_already_exists'),
@@ -37,7 +43,7 @@ final readonly class CreateEmployeeAccount
         }
 
         // Owner (H-01): every NEW account has an email address (its reset path); existing ones without stay.
-        if ($employee->email === null || $employee->email === '') {
+        if ($email === null || $email === '') {
             throw ValidationException::withMessages(['email' => __('identity.new_account_needs_email')]);
         }
 
@@ -46,7 +52,7 @@ final readonly class CreateEmployeeAccount
         $user = User::query()->create([
             'employee_id' => $employee->id,
             'name' => $employee->full_name_ar,
-            'email' => $employee->email,
+            'email' => $email,
             'password' => $temporaryPassword,
             'must_change_password' => true,
             'is_active' => true,

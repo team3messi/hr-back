@@ -174,6 +174,7 @@ return [
         'delegation_revoked' => 'Delegation withdrawn', 'balance_adjusted' => 'Balance adjusted', 'leave_recorded' => 'Leave recorded by HR',
         'leave_shortened' => 'Leave shortened', 'salary_viewed' => 'Salary viewed',
         'export' => ['requested' => 'Export requested', 'downloaded' => 'Export downloaded', 'completed' => 'Export finished'],
+        'hr_import' => ['uploaded' => 'HR import file uploaded', 'applied' => 'HR import applied'],
         'store_import' => ['uploaded' => 'Store file uploaded', 'choices_saved' => 'Import choices saved', 'applied' => 'Store file applied'],
         'custody_import' => ['disputed' => 'Imported custody disputed', 'dispute_rejected' => 'Custody dispute rejected', 'dispute_upheld' => 'Custody dispute accepted'],
         'correspondence' => [
@@ -199,6 +200,10 @@ return [
         'receipt' => 'Received into the store', 'handover' => 'Handed over', 'return' => 'Returned to the store',
         'adjustment_in' => 'Stock added after a count', 'adjustment_out' => 'Stock removed after a count', 'write_off' => 'Written off',
     ],
+    'hr_import_choice' => ['skip' => 'Skip this row', 'update' => 'Update the existing employee'],
+    'hr_import_kind' => ['employees' => 'Employees', 'opening-balances' => 'Opening leave balances', 'contracts' => 'Current contracts'],
+    'hr_import_row_status' => ['ok' => 'Ready', 'error' => 'Has an error', 'needs_choice' => 'Needs your choice', 'skipped' => 'Skipped'],
+    'hr_import_status' => ['processing' => 'Being read', 'preview_ready' => 'Ready to review', 'applied' => 'Applied', 'failed' => 'Failed', 'expired' => 'Expired'],
     'store_import_row_status' => ['ok' => 'Ready', 'skipped' => 'Skipped', 'error' => 'Has an error', 'warning' => 'Check this row', 'needs_choice' => 'Needs your choice'],
     'store_import_sheet' => ['items' => 'Items', 'handovers' => 'Handovers'],
     'store_import_status' => ['processing' => 'Being read', 'preview_ready' => 'Ready to review', 'applied' => 'Applied', 'failed' => 'Failed', 'expired' => 'Expired'],
@@ -298,6 +303,9 @@ return [
             'manage' => 'Manage attendance',
             'devices' => 'Manage fingerprint devices',
         ],
+        'hr_imports' => [
+            'manage' => 'Import employees, opening balances and contracts',
+        ],
         'store' => [
             'manage_catalog' => 'Manage store categories and items',
             'receive_stock' => 'Record stock received',
@@ -372,6 +380,6 @@ return [
         'attendance' => 'Attendance', 'store' => 'Store', 'custody' => 'Custody', 'inventory' => 'Inventory counts', 'evaluations' => 'Evaluations',
         'performance' => 'Performance', 'department_reports' => 'Department reports', 'letters' => 'Letters', 'thank_you' => 'Thank-you letters',
         'warnings' => 'Warnings', 'circulars' => 'Circulars', 'memos' => 'Memos', 'issues' => 'Reported problems', 'clearance' => 'Clearance',
-        'correspondence' => 'Correspondence', 'recruitment' => 'Recruitment', 'training' => 'Training',
+        'correspondence' => 'Correspondence', 'recruitment' => 'Recruitment', 'training' => 'Training', 'hr_imports' => 'HR imports',
     ],
 ];

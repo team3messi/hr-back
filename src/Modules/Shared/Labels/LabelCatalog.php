@@ -43,6 +43,10 @@ use Modules\Exports\Enums\ExportError;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
 use Modules\Exports\Enums\ExportStatus;
+use Modules\HrImports\Enums\HrImportChoice;
+use Modules\HrImports\Enums\HrImportKind;
+use Modules\HrImports\Enums\HrImportRowStatus;
+use Modules\HrImports\Enums\HrImportStatus;
 use Modules\Identity\Enums\PasswordResetRequestKind;
 use Modules\Identity\Enums\PasswordResetRequestStatus;
 use Modules\Identity\Enums\Permission;
@@ -175,6 +179,10 @@ final class LabelCatalog
         'item_request_status' => ItemRequestStatus::class,
         'recipient_type' => RecipientType::class,
         'stock_movement_type' => StockMovementType::class,
+        'hr_import_choice' => HrImportChoice::class,
+        'hr_import_kind' => HrImportKind::class,
+        'hr_import_row_status' => HrImportRowStatus::class,
+        'hr_import_status' => HrImportStatus::class,
         'store_import_row_status' => StoreImportRowStatus::class,
         'store_import_sheet' => StoreImportSheet::class,
         'store_import_status' => StoreImportStatus::class,

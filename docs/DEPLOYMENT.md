@@ -76,7 +76,7 @@ existed are unknown, so its first run re-adds them: review its output once.
 - a password-reset email arrives (and is NOT in the log);
 - a test push reaches a browser;
 - register the ZKTeco device (serial plus office IP): `last_seen_at` fills within a minute and a test punch appears;
-- `php artisan schedule:list` shows all 24 entries (incl. `exports:expire`, `store:imports-prune`, `correspondence:remind`, `recruitment:purge`);
+- `php artisan schedule:list` shows all its entries (incl. `exports:expire`, `store:imports-prune`, `hr:imports-prune`, `correspondence:remind`, `recruitment:purge`);
 - a queued email is processed (`jobs` empty, `failed_jobs` empty).
 
 **12. Monitoring**

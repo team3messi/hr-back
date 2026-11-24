@@ -174,6 +174,7 @@ return [
         'delegation_revoked' => 'سحب تفويض', 'balance_adjusted' => 'تعديل رصيد', 'leave_recorded' => 'تسجيل إجازة من الموارد البشرية',
         'leave_shortened' => 'تقصير إجازة', 'salary_viewed' => 'الاطلاع على الراتب',
         'export' => ['requested' => 'طلب تصدير', 'downloaded' => 'تنزيل ملف مصدّر', 'completed' => 'اكتمال التصدير'],
+        'hr_import' => ['uploaded' => 'رفع ملف استيراد الموارد البشرية', 'applied' => 'تطبيق استيراد الموارد البشرية'],
         'store_import' => ['uploaded' => 'رفع ملف المخزن', 'choices_saved' => 'حفظ اختيارات الاستيراد', 'applied' => 'تطبيق ملف المخزن'],
         'custody_import' => ['disputed' => 'اعتراض على عهدة مستوردة', 'dispute_rejected' => 'رفض الاعتراض على العهدة', 'dispute_upheld' => 'قبول الاعتراض على العهدة'],
         'correspondence' => [
@@ -199,6 +200,10 @@ return [
         'receipt' => 'استلام إلى المخزن', 'handover' => 'تسليم', 'return' => 'إرجاع إلى المخزن',
         'adjustment_in' => 'إضافة بعد الجرد', 'adjustment_out' => 'خصم بعد الجرد', 'write_off' => 'شطب',
     ],
+    'hr_import_choice' => ['skip' => 'تخطي هذا الصف', 'update' => 'تحديث بيانات الموظف الموجود'],
+    'hr_import_kind' => ['employees' => 'الموظفون', 'opening-balances' => 'أرصدة الإجازات الافتتاحية', 'contracts' => 'العقود الحالية'],
+    'hr_import_row_status' => ['ok' => 'جاهز', 'error' => 'فيه خطأ', 'needs_choice' => 'يحتاج إلى اختيارك', 'skipped' => 'تم التخطي'],
+    'hr_import_status' => ['processing' => 'قيد القراءة', 'preview_ready' => 'جاهز للمراجعة', 'applied' => 'تم التطبيق', 'failed' => 'فشل', 'expired' => 'منتهي الصلاحية'],
     'store_import_row_status' => ['ok' => 'جاهز', 'skipped' => 'مُتجاوز', 'error' => 'فيه خطأ', 'warning' => 'يحتاج مراجعة', 'needs_choice' => 'يحتاج اختيارك'],
     'store_import_sheet' => ['items' => 'المواد', 'handovers' => 'حركة التسليم'],
     'store_import_status' => ['processing' => 'قيد القراءة', 'preview_ready' => 'جاهز للمراجعة', 'applied' => 'طُبّق', 'failed' => 'فشل', 'expired' => 'انتهت صلاحيته'],
@@ -298,6 +303,9 @@ return [
             'manage' => 'إدارة الحضور',
             'devices' => 'إدارة أجهزة البصمة',
         ],
+        'hr_imports' => [
+            'manage' => 'استيراد الموظفين والأرصدة الافتتاحية والعقود',
+        ],
         'store' => [
             'manage_catalog' => 'إدارة أصناف ومواد المخزن',
             'receive_stock' => 'تسجيل إدخال المواد',
@@ -372,6 +380,6 @@ return [
         'attendance' => 'الحضور', 'store' => 'المخزن', 'custody' => 'العهد', 'inventory' => 'الجرد', 'evaluations' => 'التقييمات',
         'performance' => 'الأداء', 'department_reports' => 'تقارير الأقسام', 'letters' => 'الكتب', 'thank_you' => 'كتب الشكر',
         'warnings' => 'الإنذارات', 'circulars' => 'التعاميم', 'memos' => 'المذكرات', 'issues' => 'المشكلات المبلّغ عنها', 'clearance' => 'براءة الذمة',
-        'correspondence' => 'الصادر والوارد', 'recruitment' => 'التوظيف', 'training' => 'التدريب',
+        'correspondence' => 'الصادر والوارد', 'recruitment' => 'التوظيف', 'training' => 'التدريب', 'hr_imports' => 'استيراد الموارد البشرية',
     ],
 ];

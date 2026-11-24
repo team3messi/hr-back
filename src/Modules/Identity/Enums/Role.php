@@ -80,6 +80,7 @@ enum Role: string
                 Permission::IssuesManage,
                 Permission::ClearanceManage,
                 Permission::StoreImport,
+                Permission::HrImportsManage,
                 Permission::CustodyImportDisputesDecide,
                 Permission::CorrespondenceManage,
                 Permission::RecruitmentManage,

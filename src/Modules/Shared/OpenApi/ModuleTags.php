@@ -30,6 +30,7 @@ final class ModuleTags
         'Documents' => 'Documents',
         'Employees' => 'Employees',
         'Exports' => 'Exports',
+        'HrImports' => 'HR imports',
         'Identity' => 'Accounts & access',
         'Leave' => 'Leave',
         'Letters' => 'Letters',

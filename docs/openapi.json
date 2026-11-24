@@ -22838,6 +22838,336 @@
                 }
             }
         },
+        "/hr-imports/{kind}/template": {
+            "get": {
+                "operationId": "hr-imports.template",
+                "description": "`hr_imports.manage` (HR). One sheet named after the kind (\u0627\u0644\u0645\u0648\u0638\u0641\u0648\u0646, \u0627\u0644\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a\u0629, \u0627\u0644\u0639\u0642\u0648\u062f) with its header\nrow; an .xlsx, not stored, `Cache-Control: no-store`.",
+                "summary": "Download a blank import workbook",
+                "tags": [
+                    "HR imports"
+                ],
+                "parameters": [
+                    {
+                        "name": "kind",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "integer",
+                                    "const": 200
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/hr-imports/{kind}": {
+            "post": {
+                "operationId": "hr-imports.store",
+                "description": "`hr_imports.manage` (HR; sensitive). An .xlsx checked by content, within the store import's limits (settings\n`store_import_max_mb`, `store_import_max_rows`); cell VALUES only (a formula without a cached value is a row\nerror; text starting with = + - @ is refused). Opening balances need `as_of`. 202: the preview is ready at once\nfor a small file (else `processing`, then ready). Audited (kind, file name, row count; never a value).",
+                "summary": "Upload an HR import workbook",
+                "tags": [
+                    "HR imports"
+                ],
+                "parameters": [
+                    {
+                        "name": "kind",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrImportUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "`HrImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/HrImportResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "rows"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/hr-imports/{import}": {
+            "get": {
+                "operationId": "hr-imports.show",
+                "description": "The uploader only, while holding `hr_imports.manage`; anyone else, an unknown or a pruned import \u2192 404. Rows:\nok | error | needs_choice (a conflict with existing data: choose skip, or update for an existing employee number)\n| skipped. The preview expires 30 minutes after it is ready.",
+                "summary": "Show an HR import and its preview",
+                "tags": [
+                    "HR imports"
+                ],
+                "parameters": [
+                    {
+                        "name": "import",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`HrImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/HrImportResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "rows"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/hr-imports/{import}/choices": {
+            "patch": {
+                "operationId": "hr-imports.choices",
+                "description": "`{choices: [{row, action: skip | update}]}`: skip any row; update only a row naming an existing employee (it\nupdates that employee with the file's values). 404 / 409 as the confirm. Returns the rebuilt preview.",
+                "summary": "Save the uploader's choices",
+                "tags": [
+                    "HR imports"
+                ],
+                "parameters": [
+                    {
+                        "name": "import",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrImportChoicesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`HrImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/HrImportResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "rows"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/hr-imports/{import}/confirm": {
+            "post": {
+                "operationId": "hr-imports.confirm",
+                "description": "ALL OR NOTHING: every row is re-validated against the current data with the choices; a row in error or still\nneeding a choice \u2192 422 (errors keyed `rows.<n>`) and nothing is written. Otherwise each row goes through the\nsingle endpoint's own action (employees: create / update, account, department head; balances; contracts).\n409 `import_expired` / `import_not_ready` / `import_already_applied`.\n\n`accounts`: each NEW login account's temporary password (must be changed at first sign-in), returned ONCE here:\nnever stored, audited or shown again.",
+                "summary": "Confirm (apply) an HR import",
+                "tags": [
+                    "HR imports"
+                ],
+                "parameters": [
+                    {
+                        "name": "import",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "kind": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "accounts": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "employee_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "email": {
+                                                                "type": "string"
+                                                            },
+                                                            "temporary_password": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "employee_number",
+                                                            "email",
+                                                            "temporary_password"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "kind",
+                                                "status",
+                                                "accounts"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
         "/leave-types": {
             "get": {
                 "operationId": "leave-types.index",
@@ -37561,6 +37891,8 @@
                     "store_import.uploaded",
                     "store_import.choices_saved",
                     "store_import.applied",
+                    "hr_import.uploaded",
+                    "hr_import.applied",
                     "custody_import.disputed",
                     "custody_import.dispute_rejected",
                     "custody_import.dispute_upheld",
@@ -37623,6 +37955,8 @@
                             "store_import.uploaded",
                             "store_import.choices_saved",
                             "store_import.applied",
+                            "hr_import.uploaded",
+                            "hr_import.applied",
                             "custody_import.disputed",
                             "custody_import.dispute_rejected",
                             "custody_import.dispute_upheld",
@@ -45146,6 +45480,338 @@
                 ],
                 "title": "HolidayResource"
             },
+            "HrImportChoice": {
+                "type": "string",
+                "description": "The uploader's answer for a row: skip it, or (employees, an existing employee number) update that employee.\n",
+                "enum": [
+                    "skip",
+                    "update"
+                ],
+                "title": "HrImportChoice"
+            },
+            "HrImportChoicesRequest": {
+                "type": "object",
+                "description": "PATCH hr-imports/{id}/choices (access: the uploader only, checked by HrImportAccess before validation).",
+                "properties": {
+                    "choices": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "row": {
+                                    "type": "integer",
+                                    "description": "The Excel row number (header = 1).",
+                                    "minimum": 2
+                                },
+                                "action": {
+                                    "description": "skip (any row) | update (an existing employee number, employees only).",
+                                    "$ref": "#/components/schemas/HrImportChoice"
+                                }
+                            },
+                            "required": [
+                                "row",
+                                "action"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 10000
+                    }
+                },
+                "required": [
+                    "choices"
+                ],
+                "title": "HrImportChoicesRequest"
+            },
+            "HrImportKind": {
+                "type": "string",
+                "description": "What an HR go-live import loads. Each kind reads ONE sheet (by its Arabic name) whose header row names the columns; the handler validates and applies the rows through the single endpoints' own actions.\n",
+                "enum": [
+                    "employees",
+                    "opening-balances",
+                    "contracts"
+                ],
+                "title": "HrImportKind"
+            },
+            "HrImportResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "description": "employees | opening-balances | contracts",
+                        "$ref": "#/components/schemas/HrImportKind"
+                    },
+                    "status": {
+                        "description": "processing | preview_ready | applied | failed | expired",
+                        "$ref": "#/components/schemas/HrImportStatus"
+                    },
+                    "file_name": {
+                        "type": "string"
+                    },
+                    "as_of": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "summary": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "rows_total": {
+                                "type": "integer"
+                            },
+                            "ok": {
+                                "type": "integer"
+                            },
+                            "error": {
+                                "type": "integer"
+                            },
+                            "needs_choice": {
+                                "type": "integer"
+                            },
+                            "skipped": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "preview_ready_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "applied_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "rows": {
+                        "type": "array",
+                        "description": "The preview rows (until applied, expired or pruned), in Excel row order.",
+                        "items": {
+                            "$ref": "#/components/schemas/HrImportRowResource"
+                        }
+                    },
+                    "abilities": {
+                        "type": "object",
+                        "description": "F3: true \u21d4 PATCH choices / POST confirm answer 2xx now (a ready preview within its 30 minutes).",
+                        "properties": {
+                            "choose": {
+                                "type": "boolean"
+                            },
+                            "confirm": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "choose",
+                            "confirm"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "file_name",
+                    "as_of",
+                    "summary",
+                    "preview_ready_at",
+                    "expires_at",
+                    "applied_at",
+                    "created_at",
+                    "abilities"
+                ],
+                "title": "HrImportResource"
+            },
+            "HrImportRowResource": {
+                "type": "object",
+                "properties": {
+                    "row": {
+                        "type": "integer",
+                        "description": "The Excel row number (header = 1)."
+                    },
+                    "status": {
+                        "description": "ok | error | needs_choice | skipped",
+                        "$ref": "#/components/schemas/HrImportRowStatus"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "description": "Why the row is not ok (or what its conflict is), in the request language.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "string"
+                                },
+                                "params": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": [
+                                            "string",
+                                            "integer"
+                                        ]
+                                    }
+                                },
+                                "message": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "code",
+                                "params",
+                                "message"
+                            ]
+                        }
+                    },
+                    "conflict": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "What needs the uploader's choice, or null: items [{type, updatable, \u2026}]; `updatable` true when `update` fits.",
+                        "properties": {
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string"
+                                        },
+                                        "updatable": {
+                                            "type": "boolean"
+                                        },
+                                        "employee_id": {
+                                            "type": "string"
+                                        },
+                                        "department_id": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "updatable"
+                                    ]
+                                }
+                            },
+                            "updatable": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "items",
+                            "updatable"
+                        ]
+                    },
+                    "choice": {
+                        "anyOf": [
+                            {
+                                "description": "skip | update, or null",
+                                "$ref": "#/components/schemas/HrImportChoice"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "values": {
+                        "type": "object",
+                        "description": "The row's cell values by field (as read: values only, never a formula).",
+                        "additionalProperties": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "row",
+                    "status",
+                    "errors",
+                    "conflict",
+                    "choice",
+                    "values"
+                ],
+                "title": "HrImportRowResource"
+            },
+            "HrImportRowStatus": {
+                "type": "string",
+                "description": "A preview row: ok (will be applied), error (blocks the confirm until fixed or skipped), needs_choice, skipped.\n",
+                "enum": [
+                    "ok",
+                    "error",
+                    "needs_choice",
+                    "skipped"
+                ],
+                "title": "HrImportRowStatus"
+            },
+            "HrImportStatus": {
+                "type": "string",
+                "enum": [
+                    "processing",
+                    "preview_ready",
+                    "applied",
+                    "failed",
+                    "expired"
+                ],
+                "title": "HrImportStatus"
+            },
+            "HrImportUploadRequest": {
+                "type": "object",
+                "description": "POST hr-imports/{kind}: one .xlsx (content-checked by the action) within the store import's size setting;\nhr_imports.manage (403 before validation). Opening balances also need `as_of`.",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "The workbook (.xlsx) with the kind's sheet (see GET hr-imports/{kind}/template)."
+                    },
+                    "as_of": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Opening balances only (required there): the date the balances are as of (Y-m-d)."
+                    }
+                },
+                "required": [
+                    "file"
+                ],
+                "title": "HrImportUploadRequest"
+            },
             "ImportAttendanceFileRequest": {
                 "type": "object",
                 "description": "multipart/form-data upload of one attendance file (T8). Requires `attendance.manage`.",
@@ -48022,7 +48688,8 @@
                     "custody.import_disputes.decide",
                     "correspondence.manage",
                     "recruitment.manage",
-                    "training.manage"
+                    "training.manage",
+                    "hr_imports.manage"
                 ],
                 "title": "Permission"
             },

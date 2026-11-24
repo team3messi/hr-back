@@ -294,6 +294,8 @@ return [
         'attendance_grace_minutes' => 'دقائق السماح',
         'attendance_lateness_warning_minutes' => 'حد دقائق التأخير للتنبيه',
         'attendance_correction_window_working_days' => 'مهلة تصحيح البصمة (أيام عمل)',
+        'choices.*.action' => 'الإجراء المختار',
+        'as_of' => 'تاريخ الأرصدة',
         'attendance_overtime_threshold_minutes' => 'حد احتساب العمل الإضافي (دقائق)',
 
         // BE-03: every field a form request validates (grouped as the modules).

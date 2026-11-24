@@ -42,6 +42,9 @@ enum AuditAction: string
     case StoreImportUploaded = 'store_import.uploaded';
     case StoreImportChoicesSaved = 'store_import.choices_saved';
     case StoreImportApplied = 'store_import.applied';
+    // HR go-live imports (counts only, never a cell value).
+    case HrImportUploaded = 'hr_import.uploaded';
+    case HrImportApplied = 'hr_import.applied';
     case CustodyImportDisputed = 'custody_import.disputed';
     case CustodyImportDisputeRejected = 'custody_import.dispute_rejected';
     case CustodyImportDisputeUpheld = 'custody_import.dispute_upheld';

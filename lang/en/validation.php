@@ -264,6 +264,8 @@ return [
         'attendance_grace_minutes' => 'grace minutes',
         'attendance_lateness_warning_minutes' => 'lateness warning threshold (minutes)',
         'attendance_correction_window_working_days' => 'fingerprint correction window (working days)',
+        'choices.*.action' => 'choice',
+        'as_of' => 'as of date',
         'attendance_overtime_threshold_minutes' => 'overtime threshold (minutes)',
 
         // BE-03: every field a form request validates (English display names; Arabic in lang/ar).

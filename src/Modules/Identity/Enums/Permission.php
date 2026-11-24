@@ -86,6 +86,8 @@ enum Permission: string
     case RecruitmentManage = 'recruitment.manage';
     // Training: verify, approve or reject trainings; add one for an employee (HR).
     case TrainingManage = 'training.manage';
+    // HR go-live imports: employees (and their accounts), opening leave balances, current contracts and salaries.
+    case HrImportsManage = 'hr_imports.manage';
 
     /** V8: permission names (or `prefix.*` families) only an active CEO may add or remove from a role. */
     public const array SENSITIVE = [
@@ -109,6 +111,8 @@ enum Permission: string
         'recruitment.manage',
         // Every employee's training records and certificate files; approving writes into their employee files.
         'training.manage',
+        // HR go-live imports: create employees, accounts, balances and salaries in bulk.
+        'hr_imports.manage',
     ];
 
     /**

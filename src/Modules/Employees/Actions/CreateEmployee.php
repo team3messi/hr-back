@@ -47,40 +47,63 @@ final readonly class CreateEmployee
         $data = Arr::except($data, ['contract']);
 
         return DB::transaction(function () use ($data, $contract): array {
-            $employee = new Employee(['status' => EmployeeStatus::Active]);
-            $employee->fill($data);
-
-            $this->rules->assertActiveDepartment($employee->department_id);
-            $this->rules->assertActiveJobTitle($employee->job_title_id);
-
-            // Like H-26 (creating is like moving): nobody hires straight into a department they head
-            // (or its subtree); another HR member, or the CEO / Deputy CEO, does it.
-            $actor = Auth::user();
-            if ($actor instanceof User) {
-                try {
-                    $this->departments->assertNoSelfReachOverEmployee($actor, $employee->department_id, null);
-                } catch (AuthorizationException) {
-                    throw new AuthorizationException(__('employees.self_manager_new_hire'));
-                }
-            }
-
-            $employee->save();
-
-            $actorId = Auth::id();
-            EmployeeJobHistory::query()->create([
-                'employee_id' => $employee->id,
-                'department_id' => $employee->department_id,
-                'job_title_id' => $employee->job_title_id,
-                'employment_type' => $employee->employment_type,
-                'started_on' => $employee->hire_date->toDateString(),
-                'ended_on' => null,
-                'changed_by_user_id' => is_string($actorId) ? $actorId : null,
-            ]);
-
+            $employee = $this->record($data);
             $account = $this->createAccount->handle($employee);
 
-            return ['employee' => $employee, ...$account, 'contract' => is_array($contract) ? $this->contract($employee, $contract) : null];
+            return [
+                'employee' => $employee,
+                'user' => $account['user'],
+                'temporary_password' => $account['temporary_password'],
+                'contract' => is_array($contract) ? $this->contract($employee, $contract) : null,
+            ];
         });
+    }
+
+    /**
+     * The same employee record, job-history period and rules, WITHOUT a login account (HR go-live import: an account
+     * only when the row gives an account email; the caller creates it through CreateEmployeeAccount).
+     *
+     * @param  array<string, mixed>  $data  validated employee fields (no `contract`)
+     */
+    public function withoutAccount(array $data): Employee
+    {
+        return DB::transaction(fn (): Employee => $this->record(Arr::except($data, ['contract'])));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function record(array $data): Employee
+    {
+        $employee = new Employee(['status' => EmployeeStatus::Active]);
+        $employee->fill($data);
+
+        $this->rules->assertActiveDepartment($employee->department_id);
+        $this->rules->assertActiveJobTitle($employee->job_title_id);
+
+        // Like H-26 (creating is like moving): nobody hires straight into a department they head
+        // (or its subtree); another HR member, or the CEO / Deputy CEO, does it.
+        $actor = Auth::user();
+        if ($actor instanceof User) {
+            try {
+                $this->departments->assertNoSelfReachOverEmployee($actor, $employee->department_id, null);
+            } catch (AuthorizationException) {
+                throw new AuthorizationException(__('employees.self_manager_new_hire'));
+            }
+        }
+
+        $employee->save();
+
+        $actorId = Auth::id();
+        EmployeeJobHistory::query()->create([
+            'employee_id' => $employee->id,
+            'department_id' => $employee->department_id,
+            'job_title_id' => $employee->job_title_id,
+            'employment_type' => $employee->employment_type,
+            'started_on' => $employee->hire_date->toDateString(),
+            'ended_on' => null,
+            'changed_by_user_id' => is_string($actorId) ? $actorId : null,
+        ]);
+
+        return $employee;
     }
 
     /**
