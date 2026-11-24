@@ -120,6 +120,17 @@ group is usually the field's name in snake_case (`leave_request_status`, `store_
 `permissions`, `modules`). Fields that already carry text (`status_label`, `unit_label`, `grade_label`) are shown as
 sent.
 
+### 1.10 List exports in the browser (V31)
+
+`POST exports {"list": "...", "format": "json", "filters": {...}}` answers `200 {"data": [rows]}` at once: the same
+columns, order, access and filters as the Excel export, with **raw** values; build the CSV / Excel file in the browser.
+Limits: the shared rate limit (5 exports per 10 minutes, all formats; `429`), and at most `HR_EXPORTS_JSON_MAX_ROWS`
+rows (default 10,000; above it `422` on `filters`: narrow the filters). `store_workbook` and `room_inventory` are
+Excel-only (`422` on `format`); official PDF / Word documents stay backend-generated (`202`, then `GET exports`).
+
+**Formula injection (required):** before writing any text cell to CSV or Excel, prefix it with `'` when it starts with
+`=`, `+`, `-`, `@`, a tab or a carriage return. Numbers stay numbers.
+
 
 ## 2. Roles → menu
 
