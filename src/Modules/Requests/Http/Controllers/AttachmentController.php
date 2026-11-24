@@ -11,6 +11,7 @@ use Modules\Identity\Models\User;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Requests\Services\AttachmentStore;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -19,12 +20,18 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class AttachmentController
 {
     /**
+     * Constructor-injected on purpose: Scramble reads any ACTION parameter whose class has a `rules()` method as a Form
+     * Request, and AttachmentStore::rules() (upload rules) would become bogus query parameters in the OpenAPI document.
+     */
+    public function __construct(private AttachmentStore $store) {}
+
+    /**
      * Get a download link for a request attachment.
      *
      * Whoever may see the request; restricted files (e.g. medical reports) only by the requester, HR and
      * Administration, never by department managers. Returns a 5-minute signed URL.
      */
-    public function downloadLink(Request $request, RequestAttachment $attachment, AttachmentStore $store): DownloadLinkResource
+    public function downloadLink(Request $request, RequestAttachment $attachment): DownloadLinkResource
     {
         // Unknown and forbidden answer the same.
         abort_unless(Gate::allows('view', $attachment), 404);
@@ -32,15 +39,17 @@ final class AttachmentController
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        return new DownloadLinkResource($store->downloadLink($attachment, $user));
+        return new DownloadLinkResource($this->store->downloadLink($attachment, $user));
     }
 
     /**
      * Download a request attachment (signed URL).
      *
      * Only through the signed URL from the download endpoint; no auth header. Audited.
+     *
+     * @throws AccessDeniedHttpException
      */
-    public function file(Request $request, string $attachment, AttachmentStore $store): StreamedResponse
+    public function file(Request $request, string $attachment): StreamedResponse
     {
         // Resolved only now, after the `signed` middleware: a bad signature answers alike for known and unknown ids.
         $attachment = RequestAttachment::query()->find($attachment) ?? throw new NotFoundHttpException;
@@ -48,7 +57,7 @@ final class AttachmentController
         $by = is_string($by) ? $by : null;
         abort_unless($this->signerMay($by, 'view', $attachment), 404);
 
-        return $store->stream($attachment, $by);
+        return $this->store->stream($attachment, $by);
     }
 
     /** The signer must still be an active account allowed to see the file NOW; otherwise 404 (as unknown). */

@@ -116,7 +116,17 @@ final class SettingsResource extends JsonResource
              * @var int
              */
             'clearance_reminder_working_days' => $settings['clearance_reminder_working_days'] ?? null,
+            /**
+             * Store-workbook import: the largest file in MB.
+             *
+             * @var int
+             */
             'store_import_max_mb' => $settings['store_import_max_mb'] ?? null,
+            /**
+             * Store-workbook import: the most rows per sheet.
+             *
+             * @var int
+             */
             'store_import_max_rows' => $settings['store_import_max_rows'] ?? null,
         ];
     }

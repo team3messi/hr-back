@@ -182,7 +182,7 @@ Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, 
 
 ## Workflow and approvals
 
-- **LV-R15** (was R15) — Leave chain: department manager → HR; a manager's own request goes to the superior (2026-11-19).
+- **LV-R15** (was R15) — Leave chain: department manager → HR (2026-11-19). *The superior step is superseded by V29: a manager's own request goes straight to HR.*
 - **LV-R17** — Reminder after 2 working days, escalation after 3 (2026-11-19).
 - **LV-R18** — Delegation to one person for a date range (2026-11-19).
 - **LV-R19** — Manager on leave → next level (reversed by V12) (2026-11-19).
@@ -255,7 +255,7 @@ Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, 
 - **CM-U3 / CM-U4 / CM-A22** — Complainant comments while open; hidden = 404 everywhere, absent from lists, counts and notifications (2026-11-20).
 - **CM-A10 / CM-A12 / CM-A13 / CM-A15 / CM-A27** — Matrix rules: the Deputy only through a delegation (superseded by V2 / V15); the CEO never sees normal / confidential; HR never sees very confidential; system admin sees nothing; the accused manager is hidden (2026-11-20).
 - **CM-A23** (was A23) — Complaint settings and role grants are role-bound, never toggleable permissions (2026-11-20).
-- **V2** — Complaints against the CEO go to the Deputy alone (2026-11-21).
+- **V2** — Complaints against the CEO go to the Deputy alone (2026-11-21). *Superseded by V30 for new complaints.*
 - **V4** — Monthly complaint counts and the evaluation report go to the Deputy (2026-11-21).
 - **V15 / V16** — Access-log oversight by the Deputy, masked (2026-11-21).
 - **V17** — Complaints against the Deputy handled by the CEO; naming both refused (2026-11-21).
@@ -264,7 +264,12 @@ Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, 
 - **V24** — The CEO and the Deputy CEO may read the account list (read-only: no secrets, no password or token fields); granting protected roles stays CEO-only (V6, V8) (2026-11-23).
 - **V25** — The storekeeper's handover and custody-transfer pickers use a minimal lookup of active employees: id, name, employee number, department only (2026-11-23).
 - **V26** — Default role permissions reach existing databases through `identity:sync-role-defaults` (run on deploy): it adds missing defaults, never removes, never re-adds a permission the CEO / system admin removed in the app (a later re-grant clears that), audits each addition and flags sensitive ones (2026-11-23).
-- **V27** — In the demo organization the Deputy CEO heads the HR department, so HR staff leave routes to the Deputy (2026-11-23).
+- **V27** — *Superseded by V29* — In the demo organization the Deputy CEO headed the HR department (2026-11-23).
+- **V28** — The API is bilingual: English by default, Arabic with `Accept-Language: ar`; validation, auth and business errors follow the request language. Emails and notifications follow the user's saved language (Arabic unless they chose English); PDFs and Word documents are always Arabic. JSON is sent with unescaped Unicode (2026-11-24).
+- **V29** — HR owns every approval of leave, administrative needs, fingerprint corrections, store items and memos; the CEO and the Deputy are never in these paths. Employee: department manager, then HR. A department manager's own request, or a department without a manager: straight to HR (no climbing the tree). An HR member's own request: another active HR member, never themselves; only when no other HR member is available (none, or all on leave) the Deputy CEO decides. Chains cannot include CEO or Deputy steps. Complaints keep their own routing. Supersedes V27 and the superior step of LV-R15 (2026-11-24).
+- **V30** — Complaints against the CEO are not supported (there is no company owner): the CEO cannot be named as the accused, directly or through a department the CEO manages (422); the CEO is not offered in the accused picker. The CEO's own complaint against HR staff or the HR department still goes to the Deputy alone, shown as "handled by the Deputy". Complaints already filed against the CEO stay with the Deputy until closed. Supersedes V2 for new complaints (2026-11-24).
+- **V31** — List exports (Excel / CSV) are built in the frontend from JSON: `POST exports` with `format: "json"` returns every row matching the filters directly (same columns and scope as the Excel export, no pagination) up to a configured limit (default 10,000; above it 422: narrow the filters). Same mayExport check, scoping and audit entry (who, list, filters, row count). Values are raw: the frontend escapes cells starting with = + - @ TAB or CR with a leading '. Official documents (PDF, Word, official forms) stay backend-only on the queued path. Supersedes the queued-only rule (P10-Q4) for list exports. The queued xlsx export of lists stays available alongside the JSON mode; the store workbook and room inventory exports (company layouts, re-importable) stay backend-generated (2026-11-24).
+- **V32** — Screens never show a code: every code the API returns (statuses, kinds, levels, roles, conditions, units, types, request types) has a clear Arabic phrase (and English, V28) a non-technical HR user understands, served by ONE labels dictionary (`GET labels`, per request language, cached). Permission and module names come from the same dictionary (the permissions catalog reads its names from it). A code without a phrase fails a test (2026-11-24).
 - **F8** — No complaints on the employee record (2026-11-21).
 
 ## Performance

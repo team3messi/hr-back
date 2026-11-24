@@ -21,7 +21,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if (app()->environment('local')) {
-            $this->call([DemoDataSeeder::class, DemoAccountsSeeder::class]);
+            // Realistic local demo (5 departments, data in every module), driven by the real actions; never in production.
+            $this->call(DemoScenarioSeeder::class);
         }
     }
 }

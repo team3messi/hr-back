@@ -11,7 +11,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
- * Per-key authorization (owner decision, T6): weekend_days needs settings.manage; the attendance settings need
+ * Per-key authorization (decision T6): weekend_days needs settings.manage; the attendance settings need
  * attendance.manage (HR) or settings.manage. A body containing any key the user may not change → 403.
  */
 final class UpdateSettingsRequest extends FormRequest

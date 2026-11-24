@@ -24,7 +24,7 @@ use Modules\Shared\Concerns\Auditable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
- * Login account. Linked 1-to-1 to an Employee (HR record); system_admin / owner accounts may have none.
+ * Login account. Linked 1-to-1 to an Employee (HR record); system_admin accounts may have none.
  * When linked, the email is kept in sync with the employee's email.
  *
  * @property string $id

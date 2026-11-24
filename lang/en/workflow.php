@@ -17,4 +17,7 @@ return [
     'delegator_not_manager' => 'Only a department manager can delegate approvals.',
     'delegation_overlap' => 'This manager already has a delegation in these dates.',
     'delegation_not_revocable' => 'This delegation is already revoked or has ended.',
+    // V29: chains never contain a CEO or Deputy CEO step.
+    'chain_role_not_allowed' => 'An approval chain cannot include a CEO or Deputy CEO step: approvals belong to HR.',
+    'delegate_executive' => 'The CEO and the Deputy CEO cannot be delegates for approvals.',
 ];

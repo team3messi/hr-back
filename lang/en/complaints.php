@@ -15,6 +15,7 @@ return [
     'accused_unknown' => 'This person or department can not be selected.',
     'cannot_accuse_self' => 'You can not file a complaint against yourself.',
     'no_handler' => 'Nobody can handle this complaint right now. Please contact management directly.',
+    'ceo_not_accusable' => 'The CEO cannot be named in a complaint, directly or through a department the CEO manages.',
     'contact_management' => 'This complaint can not be handled in the system (the Deputy CEO is concerned too). Please contact management directly.',
     'not_allowed' => 'You can not do this on this complaint.',
     'too_many_requests' => 'Too many requests. Please try again later.',

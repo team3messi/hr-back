@@ -30,6 +30,9 @@ final class EvaluationResource extends JsonResource
         $cycle = $evaluation->cycle;
         $data = [
             'id' => $evaluation->id,
+            /**
+             * @var array{id: string, year: int, month: int}
+             */
             'cycle' => ['id' => $cycle->id, 'year' => $cycle->year, 'month' => $cycle->month],
             'employee' => ['id' => $evaluation->employee->id, 'employee_number' => $evaluation->employee->employee_number, 'name' => $evaluation->employee->translatedName()],
             'department' => ['id' => $evaluation->department->id, 'name' => $evaluation->department->name],

@@ -31,6 +31,7 @@ use Modules\Performance\Http\Requests\SaveScoresRequest;
 use Modules\Performance\Http\Requests\SubmitEvaluationRequest;
 use Modules\Performance\Http\Resources\EvaluationResource;
 use Modules\Performance\Models\EmployeeEvaluation;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Monthly employee evaluations. Visible ONLY to the employee (once submitted), their manager(s) and
@@ -56,6 +57,8 @@ final class EvaluationController extends Controller
      *
      * With the cycle's criteria and grades (word + number), the month's attendance (live while a draft, frozen at
      * submission), the employee's comment / objection and HR's response.
+     *
+     * @throws NotFoundHttpException
      */
     public function show(Request $request, string $evaluation, ShowEvaluation $action): EvaluationResource
     {
@@ -66,6 +69,8 @@ final class EvaluationController extends Controller
      * Save grades.
      *
      * The evaluator (HR, i.e. Administration & HR, for a top-level manager), while a draft. Partial saves are allowed.
+     *
+     * @throws NotFoundHttpException
      */
     public function scores(SaveScoresRequest $request, SaveEvaluationScores $action): EvaluationResource
     {
@@ -84,6 +89,8 @@ final class EvaluationController extends Controller
      * Submit an evaluation.
      *
      * Every criterion must be graded. Locks it and freezes the month's attendance; the employee is notified.
+     *
+     * @throws NotFoundHttpException
      */
     public function submit(SubmitEvaluationRequest $request, SubmitEvaluation $action): EvaluationResource
     {
@@ -95,6 +102,8 @@ final class EvaluationController extends Controller
      *
      * The evaluator leaves a draft out with a reason (e.g. a full-month leave). It counts as done and is left out of
      * the year-end summary.
+     *
+     * @throws NotFoundHttpException
      */
     public function exclude(ExcludeEvaluationRequest $request, ExcludeEvaluation $action): EvaluationResource
     {
@@ -105,6 +114,8 @@ final class EvaluationController extends Controller
      * Reopen an evaluation.
      *
      * HR (`performance.manage`), with a reason, until the employee acknowledges it. Audited.
+     *
+     * @throws NotFoundHttpException
      */
     public function reopen(ReopenEvaluationRequest $request, ReopenEvaluation $action): EvaluationResource
     {
@@ -127,6 +138,8 @@ final class EvaluationController extends Controller
      * Acknowledge my evaluation.
      *
      * The employee confirms they have seen it (never automatic). It can't be reopened afterwards.
+     *
+     * @throws NotFoundHttpException
      */
     public function acknowledge(AcknowledgeEvaluationRequest $request, AcknowledgeEvaluation $action): EvaluationResource
     {
@@ -137,6 +150,8 @@ final class EvaluationController extends Controller
      * Comment on / object to my evaluation.
      *
      * Once, within the comment window (setting `performance_comment_window_working_days`, default 5 working days) of the submission. An objection notifies HR; grades never change automatically.
+     *
+     * @throws NotFoundHttpException
      */
     public function comment(CommentEvaluationRequest $request, CommentOnEvaluation $action): EvaluationResource
     {
@@ -147,6 +162,8 @@ final class EvaluationController extends Controller
      * Respond to a comment / objection.
      *
      * HR (`evaluations.respond`), once. Visible to the employee, the manager and Admin/HR.
+     *
+     * @throws NotFoundHttpException
      */
     public function respond(RespondEvaluationRequest $request, RespondToEvaluation $action): EvaluationResource
     {

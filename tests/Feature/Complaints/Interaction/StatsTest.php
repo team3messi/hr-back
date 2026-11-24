@@ -7,6 +7,7 @@ use Modules\Complaints\Actions\FileComplaint;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintPartyType;
 use Modules\Identity\Enums\Role;
+use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
 require_once __DIR__.'/../Matrix/MatrixDataset.php';
 require_once __DIR__.'/../Matrix/MatrixHelpers.php';
@@ -20,6 +21,13 @@ beforeEach(function () {
 
 function cmxFileAgainst(array $u, ComplaintLevel $level, string $accused = 'X'): void
 {
+    if ($accused === 'CEO') {
+        // V30: no new complaint against the CEO; one filed before V30 (still with the Deputy) is counted the same way.
+        CoreWorld::legacyCeoComplaint($u['P'], $u['CEO']);
+
+        return;
+    }
+
     app(FileComplaint::class)->handle($u['P'], $level, [['type' => ComplaintPartyType::Employee, 'id' => (string) $u[$accused]->employee_id]], 'S', 'D');
 }
 

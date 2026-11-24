@@ -20,7 +20,11 @@ final class LinkedPunchesResource extends JsonResource
         return [
             'employee_id' => $this->resource['employee_id'],
             'fingerprint_id' => $this->resource['fingerprint_id'],
-            /** How many punches were assigned to the employee. */
+            /**
+             * How many punches were assigned to the employee.
+             *
+             * @var int
+             */
             'linked_punches' => $this->resource['linked_punches'],
             /** @var list<string> Y-m-d dates queued for recalculation. */
             'dates' => $this->resource['dates'],

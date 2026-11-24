@@ -73,8 +73,12 @@ it('forces very confidential for Admin/HR staff and the deputy CEO', function (s
     'deputy CEO' => ['deputy', ForcedLevelReason::DeputyCeo],
 ]);
 
-it('sends a complaint against the CEO to the Deputy CEO alone (V2)', function () {
-    $c = CoreWorld::file($this->w->employee, [$this->w->ceo]);
+it('refuses a new complaint against the CEO (V30); one filed before V30 stays with the Deputy CEO alone (V2)', function () {
+    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo]))
+        ->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
+    expect(Complaint::query()->count())->toBe(0);
+
+    $c = CoreWorld::legacyCeoComplaint($this->w->employee, $this->w->ceo);
 
     expect($c->level)->toBe(ComplaintLevel::CeoAccused)
         ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)
@@ -98,9 +102,9 @@ it('sends a complaint against the Deputy CEO to the CEO; the deputy never sees i
         ->and($this->vis->viewerRole($this->w->deputy, $c))->toBe(ViewerRole::None);
 });
 
-it('refuses a complaint naming both the CEO and the Deputy CEO (contact management directly)', function () {
+it('refuses a complaint naming both the CEO and the Deputy CEO (V30: the CEO is never accusable)', function () {
     expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo, $this->w->deputy]))
-        ->toThrow(ValidationException::class, __('complaints.contact_management'));
+        ->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
     expect(Complaint::query()->count())->toBe(0);
 });
 
@@ -173,10 +177,10 @@ it('keeps a very confidential complaint WAITING in the CEO channel while the CEO
     expect(collect($this->getJson('/api/v1/complaints?scope=handling')->assertOk()->json('data'))->pluck('id')->all())->toBe([$c->id]);
 })->with(['deactivated', 'role removed']);
 
-it('keeps a complaint against the CEO WAITING for a Deputy CEO while that seat is vacant (V20)', function () {
+it('keeps a complaint against the CEO (filed before V30) WAITING for a Deputy CEO while that seat is vacant (V20)', function () {
     $this->w->deputy->removeRole('deputy_ceo');
 
-    $c = CoreWorld::file($this->w->employee, [$this->w->ceo]);
+    $c = CoreWorld::legacyCeoComplaint($this->w->employee, $this->w->ceo);
 
     expect($c->level)->toBe(ComplaintLevel::CeoAccused)
         ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)
@@ -187,9 +191,9 @@ it('keeps a complaint against the CEO WAITING for a Deputy CEO while that seat i
     expect(handlerIds($c))->toBe([$newDeputy->id]);
 });
 
-it('still refuses a complaint against the CEO when the (active) Deputy CEO is accused too, or is the complainant', function () {
-    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo, $this->w->deputy]))->toThrow(ValidationException::class, __('complaints.contact_management'))
-        ->and(fn () => CoreWorld::file($this->w->deputy, [$this->w->ceo]))->toThrow(ValidationException::class, __('complaints.contact_management'));
+it('refuses a complaint against the CEO also when the Deputy CEO is accused too, or is the complainant (V30)', function () {
+    expect(fn () => CoreWorld::file($this->w->employee, [$this->w->ceo, $this->w->deputy]))->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'))
+        ->and(fn () => CoreWorld::file($this->w->deputy, [$this->w->ceo]))->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
     expect(Complaint::query()->count())->toBe(0);
 });
 
@@ -308,10 +312,13 @@ it('numbers complaints with unique random references that reveal no order or vol
 });
 
 describe('an accused department is never lower than naming its current manager (owner decision)', function () {
-    it('sends a complaint against the Executive office (run by the CEO) to the Deputy CEO', function () {
+    it('refuses a new complaint against the Executive office (run by the CEO, V30); one filed before V30 is with the Deputy CEO', function () {
         $executive = Department::factory()->create(['code' => 'EXEC', 'manager_employee_id' => $this->w->ceo->employee_id]);
 
-        $c = CoreWorld::file($this->w->employee, [$executive]);
+        expect(fn () => CoreWorld::file($this->w->employee, [$executive]))
+            ->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
+
+        $c = CoreWorld::legacyCeoComplaint($this->w->employee, $executive);
 
         expect($c->level)->toBe(ComplaintLevel::CeoAccused)
             ->and($c->channel)->toBe(ComplaintChannel::DeputyCeo)

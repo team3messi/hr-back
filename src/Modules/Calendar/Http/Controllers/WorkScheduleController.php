@@ -7,6 +7,7 @@ namespace Modules\Calendar\Http\Controllers;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Calendar\Actions\DeleteWorkSchedule;
 use Modules\Calendar\Actions\ListWorkSchedules;
 use Modules\Calendar\Actions\SaveWorkSchedule;
@@ -52,6 +53,7 @@ final class WorkScheduleController
      */
     public function store(SaveScheduleRequest $request, SaveWorkSchedule $action): WorkScheduleResource
     {
+        /** @status 201 */
         return new WorkScheduleResource($action->handle(null, $request->scheduleAttributes(), $request->days(), $request->effectiveFrom()));
     }
 
@@ -72,6 +74,8 @@ final class WorkScheduleController
      * Delete a work schedule.
      *
      * Requires `schedules.manage`. Blocked (422) while any assignment or override uses it.
+     *
+     * @throws ValidationException
      */
     public function destroy(WorkSchedule $schedule, DeleteWorkSchedule $action): Response
     {

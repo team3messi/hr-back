@@ -142,7 +142,7 @@ it('never delegates complaints against the CEO: only the CEO channel can be dele
 
     // A CEO delegate never reaches complaints against the CEO (Deputy CEO channel).
     app(CreateComplaintDelegation::class)->handle($this->w->ceo, ComplaintChannel::Ceo, $this->w->opsWorker, now(), now()->addDays(30));
-    $c = CoreWorld::file($this->w->employee, [$this->w->ceo]);
+    $c = CoreWorld::legacyCeoComplaint($this->w->employee, $this->w->ceo); // filed before V30
     expect($this->vis->viewerRole($this->w->opsWorker, $c))->toBe(ViewerRole::None);
 });
 

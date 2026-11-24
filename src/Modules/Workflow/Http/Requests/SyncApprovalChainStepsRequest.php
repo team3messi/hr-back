@@ -14,8 +14,8 @@ use Modules\Workflow\Models\ApprovalChain;
 
 final class SyncApprovalChainStepsRequest extends FormRequest
 {
-    /** Roles a chain step may go to (owner decision). */
-    public const array STEP_ROLES = [Role::Hr->value, Role::Ceo->value, Role::DeputyCeo->value];
+    /** Roles a chain step may go to: HR only (V29: the CEO and the Deputy CEO are never in an approval chain). */
+    public const array STEP_ROLES = [Role::Hr->value];
 
     public function authorize(): bool
     {
@@ -29,7 +29,7 @@ final class SyncApprovalChainStepsRequest extends FormRequest
             /** The new steps, in order (position = array order). At least one. */
             'steps' => ['required', 'array', 'min:1', 'max:10'],
             'steps.*.approver_kind' => ['required', Rule::enum(ApproverKind::class)],
-            /** Required for `role` steps: hr, ceo or deputy_ceo; not allowed for `department_manager` steps. */
+            /** Required for `role` steps: hr (V29: never ceo / deputy_ceo); not allowed for `department_manager` steps. */
             'steps.*.approver_role' => [
                 'required_if:steps.*.approver_kind,'.ApproverKind::Role->value,
                 'prohibited_if:steps.*.approver_kind,'.ApproverKind::DepartmentManager->value,
@@ -45,6 +45,14 @@ final class SyncApprovalChainStepsRequest extends FormRequest
                 'prohibited_if:steps.*.approver_kind,'.ApproverKind::Role->value,
             ],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        $message = __('workflow.chain_role_not_allowed');
+
+        return ['steps.*.approver_role.in' => is_string($message) ? $message : 'workflow.chain_role_not_allowed'];
     }
 
     /** @return list<\Closure(Validator): void> */

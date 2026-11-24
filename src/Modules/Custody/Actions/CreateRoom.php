@@ -23,11 +23,12 @@ final readonly class CreateRoom
 
         $this->rules->check($department, $general, $responsible);
 
+        // refresh(): the database defaults (is_active = true when not sent) belong in the answer.
         return DB::transaction(fn (): Room => Room::query()->create([
             ...$data,
             'department_id' => $department,
             'general' => $general,
             'responsible_employee_id' => $responsible,
-        ]));
+        ])->refresh());
     }
 }

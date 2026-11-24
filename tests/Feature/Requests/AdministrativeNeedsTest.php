@@ -104,7 +104,8 @@ describe('POST administrative-needs', function () {
     ]);
 
     it('rolls everything back, including the file, when the engine finds no approver', function () {
-        User::role([Role::Hr->value, Role::Ceo->value])->get()->each(fn (User $u) => $u->update(['is_active' => false]));
+        // V29: no HR user and no Deputy CEO left (the CEO is never an approver).
+        User::role([Role::Hr->value, Role::Ceo->value, Role::DeputyCeo->value])->get()->each(fn (User $u) => $u->update(['is_active' => false]));
         w3ActingAs($this->w->employee);
 
         $this->post('/api/v1/administrative-needs', [

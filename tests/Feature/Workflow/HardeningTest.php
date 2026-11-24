@@ -37,42 +37,38 @@ describe('#1 last resort: nobody is ever stranded', function () {
         $this->opsEmployee = World::employee($this->ops);
     });
 
-    it('gives the next step to the same HR user when nobody else is left (meta no_other_approver)', function () {
-        $this->w->ceo->delete(); // one HR user, no CEO
-
-        $instance = World::submit($this->opsEmployee); // accepted: step 1 → hr (no manager up the tree)
-        expect(stepOf($instance, 1)->assigned_role)->toBe('hr');
-
-        World::engine()->approve(stepOf($instance, 1), $this->w->admin);
-        $step2 = stepOf($instance, 2);
-
-        expect($step2->status->value)->toBe('pending')
-            ->and($step2->assigned_role)->toBe('hr')
-            ->and(ApprovalEvent::query()->where('approval_instance_step_id', $step2->id)->where('type', 'assigned')->sole()->meta)
-            ->toEqual(['role' => 'hr', 'reason' => 'no_other_approver']);
-
-        // The same admin may decide it (E1 relaxed), sees it in the inbox, and the request completes.
-        Sanctum::actingAs($this->w->admin);
-        $this->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonPath('data.0.step.id', $step2->id);
-        expect(World::engine()->approve($step2, $this->w->admin)->status->value)->toBe('approved');
-    });
-
-    it('prefers the CEO (E1 kept) over relaxing when the CEO exists', function () {
+    it('skips the manager step of a department without a manager; the only HR user decides (V29)', function () {
         $instance = World::submit($this->opsEmployee);
-        World::engine()->approve(stepOf($instance, 1), $this->w->admin);
 
-        expect(stepOf($instance, 2)->assigned_role)->toBe('ceo');
+        expect(stepOf($instance, 1)->status->value)->toBe('skipped')
+            ->and(stepOf($instance, 1)->skip_reason)->toBe('no_department_manager')
+            ->and(stepOf($instance, 2)->assigned_role)->toBe('hr');
+
+        Sanctum::actingAs($this->w->admin);
+        $this->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonPath('data.0.step.id', stepOf($instance, 2)->id);
+        expect(World::engine()->approve(stepOf($instance, 2), $this->w->admin)->status->value)->toBe('approved');
     });
 
-    it('still never lets the requester decide a last-resort step (D3)', function () {
+    it('never falls back to the CEO: with no HR user left the step goes to the Deputy CEO (V29)', function () {
+        $deputy = World::user(World::employee($this->ops, ['deputy_ceo']));
+        $instance = World::submit($this->opsEmployee);
+        $this->w->admin->update(['is_active' => false]);
+
+        expect(fn () => World::engine()->approve(stepOf($instance, 2), $this->w->ceo))->toThrow(AuthorizationException::class);
+
+        // An E1 re-resolution happens at activation; a fresh request shows the fallback.
+        $second = World::submit(World::employee($this->ops));
+        expect(stepOf($second, 2)->assigned_role)->toBe('deputy_ceo')
+            ->and(World::engine()->approve(stepOf($second, 2), $deputy)->status->value)->toBe('approved');
+    });
+
+    it('still never lets the requester decide its own request (D3)', function () {
         $this->opsEmployee = World::employee($this->ops, ['hr']);
         $instance = World::submit($this->opsEmployee);
-        $this->w->ceo->update(['is_active' => false]);
-
-        World::engine()->approve(stepOf($instance, 1), $this->w->admin);
 
         expect(fn () => World::engine()->approve(stepOf($instance, 2), World::user($this->opsEmployee)))
-            ->toThrow(AuthorizationException::class);
+            ->toThrow(AuthorizationException::class)
+            ->and(World::engine()->approve(stepOf($instance, 2), $this->w->admin)->status->value)->toBe('approved');
     });
 
     it('assigns HR and reports it when even the last resort finds nobody', function () {
@@ -85,8 +81,10 @@ describe('#1 last resort: nobody is ever stranded', function () {
         }
         expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
 
-        $step = stepOf($instance, 1);
-        expect($step->assigned_employee_id)->toBeNull()
+        // V29: no own-department manager left → step 1 skipped; nobody for the HR step → HR anyway, reported.
+        $step = stepOf($instance, 2);
+        expect(stepOf($instance, 1)->status->value)->toBe('skipped')
+            ->and($step->assigned_employee_id)->toBeNull()
             ->and($step->assigned_role)->toBe('hr')
             ->and(ApprovalEvent::query()->where('approval_instance_step_id', $step->id)->where('type', 'assigned')->get()->last()->meta)
             ->toEqual(['role' => 'hr', 'reason' => 'no_eligible_approver']);
@@ -129,8 +127,10 @@ describe('#2 re-resolving a step whose manager can no longer decide it', functio
 
         event(new EmployeeTerminated($this->w->manager->id, '2026-11-19'));
 
-        expect(stepOf($instance, 1)->assigned_employee_id)->toBe($this->w->topManager->id)
-            ->and(ApprovalEvent::query()->where('type', 'rerouted')->sole()->meta)->toMatchArray(['reroute_reason' => 'assignee_unusable']);
+        // V29: never the parent manager: the step is skipped and HR decides.
+        expect(stepOf($instance, 1)->skip_reason)->toBe('no_department_manager')
+            ->and(stepOf($instance, 2)->assigned_role)->toBe('hr')
+            ->and(ApprovalEvent::query()->where('type', 'skipped')->sole()->meta)->toMatchArray(['reroute_reason' => 'assignee_unusable']);
     });
 
     it('moves the step of a manager whose account was disabled in the daily run', function () {
@@ -138,16 +138,17 @@ describe('#2 re-resolving a step whose manager can no longer decide it', functio
         World::user($this->w->manager)->update(['is_active' => false]);
 
         expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
-        expect(stepOf($instance, 1)->assigned_employee_id)->toBe($this->w->topManager->id);
+        expect(stepOf($instance, 1)->skip_reason)->toBe('no_department_manager')
+            ->and(stepOf($instance, 2)->assigned_role)->toBe('hr');
     });
 
-    it('does not move a step back to a manager it was escalated away from', function () {
+    it('does not re-route an escalated step: it already belongs to HR (V29)', function () {
         $instance = World::submit($this->w->employee);
         $this->travelTo('2026-11-23 10:00:00');
-        $this->artisan('workflow:process-deadlines'); // escalated to the top manager
+        $this->artisan('workflow:process-deadlines'); // escalated to HR
 
-        World::user($this->w->topManager)->update(['is_active' => false]); // the top manager can no longer decide
-        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(1);
+        World::user($this->w->manager)->update(['is_active' => false]);
+        expect(app(RerouteIneligibleApprovers::class)->handle()['rerouted'])->toBe(0);
 
         $step = stepOf($instance, 1);
         expect($step->assigned_employee_id)->toBeNull()->and($step->assigned_role)->toBe('hr');
@@ -170,7 +171,7 @@ describe('#3 robustness of the scheduled runs', function () {
         $otherDept->update(['manager_employee_id' => $otherManager->id]);
         $second = World::submit(World::employee($otherDept));
 
-        // The other manager's account is disabled (their step moves up); looking at the IT manager's step fails.
+        // The other manager's account is disabled (their step is skipped, HR decides); looking at the IT manager's step fails.
         World::user($otherManager)->update(['is_active' => false]);
         $broken = $this->w->manager->id;
         Employee::retrieved(function (Employee $employee) use ($broken): void {
@@ -184,7 +185,7 @@ describe('#3 robustness of the scheduled runs', function () {
         app()->forgetInstance('test.reroute.armed');
 
         expect($result)->toBe(['rerouted' => 1, 'failed' => 1])
-            ->and(stepOf($second, 1)->assigned_role)->toBe('hr')
+            ->and(stepOf($second, 2)->assigned_role)->toBe('hr')
             ->and(stepOf($first, 1)->assigned_employee_id)->toBe($this->w->manager->id);
         Exceptions::assertReported(RuntimeException::class);
     });
@@ -210,14 +211,14 @@ it('#5 answers 403 before validating the body for someone who may not decide', f
 describe('#6 chain step rules', function () {
     beforeEach(fn () => Sanctum::actingAs($this->w->admin));
 
-    it('accepts only hr, administration, ceo and deputy_ceo as step roles', function (string $role, int $status) {
+    it('accepts only hr as a step role (V29: never ceo / deputy_ceo)', function (string $role, int $status) {
         $chain = ApprovalChain::query()->where('request_type', 'leave')->sole();
 
         $this->putJson("/api/v1/approval-chains/{$chain->id}/steps", ['steps' => [
             ['approver_kind' => 'role', 'approver_role' => $role, 'label_ar' => 'x'],
         ]])->assertStatus($status);
     })->with([
-        ['hr', 200], ['ceo', 200], ['deputy_ceo', 200],
+        ['hr', 200], ['ceo', 422], ['deputy_ceo', 422],
         ['administration', 422], ['system_admin', 422], ['storekeeper', 422], ['employee', 422],
     ]);
 

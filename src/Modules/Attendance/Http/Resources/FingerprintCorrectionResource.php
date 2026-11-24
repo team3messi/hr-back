@@ -33,6 +33,11 @@ final class FingerprintCorrectionResource extends JsonResource
             'reason' => $this->reason,
             /** pending | approved | rejected | cancelled */
             'status' => $this->status,
+            /**
+             * `status` as text in the request's language (V28); a label, not a code.
+             *
+             * @var string
+             */
             'status_label' => __('attendance_corrections.statuses.'.$this->status->value),
             /** While pending: who it is waiting for. */
             'awaiting' => $this->whenLoaded('approvalInstance', fn (): ?string => $this->awaitingLabel()),

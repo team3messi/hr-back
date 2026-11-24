@@ -244,7 +244,7 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Escalates an overdue department-manager step to the next manager up, then HR (E9); the clock
+     * Escalates an overdue department-manager step to HR (E9, V29: never the next manager up); the clock
      * restarts. Returns false when it was not due any more or the request is being changed by someone else.
      */
     public function escalate(string $stepId): bool
@@ -256,10 +256,13 @@ final readonly class ApprovalEngine
                 return false;
             }
 
-            $start = $step->assigned_department_id === null ? null : Department::query()->find($step->assigned_department_id)?->parent;
+            // V29: an overdue manager step goes to HR (never a parent manager, the CEO or, outside the HR fallback, the Deputy).
             $exclusions = $this->resolver->exclusionsFor($step->instance, $step->position)->with(null, $step->assigned_employee_id);
+            $requester = $step->instance->requester;
+            $assignment = $this->resolver->role(Role::Hr->value, $requester, $exclusions, now())
+                ?? $this->lastResort($step->instance, $step, $requester);
 
-            $this->moveStep($step, ApprovalEventType::Escalated, $start, $exclusions, $step->escalation_level + 1, []);
+            $this->moveStep($step, ApprovalEventType::Escalated, $assignment, $step->escalation_level + 1, []);
 
             return true;
         });
@@ -268,8 +271,8 @@ final readonly class ApprovalEngine
     /**
      * Re-resolves a pending department-manager step whose assignee can no longer handle it: unusable (inactive /
      * no active account) or no longer the manager of the department it was assigned in (or of the requester); a
-     * manager on leave keeps the step (V12). The search starts again at the REQUESTER's department with the E1
-     * exclusions, skipping the managers the step was already escalated away from. Run right after a manager change
+     * manager on leave keeps the step (V12). V29: only the manager of the REQUESTER's own department may take it
+     * (E1 exclusions, skipping the managers the step was already escalated away from); none → the step is skipped. Run right after a manager change
      * or a termination. Returns false when the
      * assignee is still eligible (or the request is being changed by someone else at this moment).
      */
@@ -296,7 +299,68 @@ final readonly class ApprovalEngine
                 $exclusions = $exclusions->with(null, $employeeId);
             }
 
-            $this->moveStep($step, ApprovalEventType::Rerouted, $requester->department, $exclusions, null, ['reroute_reason' => $reason]);
+            $assignment = $this->resolver->manager($requester, $exclusions);
+
+            if ($assignment === null) {
+                // V29: no usable manager of the requester's own department any more → the step is skipped, HR decides.
+                $step->forceFill(['status' => StepStatus::Skipped, 'skip_reason' => 'no_department_manager', 'remind_at' => null, 'escalate_at' => null])->save();
+                $this->event($step->instance, $step, ApprovalEventType::Skipped, null, from: $assignee->id, meta: ['reason' => 'no_department_manager', 'reroute_reason' => $reason]);
+                $this->advance($step->instance, $requester, false);
+
+                return true;
+            }
+
+            $this->moveStep($step, ApprovalEventType::Rerouted, $assignment, null, ['reroute_reason' => $reason]);
+
+            return true;
+        });
+    }
+
+    /**
+     * V29, once for steps already in flight: an open step held by the CEO / the Deputy CEO (outside the HR-own-request
+     * fallback) or by a manager who is not the manager of the requester's own department is re-routed: a manager step
+     * to the own-department manager, else HR; a role step to HR (or, per V29, the Deputy). Idempotent: a step already
+     * where V29 puts it is left alone (no event). Returns whether the step moved.
+     */
+    public function rerouteForV29(string $stepId): bool
+    {
+        return DB::transaction(function () use ($stepId): bool {
+            $step = $this->lockStepOfPendingInstance($stepId);
+
+            if ($step === null) {
+                return false;
+            }
+
+            $instance = $step->instance;
+            $requester = $instance->requester;
+            $exclusions = $this->resolver->exclusionsForStep($step);
+            $executive = in_array($step->assigned_role, [Role::Ceo->value, Role::DeputyCeo->value], true);
+
+            if ($step->assigned_employee_id !== null && $step->approver_kind === ApproverKind::DepartmentManager) {
+                $own = $requester->department->manager_employee_id;
+
+                $assignee = $step->assignedEmployee;
+
+                if ($step->assigned_department_id === $requester->department_id && $own === $step->assigned_employee_id
+                    && $assignee !== null && ! ApproverResolver::isExecutive($assignee)) {
+                    return false;
+                }
+
+                $assignment = $this->resolver->manager($requester, $exclusions);
+            } elseif ($executive) {
+                $assignment = null;
+            } else {
+                return false;
+            }
+
+            $assignment ??= $this->resolver->role(Role::Hr->value, $requester, $exclusions, now())
+                ?? $this->lastResort($instance, $step, $requester);
+
+            if ($assignment->employee === null && $assignment->role === $step->assigned_role) {
+                return false; // e.g. the Deputy CEO legitimately holds an HR member's own request (no HR available)
+            }
+
+            $this->moveStep($step, ApprovalEventType::Rerouted, $assignment, null, ['reroute_reason' => 'v29']);
 
             return true;
         });
@@ -404,7 +468,16 @@ final readonly class ApprovalEngine
                 continue;
             }
 
-            $assignment = $this->resolve($instance, $step, $requester, null);
+            $assignment = $this->resolve($instance, $step, $requester);
+
+            if ($assignment === null) {
+                // V29: no manager of the requester's own department (or it is the requester): straight to HR.
+                $step->forceFill(['status' => StepStatus::Skipped, 'skip_reason' => 'no_department_manager'])->save();
+                $this->event($instance, $step, ApprovalEventType::Skipped, null, meta: ['reason' => 'no_department_manager']);
+
+                continue;
+            }
+
             $this->assign($step, $assignment, now()->toImmutable());
             $instance->forceFill(['current_position' => $step->position])->save();
             $this->event($instance, $step, ApprovalEventType::Assigned, null, to: $assignment->employee?->id, meta: $this->assignmentMeta($assignment));
@@ -419,40 +492,36 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Resolves the approver of a step at activation. If nobody is eligible any more (Q1), the step goes to the
-     * 'ceo' role with only the requester excluded, so an earlier decision never fails (E2).
+     * Resolves the approver of a step at activation. A manager step: the requester's own department manager, or null
+     * (the step is skipped, V29). A role step: the role, else HR / the Deputy (V29); if nobody is eligible any more,
+     * the last resort, so an earlier decision never fails (E2).
      */
-    private function resolve(ApprovalInstance $instance, ApprovalInstanceStep $step, Employee $requester, ?string $startAboveDepartmentId): Assignment
+    private function resolve(ApprovalInstance $instance, ApprovalInstanceStep $step, Employee $requester): ?Assignment
     {
         $exclusions = $this->resolver->exclusionsFor($instance, $step->position);
 
         if ($step->approver_kind === ApproverKind::DepartmentManager) {
-            $start = $startAboveDepartmentId === null
-                ? $requester->department
-                : Department::query()->find($startAboveDepartmentId)?->parent;
-
-            $assignment = $this->resolver->manager($requester, $start, $exclusions, now());
-        } else {
-            $assignment = $this->resolver->role($this->roleOf($step), $requester, $exclusions);
+            return $this->resolver->manager($requester, $exclusions);
         }
 
-        return $assignment ?? $this->lastResort($instance, $step, $requester);
+        return $this->resolver->role($this->roleOf($step), $requester, $exclusions, now())
+            ?? $this->lastResort($instance, $step, $requester);
     }
 
     /**
-     * Nobody is eligible with the E1 exclusions: HR or the CEO with only the requester excluded
-     * (owner decision, meta reason no_other_approver). If even that finds nobody, the step goes to
+     * Nobody is eligible with the E1 exclusions: HR, or per V29 the Deputy CEO, with only the submitter excluded
+     * (owner decision, meta reason no_other_approver; never the CEO). If even that finds nobody, the step goes to
      * HR anyway (the previous decision can't be undone) and the problem is reported.
      */
     private function lastResort(ApprovalInstance $instance, ApprovalInstanceStep $step, Employee $requester): Assignment
     {
-        $assignment = $this->resolver->lastResortRole($requester, $this->resolver->submitterExclusions($instance));
+        $assignment = $this->resolver->lastResortRole($requester, $this->resolver->submitterExclusions($instance), now());
 
         if ($assignment !== null) {
             return $assignment;
         }
 
-        report(new LogicException("Approval step {$step->id} of instance {$instance->id}: no active HR or CEO user can decide it."));
+        report(new LogicException("Approval step {$step->id} of instance {$instance->id}: no active HR or Deputy CEO user can decide it."));
 
         return Assignment::role(Role::Hr->value, 'no_eligible_approver');
     }
@@ -475,19 +544,14 @@ final readonly class ApprovalEngine
     }
 
     /**
-     * Escalation or rerouting of a pending manager step: the next manager from $start up (then HR,
-     * then the last resort); restarts its clock.
+     * Escalation or rerouting of a pending manager step to $assignment; restarts its clock.
      *
      * @param  array<string, string>  $extraMeta
      */
-    private function moveStep(ApprovalInstanceStep $step, ApprovalEventType $type, ?Department $start, Exclusions $exclusions, ?int $escalationLevel, array $extraMeta): void
+    private function moveStep(ApprovalInstanceStep $step, ApprovalEventType $type, Assignment $assignment, ?int $escalationLevel, array $extraMeta): void
     {
         $instance = $step->instance;
-        $requester = $instance->requester;
         $from = $step->assigned_employee_id;
-
-        $assignment = $this->resolver->manager($requester, $start, $exclusions, now())
-            ?? $this->lastResort($instance, $step, $requester);
 
         $this->assign($step, $assignment, now()->toImmutable(), $escalationLevel);
 
@@ -566,14 +630,18 @@ final readonly class ApprovalEngine
                     continue;
                 }
 
-                $assignment = $this->resolver->manager($requester, $requester->department, $exclusions, now());
+                $assignment = $this->resolver->manager($requester, $exclusions);
+
+                if ($assignment === null) {
+                    continue; // V29: skipped at activation (no own-department manager), the HR step decides
+                }
             } else {
-                $assignment = $this->resolver->role($this->roleOf($step), $requester, $exclusions);
+                $assignment = $this->resolver->role($this->roleOf($step), $requester, $exclusions, now());
             }
 
-            // Same last resort as at activation: only when not even HR / the CEO / the Deputy (requester and on-behalf
-            // submitter excluded, G-26) exist.
-            $assignment ??= $this->resolver->lastResortRole($requester, $onBehalfManager === null ? null : (new Exclusions)->with($onBehalfManager->id, $onBehalfManager->employee_id));
+            // Same last resort as at activation: only when not even HR / the Deputy (requester and on-behalf submitter
+            // excluded, G-26; never the CEO, V29) exist.
+            $assignment ??= $this->resolver->lastResortRole($requester, $onBehalfManager === null ? null : (new Exclusions)->with($onBehalfManager->id, $onBehalfManager->employee_id), now());
 
             if ($assignment === null) {
                 throw ValidationException::withMessages(['request' => __('workflow.no_eligible_approver')]);

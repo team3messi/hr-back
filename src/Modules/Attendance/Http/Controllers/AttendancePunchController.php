@@ -31,6 +31,7 @@ final class AttendancePunchController
      */
     public function store(StoreManualPunchRequest $request, RecordManualPunch $action): AttendancePunchResource
     {
+        /** @status 201 */
         return new AttendancePunchResource($action->handle($this->user($request), $request->employee(), $request->punchedAt(), $request->reason()));
     }
 

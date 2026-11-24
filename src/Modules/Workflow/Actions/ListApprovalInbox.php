@@ -7,6 +7,7 @@ namespace Modules\Workflow\Actions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Workflow\Enums\InstanceStatus;
 use Modules\Workflow\Enums\RequestType;
@@ -46,7 +47,9 @@ final class ListApprovalInbox
     {
         $employeeId = $user->employee_id;
         $roles = $user->getRoleNames()->all();
-        $delegatorIds = $employeeId === null ? [] : Delegation::query()
+        // V29: the CEO and the Deputy CEO never decide a step as a delegate (existing delegations to them are ignored).
+        $executive = $user->hasRole([Role::Ceo->value, Role::DeputyCeo->value]);
+        $delegatorIds = $employeeId === null || $executive ? [] : Delegation::query()
             ->activeOn(now())
             ->where('delegate_employee_id', $employeeId)
             ->pluck('delegator_employee_id')
@@ -54,8 +57,9 @@ final class ListApprovalInbox
 
         return ApprovalInstanceStep::query()
             ->where('status', StepStatus::Pending)
-            ->where(function (Builder $query) use ($employeeId, $delegatorIds, $roles): void {
-                $query->whereIn('assigned_employee_id', array_values(array_filter([$employeeId, ...$delegatorIds], is_string(...))))
+            ->where(function (Builder $query) use ($employeeId, $delegatorIds, $roles, $executive): void {
+                // L-V29d: the CEO / Deputy never see a manager step, even one still assigned to them.
+                $query->whereIn('assigned_employee_id', $executive ? [] : array_values(array_filter([$employeeId, ...$delegatorIds], is_string(...))))
                     ->orWhereIn('assigned_role', $roles);
             })
             ->whereHas('instance', function (Builder $instance) use ($employeeId, $requestType): void {

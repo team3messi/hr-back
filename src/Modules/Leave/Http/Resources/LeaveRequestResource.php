@@ -48,6 +48,11 @@ final class LeaveRequestResource extends JsonResource
             'leave_type' => $this->whenLoaded('leaveType', fn (): array => $leave->leaveType->shapeFor($seesType)),
             /** pending | approved | rejected | cancelled | completed */
             'status' => $leave->status,
+            /**
+             * `status` as text in the request's language (V28); a label, not a code.
+             *
+             * @var string
+             */
             'status_label' => __('leave.statuses.'.$leave->status->value),
             /** While pending: who it waits for, e.g. "Awaiting department manager". */
             'awaiting' => $this->whenLoaded('approvalInstance', fn (): ?string => $leave->approvalInstance instanceof ApprovalInstance

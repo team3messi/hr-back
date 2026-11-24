@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Requests\Services\AttachmentStore;
 use Modules\Store\Actions\CreateHandoverPrintLink;
@@ -87,6 +88,8 @@ final class HandoverController
      * Acknowledge receipt.
      *
      * Only the receiving employee, once (K2): until then the custody is not their personal responsibility.
+     *
+     * @throws ValidationException
      */
     public function acknowledge(Request $request, Handover $handover, HandoverService $service): HandoverResource
     {
@@ -143,6 +146,8 @@ final class HandoverController
      * Only reachable through `print-link`; the user named in the link is re-checked when it opens.
      *
      * @unauthenticated
+     *
+     * @throws AccessDeniedHttpException
      */
     public function printFile(Request $request, Handover $handover, RenderSignedHandoverPrint $action): Response
     {

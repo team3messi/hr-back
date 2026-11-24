@@ -20,6 +20,9 @@ final class UnmatchedFingerprintResource extends JsonResource
     {
         return [
             'fingerprint_id' => $this->resource['fingerprint_id'],
+            /**
+             * @var int
+             */
             'punches_count' => $this->resource['punches_count'],
             'first_punched_at' => $this->resource['first_punched_at']->toIso8601String(),
             'last_punched_at' => $this->resource['last_punched_at']->toIso8601String(),

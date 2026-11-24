@@ -29,7 +29,7 @@ final class ProductionCheckCommand extends Command
      * @var list<string>
      */
     public const array DEMO_PASSWORDS = [
-        'password1', // the DemoDataSeeder accounts
+        'password1', // the demo accounts (DemoOrganizationSeeder)
         'password',  // the user factory default
         '12345678',
         '123456789',
@@ -39,7 +39,7 @@ final class ProductionCheckCommand extends Command
         'password123',
     ];
 
-    /** The domain of the DemoDataSeeder accounts. */
+    /** The domain of the demo accounts (DemoOrganizationSeeder). */
     private const string DEMO_EMAIL_DOMAIN = '@demo.test';
 
     /**

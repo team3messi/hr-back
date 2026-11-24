@@ -49,7 +49,7 @@ it('tells a new CEO once about each complaint that waited for the seat, never ab
 
 it('tells a new Deputy CEO about the complaints against the CEO that waited, and nothing on other role changes', function () {
     $this->w->deputy->removeRole('deputy_ceo');
-    $waiting = CoreWorld::file($this->w->employee, [$this->w->ceo]);
+    $waiting = CoreWorld::legacyCeoComplaint($this->w->employee, $this->w->ceo); // filed before V30
     expect($waiting->channel)->toBe(ComplaintChannel::DeputyCeo);
 
     $newDeputy = CoreWorld::user($this->w->ops);

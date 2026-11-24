@@ -77,18 +77,19 @@ final class StoreImportRowResource extends JsonResource
             'row_kind' => ($row->data['_kind'] ?? null) === RoomWorkbookParser::ROOM_KIND ? 'room' : 'line',
             'row' => $row->row,
             'status' => $row->status->value,
-            /** The cell values read from the file, as text (never a formula). */
+            /**
+             * The cell values read from the file, as text (never a formula).
+             *
+             * @var array<string, string>
+             */
             'values' => $values,
             /** Why the row has its status: code + params, and the message in the request language. */
             'messages' => $messages,
             /** The uploader's choice for this row, if any. */
             'choice' => $choice,
+            /** Employees to choose from (SI-D7): {id, employee_number, name} only; absent when there is no choice to make. */
+            'candidates' => $this->when($row->candidates !== null, $row->candidates),
         ];
-
-        if ($row->candidates !== null) {
-            /** Employees to choose from (D7): {id, employee_number, name} only. */
-            $data['candidates'] = $row->candidates;
-        }
 
         return $data;
     }

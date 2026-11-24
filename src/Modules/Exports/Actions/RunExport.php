@@ -53,9 +53,17 @@ final readonly class RunExport
         private AuditLogger $audit,
     ) {}
 
-    /** Builds the export; true when it must wait (2 of the requester's exports are running) and be tried again. */
+    /** V28: printable documents are always Arabic (right to left), whatever the request's or the user's language. */
+    public const string DOCUMENT_LOCALE = 'ar';
+
+    /**
+     * Builds the export; true when it must wait (2 of the requester's exports are running) and be tried again.
+     * A PDF is always built in Arabic (V28); a spreadsheet in the requester's language.
+     */
     public function handle(Export $export, string $locale): bool
     {
+        $locale = $export->format === ExportFormat::Pdf ? self::DOCUMENT_LOCALE : $locale;
+
         $start = DB::transaction(function () use ($export): ?bool {
             // One requester's exports start one at a time (the user row is the lock), so the cap of 2 holds.
             User::query()->whereKey($export->user_id)->lockForUpdate()->first();

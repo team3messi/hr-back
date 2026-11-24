@@ -7,8 +7,6 @@ namespace Modules\Correspondence\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Correspondence\Models\Correspondence;
-use Modules\Correspondence\Models\CorrespondenceAssignee;
-use Modules\Correspondence\Models\CorrespondenceConcern;
 use Modules\Correspondence\Services\CorrespondenceAccess;
 use Modules\Identity\Models\User;
 
@@ -66,22 +64,51 @@ final class CorrespondenceResource extends JsonResource
             /** CO5: ABSENT unless you also see the letter it answers. */
             'in_reply_to' => $this->when($reply !== null, fn (): array => ['id' => $reply?->id, 'number' => $reply?->number, 'direction' => $reply?->direction->value]),
             /** CO5 (detail): the replies you see. */
-            'replies' => $this->whenLoaded('replies', fn (): array => $this->replies
-                ->filter(fn (Correspondence $r): bool => $viewer !== null && $access->mayView($viewer, $r))
-                ->map(fn (Correspondence $r): array => ['id' => $r->id, 'number' => $r->number, 'direction' => $r->direction->value])->values()->all()),
+            'replies' => $this->whenLoaded('replies', fn (): array => $this->visibleReplies($viewer, $access)),
             /** The active assignees. */
-            'assignees' => $this->whenLoaded('activeAssignees', fn (): array => $this->activeAssignees->map(fn (CorrespondenceAssignee $a): array => [
-                'user_id' => $a->user_id,
-                'name' => $a->user->employee?->translatedName() ?? $a->user->name,
-                'assigned_at' => $a->assigned_at->toIso8601String(),
-            ])->all()),
+            'assignees' => $this->whenLoaded('activeAssignees', fn (): array => $this->assigneeRows()),
             /** C4 (HR only, detail): the employees the letter concerns. */
-            'concerns' => $this->when($manage && $this->relationLoaded('concerns'), fn (): array => $this->concerns->map(fn (CorrespondenceConcern $c): array => [
-                'employee_id' => $c->employee_id,
-                'name' => $c->employee->translatedName(),
-            ])->all()),
+            'concerns' => $this->when($manage && $this->relationLoaded('concerns'), fn (): array => $this->concernRows()),
             'comments' => CorrespondenceCommentResource::collection($this->whenLoaded('comments')),
             'attachments' => CorrespondenceAttachmentResource::collection($this->whenLoaded('attachments')),
         ];
+    }
+
+    /** @return list<array{id: string, number: string, direction: string}> the replies the viewer may see (CO5) */
+    private function visibleReplies(?User $viewer, CorrespondenceAccess $access): array
+    {
+        $rows = [];
+
+        foreach ($this->replies as $reply) {
+            if ($viewer !== null && $access->mayView($viewer, $reply)) {
+                $rows[] = ['id' => $reply->id, 'number' => $reply->number, 'direction' => $reply->direction->value];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{user_id: string, name: string, assigned_at: string}> */
+    private function assigneeRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->activeAssignees as $assignee) {
+            $rows[] = ['user_id' => $assignee->user_id, 'name' => $assignee->user->employee?->translatedName() ?? $assignee->user->name, 'assigned_at' => $assignee->assigned_at->toIso8601String()];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{employee_id: string, name: string}> */
+    private function concernRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->concerns as $concern) {
+            $rows[] = ['employee_id' => $concern->employee_id, 'name' => $concern->employee->translatedName()];
+        }
+
+        return $rows;
     }
 }

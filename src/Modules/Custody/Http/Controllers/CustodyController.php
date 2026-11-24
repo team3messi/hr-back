@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Custody\Http\Controllers;
 
+use Dedoc\Scramble\Attributes\Response as ResponseAttribute;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -87,14 +88,17 @@ final class CustodyController
      * Write off custody.
      *
      * Administration (`custody.write_off`), reason required (e.g. lost). No stock movement, no financial charge.
-     *
-     * @response array{data: array{id: string, custody_record_id: string, quantity: string, reason: string}}
      */
     public function writeOff(WriteOffCustodyRequest $request, CustodyRecord $custody, WriteOffCustody $action): JsonResponse
     {
         $writeOff = $action->handle($custody, $this->user($request), $request->quantity(), $request->reason());
 
-        return response()->json(['data' => [
+        /**
+         * @status 201
+         *
+         * @body array{data: array{id: string, custody_record_id: string, quantity: string, reason: string}}
+         */
+        return new JsonResponse(['data' => [
             'id' => $writeOff->id,
             'custody_record_id' => $writeOff->custody_record_id,
             'quantity' => $writeOff->quantity,
@@ -109,21 +113,26 @@ final class CustodyController
      * new holder acknowledges (K8). Returns the new handover id and number. `room_id` (R9) places department custody in
      * an active room of the new holder department; `room_id` alone moves department custody to another room of its own
      * department (any other room → 422 `room_id`).
-     *
-     * @response array{data: array{handover_id: string, number: string}}
      */
     public function transfer(TransferCustodyRequest $request, CustodyRecord $custody, TransferCustody $action): JsonResponse
     {
         $handover = $action->handle($custody, $request->toType(), $request->toId(), $request->receivedBy(), $this->user($request), $request->notes(), $request->roomId());
 
+        /**
+         * @status 201
+         *
+         * @body array{data: array{handover_id: string, number: string}}
+         */
         return response()->json(['data' => ['handover_id' => $handover->id, 'number' => $handover->number]], 201);
     }
 
     /**
      * Appoint the department's custody follow-up person.
      *
-     * The department manager (subtree) or `inventory.manage`: an active employee of the department (K7).
+     * The department manager (subtree) or `inventory.manage`: an active employee of the department (K7). 201 when the
+     * department had no follow-up person yet, 200 when it replaces one.
      */
+    #[ResponseAttribute(201, 'A first follow-up person appointed', type: 'array{data: array{department_id: string, employee?: array{id: string, name: string}, appointed_by_user_id: string|null, appointed_at: string}}')]
     public function appointFollower(AppointFollowerRequest $request, Department $department, AppointCustodyFollower $action): FollowerResource
     {
         return new FollowerResource($action->handle($department, $request->employee(), $this->user($request)));

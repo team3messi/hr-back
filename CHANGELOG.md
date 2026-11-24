@@ -3,6 +3,28 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: English default, HR-owned approvals, no complaints against the CEO (⚠ breaking for clients without Accept-Language)
+
+- ⚠ **Language (V28):** the API answers in **English by default**; send `Accept-Language: ar` on every request for
+  Arabic. Validation, auth and business errors follow the request. Emails and notifications follow each user's saved
+  language; PDF and Word documents are always Arabic. JSON keeps Arabic as UTF-8 (no `\u` escapes).
+- **Not found:** a missing or hidden record answers `404 {"message": "The requested item was not found."}` (translated),
+  never a model name or id.
+- ⚠ **Approvals (V29):** HR owns every approval of leave, administrative needs, fingerprint corrections, store items and
+  memos. Employee → own department manager → HR. A manager's own request, or a department without a manager, skips the
+  manager step (`status: skipped`, `skip_reason: no_department_manager`). An HR member's own request goes to another HR
+  member (the Deputy CEO only when none is available). The CEO and the Deputy never receive these steps; overdue manager
+  steps escalate to HR. `PUT approval-chains/{id}/steps` refuses `ceo` / `deputy_ceo` (422); a CEO / Deputy delegate is
+  refused (422).
+- ⚠ **Complaints (V30):** the CEO cannot be named as the accused, directly or through a department the CEO manages:
+  `POST complaints` and `POST complaints/level-preview` answer 422 on `accused.N.id`; `GET complaints/accused-options`
+  never offers them. The CEO's own complaint against HR is shown as handled by the Deputy CEO.
+- **Responses:** `old_values` / `new_values` (audit log) and `summary` (store imports) are always an object or null:
+  empty is now `{}` (was `[]`). `POST rooms` returns `is_active` as stored (true by default; was `null`).
+- **Documentation:** error statuses (403 / 404 / 409 / 410 / 422 / 429), 201 / 202 answers and PATCH on update routes are
+  now documented; nested lists are typed. Regenerate the client from `docs/openapi.json`; TypeScript types and Zod
+  schemas: `composer docs:types`.
+
 ## 2026-11-23: Integration fixes for hr-front (mostly additive; one refusal)
 
 - **CEO and Deputy CEO read the account list (V24):** `GET users` and `GET users/{id}` answer them with the read-only

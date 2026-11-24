@@ -6,7 +6,7 @@ namespace Modules\Letters\Enums;
 
 /**
  * G4: recommended (by a manager) → recorded (HR; the employee may respond) → awaiting_proposal → proposed →
- * approved | rejected → informed; or recommended → dismissed (HR, owner decision).
+ * approved | rejected → informed; or recommended → dismissed (HR).
  */
 enum WarningStatus: string
 {

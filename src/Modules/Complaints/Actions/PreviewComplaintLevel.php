@@ -63,6 +63,12 @@ final readonly class PreviewComplaintLevel
                 throw ValidationException::withMessages(["accused.{$index}.id" => __('complaints.accused_unknown')]);
             }
 
+            // V30: complaints against the CEO are not supported: neither the CEO (whoever holds the seat now) nor a
+            // department the CEO manages may be named. Checked before anything is stored or sent.
+            if ($this->resolver->namesTheCeo($complainant, $target)) {
+                throw ValidationException::withMessages(["accused.{$index}.id" => __('complaints.ceo_not_accusable')]);
+            }
+
             $targets[] = $target;
             $forced = $this->resolver->forParty($complainant, $entry['type'], $target);
 

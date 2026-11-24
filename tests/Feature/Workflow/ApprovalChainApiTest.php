@@ -54,12 +54,12 @@ it('replaces the steps (audited) without changing submitted requests (D1)', func
     $this->putJson("/api/v1/approval-chains/{$this->chain->id}/steps", ['steps' => [
         ['approver_kind' => 'department_manager', 'label_ar' => 'المدير', 'reminder_after_working_days' => 1, 'escalate_after_working_days' => 2],
         ['approver_kind' => 'role', 'approver_role' => 'hr', 'label_ar' => 'الموارد', 'label_en' => 'HR'],
-        ['approver_kind' => 'role', 'approver_role' => 'ceo', 'label_ar' => 'المدير التنفيذي'],
+        ['approver_kind' => 'role', 'approver_role' => 'hr', 'label_ar' => 'تدقيق الموارد البشرية'],
     ]])
         ->assertOk()
         ->assertJsonCount(3, 'data.steps')
         ->assertJsonPath('data.steps.2.position', 3)
-        ->assertJsonPath('data.steps.2.approver_role', 'ceo')
+        ->assertJsonPath('data.steps.2.approver_role', 'hr')
         ->assertJsonPath('data.steps.0.escalate_after_working_days', 2);
 
     expect($instance->steps()->count())->toBe(2)

@@ -23,6 +23,7 @@ use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
  * Inventory counts of shared custody (K7): Administration's schedules; counts opened by the daily job, filled and
@@ -45,6 +46,7 @@ final class InventoryCountController
     /** Create a count schedule (`inventory.manage`). */
     public function storeSchedule(SaveCountScheduleRequest $request, SaveCountSchedule $action): CountScheduleResource
     {
+        /** @status 201 */
         return new CountScheduleResource($action->handle(null, $request->attributesToSave()));
     }
 
@@ -81,6 +83,8 @@ final class InventoryCountController
     /**
      * Submit a count for review (every line counted). R6: a room count is signed by the room's responsible only, who
      * re-enters their password (`password`; a wrong one → 422, nothing signed); differences are sent to HR.
+     *
+     * @throws TooManyRequestsHttpException 5 wrong passwords in a minute
      */
     public function submit(CountActionRequest $request, InventoryCount $count, SubmitInventoryCount $action): InventoryCountResource
     {

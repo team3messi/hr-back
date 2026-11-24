@@ -48,6 +48,7 @@ final class CatalogController
      */
     public function storeCategory(SaveCategoryRequest $request, SaveStoreCategory $action): StoreCategoryResource
     {
+        /** @status 201 */
         return new StoreCategoryResource($action->handle(null, $request->validated()));
     }
 
@@ -97,6 +98,7 @@ final class CatalogController
      */
     public function storeItem(SaveItemRequest $request, SaveStoreItem $action): StoreItemResource
     {
+        /** @status 201 */
         return new StoreItemResource($action->handle(null, $request->itemAttributes()));
     }
 

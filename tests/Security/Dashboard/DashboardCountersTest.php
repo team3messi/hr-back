@@ -22,6 +22,8 @@ use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Models\User;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 require_once dirname(__DIR__).'/Exports/ExportsSupport.php';
 
 /** @return array<string, list<string>> the pinned keys per account type (D2) */
@@ -168,7 +170,7 @@ it('DASH: the CEO\'s complaint counter == its complaint list and never counts a 
     expect($before)->not->toBeNull()->and($before['kind'])->toBe('count');
     expect((int) $before['value'])->toBe(dshLinkTotal($ceo, (string) $before['link']));
 
-    CoreWorld::file($w->employee, [$w->ceo]); // the CEO is a party: invisible to the CEO
+    secLegacyCeoComplaint($w->employee, $w->ceo); // the CEO is a party: invisible to the CEO
     $this->travel(61)->seconds(); // past any cache
     $after = collect(dshWidgets($ceo))->firstWhere('key', 'complaints_open');
     expect((int) $after['value'])->toBe((int) $before['value'], 'DASH: a complaint naming the CEO changed the CEO\'s counter')

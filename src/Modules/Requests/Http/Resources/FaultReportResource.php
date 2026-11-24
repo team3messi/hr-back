@@ -38,7 +38,11 @@ final class FaultReportResource extends JsonResource
             'description' => $this->description,
             /** open | in_progress | resolved | closed_not_fault */
             'status' => $this->status,
-            /** Status label in the request language. */
+            /**
+             * Status label in the request language.
+             *
+             * @var string
+             */
             'status_label' => __($this->status->labelKey()),
             /** Note of the latest status change. */
             'status_note' => $this->status_note,

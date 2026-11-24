@@ -16,7 +16,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * Creates an account WITHOUT an employee record (S7, e.g. owner or an extra system admin).
+ * Creates an account WITHOUT an employee record (S7, e.g. an extra system admin).
  * The generated temporary password is returned once and must be changed at first login.
  */
 final readonly class CreateUserAccount

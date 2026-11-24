@@ -39,6 +39,8 @@ use Modules\Complaints\Models\Complaint;
 use Modules\Identity\Models\User;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 require_once __DIR__.'/F3AbilitiesHarness.php';
 
 const F3C_KEYS = ['raise', 'forward', 'take', 'assign', 'close', 'disclose', 'messages', 'attachments', 'view_messages', 'view_attachments', 'view_access_log'];
@@ -162,7 +164,7 @@ it('F3: every complaint resource carries the full key set for every viewer, and 
     CoreWorld::file($w->employee, [$w->colleague]);
     CoreWorld::file($w->itManager, [$w->employee]);
     CoreWorld::file($w->employee, [$w->hrStaff]);           // very confidential → CEO
-    CoreWorld::file($w->colleague, [$w->ceo]);              // ceo_accused → Deputy CEO
+    secLegacyCeoComplaint($w->colleague, $w->ceo);              // ceo_accused → Deputy CEO
     $closed = CoreWorld::file($w->employee, [$w->colleague]);
     app(CloseComplaint::class)->handle($closed, $w->itManager, 'Solved');
     app(DiscloseComplaint::class)->handle($closed->refresh(), $w->itManager, [(string) $w->colleague->employee_id]);

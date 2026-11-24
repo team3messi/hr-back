@@ -17,6 +17,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
+use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
 /*
 | Organisation for the complaints visibility matrix. Prefixed `cmx`.
@@ -173,13 +174,16 @@ if (! function_exists('cmxOrg')) {
         $u = $org['users'];
         $accused = $u[cmxAccusedKey($level)]->employee_id;
 
-        $complaint = app(FileComplaint::class)->handle(
-            $u['P'],
-            cmxChosenLevel($level),
-            [['type' => ComplaintPartyType::Employee, 'id' => (string) $accused]],
-            'Matrix subject',
-            'Matrix description: secret content',
-        );
+        // V30: a complaint against the CEO can't be filed any more; the CA cells use one filed before V30 (with the Deputy).
+        $complaint = $level === 'CA'
+            ? CoreWorld::legacyCeoComplaint($u['P'], $u['CEO'], 'Matrix subject', 'Matrix description: secret content')
+            : app(FileComplaint::class)->handle(
+                $u['P'],
+                cmxChosenLevel($level),
+                [['type' => ComplaintPartyType::Employee, 'id' => (string) $accused]],
+                'Matrix subject',
+                'Matrix description: secret content',
+            );
 
         expect($complaint->level)->toBe(cmxEffectiveLevel($level));
 

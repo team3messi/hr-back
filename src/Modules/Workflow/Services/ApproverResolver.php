@@ -10,6 +10,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
+use Modules\Workflow\Contracts\AbsenceChecker;
 use Modules\Workflow\Enums\ApprovalEventType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalEvent;
@@ -18,72 +19,84 @@ use Modules\Workflow\Models\ApprovalInstanceStep;
 use Modules\Workflow\Models\Delegation;
 
 /**
- * Finds who should handle a step (R15, D3, E1, E2, E9; V12).
+ * Finds who should handle a step (D3, E1, E2, E9; V12; V29).
  *
- * Department-manager step: start at a department and go UP while the manager is missing, unusable (not an
- * active employee with an active account), the requester or excluded. A manager on leave KEEPS the step (V12,
- * reverses R19): they decide from anywhere, or their delegate does. Above the top: the 'hr' role (then 'ceo').
- *
- * Role step: active users with the role, except the requester and the excluded people; none left →
- * 'hr' → 'ceo' (same exclusions) → null.
+ * V29: HR owns every approval; the CEO is never an approver here, the Deputy CEO only as the documented fallback.
+ * - Department-manager step: the manager of the requester's OWN department only (no climbing the tree). None, not
+ *   usable, the requester themself (a manager's own request) or excluded → no manager: the engine skips the step
+ *   (`no_department_manager`) and the HR step decides. A manager on leave KEEPS the step (V12).
+ * - Role step: active users with the role, except the requester and the excluded people; none left → HR (hrOrDeputy).
+ * - HR: an HR member's OWN request goes to another active HR member who is not on approved leave today; only when
+ *   none is available, the Deputy CEO. Anyone else's request stays with HR even if every HR member is on leave
+ *   (V12 style); only with NO active HR user left, the Deputy CEO.
  */
 final readonly class ApproverResolver
 {
-    public function manager(Employee $requester, ?Department $start, Exclusions $exclusions, CarbonInterface $today): ?Assignment
+    public function __construct(private AbsenceChecker $absence) {}
+
+    /** V29: the manager of the requester's own department, or null (no manager step: straight to HR). */
+    public function manager(Employee $requester, Exclusions $exclusions): ?Assignment
     {
-        $department = $start;
-        $visited = [];
+        $department = $requester->department;
+        $manager = $department->manager;
 
-        while ($department !== null && ! isset($visited[$department->id])) {
-            $visited[$department->id] = true;
-            $manager = $department->manager;
-
-            if ($manager !== null && $this->canTakeManagerStep($manager, $requester, $exclusions, $today)) {
-                return Assignment::manager($manager, $department->id);
-            }
-
-            $department = $department->parent;
+        if ($manager === null || ! $this->canTakeManagerStep($manager, $requester, $exclusions)) {
+            return null;
         }
 
-        return $this->role(Role::Hr->value, $requester, $exclusions);
+        return Assignment::manager($manager, $department->id);
     }
 
-    public function role(string $role, Employee $requester, Exclusions $exclusions): ?Assignment
+    /**
+     * V29 / P6: the chain editor accepts only the hr role (SyncApprovalChainStepsRequest::STEP_ROLES), so every role
+     * step, also a ceo / deputy_ceo or legacy role saved before V29, is an HR step: an executive role is never assigned
+     * directly (the Deputy only through the HR fallback).
+     */
+    public function role(string $role, Employee $requester, Exclusions $exclusions, CarbonInterface $today): ?Assignment
     {
-        foreach (array_unique([$role, Role::Hr->value, Role::Ceo->value]) as $candidateRole) {
-            if ($this->roleHasCandidates($candidateRole, $requester, $exclusions)) {
-                return Assignment::role($candidateRole, $candidateRole === $role ? null : 'no_eligible_approver');
-            }
+        return $this->hrOrDeputy($requester, $exclusions, $today);
+    }
+
+    /**
+     * V29: HR, or the Deputy CEO when no HR member may decide (see the class rules); never the CEO. Null when not
+     * even the Deputy is there.
+     */
+    public function hrOrDeputy(Employee $requester, Exclusions $exclusions, CarbonInterface $today): ?Assignment
+    {
+        $hr = $this->roleCandidates(Role::Hr->value, $requester, $exclusions);
+
+        $available = $this->isHrMember($requester)
+            ? $hr->with('employee')->get()->contains(fn (User $u): bool => $u->employee === null || ! $this->absence->isAbsentOn($u->employee, $today))
+            : $hr->exists();
+
+        if ($available) {
+            return Assignment::role(Role::Hr->value);
+        }
+
+        if ($this->roleHasCandidates(Role::DeputyCeo->value, $requester, $exclusions)) {
+            return Assignment::role(Role::DeputyCeo->value, 'no_hr_available');
         }
 
         return null;
     }
 
     /**
-     * Last resort when role() finds nobody (owner decision): HR, then the CEO, excluding ONLY the
-     * requester, so the same person may approve two steps (E1 relaxed) rather than leave the step stranded.
+     * Last resort when nobody is eligible with the E1 exclusions (owner decision): HR or, per V29, the Deputy CEO,
+     * excluding ONLY the submitter, so the same person may approve two steps (E1 relaxed) rather than leave the step
+     * stranded. Never the CEO (V29).
      */
-    public function lastResortRole(Employee $requester, ?Exclusions $exclusions = null): ?Assignment
+    public function lastResortRole(Employee $requester, ?Exclusions $exclusions = null, ?CarbonInterface $today = null): ?Assignment
     {
         // The submitter stays excluded even here (G-26 / P-B14): only earlier approvers are relaxed (E1).
-        $exclusions ??= new Exclusions;
+        $assignment = $this->hrOrDeputy($requester, $exclusions ?? new Exclusions, $today ?? now());
 
-        foreach ([Role::Hr->value, Role::Ceo->value] as $role) {
-            if ($this->roleHasCandidates($role, $requester, $exclusions)) {
-                return Assignment::role($role, 'no_other_approver');
-            }
-        }
+        return $assignment === null ? null : Assignment::role($assignment->role ?? Role::Hr->value, 'no_other_approver');
+    }
 
-        // G-26 edge (owner): ONLY when excluding the submitter is what left HR / the CEO empty, the Deputy CEO decides
-        // (never back to the submitter). Otherwise the general last resort stays HR → CEO (nobody → no approver).
-        $submitterWasTheOnlyOne = $this->roleHasCandidates(Role::Hr->value, $requester, new Exclusions)
-            || $this->roleHasCandidates(Role::Ceo->value, $requester, new Exclusions);
-
-        if ($submitterWasTheOnlyOne && $this->roleHasCandidates(Role::DeputyCeo->value, $requester, $exclusions)) {
-            return Assignment::role(Role::DeputyCeo->value, 'no_other_approver');
-        }
-
-        return null;
+    /** An HR member (V29): their own request needs ANOTHER available HR member. */
+    public function isHrMember(Employee $employee): bool
+    {
+        return $employee->user !== null && $employee->user->hasRole(Role::Hr->value);
     }
 
     /** Active users holding $role who may decide for this requester. */
@@ -114,9 +127,15 @@ final readonly class ApproverResolver
             return 'assignee_unusable';
         }
 
+        // L-V29d: a manager who now holds the CEO / Deputy CEO seat never decides a manager step (it moves to HR).
+        if (self::isExecutive($assignee)) {
+            return 'assignee_executive';
+        }
+
         $department = $assignedDepartmentId === null ? null : Department::query()->find($assignedDepartmentId);
 
-        if ($department === null || $department->manager_employee_id !== $assignee->id || ! $assignee->isManagerOf($requester)) {
+        // V29: only the manager of the requester's OWN department keeps a manager step.
+        if ($department === null || $department->id !== $requester->department_id || $department->manager_employee_id !== $assignee->id) {
             return 'no_longer_manager';
         }
 
@@ -141,7 +160,7 @@ final readonly class ApproverResolver
         foreach ($delegations as $delegation) {
             $delegate = $delegation->delegate;
 
-            if ($this->isUsable($delegate) && $delegate->id !== $requester?->id) {
+            if ($this->isUsable($delegate) && $delegate->id !== $requester?->id && ! self::isExecutive($delegate)) {
                 return $delegate;
             }
         }
@@ -203,9 +222,17 @@ final readonly class ApproverResolver
         return $exclusions;
     }
 
-    private function canTakeManagerStep(Employee $manager, Employee $requester, Exclusions $exclusions, CarbonInterface $today): bool
+    /** V29: the CEO and the Deputy CEO never take a step as a delegate (existing such delegations are ignored). */
+    public static function isExecutive(Employee $employee): bool
     {
+        return $employee->user !== null && $employee->user->hasRole([Role::Ceo->value, Role::DeputyCeo->value]);
+    }
+
+    private function canTakeManagerStep(Employee $manager, Employee $requester, Exclusions $exclusions): bool
+    {
+        // V29: a CEO / Deputy CEO heading the department counts as no manager (skipped, HR decides).
         return $manager->id !== $requester->id
+            && ! self::isExecutive($manager)
             && $this->isUsable($manager)
             && ! $exclusions->excludesEmployee($manager);
     }

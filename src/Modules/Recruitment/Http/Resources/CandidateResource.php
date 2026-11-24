@@ -10,7 +10,6 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Recruitment\Enums\CandidateStage;
 use Modules\Recruitment\Models\Candidate;
-use Modules\Recruitment\Models\CandidateStageEvent;
 use Modules\Recruitment\Services\CandidateAccess;
 
 /**
@@ -55,11 +54,7 @@ final class CandidateResource extends JsonResource
             'purged_at' => $this->purged_at?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
             /** Stage history (kept by the purge). */
-            'stage_history' => $this->whenLoaded('stageEvents', fn (): array => $this->stageEvents->map(fn (CandidateStageEvent $e): array => [
-                'from' => $e->from_stage?->value,
-                'to' => $e->to_stage->value,
-                'at' => $e->occurred_at->toIso8601String(),
-            ])->values()->all()),
+            'stage_history' => $this->whenLoaded('stageEvents', fn (): array => $this->stageHistory()),
             /** What the viewer may do now (the same checks as the endpoints). */
             'abilities' => [
                 'update' => $manages && $open,
@@ -73,5 +68,17 @@ final class CandidateResource extends JsonResource
                     && $user->can('create', Employee::class),
             ],
         ];
+    }
+
+    /** @return list<array{from: string|null, to: string, at: string}> */
+    private function stageHistory(): array
+    {
+        $history = [];
+
+        foreach ($this->stageEvents as $event) {
+            $history[] = ['from' => $event->from_stage?->value, 'to' => $event->to_stage->value, 'at' => $event->occurred_at->toIso8601String()];
+        }
+
+        return $history;
     }
 }

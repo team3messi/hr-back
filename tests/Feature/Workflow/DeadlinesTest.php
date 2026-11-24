@@ -59,7 +59,7 @@ it('sends the reminder once when due', function () {
     Event::assertDispatchedTimes(StepReminded::class, 1);
 });
 
-it('escalates an overdue manager step to the next manager up and restarts the clock, then to Administration', function () {
+it('escalates an overdue manager step to HR, never the next manager up, and restarts the clock (V29)', function () {
     Event::fake([StepEscalated::class, StepActivated::class]);
     $instance = World::submit($this->w->employee);
 
@@ -68,34 +68,26 @@ it('escalates an overdue manager step to the next manager up and restarts the cl
     $this->artisan('workflow:process-deadlines')->expectsOutput('Reminded: 0, escalated: 1.');
 
     $step = managerStep($instance);
-    expect($step->assigned_employee_id)->toBe($this->w->topManager->id)
-        ->and($step->assigned_department_id)->toBe($this->w->gm->id)
+    expect($step->assigned_employee_id)->toBeNull()
+        ->and($step->assigned_role)->toBe('hr')
         ->and($step->escalation_level)->toBe(1)
         ->and($step->activated_at?->toDateTimeString())->toBe('2026-11-23 10:00:00')
         ->and($step->reminded_at)->toBeNull()
         ->and($step->remind_at?->toDateTimeString())->toBe('2026-11-25 10:00:00')
-        ->and($step->escalate_at?->toDateTimeString())->toBe('2026-11-26 10:00:00');
-
-    $escalated = $instance->events()->where('type', 'escalated')->sole();
-    expect($escalated->from_employee_id)->toBe($this->w->manager->id)->and($escalated->to_employee_id)->toBe($this->w->topManager->id);
-    Event::assertDispatched(StepEscalated::class);
-
-    // The previous manager can no longer decide; the new one can.
-    expect(fn () => World::engine()->approve($step, World::user($this->w->manager)))->toThrow(AuthorizationException::class);
-
-    $this->travelTo('2026-11-26 10:00:00');
-    $this->artisan('workflow:process-deadlines');
-
-    $step = managerStep($instance);
-    expect($step->assigned_employee_id)->toBeNull()
-        ->and($step->assigned_role)->toBe('hr')
-        ->and($step->escalation_level)->toBe(2)
         ->and($step->escalate_at)->toBeNull();
 
-    // No further escalation from Administration.
+    $escalated = $instance->events()->where('type', 'escalated')->sole();
+    expect($escalated->from_employee_id)->toBe($this->w->manager->id)->and($escalated->to_employee_id)->toBeNull();
+    Event::assertDispatched(StepEscalated::class);
+
+    // The previous manager and the parent manager can no longer decide; HR can.
+    expect(fn () => World::engine()->approve($step, World::user($this->w->manager)))->toThrow(AuthorizationException::class)
+        ->and(fn () => World::engine()->approve($step, World::user($this->w->topManager)))->toThrow(AuthorizationException::class);
+
+    // No further escalation from HR.
     $this->travelTo('2026-12-30 10:00:00');
     $this->artisan('workflow:process-deadlines');
-    expect(managerStep($instance)->escalation_level)->toBe(2);
+    expect(managerStep($instance)->escalation_level)->toBe(1);
 
     World::engine()->approve($step, $this->w->admin);
 });

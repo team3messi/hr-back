@@ -14,9 +14,11 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * The minimum level each accused party forces (V2); the strictest one wins.
- *  - the CEO (or a department the CEO runs) → ceo_accused (the Deputy CEO alone); the complainant is the CEO and
- *    Admin/HR is accused → ceo_accused as well (the CEO can't handle their own complaint);
+ * The minimum level each accused party forces; the strictest one wins.
+ *  - V30: the CEO (or a department the CEO runs) can't be named in a new complaint (PreviewComplaintLevel refuses it,
+ *    namesTheCeo()); the Ceo reason below only re-evaluates complaints filed before V30 (they stay with the Deputy);
+ *  - the complainant is the CEO and Admin/HR is accused → ceo_accused (the Deputy CEO alone: the CEO can't handle
+ *    their own complaint);
  *  - Admin/HR staff (the hr role, the Admin & HR director, a member of a department flagged is_admin_hr or below it)
  *    or an Admin/HR department → very confidential;
  *  - the deputy CEO → very confidential;
@@ -107,6 +109,17 @@ final readonly class LevelResolver
         $executive = in_array($byManager['reason'], [ForcedLevelReason::Ceo, ForcedLevelReason::DeputyCeo], true);
 
         return $byManager['level']->isAbove($own['level']) || ($executive && ! $own['level']->isAbove($byManager['level'])) ? $byManager : $own;
+    }
+
+    /**
+     * V30: whether $party is the current CEO, or a department the current CEO manages (the CEO's own office named by
+     * the CEO themselves is not "naming the CEO").
+     */
+    public function namesTheCeo(Employee $complainant, Employee|Department $party): bool
+    {
+        $person = $party instanceof Department ? $party->manager : $party;
+
+        return $person !== null && $person->id !== $complainant->id && $this->hasRole($person->user, Role::Ceo);
     }
 
     /** The hr role (Administration & HR), the designated director, or a member of an Admin/HR-flagged department (subtree). */

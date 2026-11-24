@@ -48,6 +48,7 @@ final class EntitlementOverrideController
      */
     public function store(StoreEntitlementOverrideRequest $request, Employee $employee, CreateEntitlementOverride $action): EntitlementOverrideResource
     {
+        /** @status 201 */
         return new EntitlementOverrideResource($action->handle(
             $employee,
             LeaveType::query()->findOrFail($request->string('leave_type_id')->toString()),

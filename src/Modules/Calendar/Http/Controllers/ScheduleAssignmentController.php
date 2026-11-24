@@ -46,6 +46,7 @@ final class ScheduleAssignmentController
      */
     public function store(SaveAssignmentRequest $request, SaveScheduleAssignment $action): ScheduleAssignmentResource
     {
+        /** @status 201 */
         return new ScheduleAssignmentResource($action->handle(null, $request->assignmentAttributes()));
     }
 

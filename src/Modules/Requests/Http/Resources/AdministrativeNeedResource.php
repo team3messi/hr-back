@@ -27,7 +27,11 @@ final class AdministrativeNeedResource extends JsonResource
             'description' => $this->description,
             /** pending | completed | rejected | cancelled */
             'status' => $this->status,
-            /** Status label in the request language. */
+            /**
+             * Status label in the request language.
+             *
+             * @var string
+             */
             'status_label' => __($this->status->labelKey()),
             /** While pending: who it is waiting for, e.g. "Awaiting department manager". */
             'awaiting' => $this->whenLoaded('approvalInstance', fn (): ?string => $this->awaitingLabel()),

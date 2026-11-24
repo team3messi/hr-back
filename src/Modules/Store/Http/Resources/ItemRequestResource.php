@@ -42,6 +42,11 @@ final class ItemRequestResource extends JsonResource
             'reason' => $itemRequest->reason,
             /** pending | approved | rejected | cancelled | partially_handed_over | handed_over | closed */
             'status' => $itemRequest->status,
+            /**
+             * `status` as text in the request's language (V28); a label, not a code.
+             *
+             * @var string
+             */
             'status_label' => __('store.request_statuses.'.$itemRequest->status->value),
             'awaiting' => $this->whenLoaded('approvalInstance', fn (): ?string => $itemRequest->approvalInstance instanceof ApprovalInstance
                 ? $itemRequest->approvalInstance->currentStep()?->translatedLabel()

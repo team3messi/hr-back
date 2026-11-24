@@ -20,13 +20,25 @@ use Modules\Store\Services\Decimal;
  */
 final class RoomCustodyResource extends JsonResource
 {
-    /** @return array{room: RoomResource, lines: array<int, array{id: string, room_id: string|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, condition: string|null, serial: string|null, notes: string|null, handover: array{id: string, number: string}|null, opened_at: string}>, personal: array<int, array{id: string, employee: array{id: string, employee_number: string, name: string}|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, opened_at: string}>} */
+    /** @return array{room: RoomResource, lines: list<array{id: string, room_id: string|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, condition: string|null, serial: string|null, notes: string|null, handover: array{id: string, number: string}|null, opened_at: string}>, personal: list<array{id: string, employee: array{id: string, employee_number: string, name: string}|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, opened_at: string}>} */
     public function toArray(Request $request): array
     {
         return [
             'room' => new RoomResource($this->resource['room']),
             /** Department custody in the room, oldest first. condition: new | used | damaged (null until set). */
-            'lines' => $this->resource['lines']->map(fn (CustodyRecord $r): array => [
+            'lines' => $this->lineRows(),
+            /** Read-only: personal custody of the employees of this room. */
+            'personal' => $this->personalRows(),
+        ];
+    }
+
+    /** @return list<array{id: string, room_id: string|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, condition: string|null, serial: string|null, notes: string|null, handover: array{id: string, number: string}|null, opened_at: string}> */
+    private function lineRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->resource['lines'] as $r) {
+            $rows[] = [
                 'id' => $r->id,
                 'room_id' => $r->room_id,
                 ...$this->common($r),
@@ -36,9 +48,19 @@ final class RoomCustodyResource extends JsonResource
                 'notes' => $r->notes,
                 'handover' => $r->relationLoaded('handoverLine') ? ['id' => $r->handoverLine->handover->id, 'number' => $r->handoverLine->handover->number] : null,
                 'opened_at' => $r->opened_at->toIso8601String(),
-            ])->values()->all(),
-            /** Read-only: personal custody of the employees of this room. */
-            'personal' => $this->resource['personal']->map(fn (CustodyRecord $r): array => [
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{id: string, employee: array{id: string, employee_number: string, name: string}|null, item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string, opened_at: string}> */
+    private function personalRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->resource['personal'] as $r) {
+            $rows[] = [
                 'id' => $r->id,
                 'employee' => $r->holderEmployee === null ? null : [
                     'id' => $r->holderEmployee->id,
@@ -47,8 +69,10 @@ final class RoomCustodyResource extends JsonResource
                 ],
                 ...$this->common($r),
                 'opened_at' => $r->opened_at->toIso8601String(),
-            ])->values()->all(),
-        ];
+            ];
+        }
+
+        return $rows;
     }
 
     /** @return array{item: array{id: string, code: string|null, name: string, unit: string}, serial_unit: array{id: string, serial_number: string}|null, quantity: string, open_quantity: string} */

@@ -58,6 +58,7 @@ final class ItemRequestController
      */
     public function store(SubmitItemRequestRequest $request, SubmitItemRequest $action): ItemRequestResource
     {
+        /** @status 201 */
         return new ItemRequestResource($action->handle(
             $this->user($request),
             Employee::query()->findOrFail($request->employeeId()),

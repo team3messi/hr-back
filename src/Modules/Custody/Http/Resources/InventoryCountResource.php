@@ -41,20 +41,7 @@ final class InventoryCountResource extends JsonResource
             'discrepancy_count' => $this->whenLoaded('lines', fn (): int => $this->room_id !== null ? $this->roomDifferences() : $this->lines->filter(
                 fn (InventoryCountLine $line): bool => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
             )->count()),
-            'lines' => $this->whenLoaded('lines', fn (): array => $this->lines->map(fn (InventoryCountLine $line): array => [
-                'id' => $line->id,
-                'custody_record_id' => $line->custody_record_id,
-                'item' => $line->relationLoaded('record') && $line->record->relationLoaded('item')
-                    ? ['id' => $line->record->item->id, 'name' => $line->record->item->name] : null,
-                'expected_quantity' => $line->expected_quantity,
-                'counted_quantity' => $line->counted_quantity,
-                /** counted − expected; null until counted. */
-                'difference' => $line->counted_quantity === null ? null : Decimal::sub($line->counted_quantity, $line->expected_quantity),
-                'has_discrepancy' => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
-                /** good | damaged; a room count: new | used | damaged (a record split by condition has several lines). */
-                'condition' => $line->condition,
-                'note' => $line->note,
-            ])->values()->all()),
+            'lines' => $this->whenLoaded('lines', fn (): array => $this->lineRows()),
         ];
     }
 
@@ -64,5 +51,46 @@ final class InventoryCountResource extends JsonResource
             app(RoomCountDifferences::class)->perRecord($this->resource),
             fn (array $d): bool => $d['quantity_differs'] || $d['condition_differs'],
         ));
+    }
+
+    /**
+     * @return list<array{id: string, custody_record_id: string, item: array{id: string, name: string}|null, expected_quantity: string, counted_quantity: string|null, difference: string|null, has_discrepancy: bool, condition: string|null, note: string|null}>
+     */
+    private function lineRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->lines as $line) {
+            $rows[] = [
+                'id' => $line->id,
+                'custody_record_id' => $line->custody_record_id,
+                'item' => $line->relationLoaded('record') && $line->record->relationLoaded('item')
+                    ? ['id' => $line->record->item->id, 'name' => $line->record->item->name] : null,
+                'expected_quantity' => $line->expected_quantity,
+                /**
+                 * @var string|null
+                 */
+                'counted_quantity' => $line->counted_quantity,
+                /**
+                 * counted − expected; null until counted.
+                 *
+                 * @var string|null
+                 */
+                'difference' => $line->counted_quantity === null ? null : Decimal::sub($line->counted_quantity, $line->expected_quantity),
+                'has_discrepancy' => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
+                /**
+                 * good | damaged; a room count: new | used | damaged (a record split by condition has several lines).
+                 *
+                 * @var string|null
+                 */
+                'condition' => $line->condition,
+                /**
+                 * @var string|null
+                 */
+                'note' => $line->note,
+            ];
+        }
+
+        return $rows;
     }
 }

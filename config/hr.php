@@ -54,8 +54,12 @@ return [
 
     'supported_locales' => ['ar', 'en'],
 
-    // Language used when a request has no (supported) Accept-Language header. Read from env, not from
-    // config('app.locale'), because App::setLocale() overwrites that value for the rest of the process.
+    // V28: the API answers in English unless the request asks for Arabic (Accept-Language: ar). Independent of
+    // APP_LOCALE; read from env, not from config('app.locale'), which App::setLocale() overwrites per request.
+    'api_default_locale' => env('HR_API_DEFAULT_LOCALE', 'en'),
+
+    // A RECIPIENT's language when the account has none saved (emails, in-app and push notifications follow
+    // users.locale, never the request's: V28). Also the console / queue base language.
     'default_locale' => env('APP_LOCALE', 'ar'),
 
     /*

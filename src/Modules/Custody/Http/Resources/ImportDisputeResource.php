@@ -7,7 +7,6 @@ namespace Modules\Custody\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\CustodyImportDispute;
-use Modules\Custody\Models\CustodyImportDisputeLine;
 use Modules\Custody\Services\ImportDisputeAccess;
 use Modules\Identity\Models\User;
 
@@ -54,7 +53,19 @@ final class ImportDisputeResource extends JsonResource
             'decision_note' => $this->decision_note,
             'created_at' => $this->created_at?->toIso8601String(),
             /** The disputed custody; `action` (close | transfer) is set on the lines an upheld decision applied to. */
-            'lines' => $this->whenLoaded('lines', fn (): array => $this->lines->map(fn (CustodyImportDisputeLine $line): array => [
+            'lines' => $this->whenLoaded('lines', fn (): array => $this->lineRows()),
+        ];
+    }
+
+    /**
+     * @return list<array{id: string, custody_record_id: string, action: string|null, item: array{id: string, code: string|null, name: string}, quantity: string, custody_status: string}>
+     */
+    private function lineRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->lines as $line) {
+            $rows[] = [
                 'id' => $line->id,
                 'custody_record_id' => $line->custody_record_id,
                 /** close | transfer | null */
@@ -64,7 +75,9 @@ final class ImportDisputeResource extends JsonResource
                 'quantity' => $line->record->quantity,
                 /** The custody's current status: open | returned | written_off | transferred */
                 'custody_status' => $line->record->status->value,
-            ])->all()),
-        ];
+            ];
+        }
+
+        return $rows;
     }
 }

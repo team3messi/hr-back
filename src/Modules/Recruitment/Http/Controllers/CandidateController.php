@@ -28,6 +28,8 @@ use Modules\Recruitment\Http\Resources\CandidateNoteResource;
 use Modules\Recruitment\Http\Resources\CandidateResource;
 use Modules\Recruitment\Models\Candidate;
 use Modules\Recruitment\Services\CandidateAccess;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -115,7 +117,11 @@ final class CandidateController
         return response()->json(['data' => $action->handle($candidate, $user)]);
     }
 
-    /** The signed CV file (attachment, nosniff, no-store); the signature is checked before the id is looked up. */
+    /**
+     * The signed CV file (attachment, nosniff, no-store); the signature is checked before the id is looked up.
+     *
+     * @throws AccessDeniedHttpException an invalid or expired signature
+     */
     public function cvFile(Request $request, string $candidate, ServeCandidateCv $action): Response
     {
         // A plain id, resolved only AFTER the signature check (no route binding: an unsigned request learns nothing).
@@ -134,12 +140,17 @@ final class CandidateController
      * Convert an accepted candidate to an employee, once (HR who may create employees). The body is the POST employees
      * fields the candidate does not pre-fill. 409 when already converted.
      *
-     * @response 201 array{data: array{employee_id: string, account: array{user_id: string, temporary_password: string}}}
+     * @throws ConflictHttpException the candidate was already converted
      */
     public function convert(ConvertCandidateRequest $request, Candidate $candidate, ConvertCandidate $action): JsonResponse
     {
         $result = $action->handle($candidate, $request->employeeFields(), $request->actor());
 
+        /**
+         * @status 201
+         *
+         * @body array{data: array{employee_id: string, account: array{user_id: string, temporary_password: string}}}
+         */
         return response()->json(['data' => [
             'employee_id' => $result['employee']->id,
             'account' => ['user_id' => $result['user']->id, 'temporary_password' => $result['temporary_password']],

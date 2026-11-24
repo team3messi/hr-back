@@ -136,7 +136,8 @@ return [
      *
      * To enable, set to true, and then create listeners to watch these events.
      */
-    'events_enabled' => false,
+    // V30: RoleAttachedEvent moves complaints against a new CEO to the Deputy, whatever path grants the seat.
+    'events_enabled' => true,
 
     /*
      * Teams Feature.

@@ -39,6 +39,7 @@ final class LeaveTypeController
      */
     public function store(SaveLeaveTypeRequest $request, SaveLeaveType $action): LeaveTypeResource
     {
+        /** @status 201 */
         return new LeaveTypeResource($action->handle(null, $request->typeAttributes()));
     }
 

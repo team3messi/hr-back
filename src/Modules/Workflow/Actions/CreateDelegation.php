@@ -13,6 +13,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Workflow\Models\Delegation;
+use Modules\Workflow\Services\ApproverResolver;
 
 /**
  * A department manager delegates their approval steps to one employee for a date range (R18, E9). The
@@ -28,6 +29,11 @@ final readonly class CreateDelegation
         // G-27 / H-04: nobody makes THEMSELVES another manager's delegate (canonical ids, G-47).
         if (! OwnRecordGuard::isOwn($actor, $delegator->id) && OwnRecordGuard::isOwn($actor, $delegate->id)) {
             throw ValidationException::withMessages(['delegate_employee_id' => __('workflow.delegate_self')]);
+        }
+
+        // V29: the CEO and the Deputy CEO are never in the approval paths, so never a delegate.
+        if (ApproverResolver::isExecutive($delegate)) {
+            throw ValidationException::withMessages(['delegate_employee_id' => __('workflow.delegate_executive')]);
         }
 
         return DB::transaction(function () use ($actor, $delegator, $delegate, $startsOn, $endsOn, $reason): Delegation {

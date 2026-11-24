@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Organization\Actions\CreateJobTitle;
 use Modules\Organization\Actions\DeleteJobTitle;
 use Modules\Organization\Actions\ListJobTitles;
@@ -46,6 +47,7 @@ final class JobTitleController extends Controller
      */
     public function store(StoreJobTitleRequest $request, CreateJobTitle $action): JobTitleResource
     {
+        /** @status 201 */
         return new JobTitleResource($action->handle($request->validated()));
     }
 
@@ -64,6 +66,8 @@ final class JobTitleController extends Controller
      *
      * Requires `organization.manage`. Only possible while no employee (current or past) uses it;
      * otherwise 422: deactivate it instead (`is_active: false`).
+     *
+     * @throws ValidationException
      */
     public function destroy(JobTitle $jobTitle, DeleteJobTitle $action): Response
     {

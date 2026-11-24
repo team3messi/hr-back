@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Calendar\Actions\ApproveScheduleOverride;
 use Modules\Calendar\Actions\DeleteScheduleOverride;
 use Modules\Calendar\Actions\DiscardPendingScheduleOverride;
@@ -46,13 +47,23 @@ final class ScheduleOverrideController
      */
     public function store(SaveOverrideRequest $request, SaveScheduleOverride $action): JsonResponse
     {
-        return $this->respond($action->handle(
+        $override = $action->handle(
             null,
             $request->overrideAttributes(),
             $request->ids('department_ids'),
             $request->ids('employee_ids'),
             $this->actor($request),
-        ), 201);
+        );
+
+        // Same answer as respond(): 202 while the override waits for a second person, else 201 (two returns so the
+        // OpenAPI document lists both).
+        if ($override->isPending() || $override->hasPendingChanges()) {
+            /** @status 202 */
+            return (new ScheduleOverrideResource($override))->response()->setStatusCode(202);
+        }
+
+        /** @status 201 */
+        return (new ScheduleOverrideResource($override))->response()->setStatusCode(201);
     }
 
     /**
@@ -82,6 +93,8 @@ final class ScheduleOverrideController
      * (`changes_pending`: the proposal becomes the applied version) or a deletion (`deletion_pending`: the override is
      * deleted). Another HR member (`schedules.manage`), the CEO or the Deputy CEO; never the person who requested it
      * (403). Attendance is recalculated.
+     *
+     * @throws ValidationException
      */
     public function approve(Request $request, ScheduleOverride $override, ApproveScheduleOverride $action): ScheduleOverrideResource
     {
@@ -116,6 +129,8 @@ final class ScheduleOverrideController
      * Same effects as reject. Nothing pending → 422.
      *
      * @response array{data: ScheduleOverrideResource|null}
+     *
+     * @throws ValidationException
      */
     public function withdraw(Request $request, ScheduleOverride $override, DiscardPendingScheduleOverride $action): JsonResponse
     {
@@ -150,6 +165,8 @@ final class ScheduleOverrideController
      * past date, or today after any target's workday started, waits for a second person (202 with
      * `deletion_pending: true`; it keeps applying until another HR member, the CEO or the Deputy approves it through
      * POST …/approve). While a deletion is pending, the override can't be edited (422).
+     *
+     * @throws ValidationException
      */
     public function destroy(Request $request, ScheduleOverride $override, DeleteScheduleOverride $action): Response|JsonResponse
     {

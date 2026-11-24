@@ -11,7 +11,7 @@ namespace Modules\Identity\Enums;
 enum Role: string
 {
     case Employee = 'employee';
-    /** HR = "الإدارة والموارد البشرية": Administration and HR are ONE role (owner decision 2026-11-21, V1). */
+    /** HR = "الإدارة والموارد البشرية": Administration and HR are ONE role (decision V1). */
     case Hr = 'hr';
     case Ceo = 'ceo';
     /**

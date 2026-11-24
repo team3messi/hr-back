@@ -17,6 +17,8 @@ use Modules\Store\Http\Resources\StoreImportResource;
 use Modules\Store\Models\StoreImport;
 use Modules\Store\Services\Import\StoreImportAccess;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** The store-workbook import (SI-D1–SI-D9): upload, preview, choices. The confirm is StoreImportConfirmController. */
 final class StoreImportController extends Controller
@@ -29,13 +31,22 @@ final class StoreImportController extends Controller
         return (new StoreImportResource($import))->response()->setStatusCode(202);
     }
 
-    /** The import and its per-row preview (uploader only; 404 for anyone else). */
+    /**
+     * The import and its per-row preview (uploader only; 404 for anyone else).
+     *
+     * @throws NotFoundHttpException
+     */
     public function show(ShowStoreImportRequest $request, string $import, StoreImportAccess $access): StoreImportResource
     {
         return new StoreImportResource($this->withRows($access->forUploader($this->user($request), $import)));
     }
 
-    /** Save choices for flagged rows; the preview is re-validated (409 import_expired after 30 minutes). */
+    /**
+     * Save choices for flagged rows; the preview is re-validated (409 import_expired after 30 minutes).
+     *
+     * @throws NotFoundHttpException
+     * @throws ConflictHttpException
+     */
     public function choices(StoreImportChoicesRequest $request, string $import, StoreImportAccess $access, SaveStoreImportChoices $action): StoreImportResource
     {
         $user = $this->user($request);

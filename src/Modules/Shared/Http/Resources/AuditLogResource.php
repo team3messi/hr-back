@@ -67,14 +67,25 @@ final class AuditLogResource extends JsonResource
              *
              * @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null
              */
-            'old_values' => $full ? $this->old_values : $this->redact($this->old_values, $this->subjectKeys()),
+            'old_values' => self::asObject($full ? $this->old_values : $this->redact($this->old_values, $this->subjectKeys())),
             /** @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null */
-            'new_values' => $full ? $this->new_values : $this->redact($this->new_values, $this->subjectKeys()),
+            'new_values' => self::asObject($full ? $this->new_values : $this->redact($this->new_values, $this->subjectKeys())),
             /** @var array<string, string|int|float|bool|null|list<string|int|float|bool|null>>|null */
             'meta' => $full ? $this->meta : $this->redact($this->meta, $this->subjectKeys()), // M-6: e.g. the employee of a salary_viewed row
             'ip_address' => $this->ip_address,
             'user_agent' => $this->user_agent,
         ];
+    }
+
+    /**
+     * An object field stays a JSON object: an empty PHP array would serialize as `[]`, so it becomes `{}`.
+     *
+     * @param  array<string, mixed>|null  $values
+     * @return array<string, mixed>|\stdClass|null
+     */
+    private static function asObject(?array $values): array|\stdClass|null
+    {
+        return $values === [] ? new \stdClass : $values;
     }
 
     /**

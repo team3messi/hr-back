@@ -21,6 +21,7 @@ use Modules\Letters\Http\Requests\ThankYouLetterIndexRequest;
 use Modules\Letters\Http\Requests\ThankYouLetterRequest;
 use Modules\Letters\Http\Resources\LetterPdfLinkResource;
 use Modules\Letters\Http\Resources\ThankYouLetterResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Thank-you letters
@@ -66,6 +67,8 @@ final class ThankYouLetterController
      * Show a thank-you letter.
      *
      * Full view for drafters, the CEO, HR and the employee (once issued); title + date only for the employee's manager.
+     *
+     * @throws NotFoundHttpException
      */
     public function show(ThankYouLetterRequest $request): ThankYouLetterResource
     {
@@ -79,6 +82,9 @@ final class ThankYouLetterController
      */
     #[BodyParameter('subject', 'The letter subject (max 255).', required: false, type: 'string')]
     #[BodyParameter('body', 'Plain text replacing the letter text; {{number}} / {{date}} are filled at issue (max 20000).', required: false, type: 'string')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function update(ThankYouLetterRequest $request, UpdateThankYouDraft $action): ThankYouLetterResource
     {
         $letter = $action->handle(
@@ -94,6 +100,8 @@ final class ThankYouLetterController
      * Cancel a draft.
      *
      * Requires `thank_you.draft`, while the letter is a draft.
+     *
+     * @throws NotFoundHttpException
      */
     public function cancel(ThankYouLetterRequest $request, UpdateThankYouDraft $action): ThankYouLetterResource
     {
@@ -105,6 +113,8 @@ final class ThankYouLetterController
      *
      * Requires `thank_you.approve` (the CEO). Numbers the letter (TL-YYYY-NNNN), freezes its text, archives the PDF into
      * the employee file and notifies the employee to acknowledge it.
+     *
+     * @throws NotFoundHttpException
      */
     public function approve(ThankYouLetterRequest $request, IssueThankYouLetter $action): ThankYouLetterResource
     {
@@ -115,6 +125,8 @@ final class ThankYouLetterController
      * Acknowledge receipt.
      *
      * The employee, once, after the letter is issued.
+     *
+     * @throws NotFoundHttpException
      */
     public function acknowledge(ThankYouLetterRequest $request, AcknowledgeThankYouLetter $action): ThankYouLetterResource
     {
@@ -125,6 +137,8 @@ final class ThankYouLetterController
      * Get a temporary PDF link.
      *
      * Full viewers. A signed URL valid for 5 minutes (a draft is watermarked). Access is re-checked at download.
+     *
+     * @throws NotFoundHttpException
      */
     public function pdfLink(ThankYouLetterRequest $request, CreateLetterPdfLink $action): LetterPdfLinkResource
     {
@@ -138,6 +152,9 @@ final class ThankYouLetterController
      * into the employee file.
      */
     #[BodyParameter('file', 'The signed copy: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: true, type: 'string', format: 'binary')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function signedCopy(ThankYouLetterRequest $request, UploadLetterSignedCopy $action): JsonResponse
     {
         if (! $request->isIssued()) {

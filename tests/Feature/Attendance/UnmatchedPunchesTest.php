@@ -277,6 +277,8 @@ describe('POST attendance/unmatched-punches/link', function () {
     ]);
 
     it('matches a punch recorded right after the link', function () {
+        // A device punch must fall inside the correction window (G-46 quarantine): pin "now" to the punch day.
+        $this->travelTo('2026-11-20 17:00:00');
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('77')->at('2026-11-20 08:00:00')->create();
         w3ActingAs(w3User(Role::Hr));

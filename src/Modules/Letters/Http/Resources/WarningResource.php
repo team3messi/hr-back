@@ -68,11 +68,7 @@ final class WarningResource extends JsonResource
                 ...$head,
                 'view' => 'recommender',
                 ...$base,
-                /**
-                 * Only on a dismissed recommendation: the manager learns why.
-                 *
-                 * @var string|null
-                 */
+                /** Only on a dismissed recommendation (absent otherwise): the manager learns why. */
                 'dismiss_reason' => $this->when($this->status === WarningStatus::Dismissed, fn (): ?string => $this->dismiss_reason),
             ];
         }

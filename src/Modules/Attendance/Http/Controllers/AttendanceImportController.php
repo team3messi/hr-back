@@ -13,6 +13,7 @@ use Modules\Attendance\Http\Requests\ImportAttendanceFileRequest;
 use Modules\Attendance\Http\Requests\ListImportBatchesRequest;
 use Modules\Attendance\Http\Resources\AttendanceImportBatchResource;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Attendance imports
@@ -54,6 +55,8 @@ final class AttendanceImportController
      * Show an import batch.
      *
      * Requires `attendance.manage` (hr). Invalid line details are only returned by the upload itself.
+     *
+     * @throws NotFoundHttpException
      */
     public function show(ListImportBatchesRequest $request, string $batch, ShowImportBatch $action): AttendanceImportBatchResource
     {

@@ -7,6 +7,7 @@ namespace Modules\Circulars\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Circulars\Actions\AcknowledgeCircular;
 use Modules\Circulars\Actions\ListCircularRecipients;
 use Modules\Circulars\Actions\ListCirculars;
@@ -42,6 +43,7 @@ final class CircularController
      */
     public function store(PublishCircularRequest $request, PublishCircular $action): CircularResource
     {
+        /** @status 201 */
         return new CircularResource($action->handle(
             $this->user($request),
             $request->scope(),
@@ -62,7 +64,11 @@ final class CircularController
         return new CircularResource($action->handle($circular, $this->user($request)));
     }
 
-    /** Acknowledge receipt (recipients). Idempotent. */
+    /**
+     * Acknowledge receipt (recipients). Idempotent.
+     *
+     * @throws ValidationException
+     */
     public function acknowledge(Request $request, Circular $circular, AcknowledgeCircular $action, ShowCircular $show): CircularResource
     {
         Gate::authorize('view', $circular);

@@ -33,6 +33,11 @@ final class StoreItemResource extends JsonResource
             'category' => $this->whenLoaded('category', fn (): array => ['id' => $this->category->id, 'name' => $this->category->name]),
             /** piece | box | pack | ream | set | kg | litre | metre */
             'unit' => $this->unit,
+            /**
+             * `unit` as text in the request's language (V28); a label, not a code.
+             *
+             * @var string
+             */
             'unit_label' => __('store.units.'.$this->unit->value),
             /** consumable | returnable */
             'kind' => $this->kind,

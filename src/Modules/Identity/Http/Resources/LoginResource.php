@@ -23,7 +23,11 @@ final class LoginResource extends JsonResource
             /** Access token. Send as `Authorization: Bearer <token>`. Short-lived: call `POST auth/refresh` before it expires. */
             'token' => $this->resource['token'],
             'token_type' => 'Bearer',
-            /** Seconds until the access token expires (900 = 15 minutes). */
+            /**
+             * Seconds until the access token expires (900 = 15 minutes).
+             *
+             * @var int
+             */
             'expires_in' => $this->resource['expires_in'],
             'user' => new AuthUserResource($this->resource['user']),
         ];

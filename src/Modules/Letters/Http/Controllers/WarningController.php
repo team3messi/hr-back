@@ -25,6 +25,7 @@ use Modules\Letters\Http\Requests\WarningIndexRequest;
 use Modules\Letters\Http\Requests\WarningRequest;
 use Modules\Letters\Http\Resources\LetterPdfLinkResource;
 use Modules\Letters\Http\Resources\WarningResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Warnings
@@ -64,7 +65,11 @@ final class WarningController
         return (new WarningResource($warning->load('employee')))->response()->setStatusCode(201);
     }
 
-    /** Show a warning case (in the viewer's view). */
+    /**
+     * Show a warning case (in the viewer's view).
+     *
+     * @throws NotFoundHttpException
+     */
     public function show(WarningRequest $request): WarningResource
     {
         return new WarningResource($request->warning()->load('employee'));
@@ -74,6 +79,8 @@ final class WarningController
      * Record a manager's recommendation.
      *
      * Requires `warnings.manage` (HR). Notifies the employee, who may respond within 3 working days.
+     *
+     * @throws NotFoundHttpException
      */
     public function record(WarningRequest $request, RecordWarning $action): WarningResource
     {
@@ -87,6 +94,9 @@ final class WarningController
      * reason. The recommending manager is notified; the employee is never told and never sees the case.
      */
     #[BodyParameter('reason', 'Why the recommendation is dismissed (shown to the recommending manager; max 5000).', required: true, type: 'string')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function dismiss(WarningRequest $request, DismissWarningRecommendation $action): WarningResource
     {
         return new WarningResource($action->handle($request->warning(), $request->viewer(), $request->string('reason')->toString())->load('employee'));
@@ -99,6 +109,9 @@ final class WarningController
      */
     #[BodyParameter('response', 'The response of the employee (max 10000).', required: true, type: 'string')]
     #[BodyParameter('file', 'Optional supporting file: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: false, type: 'string', format: 'binary')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function respond(WarningRequest $request, RespondToWarning $action): WarningResource
     {
         return new WarningResource($action->handle($request->warning(), $request->viewer(), $request->string('response')->toString(), $request->uploaded())->load('employee'));
@@ -111,6 +124,9 @@ final class WarningController
      */
     #[BodyParameter('level', 'note | warning | final_warning', required: true, type: 'string')]
     #[BodyParameter('proposal_text', 'The proposal of HR (max 10000).', required: true, type: 'string')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function propose(WarningRequest $request, ProposeWarningLevel $action): WarningResource
     {
         $level = WarningLevel::from($request->string('level')->toString());
@@ -125,6 +141,9 @@ final class WarningController
      */
     #[BodyParameter('decision', 'approved | rejected', required: true, type: 'string')]
     #[BodyParameter('note', 'Required when rejecting; on approval it fills {{decision_note}} in the letter (max 5000).', required: false, type: 'string')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function decide(WarningRequest $request, DecideWarning $action): WarningResource
     {
         $decision = WarningDecision::from($request->string('decision')->toString());
@@ -137,6 +156,8 @@ final class WarningController
      *
      * Requires `warnings.manage` (HR), after the decision. An approved warning is archived into the employee file
      * (hidden from managers); the employee is notified.
+     *
+     * @throws NotFoundHttpException
      */
     public function inform(WarningRequest $request, InformWarning $action): WarningResource
     {
@@ -147,6 +168,8 @@ final class WarningController
      * Get a temporary PDF link.
      *
      * HR / the Deputy CEO once approved; the employee once informed. Signed, valid for 5 minutes.
+     *
+     * @throws NotFoundHttpException
      */
     public function pdfLink(WarningRequest $request, CreateLetterPdfLink $action): LetterPdfLinkResource
     {
@@ -164,6 +187,9 @@ final class WarningController
      * (hidden from managers).
      */
     #[BodyParameter('file', 'The signed copy: PDF, JPG or PNG, up to 10 MB (multipart/form-data).', required: true, type: 'string', format: 'binary')]
+    /**
+     * @throws NotFoundHttpException
+     */
     public function signedCopy(WarningRequest $request, UploadLetterSignedCopy $action): JsonResponse
     {
         $warning = $request->warning();

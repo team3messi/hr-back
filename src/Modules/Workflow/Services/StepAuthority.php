@@ -38,7 +38,8 @@ final readonly class StepAuthority
             // An assignee who no longer manages the requester (replaced, moved) can't decide, nor can their delegate.
             $assignee = $step->assignedEmployee;
 
-            if ($assignee === null || ! $assignee->isManagerOf($instance->requester)) {
+            // L-V29d: an assignee who now holds the CEO / Deputy seat can't decide (nor can their delegate).
+            if ($assignee === null || ! $assignee->isManagerOf($instance->requester) || ApproverResolver::isExecutive($assignee)) {
                 return null;
             }
 
@@ -52,7 +53,8 @@ final readonly class StepAuthority
                 ->where('delegate_employee_id', $user->employee_id)
                 ->exists();
 
-            return $isDelegate ? ActingAs::Delegate : null;
+            // V29: the CEO and the Deputy CEO never decide these steps, also not as delegates (existing ones ignored).
+            return $isDelegate && ($user->employee === null || ! ApproverResolver::isExecutive($user->employee)) ? ActingAs::Delegate : null;
         }
 
         if ($step->assigned_role !== null && $user->hasRole($step->assigned_role)) {

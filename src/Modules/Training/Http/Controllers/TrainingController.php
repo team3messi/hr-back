@@ -48,12 +48,17 @@ final class TrainingController extends Controller
         return (new TrainingResource($training))->response()->setStatusCode(201);
     }
 
+    /** @throws NotFoundHttpException a training the caller may not see, or an unknown id (M-1) */
     public function show(TrainingActionRequest $request, string $training, TrainingAccess $access): TrainingResource
     {
         return new TrainingResource($access->visible($this->user($request), $training));
     }
 
     /** HR approves; the certificate is archived as an employee document (training_certificate). */
+    /**
+     * @throws NotFoundHttpException a training the caller may not see (M-1)
+     * @throws ConflictHttpException no longer under review
+     */
     public function approve(TrainingActionRequest $request, string $training, TrainingAccess $access, ApproveTraining $action): TrainingResource
     {
         $user = $this->user($request);
@@ -63,6 +68,10 @@ final class TrainingController extends Controller
     }
 
     /** HR rejects with a reason (final; the employee may submit a new one). */
+    /**
+     * @throws NotFoundHttpException a training the caller may not see (M-1)
+     * @throws ConflictHttpException no longer under review
+     */
     public function reject(RejectTrainingRequest $request, string $training, TrainingAccess $access, RejectTraining $action): TrainingResource
     {
         $user = $this->user($request);
@@ -72,6 +81,10 @@ final class TrainingController extends Controller
     }
 
     /** The employee withdraws its own submission while under review. */
+    /**
+     * @throws NotFoundHttpException a training the caller may not see (M-1)
+     * @throws ConflictHttpException no longer under review
+     */
     public function withdraw(TrainingActionRequest $request, string $training, TrainingAccess $access, WithdrawTraining $action): TrainingResource
     {
         $user = $this->user($request);
@@ -90,6 +103,8 @@ final class TrainingController extends Controller
 
     /**
      * A 5-minute signed link to the certificate (anyone who may see the training).
+     *
+     * @throws NotFoundHttpException a training the caller may not see, or one without a certificate (M-1)
      *
      * @response array{data: array{url: string, expires_at: string}}
      */

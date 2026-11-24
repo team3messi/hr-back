@@ -21,7 +21,10 @@ use Modules\Exports\Http\Resources\ExportResource;
 use Modules\Exports\Models\Export;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\GoneHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 final class ExportController extends Controller
 {
@@ -38,6 +41,9 @@ final class ExportController extends Controller
 
     /**
      * Request an export (always queued). 403 when the list is closed to you with these filters; 429 after 5 in 10 minutes.
+     *
+     * @throws AccessDeniedHttpException the list is closed to you with these filters
+     * @throws TooManyRequestsHttpException more than 5 exports in 10 minutes (Q5c)
      */
     public function store(StoreExportRequest $request, RequestExport $action): JsonResponse
     {
@@ -52,7 +58,11 @@ final class ExportController extends Controller
         return ExportResource::collection($action->handle($this->user($request), $request->perPage()));
     }
 
-    /** One of my exports (404 for anyone else's). */
+    /**
+     * One of my exports (404 for anyone else's).
+     *
+     * @throws NotFoundHttpException not one of mine (or unknown)
+     */
     public function show(Request $request, string $export): ExportResource
     {
         return new ExportResource($this->mine($request, $export));
@@ -60,6 +70,9 @@ final class ExportController extends Controller
 
     /**
      * A 5-minute signed link to the file. 409 while the export is not done (or expired).
+     *
+     * @throws NotFoundHttpException not one of mine (or unknown)
+     * @throws ConflictHttpException not done yet, or expired
      *
      * @response array{data: array{url: string, expires_at: string}}
      */
@@ -70,7 +83,11 @@ final class ExportController extends Controller
         return response()->json(['data' => $action->handle($this->mine($request, $export), $user)]);
     }
 
-    /** The file (signed link). Another user's link, a lost permission or a deactivated requester → 403; expired → 410. */
+    /**
+     * The file (signed link). Another user's link, a lost permission or a deactivated requester → 403; expired → 410.
+     *
+     * @throws GoneHttpException the export expired (its file is deleted)
+     */
     #[ResponseAttribute(200, 'The export file (xlsx)', mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', type: 'string', format: 'binary')]
     #[ResponseAttribute(200, 'The export file (pdf)', mediaType: 'application/pdf', type: 'string', format: 'binary')]
     public function file(Request $request, string $export, ServeExportFile $action): Response

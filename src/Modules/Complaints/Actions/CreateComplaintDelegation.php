@@ -17,7 +17,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 
 /**
- * §13.2-4: a CEO records a delegate for the CEO channel (owner delegations were removed), never the
+ * §13.2-4: a CEO records a delegate for the CEO channel, never the
  * Deputy CEO (V20); the delegate never covers complaints against the CEO or the Deputy CEO. Only the delegator personally (HR's delegations never apply). The delegate handles that channel's complaints while
  * active (except those where they are a party). One active delegation per delegator and channel at a time.
  */

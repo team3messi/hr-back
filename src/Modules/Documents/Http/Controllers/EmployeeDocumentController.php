@@ -57,6 +57,7 @@ final class EmployeeDocumentController
      */
     public function store(UploadDocumentRequest $request, Employee $employee, UploadEmployeeDocument $action): EmployeeDocumentResource
     {
+        /** @status 201 */
         return new EmployeeDocumentResource($action->handle(
             $employee,
             $request->string('document_type_id')->toString(),
@@ -87,6 +88,8 @@ final class EmployeeDocumentController
      * Only reachable through the URL returned by the download-link endpoint.
      *
      * @unauthenticated
+     *
+     * @throws AccessDeniedHttpException an invalid or expired signature, or a requester who may no longer open it
      */
     public function file(Request $request, string $document, StreamEmployeeDocument $action): StreamedResponse
     {

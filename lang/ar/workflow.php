@@ -17,4 +17,7 @@ return [
     'delegator_not_manager' => 'التفويض متاح لرؤساء الأقسام فقط.',
     'delegation_overlap' => 'لدى هذا المدير تفويض آخر في هذه التواريخ.',
     'delegation_not_revocable' => 'هذا التفويض ملغى مسبقاً أو انتهت مدته.',
+    // V29: chains never contain a CEO or Deputy CEO step.
+    'chain_role_not_allowed' => 'لا يمكن أن تتضمن سلسلة الموافقات خطوة للرئيس التنفيذي أو نائبه: الموافقات للموارد البشرية.',
+    'delegate_executive' => 'لا يمكن تعيين المدير التنفيذي أو نائبه مفوَّضاً في الموافقات.',
 ];

@@ -9,6 +9,7 @@ use Modules\Identity\Models\User;
 use Modules\Requests\Actions\ListEmployeeRequestHistory;
 use Modules\Requests\Http\Requests\RequestHistoryRequest;
 use Modules\Requests\Http\Resources\RequestHistoryEntryResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @tags Requests */
 final class RequestHistoryController
@@ -25,6 +26,8 @@ final class RequestHistoryController
      * store.view_all → item requests; attendance.view_all → fingerprint corrections; memos.view_all → memos;
      * fault_reports.manage → fault reports). Anyone else gets 404. Decision notes are those of the request's own
      * approval timeline. No reasons, descriptions or attachments are listed.
+     *
+     * @throws NotFoundHttpException
      */
     public function index(RequestHistoryRequest $request, ListEmployeeRequestHistory $action): AnonymousResourceCollection
     {

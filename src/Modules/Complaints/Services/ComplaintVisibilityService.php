@@ -357,7 +357,7 @@ final readonly class ComplaintVisibilityService implements ComplaintVisibility
     /**
      * CEO delegations in force today whose delegator is still active and still the CEO: a delegate loses access as
      * soon as the CEO who delegated is replaced or deactivated. A delegate who holds the Deputy CEO seat never counts
-     * (it would merge the two seats, V20). (Owner delegations no longer exist.)
+     * (it would merge the two seats, V20).
      *
      * @return Builder<ComplaintDelegation>
      */

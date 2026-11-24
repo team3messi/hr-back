@@ -40,6 +40,7 @@ final class HolidayController
      */
     public function store(SaveHolidayRequest $request, SaveHoliday $action): HolidayResource
     {
+        /** @status 201 */
         return new HolidayResource($action->handle(null, $request->holidayAttributes()));
     }
 

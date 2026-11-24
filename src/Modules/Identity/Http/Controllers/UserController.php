@@ -61,9 +61,11 @@ final class UserController
     /**
      * Deactivate an account.
      *
-     * Logs it out everywhere. Employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage`;
-     * accounts holding `ceo` / `owner`: only the owner. Never your own account (403). The last active system admin
-     * cannot be deactivated (422). Protected-role accounts notify the owners and the CEO. Already inactive: no change.
+     * Logs it out everywhere. Employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage`.
+     * Sensitive accounts (V7): the CEO's account only by an active Deputy CEO, the Deputy CEO's only by an active CEO,
+     * `hr` / `system_admin` accounts by an active CEO or Deputy CEO. Never your own account (403). The last active
+     * system admin cannot be deactivated (422). Protected-role accounts notify the CEO and the Deputy CEO. Already
+     * inactive: no change.
      */
     public function deactivate(Request $request, User $user, SetAccountActive $action): UserResource
     {
@@ -139,11 +141,12 @@ final class UserController
     /**
      * Replace a user's roles.
      *
-     * `roles.manage`, or a narrow right: Administration may change only `storekeeper`; the owner only `ceo` / `owner`.
-     * Only the owner may grant or remove `ceo` / `owner`; nobody may give themselves hr, administration, ceo,
-     * deputy_ceo or owner (every change of these 5 notifies the owners and the CEO). Accounts linked to an employee
-     * must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot lose that role.
-     * Business-rule violations → 422 on `roles`.
+     * `roles.manage`, or a narrow right: HR (`roles.grant_storekeeper`) may change only `storekeeper`. The sensitive
+     * roles (`ceo`, `deputy_ceo`, `hr`, `system_admin`) are granted or removed only by an active CEO, and every such
+     * change notifies the CEO and the Deputy CEO (V6, V9); the executive seats (`ceo`, `deputy_ceo`: one holder each)
+     * move only through the server commands. Nobody changes the roles of their own account (V21). Accounts linked to
+     * an employee must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot
+     * lose that role. Business-rule violations → 422 on `roles`.
      */
     public function syncRoles(SyncUserRolesRequest $request, User $user, SyncUserRoles $syncRoles): UserResource
     {

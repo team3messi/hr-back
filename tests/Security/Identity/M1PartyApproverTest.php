@@ -21,6 +21,8 @@ use Modules\Identity\Models\User;
 use Modules\Notifications\Notifications\InAppNotification;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
@@ -28,7 +30,7 @@ beforeEach(function () {
     $employee = Employee::factory()->inDepartment($this->w->it)->create(['email' => null, 'employee_number' => 'NOMAIL-M1']);
     $this->victim = tap(User::factory()->forEmployee($employee)->create())->assignRole('employee')->refresh();
     $this->victim->forceFill(['last_login_at' => now()->subDay()])->save();
-    CoreWorld::file($this->victim, [$this->w->ceo]); // the CEO is accused (ceo_accused, handled by the Deputy)
+    secLegacyCeoComplaint($this->victim, $this->w->ceo); // the CEO is accused (ceo_accused, handled by the Deputy)
 });
 
 it('M-1: a reset request is invisible to the seat holder who is a party (no row, no notice, 404 on approve)', function () {

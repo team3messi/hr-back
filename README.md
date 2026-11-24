@@ -100,7 +100,7 @@ podman run -d --name hr-postgres \
   -e POSTGRES_USER=hr -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=hr -e TZ=Asia/Baghdad \
   -p 5432:5432 -v hr-postgres-data:/var/lib/postgresql \
   -v "$PWD/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z" \
-  docker.io/library/postgres:18
+  docker.io/library/postgres:18 -c max_locks_per_transaction=256
 ```
 
 In the `local` environment, `db:seed` also creates **fake demo data** (3 departments, 11 employees). Demo accounts use
@@ -115,7 +115,9 @@ Development defaults are in `.env.example`; production starts from `.env.product
 | Variable | Purpose |
 |---|---|
 | `APP_KEY` | Encrypts complaint content and files: **losing it makes complaints unreadable** |
-| `APP_TIMEZONE` / `APP_LOCALE` | `Asia/Baghdad` / `ar` (English is the fallback) |
+| `APP_TIMEZONE` | `Asia/Baghdad` |
+| `HR_API_DEFAULT_LOCALE` | API language without an `Accept-Language` header: `en` (default) or `ar` |
+| `APP_LOCALE` | Fallback language of emails and notifications (`ar`); each user's saved language wins |
 | `DB_*` | PostgreSQL connection |
 | `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | hr-front origin (links in emails, CORS) |
 | `HR_REFRESH_COOKIE_*` | Refresh-token cookie (Secure, SameSite=Strict in production) |
@@ -142,7 +144,7 @@ never environment variables.
 | `/docs/swagger`, `/docs/api`, `/docs/api.json` | API documentation (development only; 403 in production) |
 | `/up` | Health check (database and scheduler heartbeat) |
 
-Send `Accept-Language: ar` (default) or `en` to choose the response language. Every `/api/*` response is JSON.
+The API answers in English by default; send `Accept-Language: ar` for Arabic. Emails and notifications follow each user's saved language; PDF and Word documents are always Arabic. Every `/api/*` response is JSON.
 
 ## Tests
 
@@ -152,6 +154,7 @@ composer test            # tests only
 composer test:security   # open security specs (tests tagged `security-spec`); empty when nothing is open
 composer fix             # auto-fix code style
 composer docs:openapi    # regenerate docs/openapi.json
+composer docs:types      # TypeScript types + Zod schemas for hr-front → storage/app/frontend-types/ (not committed)
 ```
 
 | Suite | Covers | Database |
@@ -162,7 +165,8 @@ composer docs:openapi    # regenerate docs/openapi.json
 | `Unit` | Pure calculations | none |
 
 `composer test:security` exits non-zero with "No tests found" when no spec is open: that is the expected state.
-If PostgreSQL runs out of lock memory, use `php artisan test --parallel --processes=4`.
+Run tests in parallel (`php artisan test --parallel --processes=6`, the gate uses 12); PostgreSQL needs
+`max_locks_per_transaction=256` (set in `compose.yaml`; an existing container: `ALTER SYSTEM SET max_locks_per_transaction = 256` and restart).
 
 ## Deployment
 

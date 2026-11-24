@@ -58,7 +58,7 @@ final class ComplaintResource extends JsonResource
             ...$base,
             /** normal | confidential | very_confidential | ceo_accused */
             'level' => $complaint->level,
-            /** Who handles it, as a role label only ("Department manager", "Administration & HR", "CEO", "Owner"). */
+            /** Who handles it, as a role label only ("Department manager", "Administration & HR", "CEO", "Deputy CEO"). */
             'handled_by' => __('complaints.channels.'.$complaint->channel->value),
             'subject' => $complaint->subject,
             'description' => $complaint->description,

@@ -23,6 +23,8 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
@@ -36,7 +38,7 @@ it('M-1 bypass: the CEO who becomes a party after the request no longer sees it 
     Sanctum::actingAs($this->w->hr);
     $id = $this->postJson("/api/v1/users/{$this->victim->id}/temporary-password")->assertStatus(202)->json('data.id');
 
-    CoreWorld::file($this->victim, [$this->w->ceo]); // filed after the CEO was told
+    secLegacyCeoComplaint($this->victim, $this->w->ceo); // filed after the CEO was told
 
     Sanctum::actingAs($this->w->ceo->fresh());
     expect(collect((array) $this->getJson('/api/v1/password-reset-requests')->assertOk()->json('data'))->pluck('id')->all())->not->toContain($id);

@@ -75,14 +75,17 @@ it('refuses to submit the same subject twice', function () {
         ->toThrow(ValidationException::class, __('workflow.already_submitted'));
 });
 
-it('sends a manager’s own request to the parent department manager (R15)', function () {
+it('skips the manager step of a manager’s own request: straight to HR, never the parent manager (V29)', function () {
     $instance = World::submit($this->w->manager);
 
-    expect($instance->steps[0]->assigned_employee_id)->toBe($this->w->topManager->id)
-        ->and($instance->steps[0]->assigned_department_id)->toBe($this->w->gm->id);
+    expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
+        ->and($instance->steps[0]->skip_reason)->toBe('no_department_manager')
+        ->and($instance->steps[1]->status)->toBe(StepStatus::Pending)
+        ->and($instance->steps[1]->assigned_role)->toBe('hr')
+        ->and(collect($instance->steps)->pluck('assigned_employee_id')->filter()->all())->toBe([]);
 });
 
-it('goes up the tree when the department has no usable manager', function (string $case) {
+it('skips the manager step when the department has no usable manager: straight to HR, never up the tree (V29)', function (string $case) {
     match ($case) {
         'no manager' => $this->w->it->update(['manager_employee_id' => null]),
         'terminated manager' => $this->w->manager->update(['status' => 'terminated']),
@@ -90,16 +93,20 @@ it('goes up the tree when the department has no usable manager', function (strin
         'no account' => World::user($this->w->manager)->delete(),
     };
 
-    expect(World::submit($this->w->employee)->steps[0]->assigned_employee_id)->toBe($this->w->topManager->id);
+    $instance = World::submit($this->w->employee);
+
+    expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
+        ->and($instance->steps[0]->skip_reason)->toBe('no_department_manager')
+        ->and($instance->steps[1]->assigned_role)->toBe('hr');
 })->with(['no manager', 'terminated manager', 'disabled account', 'no account']);
 
-it('sends the manager step of a top-level manager to Administration', function () {
+it('skips the manager step of a top-level manager’s own request (V29)', function () {
     $instance = World::submit($this->w->topManager);
 
-    expect($instance->steps[0]->assigned_employee_id)->toBeNull()
-        ->and($instance->steps[0]->assigned_role)->toBe('hr')
-        ->and($instance->steps[0]->escalate_at)->toBeNull()
-        ->and($instance->steps[0]->remind_at)->not->toBeNull();
+    expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
+        ->and($instance->steps[1]->assigned_role)->toBe('hr')
+        ->and($instance->steps[1]->escalate_at)->toBeNull()
+        ->and($instance->steps[1]->remind_at)->not->toBeNull();
 });
 
 it('keeps the step with a manager who is on leave today (V12 reverses R19): they decide from anywhere', function () {
@@ -134,21 +141,22 @@ it('keeps the manager step when someone without manager rights submits on behalf
         ->and(eventTypes($instance)[0])->toBe(ApprovalEventType::SubmittedOnBehalf->value);
 });
 
-it('sends a role step to Administration when the requester is the only user with the role (D3)', function () {
+it('gives an HR member’s own request to another available HR member, else the Deputy CEO, never the CEO (V29)', function () {
     TestRequest::$type = RequestType::Leave; // manager → hr
     $hrEmployee = Employee::query()->findOrFail($this->w->hr->employee_id);
 
+    // HRD has no manager: the manager step is skipped; the HR step goes to HR (the other HR member may decide).
     $instance = World::submit($hrEmployee);
+    expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
+        ->and($instance->steps[1]->assigned_role)->toBe('hr');
 
-    // HRD has no manager and is top-level → Administration for step 1; HR step → Administration (requester excluded),
-    // but the administration user approves step 1 first, so at activation step 2 must go to the CEO (E1, E2).
-    expect($instance->steps[0]->assigned_role)->toBe('hr');
-
-    $after = World::engine()->approve($instance->steps[0], $this->w->admin);
-    $hrStep = $after->steps[1];
-
-    expect($hrStep->assigned_role)->toBe('ceo')
-        ->and($after->events()->where('type', 'assigned')->get()->last()->meta)->toBe(['role' => 'ceo', 'reason' => 'no_eligible_approver']);
+    // The other HR member is on approved leave today: the Deputy CEO decides, never the CEO.
+    $deputy = World::user(World::employee($this->w->hrd, ['deputy_ceo']));
+    FakeAbsence::install()->absent = [$this->w->admin->employee_id];
+    $second = World::submit(Employee::query()->findOrFail($this->w->hr->employee_id));
+    expect($second->steps[1]->assigned_role)->toBe('deputy_ceo')
+        ->and(World::engine()->approve($second->steps[1], $deputy)->status->value)->toBe('approved');
+    expect(fn () => World::engine()->approve($instance->steps[1], $this->w->ceo))->toThrow(AuthorizationException::class);
 });
 
 it('refuses the submission when nobody but the requester could approve a step (E2)', function () {

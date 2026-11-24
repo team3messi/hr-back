@@ -8,6 +8,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Workflow\Actions\ListApprovalDecisions;
 use Modules\Workflow\Http\Requests\ListApprovalDecisionsRequest;
 use Modules\Workflow\Http\Resources\ApprovalDecisionResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Approvals
@@ -20,6 +21,8 @@ final class ApprovalDecisionController
      * The approvals and rejections a user made (including as a delegate), newest first. Default: my own. Another
      * user's (`user_id` or `employee_id`): `requests.view_all` (HR), or a department manager for
      * someone in their subtree. Filters: request type, decision, date range (decision date, inclusive).
+     *
+     * @throws NotFoundHttpException
      */
     public function index(ListApprovalDecisionsRequest $request, ListApprovalDecisions $action): AnonymousResourceCollection
     {

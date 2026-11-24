@@ -14,6 +14,7 @@ use Modules\Notifications\Actions\MarkAllNotificationsRead;
 use Modules\Notifications\Actions\MarkNotificationRead;
 use Modules\Notifications\Http\Requests\ListNotificationsRequest;
 use Modules\Notifications\Http\Resources\NotificationResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Notifications
@@ -44,6 +45,8 @@ final class NotificationController
      * Mark one of my notifications as read.
      *
      * 404 for a notification that is not mine.
+     *
+     * @throws NotFoundHttpException
      */
     public function markRead(Request $request, string $notification, MarkNotificationRead $action): NotificationResource
     {

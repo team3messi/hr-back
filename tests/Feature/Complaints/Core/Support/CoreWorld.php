@@ -6,11 +6,19 @@ namespace Tests\Feature\Complaints\Core\Support;
 
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use LogicException;
 use Modules\Complaints\Actions\FileComplaint;
+use Modules\Complaints\Enums\ComplaintAccessAction;
+use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ComplaintLevel;
 use Modules\Complaints\Enums\ComplaintPartyType;
+use Modules\Complaints\Enums\ComplaintStatus;
+use Modules\Complaints\Events\ComplaintFiled;
 use Modules\Complaints\Models\Complaint;
+use Modules\Complaints\Services\ComplaintAccessLogger;
+use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -117,5 +125,54 @@ final class CoreWorld
             'Subject text',
             'Description text',
         )->refresh();
+    }
+
+    /**
+     * V30: a complaint against the CEO can no longer be filed; those filed before V30 stay with the Deputy until closed.
+     * Builds one exactly as FileComplaint wrote it under V2 (ceo_accused, the Deputy channel, the complainant's head
+     * frozen as routing manager, the forced party row, the "filed" level change and access-log row, ComplaintFiled).
+     * $accused: the CEO (employee party) or a department the CEO manages.
+     */
+    public static function legacyCeoComplaint(User $complainant, User|Department $accused, string $subject = 'Subject text', string $description = 'Description text'): Complaint
+    {
+        $employee = self::employeeOf($complainant);
+
+        return DB::transaction(function () use ($complainant, $employee, $accused, $subject, $description): Complaint {
+            $now = now()->toImmutable();
+            $draft = new Complaint(['complainant_employee_id' => $employee->id, 'routing_department_id' => $employee->department_id]);
+            $draft->setRelation('routingDepartment', $employee->department);
+            $draft->setRelation('complainant', $employee);
+            $routingManager = app(ComplaintVisibilityService::class)->walkRoutingManager($draft);
+
+            $complaint = Complaint::query()->create([
+                'number' => 'CMP-'.strtoupper(Str::random(4)).'-'.strtoupper(Str::random(4)),
+                'complainant_employee_id' => $employee->id,
+                'submitted_by_user_id' => $complainant->id,
+                'routing_department_id' => $employee->department_id,
+                'routing_manager_employee_id' => $routingManager?->id,
+                'level' => ComplaintLevel::CeoAccused,
+                'minimum_level' => ComplaintLevel::CeoAccused,
+                'channel' => ComplaintChannel::DeputyCeo,
+                'status' => ComplaintStatus::Open,
+                'subject' => $subject,
+                'description' => $description,
+                'submitted_at' => $now,
+                'due_at' => $now->addDays(14),
+            ]);
+            $complaint->parties()->create([
+                'party_type' => $accused instanceof Department ? 'department' : 'employee',
+                'employee_id' => $accused instanceof Department ? null : self::employeeOf($accused)->id,
+                'department_id' => $accused instanceof Department ? $accused->id : null,
+                'forced_level' => ComplaintLevel::CeoAccused, 'forced_reason' => 'ceo', 'created_at' => $now,
+            ]);
+            $complaint->levelChanges()->create([
+                'from_level' => null, 'to_level' => ComplaintLevel::CeoAccused, 'from_channel' => null, 'to_channel' => ComplaintChannel::DeputyCeo,
+                'actor_user_id' => $complainant->id, 'reason' => 'filed', 'occurred_at' => $now,
+            ]);
+            app(ComplaintAccessLogger::class)->record($complaint, $complainant, ComplaintAccessAction::Filed);
+            ComplaintFiled::dispatch($complaint->id, $complainant->id);
+
+            return $complaint->refresh();
+        });
     }
 }

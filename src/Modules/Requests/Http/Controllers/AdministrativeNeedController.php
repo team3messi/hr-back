@@ -54,6 +54,8 @@ final class AdministrativeNeedController
         $employee = $request->targetEmployee();
         abort_unless($employee instanceof Employee, 403);
 
+        /** @status 201 */
+
         return new AdministrativeNeedResource($action->handle(
             $this->user($request),
             $employee,

@@ -34,6 +34,8 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
@@ -67,7 +69,7 @@ function h01sRequest($test, User $hr, User $target)
 it('Decision 2 (superseded by the owner, 2026-11-22): when BOTH seat holders are parties, the request stays pending; HR sees only "waiting", no reason', function () {
     // Owner rule (M-1 general rule, party approver): a refusal must not reveal a hidden record. Both seats parties →
     // invisible to both (404), the request stays pending, and the HR requester sees only that it waits for approval.
-    CoreWorld::file($this->victim, [$this->w->ceo]);
+    secLegacyCeoComplaint($this->victim, $this->w->ceo);
     $this->w->ops->update(['manager_employee_id' => $this->w->deputy->employee_id]);
     CoreWorld::file($this->victim, [$this->w->ops]);
 
@@ -83,7 +85,7 @@ it('Decision 2 (superseded by the owner, 2026-11-22): when BOTH seat holders are
 });
 
 it('Party approver edge: the other seat is vacant → the request stays pending; HR sees only "waiting", no reason', function () {
-    CoreWorld::file($this->victim, [$this->w->ceo]); // the CEO is a party
+    secLegacyCeoComplaint($this->victim, $this->w->ceo); // the CEO is a party
     $this->w->deputy->update(['is_active' => false]); // the other seat is vacant
 
     $r = h01sRequest($this, $this->w->hr, $this->victim);
@@ -128,7 +130,7 @@ it('G-44: HR adding a first email to a used account does not take effect; nothin
 });
 
 it('G-44: a party approver is refused; an eligible approval starts the confirmation of the new address (not applied yet)', function () {
-    CoreWorld::file($this->victim, [$this->w->ceo]); // the CEO is a party
+    secLegacyCeoComplaint($this->victim, $this->w->ceo); // the CEO is a party
     Sanctum::actingAs($this->w->hr);
     $pending = $this->patchJson("/api/v1/employees/{$this->victim->employee_id}", ['email' => 'new-box@company.test']);
     expect($pending->json('data.kind'))->toBe('first_email', 'G-44: no pending first-email request was created');

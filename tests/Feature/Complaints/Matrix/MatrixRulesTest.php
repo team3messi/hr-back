@@ -20,6 +20,7 @@ use Modules\Complaints\Services\ComplaintReference;
 use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Enums\Role;
 use Modules\Shared\Services\Settings;
+use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
 require_once __DIR__.'/MatrixDataset.php';
 require_once __DIR__.'/MatrixHelpers.php';
@@ -131,20 +132,23 @@ it('shows the Deputy CEO nothing of the complaints they don\'t handle but the co
         ->and($rows->whereNull('complaint_ref')->pluck('action')->unique()->values()->all())->toBe(['delegation_granted']); // G-19
 });
 
-it('refuses a complaint naming both the CEO and the Deputy CEO', function (array $accused) {
+it('refuses a complaint naming both the CEO and the Deputy CEO (V30: the CEO is never accusable)', function (array $accused) {
     $parties = array_map(fn (string $key): array => str_starts_with($key, 'D') && strlen($key) === 2
         ? ['type' => ComplaintPartyType::Department, 'id' => $this->org['departments'][$key]->id]
         : ['type' => ComplaintPartyType::Employee, 'id' => (string) $this->u[$key]->employee_id], $accused);
 
     expect(fn () => app(FileComplaint::class)->handle($this->u['P'], ComplaintLevel::Normal, $parties, 'Subject', 'Description'))
-        ->toThrow(ValidationException::class, __('complaints.contact_management'));
+        ->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
     expect(Complaint::query()->count())->toBe(0);
 })->with([
     'both by name' => [['CEO', 'DEP']],
 ]);
 
-it('sends a complaint against the Executive office (run by the CEO) to the Deputy CEO, a member but not a party (owner #3)', function () {
-    $complaint = app(FileComplaint::class)->handle($this->u['P'], ComplaintLevel::Normal, [['type' => ComplaintPartyType::Department, 'id' => $this->org['departments']['DE']->id]], 'Subject', 'Description');
+it('refuses a new complaint against the Executive office (V30); one filed before V30 is with the Deputy CEO, a member but not a party (owner #3)', function () {
+    expect(fn () => app(FileComplaint::class)->handle($this->u['P'], ComplaintLevel::Normal, [['type' => ComplaintPartyType::Department, 'id' => $this->org['departments']['DE']->id]], 'Subject', 'Description'))
+        ->toThrow(ValidationException::class, __('complaints.ceo_not_accusable'));
+
+    $complaint = CoreWorld::legacyCeoComplaint($this->u['P'], $this->org['departments']['DE']);
 
     expect($complaint->level)->toBe(ComplaintLevel::CeoAccused)
         ->and($this->visibility->viewerRole($this->u['DEP'], $complaint))->toBe(ViewerRole::Handler)

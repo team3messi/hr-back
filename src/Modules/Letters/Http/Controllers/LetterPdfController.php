@@ -8,6 +8,8 @@ use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\Request;
 use Modules\Letters\Actions\StreamLetterPdf;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Letters
@@ -24,6 +26,10 @@ final class LetterPdfController
      * @response \Symfony\Component\HttpFoundation\BinaryFileResponse
      */
     #[OpenApiResponse(200, 'The letter PDF (inline).', mediaType: 'application/pdf', type: 'string', format: 'binary')]
+    /**
+     * @throws AccessDeniedHttpException
+     * @throws NotFoundHttpException
+     */
     public function file(Request $request, string $type, string $id, StreamLetterPdf $action): Response
     {
         $by = $request->query('by');

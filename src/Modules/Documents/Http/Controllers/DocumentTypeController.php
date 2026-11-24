@@ -34,6 +34,7 @@ final class DocumentTypeController
      */
     public function store(SaveDocumentTypeRequest $request, SaveDocumentType $action): DocumentTypeResource
     {
+        /** @status 201 */
         return new DocumentTypeResource($action->handle(null, $request->typeAttributes()));
     }
 

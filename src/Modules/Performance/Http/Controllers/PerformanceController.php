@@ -19,6 +19,7 @@ use Modules\Performance\Http\Requests\SaveCriterionRequest;
 use Modules\Performance\Http\Requests\YearSummaryRequest;
 use Modules\Performance\Http\Resources\EvaluationCriterionResource;
 use Modules\Performance\Http\Resources\YearSummaryResource;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Evaluations: criteria and reports
@@ -44,6 +45,7 @@ final class PerformanceController extends Controller
      */
     public function storeCriterion(SaveCriterionRequest $request, SaveEvaluationCriterion $action): EvaluationCriterionResource
     {
+        /** @status 201 */
         return new EvaluationCriterionResource($action->handle(null, $request->criterionData()));
     }
 
@@ -51,6 +53,8 @@ final class PerformanceController extends Controller
      * Edit an evaluation criterion.
      *
      * `performance.manage`. Rename, reorder or (de)activate; future cycles only.
+     *
+     * @throws NotFoundHttpException
      */
     public function updateCriterion(SaveCriterionRequest $request, SaveEvaluationCriterion $action): EvaluationCriterionResource
     {

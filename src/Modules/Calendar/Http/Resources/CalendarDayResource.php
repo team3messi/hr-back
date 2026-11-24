@@ -25,7 +25,11 @@ final class CalendarDayResource extends JsonResource
         return [
             /** Y-m-d */
             'date' => $this->resource['date']->toDateString(),
-            /** Carbon weekday: 0 = Sunday ... 6 = Saturday. */
+            /**
+             * Carbon weekday: 0 = Sunday ... 6 = Saturday.
+             *
+             * @var int
+             */
             'weekday' => $this->resource['date']->dayOfWeek,
             'is_weekend' => $this->resource['is_weekend'],
             'is_holiday' => $this->resource['is_holiday'],

@@ -977,7 +977,7 @@
                     {
                         "name": "role",
                         "in": "query",
-                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
+                        "description": "Only accounts with this role.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (decision V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                         "schema": {
                             "$ref": "#/components/schemas/Role"
                         }
@@ -1309,7 +1309,7 @@
         "/users/{user}/roles": {
             "put": {
                 "operationId": "users.roles",
-                "description": "`roles.manage`, or a narrow right: Administration may change only `storekeeper`; the owner only `ceo` / `owner`.\nOnly the owner may grant or remove `ceo` / `owner`; nobody may give themselves hr, administration, ceo,\ndeputy_ceo or owner (every change of these 5 notifies the owners and the CEO). Accounts linked to an employee\nmust keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot lose that role.\nBusiness-rule violations \u2192 422 on `roles`.",
+                "description": "`roles.manage`, or a narrow right: HR (`roles.grant_storekeeper`) may change only `storekeeper`. The sensitive\nroles (`ceo`, `deputy_ceo`, `hr`, `system_admin`) are granted or removed only by an active CEO, and every such\nchange notifies the CEO and the Deputy CEO (V6, V9); the executive seats (`ceo`, `deputy_ceo`: one holder each)\nmove only through the server commands. Nobody changes the roles of their own account (V21). Accounts linked to\nan employee must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot\nlose that role. Business-rule violations \u2192 422 on `roles`.",
                 "summary": "Replace a user's roles",
                 "tags": [
                     "Accounts & access"
@@ -1421,7 +1421,7 @@
         "/users/{user}/deactivate": {
             "post": {
                 "operationId": "users.deactivate",
-                "description": "Logs it out everywhere. Employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage`;\naccounts holding `ceo` / `owner`: only the owner. Never your own account (403). The last active system admin\ncannot be deactivated (422). Protected-role accounts notify the owners and the CEO. Already inactive: no change.",
+                "description": "Logs it out everywhere. Employee accounts: `accounts.manage` (HR); accounts without an employee: `roles.manage`.\nSensitive accounts (V7): the CEO's account only by an active Deputy CEO, the Deputy CEO's only by an active CEO,\n`hr` / `system_admin` accounts by an active CEO or Deputy CEO. Never your own account (403). The last active\nsystem admin cannot be deactivated (422). Protected-role accounts notify the CEO and the Deputy CEO. Already\ninactive: no change.",
                 "summary": "Deactivate an account",
                 "tags": [
                     "Accounts & access"
@@ -2515,6 +2515,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -3980,7 +3983,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`AttendancePunchResource`",
                         "content": {
                             "application/json": {
@@ -4370,7 +4373,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`FingerprintCorrectionResource`",
                         "content": {
                             "application/json": {
@@ -4748,7 +4751,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`AttendanceDeviceResource`",
                         "content": {
                             "application/json": {
@@ -5223,6 +5226,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -6081,7 +6087,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`WorkScheduleResource`",
                         "content": {
                             "application/json": {
@@ -6184,7 +6190,80 @@
                 }
             },
             "put": {
-                "operationId": "schedules.update",
+                "operationId": "modules.calendar.workSchedule.update_76",
+                "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
+                "summary": "Update a work schedule",
+                "tags": [
+                    "Calendar"
+                ],
+                "parameters": [
+                    {
+                        "name": "schedule",
+                        "in": "path",
+                        "required": true,
+                        "description": "The schedule ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveScheduleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`WorkScheduleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/WorkScheduleResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "current_version",
+                                                        "versions"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "modules.calendar.workSchedule.update_77",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6281,6 +6360,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -6539,7 +6621,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`ScheduleAssignmentResource`",
                         "content": {
                             "application/json": {
@@ -6583,7 +6665,81 @@
         },
         "/schedule-assignments/{assignment}": {
             "put": {
-                "operationId": "schedule-assignments.update",
+                "operationId": "modules.calendar.scheduleAssignment.update_81",
+                "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
+                "summary": "Update a schedule assignment",
+                "tags": [
+                    "Calendar"
+                ],
+                "parameters": [
+                    {
+                        "name": "assignment",
+                        "in": "path",
+                        "required": true,
+                        "description": "The assignment ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveAssignmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ScheduleAssignmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleAssignmentResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "department",
+                                                        "employee"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "modules.calendar.scheduleAssignment.update_82",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -6908,12 +7064,62 @@
                     }
                 },
                 "responses": {
-                    "200": {
-                        "description": "",
+                    "201": {
+                        "description": "`ScheduleOverrideResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`ScheduleOverrideResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
                             }
                         }
@@ -6932,7 +7138,61 @@
         },
         "/schedule-overrides/{override}": {
             "put": {
-                "operationId": "schedule-overrides.update",
+                "operationId": "modules.calendar.scheduleOverride.update_86",
+                "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
+                "summary": "Update a schedule override",
+                "tags": [
+                    "Calendar"
+                ],
+                "parameters": [
+                    {
+                        "name": "override",
+                        "in": "path",
+                        "required": true,
+                        "description": "The override ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveOverrideRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "modules.calendar.scheduleOverride.update_87",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7041,6 +7301,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -7122,6 +7385,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -7289,6 +7555,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -7505,7 +7774,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`HolidayResource`",
                         "content": {
                             "application/json": {
@@ -7537,7 +7806,69 @@
         },
         "/holidays/{holiday}": {
             "put": {
-                "operationId": "holidays.update",
+                "operationId": "modules.calendar.holiday.update_94",
+                "description": "Requires `schedules.manage`.",
+                "summary": "Update a holiday",
+                "tags": [
+                    "Calendar"
+                ],
+                "parameters": [
+                    {
+                        "name": "holiday",
+                        "in": "path",
+                        "required": true,
+                        "description": "The holiday ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveHolidayRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`HolidayResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HolidayResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "modules.calendar.holiday.update_95",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -7984,7 +8315,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`CircularResource`",
                         "content": {
                             "application/json": {
@@ -8140,6 +8471,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -13185,7 +13519,7 @@
         "/departments/{department}/custody-follower": {
             "put": {
                 "operationId": "custody.follower",
-                "description": "The department manager (subtree) or `inventory.manage`: an active employee of the department (K7).",
+                "description": "The department manager (subtree) or `inventory.manage`: an active employee of the department (K7). 201 when the\ndepartment had no follow-up person yet, 200 when it replaces one.",
                 "summary": "Appoint the department's custody follow-up person",
                 "tags": [
                     "Custody"
@@ -13252,6 +13586,58 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "201": {
+                        "description": "A first follow-up person appointed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "department_id": {
+                                                    "type": "string"
+                                                },
+                                                "employee": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "appointed_by_user_id": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "appointed_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "department_id",
+                                                "appointed_by_user_id",
+                                                "appointed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -13877,7 +14263,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "",
                         "content": {
                             "application/json": {
@@ -13960,7 +14346,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "",
                         "content": {
                             "application/json": {
@@ -14260,7 +14646,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`CountScheduleResource`",
                         "content": {
                             "application/json": {
@@ -14753,6 +15139,25 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -15507,6 +15912,25 @@
                                 "schema": {
                                     "type": "string",
                                     "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
                                 }
                             }
                         }
@@ -17148,7 +17572,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`DocumentTypeResource`",
                         "content": {
                             "application/json": {
@@ -17493,7 +17917,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`EmployeeDocumentResource`",
                         "content": {
                             "application/json": {
@@ -17727,6 +18151,25 @@
                                     "type": "string",
                                     "enum": [
                                         "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -20334,6 +20777,25 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     }
@@ -20383,6 +20845,25 @@
                                     "type": "string",
                                     "enum": [
                                         "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -20463,7 +20944,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`EvaluationCriterionResource`",
                         "content": {
                             "application/json": {
@@ -20539,6 +21020,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -20822,6 +21306,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     }
@@ -20875,6 +21362,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -20923,6 +21413,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -20983,6 +21476,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -21041,6 +21537,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -21153,6 +21652,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -21212,6 +21714,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -21270,6 +21775,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -21828,6 +22336,44 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -21872,6 +22418,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -21926,6 +22475,28 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -21996,6 +22567,25 @@
                     },
                     "403": {
                         "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -22223,7 +22813,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`LeaveTypeResource`",
                         "content": {
                             "application/json": {
@@ -22771,7 +23361,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`EntitlementOverrideResource`",
                         "content": {
                             "application/json": {
@@ -23151,7 +23741,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`LedgerEntryResource`",
                         "content": {
                             "application/json": {
@@ -23215,7 +23805,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`LedgerEntryResource`",
                         "content": {
                             "application/json": {
@@ -23961,7 +24551,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`LeaveRequestResource`",
                         "content": {
                             "application/json": {
@@ -25156,6 +25746,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25169,8 +25762,6 @@
             },
             "patch": {
                 "operationId": "thank-you-letters.update",
-                "description": "Requires `thank_you.draft`, while the letter is a draft. `body` is plain text.",
-                "summary": "Edit a draft",
                 "tags": [
                     "Letters"
                 ],
@@ -25229,6 +25820,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25277,6 +25871,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -25327,6 +25924,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25375,6 +25975,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -25425,6 +26028,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25440,8 +26046,6 @@
         "/thank-you-letters/{letter}/signed-copy": {
             "post": {
                 "operationId": "thank-you-letters.signed-copy",
-                "description": "Drafters, the CEO or HR, once the letter is issued. multipart/form-data: PDF/JPG/PNG up to 10 MB; also copied\ninto the employee file.",
-                "summary": "Upload the signed copy",
                 "tags": [
                     "Letters"
                 ],
@@ -25515,6 +26119,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25530,8 +26137,6 @@
         "/letters/{type}/{id}/pdf": {
             "get": {
                 "operationId": "letters.pdf",
-                "description": "Only reachable through a pdf-link endpoint. The signed user's access is re-checked.",
-                "summary": "Download a letter PDF (signed URL)",
                 "tags": [
                     "Letters"
                 ],
@@ -25571,9 +26176,30 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     }
-                },
-                "security": []
+                }
             }
         },
         "/warnings": {
@@ -25845,6 +26471,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25894,6 +26523,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25909,8 +26541,6 @@
         "/warnings/{warning}/dismiss": {
             "post": {
                 "operationId": "warnings.dismiss",
-                "description": "Requires `warnings.manage` (HR), while the case is only a manager's recommendation (not recorded), with a\nreason. The recommending manager is notified; the employee is never told and never sees the case.",
-                "summary": "Dismiss a manager's recommendation",
                 "tags": [
                     "Letters"
                 ],
@@ -25968,6 +26598,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -25983,8 +26616,6 @@
         "/warnings/{warning}/respond": {
             "post": {
                 "operationId": "warnings.respond",
-                "description": "The employee, once, until the end of the response due date: text + an optional file.",
-                "summary": "Respond to a warning case",
                 "tags": [
                     "Letters"
                 ],
@@ -26047,6 +26678,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -26062,8 +26696,6 @@
         "/warnings/{warning}/propose": {
             "post": {
                 "operationId": "warnings.propose",
-                "description": "Requires `warnings.manage` (HR), after the response or once the window ended. The Deputy CEO is notified.",
-                "summary": "Propose a level",
                 "tags": [
                     "Letters"
                 ],
@@ -26126,6 +26758,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -26141,8 +26776,6 @@
         "/warnings/{warning}/decide": {
             "post": {
                 "operationId": "warnings.decide",
-                "description": "Requires `warnings.decide` (the Deputy CEO, V3). Approval numbers the warning (WR-YYYY-NNNN) and freezes its letter.",
-                "summary": "Approve or reject the proposal",
                 "tags": [
                     "Letters"
                 ],
@@ -26204,6 +26837,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -26252,6 +26888,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -26302,6 +26941,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -26317,8 +26959,6 @@
         "/warnings/{warning}/signed-copy": {
             "post": {
                 "operationId": "warnings.signed-copy",
-                "description": "Requires `warnings.manage` (HR), once an approved warning was informed. Also copied into the employee file\n(hidden from managers).",
-                "summary": "Upload the signed copy",
                 "tags": [
                     "Letters"
                 ],
@@ -26391,6 +27031,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -26628,7 +27271,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`MemoResource`",
                         "content": {
                             "application/json": {
@@ -27526,6 +28169,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     }
@@ -27891,7 +28537,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`DepartmentResource`",
                         "content": {
                             "application/json": {
@@ -28171,6 +28817,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -28232,6 +28881,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -28446,7 +29098,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`JobTitleResource`",
                         "content": {
                             "application/json": {
@@ -28563,6 +29215,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -29351,13 +30006,63 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "integer",
-                                    "const": 201
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "employee_id": {
+                                                    "type": "string"
+                                                },
+                                                "account": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "user_id": {
+                                                            "type": "string"
+                                                        },
+                                                        "temporary_password": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "user_id",
+                                                        "temporary_password"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "employee_id",
+                                                "account"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
                                 }
                             }
                         }
@@ -29430,6 +30135,25 @@
                                 "schema": {
                                     "type": "string",
                                     "const": "no-store, private"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
                                 }
                             }
                         }
@@ -29673,7 +30397,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`FaultReportResource`",
                         "content": {
                             "application/json": {
@@ -30123,7 +30847,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`AdministrativeNeedResource`",
                         "content": {
                             "application/json": {
@@ -30326,29 +31050,6 @@
                             "type": "string",
                             "format": "uuid"
                         }
-                    },
-                    {
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "format": "binary",
-                            "contentMediaType": "application/octet-stream"
-                        }
-                    },
-                    {
-                        "name": "1",
-                        "in": "query",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "2",
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 10240
-                        }
                     }
                 ],
                 "responses": {
@@ -30397,29 +31098,6 @@
                         }
                     },
                     {
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "format": "binary",
-                            "contentMediaType": "application/octet-stream"
-                        }
-                    },
-                    {
-                        "name": "1",
-                        "in": "query",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "2",
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 10240
-                        }
-                    },
-                    {
                         "name": "by",
                         "in": "query",
                         "schema": {
@@ -30445,6 +31123,25 @@
                                     "type": "string",
                                     "enum": [
                                         "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -30627,6 +31324,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -31330,7 +32030,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`StoreCategoryResource`",
                         "content": {
                             "application/json": {
@@ -31669,7 +32369,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`StoreItemResource`",
                         "content": {
                             "application/json": {
@@ -32548,6 +33248,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -32616,6 +33319,28 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -32648,12 +33373,37 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`StoreImportResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "integer",
-                                    "const": 200
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreImportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`StoreImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreImportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
                             }
                         }
@@ -32676,6 +33426,31 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -32990,7 +33765,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`ItemRequestResource`",
                         "content": {
                             "application/json": {
@@ -33819,6 +34594,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -34068,6 +34846,25 @@
                                 "schema": {
                                     "type": "string",
                                     "const": "no-store, private"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
                                 }
                             }
                         }
@@ -34353,6 +35150,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -34368,7 +35168,6 @@
         "/trainings/{training}/approve": {
             "post": {
                 "operationId": "trainings.approve",
-                "summary": "HR approves; the certificate is archived as an employee document (training_certificate)",
                 "tags": [
                     "Training"
                 ],
@@ -34401,6 +35200,28 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -34416,7 +35237,6 @@
         "/trainings/{training}/reject": {
             "post": {
                 "operationId": "trainings.reject",
-                "summary": "HR rejects with a reason (final; the employee may submit a new one)",
                 "tags": [
                     "Training"
                 ],
@@ -34459,6 +35279,28 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -34474,7 +35316,6 @@
         "/trainings/{training}/withdraw": {
             "post": {
                 "operationId": "trainings.withdraw",
-                "summary": "The employee withdraws its own submission while under review",
                 "tags": [
                     "Training"
                 ],
@@ -34528,6 +35369,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -34806,13 +35650,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Status label in the request language.",
-                        "enum": [
-                            "requests.need_status.pending",
-                            "requests.need_status.rejected",
-                            "requests.need_status.cancelled",
-                            "requests.need_status.completed"
-                        ]
+                        "description": "Status label in the request language."
                     },
                     "awaiting": {
                         "type": [
@@ -34963,7 +35801,59 @@
                     "steps": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "position": {
+                                    "type": "integer"
+                                },
+                                "approver_kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "department_manager",
+                                        "role"
+                                    ]
+                                },
+                                "approver_role": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "label_ar": {
+                                    "type": "string"
+                                },
+                                "label_en": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "reminder_after_working_days": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "escalate_after_working_days": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "position",
+                                "approver_kind",
+                                "approver_role",
+                                "label_ar",
+                                "label_en",
+                                "reminder_after_working_days",
+                                "escalate_after_working_days"
+                            ]
                         }
                     },
                     "updated_at": {
@@ -36744,7 +37634,7 @@
                         "description": "Y-m-d"
                     },
                     "weekday": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "Carbon weekday: 0 = Sunday ... 6 = Saturday."
                     },
                     "is_weekend": {
@@ -37011,7 +37901,26 @@
                         "type": "array",
                         "description": "Stage history (kept by the purge).",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "from": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "to": {
+                                    "type": "string"
+                                },
+                                "at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "from",
+                                "to",
+                                "at"
+                            ]
                         }
                     },
                     "abilities": {
@@ -38090,7 +38999,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Owner\")."
+                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\")."
                     },
                     "subject": {
                         "type": "string"
@@ -38436,7 +39345,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Owner\")."
+                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\")."
                     },
                     "subject": {
                         "type": "string"
@@ -39469,21 +40378,65 @@
                         "type": "array",
                         "description": "CO5 (detail): the replies you see.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "number": {
+                                    "type": "string"
+                                },
+                                "direction": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "number",
+                                "direction"
+                            ]
                         }
                     },
                     "assignees": {
                         "type": "array",
                         "description": "The active assignees.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "user_id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "assigned_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "user_id",
+                                "name",
+                                "assigned_at"
+                            ]
                         }
                     },
                     "concerns": {
                         "type": "array",
                         "description": "C4 (HR only, detail): the employees the letter concerns.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "employee_id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "employee_id",
+                                "name"
+                            ]
                         }
                     },
                     "comments": {
@@ -39624,7 +40577,7 @@
                         "description": "Role names. `employee` is not allowed: this account has no employee record.",
                         "items": {
                             "type": "string",
-                            "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
+                            "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (decision V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                             "enum": [
                                 "hr",
                                 "ceo",
@@ -39661,8 +40614,24 @@
                         "type": "string"
                     },
                     "abilities": {
-                        "type": "string",
-                        "description": "F3: true \u21d4 POST custody/{id}/return | transfer | write-off answers 2xx now."
+                        "type": "object",
+                        "description": "F3: true \u21d4 POST custody/{id}/return | transfer | write-off answers 2xx now.",
+                        "properties": {
+                            "return": {
+                                "type": "boolean"
+                            },
+                            "transfer": {
+                                "type": "boolean"
+                            },
+                            "write_off": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "return",
+                            "transfer",
+                            "write_off"
+                        ]
                     },
                     "item": {
                         "type": "object",
@@ -39850,14 +40819,89 @@
                         "type": "array",
                         "description": "Detail only: write-offs (incl. damaged returns written off).",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "string"
+                                },
+                                "reason": {
+                                    "type": "string"
+                                },
+                                "custody_return_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "approved_by_user_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "occurred_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "quantity",
+                                "reason",
+                                "custody_return_id",
+                                "approved_by_user_id",
+                                "occurred_at"
+                            ]
                         }
                     },
                     "counts": {
                         "type": "array",
                         "description": "Detail only: inventory counts that included this record, newest first.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "inventory_count_id": {
+                                    "type": "string"
+                                },
+                                "due_on": {
+                                    "type": "string"
+                                },
+                                "count_status": {
+                                    "type": "string"
+                                },
+                                "expected_quantity": {
+                                    "type": "string"
+                                },
+                                "counted_quantity": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "condition": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "inventory_count_id",
+                                "due_on",
+                                "count_status",
+                                "expected_quantity",
+                                "counted_quantity",
+                                "condition",
+                                "note"
+                            ]
                         }
                     }
                 },
@@ -40060,7 +41104,7 @@
             },
             "DayPart": {
                 "type": "string",
-                "description": "| |\n|---|\n| `full` <br/> A whole day (half days were removed by the owner: only full days and hourly leave). |\n| `hours` <br/>  |",
+                "description": "| |\n|---|\n| `full` <br/> A whole day (half days are not offered: only full days and hourly leave). |\n| `hours` <br/>  |",
                 "enum": [
                     "full",
                     "hours"
@@ -41607,7 +42651,27 @@
                                 "type": "array",
                                 "description": "Hours per weekday (0 = Sunday ... 6 = Saturday); weekdays without hours are absent.",
                                 "items": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "weekday": {
+                                            "type": "integer"
+                                        },
+                                        "starts_at": {
+                                            "type": "string"
+                                        },
+                                        "ends_at": {
+                                            "type": "string"
+                                        },
+                                        "crosses_midnight": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "weekday",
+                                        "starts_at",
+                                        "ends_at",
+                                        "crosses_midnight"
+                                    ]
                                 }
                             }
                         },
@@ -41844,10 +42908,10 @@
                                 "type": "string"
                             },
                             "year": {
-                                "type": "string"
+                                "type": "integer"
                             },
                             "month": {
-                                "type": "string"
+                                "type": "integer"
                             }
                         },
                         "required": [
@@ -42319,13 +43383,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Status label in the request language.",
-                        "enum": [
-                            "requests.fault_status.open",
-                            "requests.fault_status.in_progress",
-                            "requests.fault_status.resolved",
-                            "requests.fault_status.closed_not_fault"
-                        ]
+                        "description": "Status label in the request language."
                     },
                     "status_note": {
                         "type": [
@@ -42422,24 +43480,90 @@
                         "type": "string"
                     },
                     "employee": {
-                        "type": "string",
-                        "description": "The employee the request is about (the reporter of a fault report)."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The employee the request is about (the reporter of a fault report).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
                     },
                     "status": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "description": "The request's own status."
                     },
                     "submitted_at": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "description": "ISO 8601"
                     },
                     "leave_type": {
-                        "type": "string",
-                        "description": "Leave requests only (null otherwise); `{id: null, code: null, name: \"Leave\"}` when restricted for you (H-17)."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Leave requests only (null otherwise); `{id: null, code: null, name: \"Leave\"}` when restricted for you (H-17).",
+                        "properties": {
+                            "id": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "code": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "unit": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "unit"
+                        ]
                     },
                     "abilities": {
-                        "type": "string",
-                        "description": "F3: decide (an approval step awaits you), withdraw, cancel."
+                        "type": "object",
+                        "description": "F3: decide (an approval step awaits you), withdraw, cancel.",
+                        "properties": {
+                            "decide": {
+                                "type": "boolean"
+                            },
+                            "withdraw": {
+                                "type": "boolean"
+                            },
+                            "cancel": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "decide",
+                            "withdraw",
+                            "cancel"
+                        ]
                     }
                 },
                 "required": [
@@ -42586,12 +43710,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "enum": [
-                            "attendance_corrections.statuses.pending",
-                            "attendance_corrections.statuses.approved",
-                            "attendance_corrections.statuses.rejected",
-                            "attendance_corrections.statuses.cancelled"
-                        ]
+                        "description": "`status` as text in the request's language (V28); a label, not a code."
                     },
                     "awaiting": {
                         "type": [
@@ -42849,7 +43968,62 @@
                     "lines": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "item": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "kind": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "unit",
+                                        "kind"
+                                    ]
+                                },
+                                "unit": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "serial_number": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "serial_number"
+                                    ]
+                                },
+                                "quantity": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "item",
+                                "unit",
+                                "quantity"
+                            ]
                         }
                     },
                     "attachments": {
@@ -43112,7 +44286,57 @@
                         "type": "array",
                         "description": "The disputed custody; `action` (close | transfer) is set on the lines an upheld decision applied to.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "custody_record_id": {
+                                    "type": "string"
+                                },
+                                "action": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "close | transfer | null"
+                                },
+                                "item": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "code",
+                                        "name"
+                                    ]
+                                },
+                                "quantity": {
+                                    "type": "string",
+                                    "description": "Decimal string."
+                                },
+                                "custody_status": {
+                                    "type": "string",
+                                    "description": "The custody's current status: open | returned | written_off | transferred"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "custody_record_id",
+                                "action",
+                                "item",
+                                "quantity",
+                                "custody_status"
+                            ]
                         }
                     }
                 },
@@ -43399,7 +44623,76 @@
                     "lines": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "custody_record_id": {
+                                    "type": "string"
+                                },
+                                "item": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name"
+                                    ]
+                                },
+                                "expected_quantity": {
+                                    "type": "string"
+                                },
+                                "counted_quantity": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "difference": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "counted \u2212 expected; null until counted."
+                                },
+                                "has_discrepancy": {
+                                    "type": "boolean"
+                                },
+                                "condition": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "good | damaged; a room count: new | used | damaged (a record split by condition has several lines)."
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "custody_record_id",
+                                "item",
+                                "expected_quantity",
+                                "counted_quantity",
+                                "difference",
+                                "has_discrepancy",
+                                "condition",
+                                "note"
+                            ]
                         }
                     }
                 },
@@ -43496,7 +44789,53 @@
                     "history": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "from_status": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "open",
+                                        "in_progress",
+                                        "resolved",
+                                        "closed",
+                                        null
+                                    ]
+                                },
+                                "to_status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "open",
+                                        "in_progress",
+                                        "resolved",
+                                        "closed"
+                                    ]
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "changed_by_user_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "occurred_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "from_status",
+                                "to_status",
+                                "note",
+                                "changed_by_user_id",
+                                "occurred_at"
+                            ]
                         }
                     }
                 },
@@ -43636,15 +44975,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "enum": [
-                            "store.request_statuses.pending",
-                            "store.request_statuses.approved",
-                            "store.request_statuses.rejected",
-                            "store.request_statuses.cancelled",
-                            "store.request_statuses.partially_handed_over",
-                            "store.request_statuses.handed_over",
-                            "store.request_statuses.closed"
-                        ]
+                        "description": "`status` as text in the request's language (V28); a label, not a code."
                     },
                     "awaiting": {
                         "type": [
@@ -43963,13 +45294,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "enum": [
-                            "leave.statuses.pending",
-                            "leave.statuses.approved",
-                            "leave.statuses.rejected",
-                            "leave.statuses.cancelled",
-                            "leave.statuses.completed"
-                        ]
+                        "description": "`status` as text in the request's language (V28); a label, not a code."
                     },
                     "awaiting": {
                         "type": [
@@ -43992,7 +45317,7 @@
                         "description": "The end date before HR shortened it (null if never shortened)."
                     },
                     "day_part": {
-                        "description": "full (day leave) or hours (hourly leave).\n| |\n|---|\n| `full` <br/> A whole day (half days were removed by the owner: only full days and hourly leave). |\n| `hours` <br/>  |",
+                        "description": "full (day leave) or hours (hourly leave).\n| |\n|---|\n| `full` <br/> A whole day (half days are not offered: only full days and hourly leave). |\n| `hours` <br/>  |",
                         "$ref": "#/components/schemas/DayPart"
                     },
                     "starts_at": {
@@ -44475,7 +45800,7 @@
                         "type": "string"
                     },
                     "linked_punches": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "How many punches were assigned to the employee."
                     },
                     "dates": {
@@ -44525,7 +45850,7 @@
                         "const": "Bearer"
                     },
                     "expires_in": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "Seconds until the access token expires (900 = 15 minutes)."
                     },
                     "user": {
@@ -46003,43 +47328,218 @@
                         "type": "string"
                     },
                     "number": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "description": "MM-YYYY-NNNN for memos; null for types without a number."
                     },
                     "title": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "description": "Leave type name, need title, memo subject, fault item, \"N items\", fingerprint date."
                     },
                     "leave_type": {
-                        "type": "string",
-                        "description": "Leave and hourly-leave rows, and leave memos: {id, code, name, unit}; a restricted type the viewer may not see is {id: null, code: null, name: \"Leave\", unit}. Null on other rows."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Leave and hourly-leave rows, and leave memos: {id, code, name, unit}; a restricted type the viewer may not see is {id: null, code: null, name: \"Leave\", unit}. Null on other rows.",
+                        "properties": {
+                            "id": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "code": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "unit": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "unit"
+                        ]
                     },
                     "period": {
-                        "type": "string",
-                        "description": "Dates (and times for hourly leave / fingerprint corrections), when the type has them."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Dates (and times for hourly leave / fingerprint corrections), when the type has them.",
+                        "properties": {
+                            "starts_on": {
+                                "type": "string"
+                            },
+                            "ends_on": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "starts_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "ends_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "starts_on",
+                            "ends_on",
+                            "starts_at",
+                            "ends_at"
+                        ]
                     },
                     "status": {
                         "type": "string",
                         "description": "The request's own status."
                     },
                     "awaiting": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "description": "The pending approval step's label (e.g. \"Awaiting department manager\"), or null."
                     },
                     "submitted_at": {
                         "type": "string"
                     },
                     "submitted_by": {
-                        "type": "string",
-                        "description": "Who submitted it (differs from the employee when on behalf)."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Who submitted it (differs from the employee when on behalf).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
                     },
                     "decision": {
-                        "type": "string",
-                        "description": "Final decision: result approved | rejected | cancelled | recorded (HR-recorded leave), note, decided_at, decided_by."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Final decision: result approved | rejected | cancelled | recorded (HR-recorded leave), note, decided_at, decided_by.",
+                        "properties": {
+                            "result": {
+                                "type": "string",
+                                "enum": [
+                                    "approved",
+                                    "rejected",
+                                    "cancelled",
+                                    "recorded"
+                                ]
+                            },
+                            "note": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "decided_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "decided_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "result",
+                            "note",
+                            "decided_at",
+                            "decided_by"
+                        ]
                     },
                     "outcome": {
-                        "type": "string",
-                        "description": "After the decision: completion note (needs), status note (fault reports), close note (item requests)."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "After the decision: completion note (needs), status note (fault reports), close note (item requests).",
+                        "properties": {
+                            "note": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "note",
+                            "at",
+                            "by"
+                        ]
                     },
                     "path": {
                         "type": "string",
@@ -46192,7 +47692,7 @@
             },
             "Role": {
                 "type": "string",
-                "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (owner decision 2026-11-21, V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
+                "description": "The 6 system roles (V1: CEO \u2192 Deputy CEO \u2192 HR \u2192 department head \u2192 employee, + system admin, storekeeper). Roles stack; every user with an employee record also has `employee`. \"Department manager\" is not a role: it is derived from departments.manager_employee_id.\n| |\n|---|\n| `employee` <br/>  |\n| `hr` <br/> HR = \"\u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629\": Administration and HR are ONE role (decision V1). |\n| `ceo` <br/>  |\n| `deputy_ceo` <br/> \u0645\u0639\u0627\u0648\u0646 \u0627\u0644\u0645\u062f\u064a\u0631 \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a: final decision on warnings and contract renewals (V3), complaints against the CEO (V2), the complaint counts and reports (V4), the complaint access-log oversight (V15). |\n| `system_admin` <br/>  |\n| `storekeeper` <br/> K11: runs the store; optional, granted/revoked by HR (V5). |",
                 "enum": [
                     "employee",
                     "hr",
@@ -46238,12 +47738,234 @@
                         "$ref": "#/components/schemas/RoomResource"
                     },
                     "lines": {
-                        "type": "string",
-                        "description": "Department custody in the room, oldest first. condition: new | used | damaged (null until set)."
+                        "type": "array",
+                        "description": "Department custody in the room, oldest first. condition: new | used | damaged (null until set).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "room_id": {
+                                    "type": "string"
+                                },
+                                "item": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string",
+                                            "enum": [
+                                                "piece",
+                                                "box",
+                                                "pack",
+                                                "ream",
+                                                "set",
+                                                "kg",
+                                                "litre",
+                                                "metre"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "code",
+                                        "name",
+                                        "unit"
+                                    ]
+                                },
+                                "serial_unit": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "description": "Serial-tracked stock unit, or null.",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "serial_number": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "serial_number"
+                                    ]
+                                },
+                                "quantity": {
+                                    "type": "string"
+                                },
+                                "open_quantity": {
+                                    "type": "string"
+                                },
+                                "condition": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "serial": {
+                                    "type": "string",
+                                    "description": "Free-text serial of a registered item."
+                                },
+                                "notes": {
+                                    "type": "string"
+                                },
+                                "handover": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "number": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "number"
+                                    ]
+                                },
+                                "opened_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "room_id",
+                                "item",
+                                "serial_unit",
+                                "quantity",
+                                "open_quantity",
+                                "condition",
+                                "serial",
+                                "notes",
+                                "handover",
+                                "opened_at"
+                            ]
+                        }
                     },
                     "personal": {
-                        "type": "string",
-                        "description": "Read-only: personal custody of the employees of this room."
+                        "type": "array",
+                        "description": "Read-only: personal custody of the employees of this room.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "employee": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "employee_number": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "employee_number",
+                                        "name"
+                                    ]
+                                },
+                                "item": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string",
+                                            "enum": [
+                                                "piece",
+                                                "box",
+                                                "pack",
+                                                "ream",
+                                                "set",
+                                                "kg",
+                                                "litre",
+                                                "metre"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "code",
+                                        "name",
+                                        "unit"
+                                    ]
+                                },
+                                "serial_unit": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "description": "Serial-tracked stock unit, or null.",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "serial_number": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "serial_number"
+                                    ]
+                                },
+                                "quantity": {
+                                    "type": "string"
+                                },
+                                "open_quantity": {
+                                    "type": "string"
+                                },
+                                "opened_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "employee",
+                                "item",
+                                "serial_unit",
+                                "quantity",
+                                "open_quantity",
+                                "opened_at"
+                            ]
+                        }
                     }
                 },
                 "required": [
@@ -47542,16 +49264,12 @@
                         "description": "Working days between reminders to HR about an incomplete clearance."
                     },
                     "store_import_max_mb": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
+                        "type": "integer",
+                        "description": "Store-workbook import: the largest file in MB."
                     },
                     "store_import_max_rows": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
+                        "type": "integer",
+                        "description": "Store-workbook import: the most rows per sheet."
                     }
                 },
                 "required": [
@@ -48335,7 +50053,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Per sheet: total and the count of each row status.",
+                        "description": "Per sheet: total and the count of each row status; always an object (`{}` while empty).",
                         "additionalProperties": {
                             "type": "object",
                             "additionalProperties": {
@@ -48439,8 +50157,11 @@
                         ]
                     },
                     "values": {
-                        "type": "string",
-                        "description": "The cell values read from the file, as text (never a formula)."
+                        "type": "object",
+                        "description": "The cell values read from the file, as text (never a formula).",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
                     },
                     "messages": {
                         "type": "array",
@@ -48474,6 +50195,7 @@
                             "array",
                             "null"
                         ],
+                        "description": "Employees to choose from (SI-D7): {id, employee_number, name} only; absent when there is no choice to make.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -48502,8 +50224,7 @@
                     "status",
                     "values",
                     "messages",
-                    "choice",
-                    "candidates"
+                    "choice"
                 ],
                 "title": "StoreImportRowResource"
             },
@@ -48599,16 +50320,7 @@
                     },
                     "unit_label": {
                         "type": "string",
-                        "enum": [
-                            "store.units.piece",
-                            "store.units.box",
-                            "store.units.pack",
-                            "store.units.ream",
-                            "store.units.set",
-                            "store.units.kg",
-                            "store.units.litre",
-                            "store.units.metre"
-                        ]
+                        "description": "`unit` as text in the request's language (V28); a label, not a code."
                     },
                     "kind": {
                         "description": "consumable | returnable",
@@ -49263,11 +50975,9 @@
                                         "string",
                                         "null"
                                     ],
-                                    "description": "Required for `role` steps: hr, ceo or deputy_ceo; not allowed for `department_manager` steps.",
+                                    "description": "Required for `role` steps: hr (V29: never ceo / deputy_ceo); not allowed for `department_manager` steps.",
                                     "enum": [
                                         "hr",
-                                        "ceo",
-                                        "deputy_ceo",
                                         null
                                     ]
                                 },
@@ -49533,7 +51243,7 @@
             },
             "ThankYouLetterRequest": {
                 "type": "object",
-                "description": "Every action on ONE thank-you letter, by route name (authorize before validation; unseen \u2192 404):\n - show: full viewers, or the employee's manager (summary); pdf-link: full viewers;\n - update / cancel: thank_you.draft, never on a letter to oneself; approve: thank_you.approve (the CEO), or the\n   OWNER for a letter to the CEO, never one's own;\n - acknowledge: the employee; signed-copy: staff, once issued.",
+                "description": "Every action on ONE thank-you letter, by route name (authorize before validation; unseen \u2192 404):\n - show: full viewers, or the employee's manager (summary); pdf-link: full viewers;\n - update / cancel: thank_you.draft, never on a letter to oneself; approve: thank_you.approve (the CEO), or the\n   Deputy CEO for a letter to the CEO, never one's own;\n - acknowledge: the employee; signed-copy: staff, once issued.",
                 "title": "ThankYouLetterRequest"
             },
             "ThankYouLetterResource": {
@@ -49892,7 +51602,7 @@
             },
             "TrainingStatus": {
                 "type": "string",
-                "description": "T1 / T3: a submission is under review until HR approves or rejects it; the owner may withdraw it meanwhile.\n",
+                "description": "T1 / T3: a submission is under review until HR approves or rejects it; the employee may withdraw it meanwhile.\n",
                 "enum": [
                     "under_review",
                     "approved",
@@ -49946,7 +51656,7 @@
                         "type": "string"
                     },
                     "punches_count": {
-                        "type": "string"
+                        "type": "integer"
                     },
                     "first_punched_at": {
                         "type": "string"
@@ -50415,7 +52125,7 @@
             },
             "UpdateSettingsRequest": {
                 "type": "object",
-                "description": "Per-key authorization (owner decision, T6): weekend_days needs settings.manage; the attendance settings need\nattendance.manage (HR) or settings.manage. A body containing any key the user may not change \u2192 403.",
+                "description": "Per-key authorization (decision T6): weekend_days needs settings.manage; the attendance settings need\nattendance.manage (HR) or settings.manage. A body containing any key the user may not change \u2192 403.",
                 "properties": {
                     "weekend_days": {
                         "type": "array",
@@ -51395,7 +53105,7 @@
                                     "string",
                                     "null"
                                 ],
-                                "description": "Only on a dismissed recommendation: the manager learns why."
+                                "description": "Only on a dismissed recommendation (absent otherwise): the manager learns why."
                             }
                         },
                         "required": [
@@ -51405,8 +53115,7 @@
                             "employee_id",
                             "employee_name",
                             "status",
-                            "final_level",
-                            "dismiss_reason"
+                            "final_level"
                         ]
                     }
                 ],
@@ -51414,7 +53123,7 @@
             },
             "WarningStatus": {
                 "type": "string",
-                "description": "G4: recommended (by a manager) \u2192 recorded (HR; the employee may respond) \u2192 awaiting_proposal \u2192 proposed \u2192 approved | rejected \u2192 informed; or recommended \u2192 dismissed (HR, owner decision).\n",
+                "description": "G4: recommended (by a manager) \u2192 recorded (HR; the employee may respond) \u2192 awaiting_proposal \u2192 proposed \u2192 approved | rejected \u2192 informed; or recommended \u2192 dismissed (HR).\n",
                 "enum": [
                     "recommended",
                     "recorded",
@@ -51521,7 +53230,27 @@
                                 "type": "array",
                                 "description": "Hours per weekday (0 = Sunday ... 6 = Saturday); weekdays without hours are absent.",
                                 "items": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "weekday": {
+                                            "type": "integer"
+                                        },
+                                        "starts_at": {
+                                            "type": "string"
+                                        },
+                                        "ends_at": {
+                                            "type": "string"
+                                        },
+                                        "crosses_midnight": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "weekday",
+                                        "starts_at",
+                                        "ends_at",
+                                        "crosses_midnight"
+                                    ]
                                 }
                             }
                         },
@@ -51535,7 +53264,48 @@
                         "type": "array",
                         "description": "Every hours version, oldest first (including future ones).",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "effective_from": {
+                                    "type": "string",
+                                    "description": "Y-m-d: these hours apply from this date until the next version starts."
+                                },
+                                "days": {
+                                    "type": "array",
+                                    "description": "Hours per weekday (0 = Sunday ... 6 = Saturday); weekdays without hours are absent.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "weekday": {
+                                                "type": "integer"
+                                            },
+                                            "starts_at": {
+                                                "type": "string"
+                                            },
+                                            "ends_at": {
+                                                "type": "string"
+                                            },
+                                            "crosses_midnight": {
+                                                "type": "boolean"
+                                            }
+                                        },
+                                        "required": [
+                                            "weekday",
+                                            "starts_at",
+                                            "ends_at",
+                                            "crosses_midnight"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "effective_from",
+                                "days"
+                            ]
                         }
                     }
                 },

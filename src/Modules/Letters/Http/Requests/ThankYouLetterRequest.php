@@ -18,7 +18,7 @@ use Modules\Requests\Services\AttachmentStore;
  * Every action on ONE thank-you letter, by route name (authorize before validation; unseen → 404):
  *  - show: full viewers, or the employee's manager (summary); pdf-link: full viewers;
  *  - update / cancel: thank_you.draft, never on a letter to oneself; approve: thank_you.approve (the CEO), or the
- *    OWNER for a letter to the CEO, never one's own;
+ *    Deputy CEO for a letter to the CEO, never one's own;
  *  - acknowledge: the employee; signed-copy: staff, once issued.
  */
 final class ThankYouLetterRequest extends FormRequest

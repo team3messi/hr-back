@@ -6,12 +6,15 @@ namespace Modules\Store\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Store\Actions\ApplyStoreImport;
 use Modules\Store\Enums\StoreImportStatus;
 use Modules\Store\Http\Resources\StoreImportResource;
 use Modules\Store\Services\Import\StoreImportAccess;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @tags Store: imports
@@ -36,8 +39,9 @@ final class StoreImportConfirmController
      * 200 with the applied import; 202 (`processing`) when the import has more than 1,000 rows: it is applied by a
      * queued job and the uploader is notified (`store_import_applied`).
      *
-     * @response 200 array{data: StoreImportResource}
-     * @response 202 array{data: StoreImportResource}
+     * @throws NotFoundHttpException
+     * @throws ConflictHttpException
+     * @throws ValidationException
      */
     public function __invoke(Request $request, string $import, StoreImportAccess $access, ApplyStoreImport $action): JsonResponse
     {
@@ -55,6 +59,13 @@ final class StoreImportConfirmController
 
         $applied = $action->confirm($model, $user);
 
-        return (new StoreImportResource($model->refresh()))->response()->setStatusCode($applied ? 200 : 202);
+        // 200 applied now; 202 when a large file is applied by a queued job (two returns so the OpenAPI lists both).
+        if (! $applied) {
+            /** @status 202 */
+            return (new StoreImportResource($model->refresh()))->response()->setStatusCode(202);
+        }
+
+        /** @status 200 */
+        return (new StoreImportResource($model->refresh()))->response()->setStatusCode(200);
     }
 }

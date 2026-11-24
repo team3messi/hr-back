@@ -49,6 +49,8 @@ final class FaultReportController
     {
         $user = $this->user($request);
 
+        /** @status 201 */
+
         return new FaultReportResource($action->handle($user, $user->employee()->firstOrFail(), $request->reportData(), $request->photo()));
     }
 

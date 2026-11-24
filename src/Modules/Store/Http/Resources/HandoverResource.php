@@ -9,8 +9,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Modules\Identity\Models\User;
 use Modules\Requests\Http\Resources\AttachmentResource;
+use Modules\Store\Enums\StoreItemKind;
+use Modules\Store\Enums\StoreUnit;
 use Modules\Store\Models\Handover;
-use Modules\Store\Models\HandoverLine;
 use Modules\Store\Services\Decimal;
 
 /** @mixin Handover */
@@ -54,14 +55,30 @@ final class HandoverResource extends JsonResource
             /** K2: set when the receiving employee confirmed receipt in the app. */
             'acknowledged_at' => $handover->acknowledged_at?->toIso8601String(),
             'transferred_from_custody_id' => $handover->transferred_from_custody_id,
-            'lines' => $this->whenLoaded('lines', fn (): array => $handover->lines->map(fn (HandoverLine $line): array => [
+            'lines' => $this->whenLoaded('lines', fn () => self::lines($handover)),
+            /** Scan of the paper-signed record (optional). */
+            'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
+        ];
+    }
+
+    /**
+     * The handed-over lines (a typed method, so the OpenAPI document gets the item shape).
+     *
+     * @return list<array{id: string, item: array{id: string, name: string, unit: StoreUnit, kind: StoreItemKind}, unit: array{id: string, serial_number: string}|null, quantity: string}>
+     */
+    private static function lines(Handover $handover): array
+    {
+        $rows = [];
+
+        foreach ($handover->lines as $line) {
+            $rows[] = [
                 'id' => $line->id,
                 'item' => ['id' => $line->item->id, 'name' => $line->item->name, 'unit' => $line->item->unit, 'kind' => $line->item->kind],
                 'unit' => $line->unit === null ? null : ['id' => $line->unit->id, 'serial_number' => $line->unit->serial_number],
                 'quantity' => Decimal::display($line->quantity),
-            ])->values()->all()),
-            /** Scan of the paper-signed record (optional). */
-            'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
-        ];
+            ];
+        }
+
+        return $rows;
     }
 }

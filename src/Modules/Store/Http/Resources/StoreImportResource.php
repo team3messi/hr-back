@@ -30,8 +30,12 @@ final class StoreImportResource extends JsonResource
             'file_name' => $import->file_name,
             'file_size' => $import->file_size,
             'update_details' => $import->update_details,
-            /** Per sheet: total and the count of each row status. */
-            'summary' => $import->summary,
+            /**
+             * Per sheet: total and the count of each row status; always an object (`{}` while empty).
+             *
+             * @var array<string, array<string, int>>|null
+             */
+            'summary' => $import->summary === [] ? new \stdClass : $import->summary,
             'failure' => $import->failure,
             'preview_ready_at' => $import->preview_ready_at?->toIso8601String(),
             'expires_at' => $import->expires_at?->toIso8601String(),

@@ -56,6 +56,7 @@ final class AttendanceDeviceController extends Controller
      */
     public function store(StoreAttendanceDeviceRequest $request, RegisterAttendanceDevice $action): AttendanceDeviceResource
     {
+        /** @status 201 */
         return new AttendanceDeviceResource($action->handle($request->string('serial_number')->toString(), $request->deviceData(), $this->actor($request)));
     }
 

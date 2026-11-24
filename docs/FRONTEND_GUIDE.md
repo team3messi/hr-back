@@ -8,6 +8,10 @@ local backend (not available in production). You can also generate a typed API c
 
 ---
 
+> **Language (V28):** the API answers in English unless the request sends `Accept-Language: ar`. hr-front must send
+> `Accept-Language: ar` on **every** request (Arabic UI). Emails / notifications follow each user's saved language;
+> PDFs and Word documents are always Arabic.
+
 ## 1. Getting started
 
 ### 1.1 Base URL and headers

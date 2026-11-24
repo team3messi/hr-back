@@ -31,6 +31,8 @@ use Modules\Organization\Models\Department;
 use Modules\Organization\Models\JobTitle;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
+require_once dirname(__DIR__).'/Complaints/LegacyCeoComplaintSupport.php'; // V30 (4): complaints against the CEO filed before V30
+
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
@@ -54,7 +56,7 @@ function h01Request($test, User $hr, User $target): ?string
 }
 
 it('H-01 (1): the CEO cannot approve the reset of a complainant whose open complaint accuses the CEO', function () {
-    CoreWorld::file($this->victim, [$this->w->ceo]); // ceo_accused, handled by the Deputy
+    secLegacyCeoComplaint($this->victim, $this->w->ceo); // ceo_accused, handled by the Deputy
     $id = h01Request($this, $this->w->hr, $this->victim);
 
     Sanctum::actingAs($this->w->ceo);

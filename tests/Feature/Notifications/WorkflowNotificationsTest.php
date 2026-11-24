@@ -143,7 +143,7 @@ it('does not tell the approver who cancelled it themselves', function () {
         ->and(w3Kinds($this->w->employee))->toBe(['approval.cancelled']);
 });
 
-it('reminds the approver after 2 working days and escalates after 3: previous approver, requester and new approver are told', function () {
+it('reminds the approver after 2 working days and escalates after 3 to HR: previous approver, requester and HR are told (V29)', function () {
     $need = w3SubmitNeed($this->w->employee);
     $step = w3PendingStep($need);
     $engine = app(ApprovalEngine::class);
@@ -157,7 +157,8 @@ it('reminds the approver after 2 working days and escalates after 3: previous ap
     expect($engine->escalate($step->id))->toBeTrue()
         ->and(w3Kinds($this->w->manager))->toBe(['approval.step_activated', 'approval.step_reminded', 'approval.escalated_from_you'])
         ->and(w3Kinds($this->w->employee))->toBe(['approval.escalated'])
-        ->and(w3Kinds($this->w->topManager))->toBe(['approval.step_activated']);
+        ->and(w3Kinds($this->w->topManager))->toBe([], 'V29: the manager above is never told (never an approver)')
+        ->and(w3Kinds($this->w->admin))->toBe(['approval.step_activated']);
 
     expect(collect(w3Inbox($this->w->employee))->last()['body'])
         ->toBe('لم يُبتّ في طلب الاحتياج الإداري الخاص بـ سارة علي في الوقت المحدد فنُقل إلى المعتمد التالي (بانتظار رئيس القسم).');
@@ -190,12 +191,10 @@ it('lists notifications created in the same second in the order they were sent',
     expect($kinds)->toBe(['test.6', 'test.5', 'test.4', 'test.3', 'test.2', 'test.1']);
 });
 
-it('tells the last-resort approver (E15): one Administration user, no CEO, a department without a manager', function () {
-    // hr is in OPS (no manager): step 1 falls back to Administration; step 2 (Administration) has nobody else,
-    // so the same admin gets it as the last resort.
+it('tells the other HR member once: a department without a manager skips the manager step (V29)', function () {
+    // hr is in OPS (no manager): the manager step is skipped; the HR step goes to the other HR member (admin).
     $need = w3SubmitNeed($this->w->hr);
-    w3Decide($this->w->admin, $need, 'approve');
 
-    expect(w3Kinds($this->w->admin))->toBe(['approval.step_activated', 'approval.step_activated'])
+    expect(w3Kinds($this->w->admin))->toBe(['approval.step_activated'])
         ->and(w3PendingStep($need)->assigned_role)->toBe('hr');
 });

@@ -69,6 +69,7 @@ final class LeaveRequestController
      */
     public function store(SubmitLeaveRequestRequest $request, SubmitLeaveRequest $action): LeaveRequestResource
     {
+        /** @status 201 */
         return new LeaveRequestResource($action->handle(
             $this->user($request),
             Employee::query()->findOrFail($request->employeeId()),

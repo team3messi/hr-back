@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Organization\Actions\ActivateDepartment;
 use Modules\Organization\Actions\BuildDepartmentTree;
@@ -79,6 +80,7 @@ final class DepartmentController extends Controller
      */
     public function store(StoreDepartmentRequest $request, CreateDepartment $action): DepartmentResource
     {
+        /** @status 201 */
         return new DepartmentResource($action->handle($this->actor($request), $request->validated())->load(['parent', 'manager']));
     }
 
@@ -100,6 +102,8 @@ final class DepartmentController extends Controller
      *
      * Requires `organization.manage`. Blocked (422) while the department has active employees or
      * active sub-departments; the error lists what must be moved first.
+     *
+     * @throws ValidationException
      */
     public function deactivate(Department $department, DeactivateDepartment $action): DepartmentResource
     {
@@ -112,6 +116,8 @@ final class DepartmentController extends Controller
      * Activate a department.
      *
      * Requires `organization.manage`. Blocked (422) while its parent department is inactive.
+     *
+     * @throws ValidationException
      */
     public function activate(Department $department, ActivateDepartment $action): DepartmentResource
     {

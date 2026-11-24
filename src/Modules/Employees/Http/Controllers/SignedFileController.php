@@ -13,6 +13,7 @@ use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -27,6 +28,8 @@ final class SignedFileController extends Controller
      * Employee photo (signed URL).
      *
      * Use the URL returned by `GET employees/{id}/photo`; do not build it yourself.
+     *
+     * @throws AccessDeniedHttpException an invalid or expired signature
      */
     public function photo(Request $request, string $employee, StreamEmployeePhoto $action): StreamedResponse
     {
@@ -42,6 +45,8 @@ final class SignedFileController extends Controller
      * Contract file (signed URL).
      *
      * Use the URL returned by `GET contracts/{id}/file`; do not build it yourself. Each download is logged.
+     *
+     * @throws AccessDeniedHttpException an invalid or expired signature
      */
     public function contract(Request $request, string $contract, DownloadContractFile $action): StreamedResponse
     {

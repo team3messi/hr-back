@@ -13,6 +13,7 @@ use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -46,7 +47,11 @@ final class RoomCountFormController
         return response()->json(['data' => $action->handle($count, $this->viewer($request, $count), 'docx')]);
     }
 
-    /** The signed file (re-checked at open: the requester is active and still sees the room, else 403). */
+    /**
+     * The signed file (re-checked at open: the requester is active and still sees the room, else 403).
+     *
+     * @throws AccessDeniedHttpException an invalid or expired signature, or the requester no longer sees the room
+     */
     public function file(Request $request, InventoryCount $count, string $format, RenderRoomCountFile $action): Response
     {
         $by = $request->query('by');

@@ -29,6 +29,7 @@
         "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
+        "opis/json-schema": "^2.6",
         "pestphp/pest": "^5.3",
         "pestphp/pest-plugin-laravel": "^5.0"
     },
@@ -93,12 +94,18 @@
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ],
         "docs:openapi": [
+            "@php artisan scramble:clear",
             "@php -d memory_limit=2G artisan scramble:export --path=docs/openapi.json"
         ],
         "test:security": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test tests/Security --group=security-spec"
+        ],
+        "docs:types": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx --yes openapi-typescript@7.13.0 docs/openapi.json -o storage/app/frontend-types/hr-api.d.ts",
+            "cd tools && npx --yes orval@8.47.0 --config orval.config.cjs"
         ]
     },
     "extra": {

@@ -63,6 +63,8 @@ final class MemoController
         $employee = $request->targetEmployee();
         abort_unless($employee instanceof Employee, 403);
 
+        /** @status 201 */
+
         return new MemoResource($action->handle(
             $this->user($request),
             $employee,

@@ -7,9 +7,11 @@ namespace Modules\Workflow\Providers;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Events\EmployeeTerminated;
+use Modules\Identity\Events\ProtectedRolesChanged;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Providers\ModuleServiceProvider;
 use Modules\Workflow\Console\ProcessApprovalDeadlinesCommand;
+use Modules\Workflow\Console\RerouteStepsForV29Command;
 use Modules\Workflow\Contracts\AbsenceChecker;
 use Modules\Workflow\Listeners\RerouteOnOrganizationChange;
 use Modules\Workflow\Listeners\RevokeDelegationsOnTermination;
@@ -40,10 +42,11 @@ final class WorkflowServiceProvider extends ModuleServiceProvider
         // Re-resolve pending manager steps as soon as their manager is replaced or terminated.
         Department::updated(fn (Department $department) => app(RerouteOnOrganizationChange::class)->departmentUpdated($department));
         Event::listen(EmployeeTerminated::class, [RerouteOnOrganizationChange::class, 'employeeTerminated']);
+        Event::listen(ProtectedRolesChanged::class, [RerouteOnOrganizationChange::class, 'protectedRolesChanged']); // L-V29d
         Event::listen(EmployeeTerminated::class, [RevokeDelegationsOnTermination::class, 'handle']); // Q-CL2
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ProcessApprovalDeadlinesCommand::class]);
+            $this->commands([ProcessApprovalDeadlinesCommand::class, RerouteStepsForV29Command::class]);
         }
     }
 

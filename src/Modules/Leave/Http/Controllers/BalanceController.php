@@ -79,6 +79,7 @@ final class BalanceController
      */
     public function opening(OpeningBalanceRequest $request, Employee $employee, RecordOpeningBalance $action): LedgerEntryResource
     {
+        /** @status 201 */
         return new LedgerEntryResource($action->handle(
             $employee,
             LeaveType::query()->findOrFail($request->string('leave_type_id')->toString()),
@@ -96,6 +97,7 @@ final class BalanceController
      */
     public function adjust(AdjustBalanceRequest $request, Employee $employee, AdjustBalance $action): LedgerEntryResource
     {
+        /** @status 201 */
         return new LedgerEntryResource($action->handle(
             $employee,
             LeaveType::query()->findOrFail($request->string('leave_type_id')->toString()),
