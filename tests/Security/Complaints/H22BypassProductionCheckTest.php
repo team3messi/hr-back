@@ -24,6 +24,7 @@ beforeEach(function () {
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)), 'hr.complaints.key_file' => null,
     ]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
 });
 
 it('P-B07 bypass: the production check refuses a mailer that falls back to log', function () {

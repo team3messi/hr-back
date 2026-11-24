@@ -10,7 +10,8 @@ use Modules\Leave\Services\Balance;
 
 /**
  * One leave type's balance at a date. Days, or minutes for hourly leave (monthly quota: `month` is set
- * and only entitlement/used/reserved/available matter).
+ * and only entitlement / used / pending / remaining matter). `remaining` = opening + accrued + granted + carried_over −
+ * forfeited − moved_to_next_year + adjustments − used − pending (hourly: entitlement − used − pending).
  *
  * @property Balance $resource
  */
@@ -47,9 +48,18 @@ final class BalanceResource extends JsonResource
             'adjustments' => $b->adjustments,
             /** Approved and completed leave of the year (month for hourly). */
             'used' => $b->used,
-            /** Pending requests (they reserve balance). */
+            /** Pending requests (they reserve balance). Same value as `pending` (kept for compatibility). */
             'reserved' => $b->reserved,
+            /** Same value as `remaining` (kept for compatibility). */
             'available' => $b->available,
+            /** BE-07: the days (minutes for hourly leave) of the pending requests, deducted from `remaining`. */
+            'pending' => $b->reserved,
+            /**
+             * BE-07: what can still be requested. Days: opening + accrued + granted + carried_over − forfeited −
+             * moved_to_next_year + adjustments − used − pending. Hourly leave (a month's quota): entitlement − used −
+             * pending.
+             */
+            'remaining' => $b->available,
         ];
     }
 }

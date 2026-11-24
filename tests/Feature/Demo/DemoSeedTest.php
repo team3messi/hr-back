@@ -8,6 +8,7 @@ declare(strict_types=1);
  * members; the seeders refuse production.
  */
 
+use Carbon\CarbonImmutable;
 use Database\Seeders\DefaultScheduleSeeder;
 use Database\Seeders\DemoOrganizationSeeder;
 use Database\Seeders\DemoScenarioSeeder;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Models\User;
+use Modules\Leave\Models\LeaveType;
+use Modules\Leave\Services\BalanceCalculator;
 use Modules\Organization\Models\Department;
 
 /** The logins that existed before the demo rework: email => [number, department, roles, heads]. */
@@ -78,6 +81,24 @@ it('builds 5 departments, each with a head and 3–6 employees, and 3 HR members
     expect(Department::query()->count())->toBe(5)
         ->and(User::query()->role('hr')->count())->toBe(3)
         ->and(DB::table('contracts')->count())->toBe(DB::table('employees')->count(), 'an employee has no contract');
+});
+
+it('gives every employee an English full_name_en and makes every *.manager account head its own department (BE-06)', function () {
+    demoBase();
+    $this->seed(DemoOrganizationSeeder::class);
+
+    foreach (DB::table('employees')->get(['employee_number', 'full_name_en', 'full_name_ar']) as $employee) {
+        expect($employee->full_name_en)->toMatch('/^[A-Za-z][A-Za-z .\'-]+$/', "{$employee->employee_number}: full_name_en is not English")
+            ->and($employee->full_name_en)->not->toBe($employee->full_name_ar);
+    }
+
+    $managers = User::query()->where('email', 'like', '%.manager@demo.test')->with('employee.department')->get();
+    expect($managers)->toHaveCount(5);
+    foreach ($managers as $manager) {
+        $department = $manager->employee?->department;
+        expect($department)->not->toBeNull("{$manager->email} has no department")
+            ->and($department->manager_employee_id)->toBe($manager->employee->id, "{$manager->email} does not head {$department->code}");
+    }
 });
 
 it('refuses to run in production, writing nothing', function () {
@@ -146,4 +167,23 @@ it('hr:demo-reset refuses a database with active accounts outside @demo.test (re
     User::factory()->create(['email' => 'first.admin@company.example']);
     config(['hr.initial_admin.email' => 'First.Admin@company.example']);
     $this->artisan('hr:demo-reset', ['--force' => true])->assertFailed()->expectsOutputToContain('test database'); // the next guard
+});
+
+it('gives last year\'s leave through the real carry-over job: at most 10 days carried, no free opening balances (BE-07)', function () {
+    Storage::fake('local');
+    demoBase();
+    $this->seed([DemoOrganizationSeeder::class, DemoScenarioSeeder::class]);
+
+    $carry = DB::table('leave_balance_entries')->where('kind', 'carry_over');
+    expect(DB::table('leave_balance_entries')->where('kind', 'opening')->count())->toBe(0)
+        ->and((clone $carry)->count())->toBeGreaterThan(0)
+        ->and((float) (clone $carry)->max('amount'))->toBeLessThanOrEqual(10.0);
+
+    $employee = User::query()->whereRaw('lower(email) = ?', ['employee2@demo.test'])->firstOrFail()->employee;
+    $annual = app(BalanceCalculator::class)->balance($employee, LeaveType::query()->where('code', 'annual')->firstOrFail(), CarbonImmutable::today());
+    $sum = $annual->opening + $annual->accrued + $annual->granted + $annual->carriedOver - $annual->forfeited
+        - $annual->movedToNextYear + $annual->adjustments - $annual->used - $annual->reserved;
+    expect($annual->carriedOver)->toBeLessThanOrEqual(10.0)
+        ->and($annual->reserved)->toBeGreaterThan(0.0) // employee2's pending family leave
+        ->and(round($annual->available, 2))->toBe(round($sum, 2));
 });

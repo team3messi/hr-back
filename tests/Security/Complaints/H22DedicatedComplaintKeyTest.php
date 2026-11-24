@@ -94,6 +94,7 @@ it('H-22: complaint attachment files and names use the dedicated key', function 
 it('H-22: the production check fails without a complaints key', function () {
     config(['hr.complaints.key' => null, 'hr.complaints.key_file' => null]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
 
     $this->artisan('hr:production-check')->expectsOutputToContain('HR_COMPLAINTS_KEY')->assertFailed();
 });
@@ -101,6 +102,7 @@ it('H-22: the production check fails without a complaints key', function () {
 it('H-22: the production check fails when the complaints key equals APP_KEY', function () {
     config(['hr.complaints.key' => config('app.key')]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
 
     $this->artisan('hr:production-check')->expectsOutputToContain('HR_COMPLAINTS_KEY')->assertFailed();
 });
@@ -113,6 +115,7 @@ it('H-22: the production check fails when the complaints key equals APP_KEY', fu
 it('P-B07: the production check refuses the log and array mail drivers', function (string $driver) {
     config(['mail.default' => $driver]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
 
     $this->artisan('hr:production-check')->expectsOutputToContain('MAIL_MAILER')->assertFailed();
 })->with(['log', 'array']);
@@ -125,6 +128,7 @@ it('production check baseline: a correct production configuration passes', funct
         'filesystems.disks.local.serve' => false,
     ]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
     // Setup re-alignment (security review, 2026-11-23, demo-account check): the factory's default password is a demo one, so
     // the baseline world's users get strong passwords; the assertion is unchanged.
     DB::table('users')->update(['password' => Hash::make('Str0ng-'.bin2hex(random_bytes(8)))]);
@@ -138,6 +142,7 @@ it('H-22+: the production check fails with APP_DEBUG on or the private disk serv
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)), ...$bad,
     ]);
     $this->app['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
 
     $this->artisan('hr:production-check')->expectsOutputToContain($name)->assertFailed();
 })->with([

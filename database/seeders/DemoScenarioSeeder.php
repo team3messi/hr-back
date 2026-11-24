@@ -47,7 +47,7 @@ use Modules\Employees\Actions\CreateEmployee;
 use Modules\Employees\Actions\TerminateEmployee;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
-use Modules\Leave\Actions\RecordOpeningBalance;
+use Modules\Leave\Actions\RunCarryOver;
 use Modules\Leave\Actions\SubmitLeaveRequest;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveType;
@@ -184,16 +184,9 @@ class DemoScenarioSeeder extends Seeder
         $hrUser = $this->user('hr.manager@demo.test');
         Auth::setUser($hrUser);
 
-        foreach (Employee::query()->where('status', 'active')->get() as $employee) {
-            if ($employee->employment_type->value === 'trainee') {
-                continue; // trainees have no annual leave (I2)
-            }
-
-            $start = CarbonImmutable::parse($this->today->format('Y').'-01-01')->max($employee->hire_date->toImmutable()->startOfDay());
-            $own = $employee->user?->email === 'hr.manager@demo.test';
-            $actor = $own ? $this->user('hr@demo.test') : $hrUser;
-            app(RecordOpeningBalance::class)->handle($employee, $annual, (float) random_int(6, 14), $start, $actor->id);
-        }
+        // BE-07: last year's leftover arrives the way production does it: the 1 January carry-over job closes last
+        // year, carrying at most carry_over_max (10 days, LV-R7) and forfeiting the rest. No free opening balances.
+        $this->at(CarbonImmutable::parse($this->today->format('Y').'-01-01 00:30:00'), fn (): int => app(RunCarryOver::class)->handle($this->today->year - 1));
 
         $submit = fn (string $who, LeaveType $type, CarbonImmutable $from, ?CarbonImmutable $to, string $reason, ?UploadedFile $file = null, ?string $startsAt = null, ?string $endsAt = null) => $this->submitLeave($who, $type, $from, $to, $reason, $file, $startsAt, $endsAt);
 

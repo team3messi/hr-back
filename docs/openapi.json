@@ -37601,10 +37601,19 @@
                     },
                     "reserved": {
                         "type": "number",
-                        "description": "Pending requests (they reserve balance)."
+                        "description": "Pending requests (they reserve balance). Same value as `pending` (kept for compatibility)."
                     },
                     "available": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Same value as `remaining` (kept for compatibility)."
+                    },
+                    "pending": {
+                        "type": "number",
+                        "description": "BE-07: the days (minutes for hourly leave) of the pending requests, deducted from `remaining`."
+                    },
+                    "remaining": {
+                        "type": "number",
+                        "description": "BE-07: what can still be requested. Days: opening + accrued + granted + carried_over \u2212 forfeited \u2212\nmoved_to_next_year + adjustments \u2212 used \u2212 pending. Hourly leave (a month's quota): entitlement \u2212 used \u2212\npending."
                     }
                 },
                 "required": [
@@ -37622,7 +37631,9 @@
                     "adjustments",
                     "used",
                     "reserved",
-                    "available"
+                    "available",
+                    "pending",
+                    "remaining"
                 ],
                 "title": "BalanceResource"
             },

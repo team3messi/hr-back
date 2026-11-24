@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\Artisan;
 beforeEach(function () {
     $this->key = 'base64:'.base64_encode(random_bytes(32));
     config([
+        'app.env' => 'production',
         'app.debug' => false,
         'mail.default' => 'smtp',
         'hr.complaints.key' => $this->key,
         'hr.complaints.key_file' => null,
         'filesystems.disks.local.serve' => false,
     ]);
+    app()['env'] = 'production'; // BE-02: the check requires APP_ENV=production
     $this->files = [];
 });
 

@@ -38,6 +38,7 @@ function demoBaseline(): void
         'filesystems.disks.local.serve' => false,
     ]);
     app()['env'] = 'production';
+    config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
     DB::table('users')->update(['password' => Hash::make('Str0ng-'.bin2hex(random_bytes(8)))]);
 }
 

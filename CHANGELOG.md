@@ -3,6 +3,20 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: Frontend QA fixes (additive)
+
+- **Leave balances:** every balance also returns `pending` (days held by pending requests; same as `reserved`) and
+  `remaining` (same as `available`), next to `carried_over`, `adjustments` and `used`:
+  remaining = opening + accrued + granted + carried_over − forfeited − moved_to_next_year + adjustments − used − pending.
+  `remaining` may exceed `entitlement` (carry-over up to 10 days plus this year's accrual). The demo seed now carries last
+  year's leave through the real year-end carry-over (capped at 10 days) instead of random opening balances.
+- **Arabic errors:** with `Accept-Language: ar`, the default 403 and every validation message are Arabic, including
+  field names, the "(and N more errors)" line and words such as "today". The default 403 message in English is now
+  "You are not allowed to do this.".
+- **Production check:** `php artisan hr:production-check` also fails unless `APP_ENV` is exactly `production`.
+- **Demo seed:** a test pins English `full_name_en` for every employee and that every `*.manager` account heads its own
+  department (run `php artisan hr:demo-reset` to get the current demo data).
+
 ## 2026-11-24: English default, HR-owned approvals, no complaints against the CEO (⚠ breaking for clients without Accept-Language)
 
 - ⚠ **Language (V28):** the API answers in **English by default**; send `Accept-Language: ar` on every request for

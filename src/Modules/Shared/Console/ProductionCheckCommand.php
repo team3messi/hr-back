@@ -53,11 +53,12 @@ final class ProductionCheckCommand extends Command
     /** The test-only complaints key committed in phpunit.xml (public; refused in production). */
     private const string PUBLIC_TEST_COMPLAINTS_KEY = 'base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=';
 
-    protected $description = 'Check the production configuration (debug, mail, complaints key, file serving, demo accounts / passwords / seeders); fails on any problem';
+    protected $description = 'Check the production configuration (environment, debug, mail, complaints key, file serving, demo accounts / passwords / seeders); fails on any problem';
 
     public function handle(): int
     {
         $failures = array_filter([
+            'APP_ENV' => $this->environmentProblem(),
             'APP_DEBUG' => config()->boolean('app.debug') ? 'debug mode is on: errors would show code, SQL and settings.' : null,
             'MAIL_MAILER' => $this->mailProblem(),
             'HR_COMPLAINTS_KEY' => $this->complaintsKeyProblem(),
@@ -80,6 +81,20 @@ final class ProductionCheckCommand extends Command
         $this->info('All production checks passed.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * APP_ENV must be exactly `production`: Laravel's environment check is case- and space-sensitive, so `Production`
+     * or ` production` would silently switch off every production-only guard (BE-02).
+     */
+    private function environmentProblem(): ?string
+    {
+        $env = config('app.env');
+        $container = $this->laravel->environment();
+
+        return $env === 'production' && $container === 'production'
+            ? null
+            : 'must be exactly "production" (lowercase, no spaces); production-only safeguards are off otherwise.';
     }
 
     /** The default mailer, followed through failover / round-robin chains, must only use delivering transports. */

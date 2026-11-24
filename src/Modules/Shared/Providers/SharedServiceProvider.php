@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace Modules\Shared\Providers;
 
 use Dedoc\Scramble\Scramble;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Validator;
 use Modules\Shared\Console\DemoResetCommand;
 use Modules\Shared\Console\ProductionCheckCommand;
 use Modules\Shared\OpenApi\ConditionalResourceFields;
 use Modules\Shared\OpenApi\ModuleTags;
 use Modules\Shared\OpenApi\UnionDiscriminators;
 use Modules\Shared\Services\Settings;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final class SharedServiceProvider extends ModuleServiceProvider
 {
@@ -23,6 +28,41 @@ final class SharedServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        // BE-03 / V28: before:today / after:tomorrow … show the relative date in the request language (Laravel only
+        // translates such a value per attribute). Other parameters keep Laravel's behaviour: a date stays as written,
+        // a field reference shows that field's display name.
+        foreach (['before', 'before_or_equal', 'after', 'after_or_equal', 'date_equals'] as $rule) {
+            Validator::replacer($rule, function (string $message, string $attribute, string $rule, array $parameters, $validator): string {
+                $date = (string) ($parameters[0] ?? '');
+                $word = strtolower($date);
+                $display = in_array($word, ['today', 'tomorrow', 'yesterday', 'now'], true)
+                    ? (string) __('dates.'.$word)
+                    : (strtotime($date) === false && $validator instanceof \Illuminate\Validation\Validator ? $validator->getDisplayableAttribute($date) : $date);
+
+                return str_replace(':date', $display, $message);
+            });
+        }
+
+        // BE-03: required_array_keys names the missing keys by their display names (contract.type → "Contract type").
+        Validator::replacer('required_array_keys', function (string $message, string $attribute, string $rule, array $parameters, $validator): string {
+            $names = array_map(
+                fn (mixed $key): string => $validator instanceof \Illuminate\Validation\Validator ? $validator->getDisplayableAttribute($attribute.'.'.$key) : (string) $key,
+                $parameters,
+            );
+
+            return str_replace(':values', implode(app()->getLocale() === 'ar' ? '، ' : ', ', $names), $message);
+        });
+
+        // BE-03 / V28: Laravel's DEFAULT 403 text ("This action is unauthorized.", a policy or form-request denial with
+        // no message of its own) follows the request language on the API; custom denial messages stay untouched.
+        $this->app->make(ExceptionHandler::class)->renderable(function (AccessDeniedHttpException $e, Request $request): ?JsonResponse {
+            $default = in_array($e->getMessage(), ['', 'This action is unauthorized.', (string) __('This action is unauthorized.')], true);
+
+            return $default && ($request->is('api/*') || $request->expectsJson())
+                ? response()->json(['message' => __('http.forbidden')], 403)
+                : null;
+        });
 
         // A1: one OpenAPI tag per operation, the module's name.
         Scramble::resolveTagsUsing(ModuleTags::for(...));
