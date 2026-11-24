@@ -44,6 +44,9 @@ final class Contract extends Model
     use HasUuids;
     use SoftDeletes;
 
+    /** What the summaries of ContractResource need (eager-loaded by every contract list and detail). */
+    public const array SUMMARY = ['employee.department', 'createdBy.employee'];
+
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {

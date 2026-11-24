@@ -7,7 +7,9 @@ namespace Modules\Memos\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Modules\Identity\Models\User;
 use Modules\Memos\Enums\IssueStatus;
 
 /**
@@ -29,5 +31,11 @@ final class IssueStatusChange extends Model
     protected function casts(): array
     {
         return ['from_status' => IssueStatus::class, 'to_status' => IssueStatus::class];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function changedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'changed_by_user_id');
     }
 }

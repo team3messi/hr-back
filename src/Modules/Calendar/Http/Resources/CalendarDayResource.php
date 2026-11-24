@@ -31,14 +31,43 @@ final class CalendarDayResource extends JsonResource
              * @var int
              */
             'weekday' => $this->resource['date']->dayOfWeek,
+            /** @var bool */
             'is_weekend' => $this->resource['is_weekend'],
+            /** @var bool */
             'is_holiday' => $this->resource['is_holiday'],
-            /** Name of the first holiday covering the date (request locale), or null. */
+            /**
+             * Name of the first holiday covering the date (request locale), or null.
+             *
+             * @var string|null
+             */
             'holiday_name' => $holidays->first()?->name,
             /** Every holiday covering the date. */
-            'holidays' => $holidays->map(fn (Holiday $holiday): array => ['id' => $holiday->id, 'name' => $holiday->name])->values()->all(),
-            /** Company working day: not a weekend day and not a holiday. */
+            'holidays' => self::holidays($holidays),
+            /**
+             * Company working day: not a weekend day and not a holiday.
+             *
+             * @var bool
+             */
             'is_working_day' => $this->resource['is_working_day'],
         ];
+    }
+
+    /**
+     * @param  iterable<Holiday>  $holidays
+     * @return list<array{id: string, name: string}>
+     */
+    private static function holidays(iterable $holidays): array
+    {
+        $rows = [];
+
+        foreach ($holidays as $holiday) {
+            $rows[] = [
+                'id' => $holiday->id,
+                /** @var string */
+                'name' => $holiday->name,
+            ];
+        }
+
+        return $rows;
     }
 }

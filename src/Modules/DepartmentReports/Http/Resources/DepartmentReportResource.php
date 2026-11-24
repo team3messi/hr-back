@@ -7,13 +7,25 @@ namespace Modules\DepartmentReports\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\DepartmentReports\Models\DepartmentReport;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /** @mixin DepartmentReport */
 final class DepartmentReportResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['submittedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $report = $this->resource;
 
         return [
@@ -32,6 +44,8 @@ final class DepartmentReportResource extends JsonResource
             'compiled_at' => $report->compiled_at?->toIso8601String(),
             'manager_notes' => $report->manager_notes,
             'submitted_by_user_id' => $report->submitted_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'submitted_by' => Summaries::user($this->resource->submittedBy, self::viewerOf($request)),
             'submitted_at' => $report->submitted_at?->toIso8601String(),
         ];
     }

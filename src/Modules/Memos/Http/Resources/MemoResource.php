@@ -10,15 +10,27 @@ use Modules\Identity\Models\User;
 use Modules\Memos\Models\Memo;
 use Modules\Memos\Services\MemoAbilities;
 use Modules\Requests\Http\Resources\AttachmentResource;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Http\Resources\EmployeeSummaryResource;
 
 /** @mixin Memo */
 final class MemoResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['submittedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         return [
             'id' => $this->id,
             /** F3: true ⇔ POST memos/{id}/withdraw answers 2xx now. */
@@ -43,6 +55,8 @@ final class MemoResource extends JsonResource
             'converted_leave_request_id' => $this->converted_leave_request_id,
             'converted_issue_id' => $this->converted_issue_id,
             'submitted_by_user_id' => $this->submitted_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'submitted_by' => Summaries::user($this->resource->submittedBy, self::viewerOf($request)),
             'created_at' => $this->created_at?->toIso8601String(),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             'approval' => $this->when(

@@ -38,6 +38,7 @@ use Modules\Employees\Services\EmployeeOverview;
 use Modules\Identity\Http\Resources\PasswordResetRequestResource;
 use Modules\Identity\Models\User;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -115,6 +116,9 @@ final class EmployeeController extends Controller
      * My employee profile.
      *
      * The logged-in user's own employee record. 404 for accounts without one (e.g. system admin).
+     *
+     * @throws NotFoundHttpException an account without an employee record
+     * @throws AccessDeniedHttpException the temporary password must be changed first (`password_change_required`)
      */
     public function me(Request $request): EmployeeResource
     {
@@ -132,6 +136,8 @@ final class EmployeeController extends Controller
      *
      * W-4: your own `phone` and `address` only; any other key is ignored. The login email changes only through the
      * email-confirmation flow. Audited. 404 for accounts without an employee record.
+     *
+     * @throws NotFoundHttpException an account without an employee record
      */
     public function updateMe(UpdateMyProfileRequest $request, UpdateMyProfile $action): EmployeeResource
     {
@@ -143,6 +149,8 @@ final class EmployeeController extends Controller
      *
      * W-3: replaces your own photo (multipart `photo`, JPG / PNG, max 2 MB). Audited. 404 for accounts without an
      * employee record.
+     *
+     * @throws NotFoundHttpException an account without an employee record
      */
     public function uploadMyPhoto(MyPhotoRequest $request, UploadEmployeePhoto $action): EmployeeResource
     {

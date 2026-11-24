@@ -21,7 +21,7 @@ final class ListAllContracts
     {
         $today = CarbonImmutable::today()->toDateString();
 
-        return Contract::query()
+        return Contract::query()->with(Contract::SUMMARY)
             ->when($filters['status'] === 'active', fn (Builder $q) => $q->where('starts_on', '<=', $today)
                 ->where(fn (Builder $open) => $open->whereNull('ends_on')->orWhere('ends_on', '>=', $today)))
             ->when($filters['status'] === 'upcoming', fn (Builder $q) => $q->where('starts_on', '>', $today))

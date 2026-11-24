@@ -7,6 +7,8 @@ namespace Modules\Employees\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Employees\Models\EmployeeJobHistory;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /**
  * One period of an employee in a department with a job title. The current period has `ended_on: null`.
@@ -15,9 +17,19 @@ use Modules\Employees\Models\EmployeeJobHistory;
  */
 final class JobHistoryResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['changedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $period = $this->resource;
 
         return [
@@ -40,6 +52,8 @@ final class JobHistoryResource extends JsonResource
             'started_on' => $period->started_on->toDateString(),
             'ended_on' => $period->ended_on?->toDateString(),
             'changed_by_user_id' => $period->changed_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'changed_by' => Summaries::user($this->resource->changedBy, self::viewerOf($request)),
         ];
     }
 }

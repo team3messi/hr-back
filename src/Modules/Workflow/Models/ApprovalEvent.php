@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Workflow\Enums\ApprovalEventType;
 
@@ -56,6 +57,24 @@ final class ApprovalEvent extends Model
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_user_id');
+    }
+
+    /** @return BelongsTo<Employee, $this> */
+    public function onBehalfOf(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'on_behalf_of_employee_id')->withTrashed();
+    }
+
+    /** @return BelongsTo<Employee, $this> */
+    public function fromEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'from_employee_id')->withTrashed();
+    }
+
+    /** @return BelongsTo<Employee, $this> */
+    public function toEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'to_employee_id')->withTrashed();
     }
 
     protected function casts(): array

@@ -124,6 +124,14 @@ it('lists criteria to everyone and lets only Administration change them', functi
     $this->postJson('/api/v1/evaluation-criteria', ['code' => 'punctuality', 'name_ar' => 'x'])->assertUnprocessable();
 });
 
+it('answers a new criterion with its stored defaults (is_active true when omitted)', function () {
+    Sanctum::actingAs($this->w->admin);
+
+    $this->postJson('/api/v1/evaluation-criteria', ['code' => 'teamwork_x', 'name_ar' => 'العمل الجماعي', 'position' => 10])
+        ->assertCreated()
+        ->assertJsonPath('data.is_active', true);
+});
+
 it('never returns a grade distribution, and flags uniform grades only once the evaluator is finished', function () {
     $nov = PerfWorld::open();
     $third = PerfWorld::user($this->w->it);

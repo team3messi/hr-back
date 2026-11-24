@@ -91,44 +91,6 @@ return [
         'storekeeper' => 'Storekeeper',
     ],
 
-    'permissions' => [
-        'employees' => [
-            'view_all' => 'View all employee profiles',
-            'manage' => 'Create, edit and terminate employees',
-            'view_financial' => 'View financial data',
-        ],
-        'accounts' => ['manage' => 'Manage employee accounts and passwords'],
-        'roles' => ['manage' => 'Manage roles and permissions', 'grant_storekeeper' => 'Grant or remove the storekeeper role'],
-        'organization' => ['manage' => 'Manage departments and job titles'],
-        'contracts' => [
-            'view_all' => 'View all contracts',
-            'manage' => 'Create and edit contracts',
-        ],
-        'documents' => [
-            'view_all' => 'View all employee documents',
-            'manage' => 'Upload and delete employee documents',
-        ],
-        'document_types' => ['manage' => 'Manage document types'],
-        'schedules' => [
-            'view_all' => 'View all work schedules',
-            'manage' => 'Manage schedules, overrides and holidays',
-        ],
-        'settings' => ['manage' => 'Edit system settings'],
-        'audit' => ['view' => 'View the audit log'],
-        'store' => [
-            'manage_catalog' => 'Manage store categories and items',
-            'receive_stock' => 'Record stock received',
-            'handover' => 'Hand over items and record returns',
-            'adjust_stock' => 'Adjust stock (with a reason)',
-            'view_all' => 'View all store data and quantities',
-        ],
-        'custody' => [
-            'view_all' => 'View all custody',
-            'manage' => 'Manage custody returns and transfers',
-            'write_off' => 'Write off items and custody',
-        ],
-        'inventory' => ['manage' => 'Manage inventory count schedules and reviews'],
-    ],
     'mail' => [
         'email_change_requested' => ['subject' => 'Your login email is about to change', 'body' => 'Someone asked to change the login email of your account to :email. It changes only when that address confirms.', 'warning' => 'If you did not ask for this, contact HR or the CEO\'s office now.'],
         'confirm_email_change' => ['subject' => 'Confirm your new login email', 'body' => 'Use the button below within 24 hours to make this your login email.', 'action' => 'Confirm this email'],

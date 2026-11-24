@@ -24,10 +24,12 @@ declare(strict_types=1);
  * - the export list key: store_workbook
  */
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use OpenSpout\Common\Entity\Cell;
@@ -60,7 +62,28 @@ if (! function_exists('siWorld')) {
         $s['outsider'] = w2User();
         $s['keeper2'] = w2User([Role::Storekeeper]);
 
+        // Setup (flake fix, 2026-11-24): faker's ar_SA names can collide between the ~15 world employees, and D7
+        // matching then (correctly) answers ambiguous_name. Every world employee gets a unique random Arabic name,
+        // three words with no shared token; models in $s are refreshed so $s[...]->full_name_ar reads the new name.
+        foreach (Employee::query()->withTrashed()->pluck('id') as $id) {
+            DB::table('employees')->where('id', $id)->update(['full_name_ar' => siUniqueName()]);
+        }
+        foreach ($s as $value) {
+            if ($value instanceof Model && $value->exists) {
+                $value->refresh();
+            }
+        }
+
         return $s;
+    }
+
+    /** A random three-word Arabic name (5 letters a word): unique within a test world for all practical purposes. */
+    function siUniqueName(): string
+    {
+        $letters = preg_split('//u', 'بتثجحخدذرزسشصضطظعغفقكلمن', -1, PREG_SPLIT_NO_EMPTY);
+        $word = fn (): string => implode('', array_map(fn (): string => $letters[random_int(0, count($letters) - 1)], range(1, 5)));
+
+        return $word().' '.$word().' '.$word();
     }
 
     function siAs(User $u): void

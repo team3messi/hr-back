@@ -44,7 +44,12 @@ final class PasswordResetRequestController
 
         return response()->json(['data' => [
             'request' => new PasswordResetRequestResource($result['request']->load(['user', 'requestedBy'])),
-            /** Shown ONCE: never stored readable, never shown to the requester. */
+            /**
+             * Shown ONCE: never stored readable, never shown to the requester. Null for a first-email request (G-44):
+             * approving it mails a confirmation link to the new address instead of issuing a password.
+             *
+             * @var string|null
+             */
             'temporary_password' => $result['temporary_password'],
         ]])->header('Cache-Control', 'no-store'); // owner (c): never cached on the way
     }

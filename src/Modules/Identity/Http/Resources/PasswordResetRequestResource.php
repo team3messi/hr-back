@@ -11,13 +11,25 @@ use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\PasswordResetApproval;
 use Modules\Identity\Services\RoleGrantGuard;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /** @mixin PasswordResetRequest */
 final class PasswordResetRequestResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['decidedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         /** @var PasswordResetRequest $reset */
         $reset = $this->resource;
         $viewer = $request->user();
@@ -49,6 +61,8 @@ final class PasswordResetRequestResource extends JsonResource
             /** pending | approved | rejected | cancelled */
             'status' => $reset->status->value,
             'decided_by_user_id' => $reset->decided_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'decided_by' => Summaries::user($this->resource->decidedBy, self::viewerOf($request)),
             'decided_at' => $reset->decided_at?->toIso8601String(),
             'decision_note' => $reset->decision_note,
             'created_at' => $reset->created_at?->toIso8601String(),

@@ -32,6 +32,11 @@ final class ComplaintListItemResource extends JsonResource
             'viewer_role' => $mine ? 'complainant' : 'handler',
             'status' => $this->status,
             'level' => $this->level,
+            /**
+             * The handling channel, as text in the request language.
+             *
+             * @var string
+             */
             'handled_by' => __('complaints.channels.'.$this->channel->value),
             'subject' => $this->subject,
             'submitted_at' => $this->submitted_at->toIso8601String(),

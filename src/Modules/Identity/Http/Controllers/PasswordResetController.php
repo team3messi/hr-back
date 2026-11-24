@@ -27,7 +27,14 @@ final class PasswordResetController
     {
         $sendLink->handle($request->string('email')->toString());
 
-        return response()->json(['message' => __('identity.reset_link_sent')]);
+        return response()->json([
+            /**
+             * In the request language.
+             *
+             * @var string
+             */
+            'message' => __('identity.reset_link_sent'),
+        ]);
     }
 
     /**
@@ -46,6 +53,13 @@ final class PasswordResetController
             $request->string('password')->toString(),
         );
 
-        return response()->json(['message' => __('identity.password_reset')]);
+        return response()->json([
+            /**
+             * In the request language.
+             *
+             * @var string
+             */
+            'message' => __('identity.password_reset'),
+        ]);
     }
 }

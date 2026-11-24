@@ -58,6 +58,12 @@ final class CustodyReturn extends Model
         return $this->belongsTo(User::class, 'received_by_user_id');
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function decidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by_user_id');
+    }
+
     protected function casts(): array
     {
         return [

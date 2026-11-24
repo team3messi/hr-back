@@ -129,4 +129,9 @@ return [
     'confirm_email_path' => env('HR_CONFIRM_EMAIL_PATH', '/auth/confirm-email'),
     'password_reset_path' => env('FRONTEND_PASSWORD_RESET_PATH', '/reset-password'),
 
+    // V31: a JSON list export returns every matching row directly, up to this many (above it: 422, narrow the filters).
+    'exports' => [
+        'json_max_rows' => (int) env('HR_EXPORTS_JSON_MAX_ROWS', 10000),
+    ],
+
 ];

@@ -121,4 +121,6 @@ return [
         'employment_type' => 'Employment type',
         'is_active' => 'Active',
     ],
+    'json_too_many_rows' => 'More than :max rows match these filters. Narrow the filters and try again.',
+    'json_not_available' => 'This export is available as a file only.',
 ];

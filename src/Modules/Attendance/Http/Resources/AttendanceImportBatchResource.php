@@ -7,6 +7,8 @@ namespace Modules\Attendance\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Attendance\Models\AttendanceImportBatch;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /**
  * rows_total = rows_imported + rows_duplicate + rows_unmatched + rows_invalid.
@@ -15,9 +17,19 @@ use Modules\Attendance\Models\AttendanceImportBatch;
  */
 final class AttendanceImportBatchResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['importedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         return [
             'id' => $this->id,
             'file_name' => $this->file_name,
@@ -40,6 +52,8 @@ final class AttendanceImportBatchResource extends JsonResource
                 'message' => __('attendance_import.invalid.'.$line['reason']),
             ], $this->invalid_lines ?? []),
             'imported_by_user_id' => $this->imported_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'imported_by' => Summaries::user($this->resource->importedBy, self::viewerOf($request)),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Modules\Attendance\Policies\AttendanceDevicePolicy;
@@ -71,6 +72,24 @@ final class AttendanceDevice extends Model
     public function auditExcluded(): array
     {
         return ['last_seen_at'];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function registeredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registered_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function allowedIpsChangedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'allowed_ips_changed_by_user_id');
     }
 
     protected function casts(): array

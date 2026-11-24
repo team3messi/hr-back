@@ -6,6 +6,7 @@ namespace Modules\Employees\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Services\FinancialAttributeFilter;
 use Modules\Identity\Models\User;
@@ -24,6 +25,13 @@ final class ContractResource extends JsonResource
         return [
             'id' => $contract->id,
             'employee_id' => $contract->employee_id,
+            /** Summary (display fields only). */
+            'employee' => $this->whenLoaded('employee', fn (): ?array => $contract->employee === null ? null : [
+                'id' => $contract->employee->id,
+                'name' => $contract->employee->translatedName(),
+                'employee_number' => $contract->employee->employee_number,
+                'department' => ['id' => $contract->employee->department->id, 'name' => $contract->employee->department->name],
+            ]),
             /** Contract type = employment type (S3). */
             'type' => $contract->type,
             'starts_on' => $contract->starts_on->toDateString(),
@@ -44,6 +52,10 @@ final class ContractResource extends JsonResource
                 fn (): ?string => $contract->salary,
             ),
             'created_by_user_id' => $contract->created_by_user_id,
+            /** Summary {id, name}; null when there is none or you may not open that account (GET users/{id}). */
+            'created_by' => $this->whenLoaded('createdBy', fn (): ?array => $contract->createdBy !== null && $viewer instanceof User && Gate::forUser($viewer)->allows('view', $contract->createdBy)
+                ? ['id' => $contract->createdBy->id, 'name' => $contract->createdBy->employee?->translatedName() ?? $contract->createdBy->name]
+                : null),
             'created_at' => $contract->created_at?->toIso8601String(),
             'updated_at' => $contract->updated_at?->toIso8601String(),
         ];

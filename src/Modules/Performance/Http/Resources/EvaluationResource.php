@@ -38,6 +38,11 @@ final class EvaluationResource extends JsonResource
             'department' => ['id' => $evaluation->department->id, 'name' => $evaluation->department->name],
             /** Null = evaluated by Administration (top-level manager). */
             'evaluator' => $evaluation->evaluator === null ? null : ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->translatedName()],
+            /**
+             * True when Administration evaluates (the employee's head is at the top of the tree).
+             *
+             * @var bool
+             */
             'evaluated_by_administration' => $evaluation->evaluated_by_administration,
             /** draft | submitted | acknowledged | excluded */
             'status' => $evaluation->status,
@@ -63,18 +68,7 @@ final class EvaluationResource extends JsonResource
             ...$data,
             'exclusion_reason' => $evaluation->status === EvaluationStatus::Excluded ? $evaluation->exclusion_reason : null,
             /** The cycle's criteria (frozen when the forms opened) with the grade given, if any. */
-            'scores' => $names->values()->map(function (array $criterion) use ($evaluation): array {
-                $score = $evaluation->scores->first(fn (EmployeeEvaluationScore $s): bool => $s->criterion_id === $criterion['id']);
-
-                return [
-                    'criterion_id' => $criterion['id'],
-                    'code' => $criterion['code'],
-                    'name' => app()->getLocale() === 'en' && ($criterion['name_en'] ?? '') !== '' ? $criterion['name_en'] : $criterion['name_ar'],
-                    /** 1 (weak) … 5 (excellent), null = not graded yet. */
-                    'grade' => $score?->grade->value,
-                    'grade_label' => $score?->grade->label(),
-                ];
-            })->all(),
+            'scores' => self::scores($evaluation, $names->values()->all()),
             /** The month's attendance: live while a draft, frozen at submission. */
             'attendance' => $attendance,
             'employee_comment' => $evaluation->employee_comment,
@@ -107,5 +101,37 @@ final class EvaluationResource extends JsonResource
         $flags = $viewer instanceof User ? app(EvaluationAbilities::class)->for($viewer, $evaluation) : null;
 
         return $flags ?? array_fill_keys(['scores', 'submit', 'exclude', 'reopen', 'reassign', 'acknowledge', 'comment', 'hr_response'], false);
+    }
+
+    /**
+     * The criteria with the grade given (a foreach body, so the OpenAPI document gets the item shape).
+     *
+     * @param  array<int, array{id: string, code: string, name_ar: string, name_en: string|null, position: int}>  $criteria  the cycle's frozen criteria
+     * @return list<array{criterion_id: string, code: string, name: string, grade: int|null, grade_label: string|null}>
+     */
+    private static function scores(EmployeeEvaluation $evaluation, array $criteria): array
+    {
+        $rows = [];
+
+        foreach ($criteria as $criterion) {
+            $score = $evaluation->scores->first(fn (EmployeeEvaluationScore $s): bool => $s->criterion_id === $criterion['id']);
+
+            $rows[] = [
+                'criterion_id' => $criterion['id'],
+                'code' => $criterion['code'],
+                /** In the request language. */
+                'name' => app()->getLocale() === 'en' && $criterion['name_en'] !== null && $criterion['name_en'] !== '' ? $criterion['name_en'] : $criterion['name_ar'],
+                /**
+                 * 1 (weak) … 5 (excellent), null = not graded yet.
+                 *
+                 * @var int|null
+                 */
+                'grade' => $score?->grade->value,
+                /** @var string|null */
+                'grade_label' => $score?->grade->label(),
+            ];
+        }
+
+        return $rows;
     }
 }

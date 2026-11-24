@@ -9,6 +9,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Modules\Identity\Models\User;
 use Modules\Requests\Http\Resources\AttachmentResource;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 use Modules\Store\Enums\StoreItemKind;
 use Modules\Store\Enums\StoreUnit;
 use Modules\Store\Models\Handover;
@@ -17,9 +19,19 @@ use Modules\Store\Services\Decimal;
 /** @mixin Handover */
 final class HandoverResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['handedOverBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $handover = $this->resource;
 
         $viewer = $request->user();
@@ -48,6 +60,8 @@ final class HandoverResource extends JsonResource
             ]),
             'received_by' => $this->whenLoaded('receivedBy', fn (): array => ['id' => $handover->receivedBy->id, 'name' => $handover->receivedBy->translatedName()]),
             'handed_over_by_user_id' => $handover->handed_over_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'handed_over_by' => Summaries::user($this->resource->handedOverBy, self::viewerOf($request)),
             'handed_over_at' => $handover->handed_over_at->toIso8601String(),
             /** Required for a direct handover (no request); "transfer" for K8 transfers. */
             'reason' => $handover->reason,

@@ -32,6 +32,11 @@ final class EmailChangeController
         return response()->json([
             /** @var array{code: 'email_confirmed', email_masked: string} */
             'data' => ['code' => 'email_confirmed', 'email_masked' => EmailMask::mask($email)],
+            /**
+             * The confirmation text, in the request language.
+             *
+             * @var string
+             */
             'message' => __('identity.email_changed'),
         ]);
     }

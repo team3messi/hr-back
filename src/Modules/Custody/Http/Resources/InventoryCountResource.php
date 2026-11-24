@@ -9,14 +9,26 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountLine;
 use Modules\Custody\Services\RoomCountDifferences;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 use Modules\Store\Services\Decimal;
 
 /** @mixin InventoryCount */
 final class InventoryCountResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['countedBy', 'reviewedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         return [
             'id' => $this->id,
             'department' => $this->whenLoaded('department', fn (): array => ['id' => $this->department->id, 'name' => $this->department->name]),
@@ -30,8 +42,12 @@ final class InventoryCountResource extends JsonResource
             /** open | submitted | reviewed */
             'status' => $this->status,
             'counted_by_employee_id' => $this->counted_by_employee_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'counted_by' => Summaries::employee($this->resource->countedBy, self::viewerOf($request)),
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'reviewed_by_user_id' => $this->reviewed_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'reviewed_by' => Summaries::user($this->resource->reviewedBy, self::viewerOf($request)),
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),
             'notes' => $this->notes,
             /**

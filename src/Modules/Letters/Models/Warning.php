@@ -106,6 +106,12 @@ final class Warning extends Model implements HasAttachments
         return ['description', 'employee_response', 'proposal_text', 'decision_note', 'body', 'dismiss_reason'];
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function dismissedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dismissed_by_user_id');
+    }
+
     protected function casts(): array
     {
         return [

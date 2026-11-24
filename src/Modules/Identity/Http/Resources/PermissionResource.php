@@ -6,6 +6,7 @@ namespace Modules\Identity\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Shared\Labels\LabelCatalog;
 use Spatie\Permission\Models\Permission;
 
 /**
@@ -19,8 +20,8 @@ final class PermissionResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            /** Translated display name. */
-            'label' => __('identity.permissions.'.$this->name),
+            /** The permission's name in the request language, from the labels dictionary (V32). */
+            'label' => app(LabelCatalog::class)->phrase('permissions', $this->name),
         ];
     }
 }

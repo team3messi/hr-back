@@ -12,6 +12,8 @@ use Modules\Letters\Enums\WarningStatus;
 use Modules\Letters\Models\Warning;
 use Modules\Letters\Policies\LetterAccess;
 use Modules\Letters\Services\LetterAbilities;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /**
  * A warning case, in one of three views (G4 #11):
@@ -24,9 +26,19 @@ use Modules\Letters\Services\LetterAbilities;
  */
 final class WarningResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['employee', 'recommendedBy', 'dismissedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $user = $request->user();
         $access = app(LetterAccess::class);
         $view = match (true) {
@@ -94,16 +106,22 @@ final class WarningResource extends JsonResource
             ...$head,
             'view' => 'full',
             ...$base,
+            /** Summary (full view only; display fields). */
+            'employee' => Summaries::employee($this->resource->employee, self::viewerOf($request), visible: true),
             ...$employeeView,
             /** manager | hr */
             'source' => $this->source->value,
             'recommended_by_employee_id' => $this->recommended_by_employee_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'recommended_by' => Summaries::employee($this->resource->recommendedBy, self::viewerOf($request)),
             'proposed_level' => $this->proposed_level?->value,
             'proposal_text' => $this->proposal_text,
             'proposed_at' => $this->proposed_at?->toIso8601String(),
             'decision_note' => $this->decision_note,
             'decided_at' => $this->decided_at?->toIso8601String(),
             'dismissed_by_user_id' => $this->dismissed_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'dismissed_by' => Summaries::user($this->resource->dismissedBy, self::viewerOf($request)),
             'dismissed_at' => $this->dismissed_at?->toIso8601String(),
             'dismiss_reason' => $this->dismiss_reason,
             'employee_document_id' => $this->employee_document_id,

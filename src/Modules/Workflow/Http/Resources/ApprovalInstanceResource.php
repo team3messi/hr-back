@@ -6,9 +6,7 @@ namespace Modules\Workflow\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Modules\Workflow\Models\ApprovalEvent;
 use Modules\Workflow\Models\ApprovalInstance;
-use Modules\Workflow\Models\ApprovalInstanceStep;
 
 /**
  * A request's approval: status, steps and (when loaded) its timeline. Request modules embed it in their own
@@ -52,11 +50,43 @@ final class ApprovalInstanceResource extends JsonResource
             'finished_at' => $this->finished_at?->toIso8601String(),
             'cancel_reason' => $this->maskNotes ? null : $this->cancel_reason,
             'steps' => $this->maskNotes
-                ? $this->whenLoaded('steps', fn () => $this->steps->map(fn (ApprovalInstanceStep $step) => (new ApprovalStepResource($step))->noteOnlyBy($this->noteAuthorId))->values())
+                ? $this->whenLoaded('steps', fn (): array => $this->maskedSteps())
                 : ApprovalStepResource::collection($this->whenLoaded('steps')),
             'timeline' => $this->maskNotes
-                ? $this->whenLoaded('events', fn () => $this->events->map(fn (ApprovalEvent $event) => (new ApprovalEventResource($event))->noteOnlyBy($this->noteAuthorId))->values())
+                ? $this->whenLoaded('events', fn (): array => $this->maskedTimeline())
                 : ApprovalEventResource::collection($this->whenLoaded('events')),
         ];
+    }
+
+    /**
+     * The steps with the notes masked (a foreach body, so the OpenAPI document gets the item shape).
+     *
+     * @return list<ApprovalStepResource>
+     */
+    private function maskedSteps(): array
+    {
+        $rows = [];
+
+        foreach ($this->steps as $step) {
+            $rows[] = (new ApprovalStepResource($step))->noteOnlyBy($this->noteAuthorId);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The timeline with the notes masked (a foreach body, so the OpenAPI document gets the item shape).
+     *
+     * @return list<ApprovalEventResource>
+     */
+    private function maskedTimeline(): array
+    {
+        $rows = [];
+
+        foreach ($this->events as $event) {
+            $rows[] = (new ApprovalEventResource($event))->noteOnlyBy($this->noteAuthorId);
+        }
+
+        return $rows;
     }
 }

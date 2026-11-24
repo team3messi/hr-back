@@ -111,6 +111,15 @@ endpoint uses, for this viewer and this record now; it never depends on the body
 422), and a record you may not see is never returned, so no flag exists for it. Idempotent repeats (acknowledge again,
 activate an active account) keep the flag `true`. The full table per resource is in `FRONTEND_HANDOFF.md`.
 
+### 1.9 Labels: never show a code (V32)
+
+Every code the API returns (a status, kind, level, type, condition, unit, role, permission, module …) has a phrase in
+`GET labels`: `{"data": {"<group>": {"<code>": "<phrase>"}}}`, in the request language. Load it once per language after
+sign-in (cache it; it only changes with a deploy) and look every code up there: **never show a code** on a screen. The
+group is usually the field's name in snake_case (`leave_request_status`, `store_unit`, `audit_action`, `roles`,
+`permissions`, `modules`). Fields that already carry text (`status_label`, `unit_label`, `grade_label`) are shown as
+sent.
+
 
 ## 2. Roles → menu
 

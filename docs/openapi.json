@@ -145,7 +145,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c."
+                                            "description": "In the request language."
                                         }
                                     },
                                     "required": [
@@ -208,7 +208,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "\u0625\u0630\u0627 \u0643\u0627\u0646 \u0647\u0646\u0627\u0643 \u062d\u0633\u0627\u0628 \u0641\u0639\u0651\u0627\u0644 \u0628\u0647\u0630\u0627 \u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u060c \u0641\u0642\u062f \u0623\u064f\u0631\u0633\u0644 \u0625\u0644\u064a\u0647 \u0631\u0627\u0628\u0637 \u0625\u0639\u0627\u062f\u0629 \u062a\u0639\u064a\u064a\u0646 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631."
+                                            "description": "In the request language."
                                         }
                                     },
                                     "required": [
@@ -272,7 +272,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "\u062a\u0645\u062a \u0625\u0639\u0627\u062f\u0629 \u062a\u0639\u064a\u064a\u0646 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631. \u064a\u0645\u0643\u0646\u0643 \u0627\u0644\u062f\u062e\u0648\u0644 \u0627\u0644\u0622\u0646."
+                                            "description": "In the request language."
                                         }
                                     },
                                     "required": [
@@ -352,7 +352,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "const": "\u062a\u0645 \u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a."
+                                            "description": "The confirmation text, in the request language."
                                         }
                                     },
                                     "required": [
@@ -407,7 +407,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c."
+                                            "description": "In the request language."
                                         }
                                     },
                                     "required": [
@@ -534,6 +534,25 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -790,8 +809,11 @@
                                                     "$ref": "#/components/schemas/PasswordResetRequestResource"
                                                 },
                                                 "temporary_password": {
-                                                    "type": "string",
-                                                    "description": "Shown ONCE: never stored readable, never shown to the requester."
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Shown ONCE: never stored readable, never shown to the requester. Null for a first-email request (G-44):\napproving it mails a confirmation link to the new address instead of issuing a password."
                                                 }
                                             },
                                             "required": [
@@ -1460,6 +1482,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -1510,6 +1535,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -6190,7 +6218,7 @@
                 }
             },
             "put": {
-                "operationId": "modules.calendar.workSchedule.update_76",
+                "operationId": "modules.calendar.workSchedule.update_77",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6263,7 +6291,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.workSchedule.update_77",
+                "operationId": "modules.calendar.workSchedule.update_78",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6665,7 +6693,7 @@
         },
         "/schedule-assignments/{assignment}": {
             "put": {
-                "operationId": "modules.calendar.scheduleAssignment.update_81",
+                "operationId": "modules.calendar.scheduleAssignment.update_82",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -6739,7 +6767,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleAssignment.update_82",
+                "operationId": "modules.calendar.scheduleAssignment.update_83",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -7138,60 +7166,6 @@
         },
         "/schedule-overrides/{override}": {
             "put": {
-                "operationId": "modules.calendar.scheduleOverride.update_86",
-                "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
-                "summary": "Update a schedule override",
-                "tags": [
-                    "Calendar"
-                ],
-                "parameters": [
-                    {
-                        "name": "override",
-                        "in": "path",
-                        "required": true,
-                        "description": "The override ID",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SaveOverrideRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    }
-                }
-            },
-            "patch": {
                 "operationId": "modules.calendar.scheduleOverride.update_87",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
@@ -7222,11 +7196,165 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`ScheduleOverrideResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`ScheduleOverrideResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "modules.calendar.scheduleOverride.update_88",
+                "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
+                "summary": "Update a schedule override",
+                "tags": [
+                    "Calendar"
+                ],
+                "parameters": [
+                    {
+                        "name": "override",
+                        "in": "path",
+                        "required": true,
+                        "description": "The override ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveOverrideRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ScheduleOverrideResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "`ScheduleOverrideResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ScheduleOverrideResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "work_schedule",
+                                                        "departments",
+                                                        "employees"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
                             }
                         }
@@ -7806,7 +7934,7 @@
         },
         "/holidays/{holiday}": {
             "put": {
-                "operationId": "modules.calendar.holiday.update_94",
+                "operationId": "modules.calendar.holiday.update_95",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -7868,7 +7996,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.holiday.update_95",
+                "operationId": "modules.calendar.holiday.update_96",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -18220,6 +18348,25 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -18273,6 +18420,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -18333,6 +18483,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -19693,7 +19846,18 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/ContractResource"
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/ContractResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "employee",
+                                                            "created_by"
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         },
                                         "links": {
@@ -19866,7 +20030,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`ContractResource`",
                         "content": {
                             "application/json": {
@@ -19874,7 +20038,18 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/ContractResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ContractResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "employee",
+                                                        "created_by"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -20431,7 +20606,18 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/ContractResource"
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/ContractResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "employee",
+                                                            "created_by"
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         },
                                         "links": {
@@ -20610,7 +20796,18 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/ContractResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ContractResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "employee",
+                                                        "created_by"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -22074,7 +22271,8 @@
                                                             "type": "string",
                                                             "enum": [
                                                                 "xlsx",
-                                                                "pdf"
+                                                                "pdf",
+                                                                "json"
                                                             ]
                                                         }
                                                     },
@@ -22284,7 +22482,8 @@
             },
             "post": {
                 "operationId": "exports.store",
-                "summary": "Request an export (always queued). 403 when the list is closed to you with these filters; 429 after 5 in 10 minutes",
+                "description": "`xlsx` / `pdf`: queued (202 `{id, status}`); download the file when it is done. `json` (V31, lists and reports\nonly): 200 with every row matching the filters at once, no pagination, in the xlsx export's columns and order,\nvalues raw (escape cells starting with = + - @ TAB CR when you build a spreadsheet); more than\n`hr.exports.json_max_rows` rows (default 10,000) \u2192 422 on `filters` (narrow them). No export row or file for\njson; one audit entry with the row count. The store workbook and the room inventory take xlsx only (json \u2192 422).\n403 when the list is closed to you with these filters; 429 after 5 exports (any format) in 10 minutes.",
+                "summary": "Request an export",
                 "tags": [
                     "Exports"
                 ],
@@ -22300,7 +22499,7 @@
                 },
                 "responses": {
                     "202": {
-                        "description": "",
+                        "description": "`xlsx` / `pdf`: queued.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -22313,20 +22512,42 @@
                                                     "type": "string"
                                                 },
                                                 "status": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "queued",
-                                                        "running",
-                                                        "done",
-                                                        "failed",
-                                                        "expired"
-                                                    ]
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
                                                 "id",
                                                 "status"
                                             ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "`json` (V31): every matching row at once.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": [
+                                                        "string",
+                                                        "number",
+                                                        "boolean",
+                                                        "null"
+                                                    ]
+                                                }
+                                            }
                                         }
                                     },
                                     "required": [
@@ -31827,6 +32048,44 @@
                 }
             }
         },
+        "/labels": {
+            "get": {
+                "operationId": "labels.index",
+                "summary": "The labels dictionary (V32): every code the API returns (statuses, kinds, levels, types, units, roles,\npermissions, modules \u2026) with its phrase in the request language (Accept-Language: ar | en, else English, V28).\nScreens never show a code: look it up here. The same body for every signed-in user; cache it per language",
+                "tags": [
+                    "Settings & audit"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/store/categories": {
             "get": {
                 "operationId": "store.categories.index",
@@ -36048,16 +36307,85 @@
                             "null"
                         ]
                     },
+                    "on_behalf_of": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
                     "from_employee_id": {
                         "type": [
                             "string",
                             "null"
                         ]
                     },
+                    "from_employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
                     "to_employee_id": {
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "to_employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
                         ]
                     },
                     "note": {
@@ -36111,8 +36439,11 @@
                     "type",
                     "step_id",
                     "on_behalf_of_employee_id",
+                    "on_behalf_of",
                     "from_employee_id",
+                    "from_employee",
                     "to_employee_id",
+                    "to_employee",
                     "note",
                     "meta",
                     "occurred_at"
@@ -36204,7 +36535,7 @@
                             {
                                 "type": "array",
                                 "items": {
-                                    "type": "string"
+                                    "$ref": "#/components/schemas/ApprovalStepResource"
                                 }
                             },
                             {
@@ -36232,7 +36563,7 @@
                             {
                                 "type": "array",
                                 "items": {
-                                    "type": "string"
+                                    "$ref": "#/components/schemas/ApprovalEventResource"
                                 }
                             },
                             {
@@ -36699,6 +37030,25 @@
                             "null"
                         ]
                     },
+                    "approved_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "approved_at": {
                         "type": [
                             "string",
@@ -36711,10 +37061,48 @@
                             "null"
                         ]
                     },
+                    "registered_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "allowed_ips_changed_by_user_id": {
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "allowed_ips_changed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "created_at": {
@@ -36741,9 +37129,12 @@
                     "last_seen_at",
                     "approval_status",
                     "approved_by_user_id",
+                    "approved_by",
                     "approved_at",
                     "registered_by_user_id",
+                    "registered_by",
                     "allowed_ips_changed_by_user_id",
+                    "allowed_ips_changed_by",
                     "created_at",
                     "updated_at"
                 ],
@@ -36811,6 +37202,25 @@
                             "null"
                         ]
                     },
+                    "imported_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -36829,6 +37239,7 @@
                     "rows_invalid",
                     "invalid_lines",
                     "imported_by_user_id",
+                    "imported_by",
                     "created_at"
                 ],
                 "title": "AttendanceImportBatchResource"
@@ -36889,6 +37300,25 @@
                             "null"
                         ]
                     },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "is_voided": {
                         "type": "boolean"
                     },
@@ -36903,6 +37333,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "voided_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "void_reason": {
@@ -36939,6 +37388,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "quarantine_released_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "device_offline_since": {
@@ -37014,15 +37482,18 @@
                     "reason",
                     "fingerprint_correction_id",
                     "created_by_user_id",
+                    "created_by",
                     "is_voided",
                     "voided_at",
                     "voided_by_user_id",
+                    "voided_by",
                     "void_reason",
                     "is_quarantined",
                     "quarantine_reason",
                     "quarantined_at",
                     "quarantine_released_at",
                     "quarantine_released_by_user_id",
+                    "quarantine_released_by",
                     "device_offline_since",
                     "delivered_at",
                     "fingerprint_id",
@@ -37649,10 +38120,10 @@
                         "description": "Carbon weekday: 0 = Sunday ... 6 = Saturday."
                     },
                     "is_weekend": {
-                        "type": "string"
+                        "type": "boolean"
                     },
                     "is_holiday": {
-                        "type": "string"
+                        "type": "boolean"
                     },
                     "holiday_name": {
                         "type": [
@@ -37662,11 +38133,26 @@
                         "description": "Name of the first holiday covering the date (request locale), or null."
                     },
                     "holidays": {
-                        "type": "string",
-                        "description": "Every holiday covering the date."
+                        "type": "array",
+                        "description": "Every holiday covering the date.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        }
                     },
                     "is_working_day": {
-                        "type": "string",
+                        "type": "boolean",
                         "description": "Company working day: not a weekend day and not a holiday."
                     }
                 },
@@ -38084,7 +38570,8 @@
                 "description": "G-14 (re-verification): a wrong `current_password` counts as a failed guess. After 5 per minute per account the\nendpoint answers 429 until the minute passes, so a stolen access token is not an unlimited password oracle.",
                 "properties": {
                     "current_password": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "bail: a non-string never reaches current_password (password_verify on an array is a TypeError, L-ARR1)."
                     },
                     "password": {
                         "type": "string",
@@ -39010,7 +39497,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\")."
+                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\"). (text in the request language)"
                     },
                     "subject": {
                         "type": "string"
@@ -39356,7 +39843,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\")."
+                        "description": "Who handles it, as a role label only (\"Department manager\", \"Administration & HR\", \"CEO\", \"Deputy CEO\"). (text in the request language)"
                     },
                     "subject": {
                         "type": "string"
@@ -39529,12 +40016,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "enum": [
-                            "complaints.channels.department_manager",
-                            "complaints.channels.hr",
-                            "complaints.channels.ceo",
-                            "complaints.channels.deputy_ceo"
-                        ]
+                        "description": "The handling channel, as text in the request language."
                     },
                     "subject": {
                         "type": "string"
@@ -39639,12 +40121,7 @@
                     },
                     "handled_by": {
                         "type": "string",
-                        "enum": [
-                            "complaints.channels.department_manager",
-                            "complaints.channels.hr",
-                            "complaints.channels.ceo",
-                            "complaints.channels.deputy_ceo"
-                        ]
+                        "description": "The handling channel, as text in the request language."
                     },
                     "subject": {
                         "type": "string"
@@ -39988,6 +40465,45 @@
                     "employee_id": {
                         "type": "string"
                     },
+                    "employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            },
+                            "department": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number",
+                            "department"
+                        ]
+                    },
                     "type": {
                         "description": "Contract type = employment type (S3).",
                         "$ref": "#/components/schemas/EmploymentType"
@@ -40029,6 +40545,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary {id, name}; null when there is none or you may not open that account (GET users/{id}).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "created_at": {
@@ -40533,12 +41068,50 @@
                         ],
                         "description": "Null = every department holding shared custody."
                     },
+                    "department": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "room_id": {
                         "type": [
                             "string",
                             "null"
                         ],
                         "description": "R7: a one-room schedule; null = the department's rooms (one count per room) and its room-less custody."
+                    },
+                    "room": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
                     },
                     "frequency": {
                         "$ref": "#/components/schemas/CountFrequency"
@@ -40554,7 +41127,9 @@
                 "required": [
                     "id",
                     "department_id",
+                    "department",
                     "room_id",
+                    "room",
                     "frequency",
                     "next_due_on",
                     "is_active"
@@ -40955,6 +41530,25 @@
                             "null"
                         ]
                     },
+                    "received_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "stock_movement_id": {
                         "type": [
                             "string",
@@ -40973,6 +41567,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "decided_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "decided_at": {
@@ -40999,9 +41612,11 @@
                     "condition",
                     "returned_at",
                     "received_by_user_id",
+                    "received_by",
                     "stock_movement_id",
                     "decision",
                     "decided_by_user_id",
+                    "decided_by",
                     "decided_at",
                     "notes"
                 ],
@@ -41902,6 +42517,25 @@
                             "null"
                         ]
                     },
+                    "submitted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "submitted_at": {
                         "type": [
                             "string",
@@ -41916,6 +42550,7 @@
                     "compiled_at",
                     "manager_notes",
                     "submitted_by_user_id",
+                    "submitted_by",
                     "submitted_at"
                 ],
                 "title": "DepartmentReportResource"
@@ -42298,6 +42933,25 @@
                             "null"
                         ]
                     },
+                    "uploaded_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -42322,6 +42976,7 @@
                     "size_bytes",
                     "expires_on",
                     "uploaded_by_user_id",
+                    "uploaded_by",
                     "created_at",
                     "deleted_at"
                 ],
@@ -42803,6 +43458,29 @@
                     "employee_id": {
                         "type": "string"
                     },
+                    "employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
                     "leave_type": {
                         "type": "object",
                         "properties": {
@@ -42848,6 +43526,25 @@
                             "null"
                         ]
                     },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -42858,10 +43555,12 @@
                 "required": [
                     "id",
                     "employee_id",
+                    "employee",
                     "amount",
                     "effective_from",
                     "reason",
                     "created_by_user_id",
+                    "created_by",
                     "created_at"
                 ],
                 "title": "EntitlementOverrideResource"
@@ -42985,7 +43684,8 @@
                         ]
                     },
                     "evaluated_by_administration": {
-                        "type": "string"
+                        "type": "boolean",
+                        "description": "True when Administration evaluates (the employee's head is at the top of the tree)."
                     },
                     "status": {
                         "type": "string",
@@ -43056,8 +43756,43 @@
                         ]
                     },
                     "scores": {
-                        "type": "string",
-                        "description": "The cycle's criteria (frozen when the forms opened) with the grade given, if any."
+                        "type": "array",
+                        "description": "The cycle's criteria (frozen when the forms opened) with the grade given, if any.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "criterion_id": {
+                                    "type": "string"
+                                },
+                                "code": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "In the request language."
+                                },
+                                "grade": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "1 (weak) \u2026 5 (excellent), null = not graded yet."
+                                },
+                                "grade_label": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "criterion_id",
+                                "code",
+                                "name",
+                                "grade",
+                                "grade_label"
+                            ]
+                        }
                     },
                     "attendance": {
                         "type": [
@@ -43183,9 +43918,11 @@
             },
             "ExportFormat": {
                 "type": "string",
+                "description": "| |\n|---|\n| `xlsx` <br/>  |\n| `pdf` <br/>  |\n| `json` <br/> V31: the rows themselves, returned at once (lists and reports only; never queued, no file). |",
                 "enum": [
                     "xlsx",
-                    "pdf"
+                    "pdf",
+                    "json"
                 ],
                 "title": "ExportFormat"
             },
@@ -43450,7 +44187,66 @@
                         "type": "array",
                         "description": "Status history, oldest first (detail view only).",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "from_status": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "open",
+                                        "in_progress",
+                                        "resolved",
+                                        "closed_not_fault",
+                                        null
+                                    ]
+                                },
+                                "to_status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "open",
+                                        "in_progress",
+                                        "resolved",
+                                        "closed_not_fault"
+                                    ]
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "changed_by": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name"
+                                    ]
+                                },
+                                "occurred_at": {
+                                    "type": "string",
+                                    "description": "ISO 8601"
+                                }
+                            },
+                            "required": [
+                                "from_status",
+                                "to_status",
+                                "note",
+                                "changed_by",
+                                "occurred_at"
+                            ]
                         }
                     }
                 },
@@ -43794,6 +44590,25 @@
                     "department_id": {
                         "type": "string"
                     },
+                    "department": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "employee": {
                         "type": "object",
                         "properties": {
@@ -43815,13 +44630,34 @@
                             "null"
                         ]
                     },
+                    "appointed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "appointed_at": {
                         "type": "string"
                     }
                 },
                 "required": [
                     "department_id",
+                    "department",
                     "appointed_by_user_id",
+                    "appointed_by",
                     "appointed_at"
                 ],
                 "title": "FollowerResource"
@@ -43947,6 +44783,25 @@
                             "null"
                         ]
                     },
+                    "handed_over_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "handed_over_at": {
                         "type": "string"
                     },
@@ -44052,6 +44907,7 @@
                     "item_request_id",
                     "recipient_type",
                     "handed_over_by_user_id",
+                    "handed_over_by",
                     "handed_over_at",
                     "reason",
                     "notes",
@@ -44595,6 +45451,29 @@
                             "null"
                         ]
                     },
+                    "counted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
                     "submitted_at": {
                         "type": [
                             "string",
@@ -44605,6 +45484,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "reviewed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "reviewed_at": {
@@ -44713,8 +45611,10 @@
                     "due_on",
                     "status",
                     "counted_by_employee_id",
+                    "counted_by",
                     "submitted_at",
                     "reviewed_by_user_id",
+                    "reviewed_by",
                     "reviewed_at",
                     "notes"
                 ],
@@ -44785,6 +45685,25 @@
                             "null"
                         ]
                     },
+                    "handled_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "resolved_at": {
                         "type": [
                             "string",
@@ -44836,6 +45755,25 @@
                                         "null"
                                     ]
                                 },
+                                "changed_by": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "description": "Summary {id, name}; null when you may not open that account.",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name"
+                                    ]
+                                },
                                 "occurred_at": {
                                     "type": "string"
                                 }
@@ -44845,6 +45783,7 @@
                                 "to_status",
                                 "note",
                                 "changed_by_user_id",
+                                "changed_by",
                                 "occurred_at"
                             ]
                         }
@@ -44860,6 +45799,7 @@
                     "status",
                     "status_note",
                     "handled_by_user_id",
+                    "handled_by",
                     "resolved_at",
                     "created_at"
                 ],
@@ -45006,16 +45946,138 @@
                             "null"
                         ]
                     },
+                    "submitted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "lines": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "item": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string",
+                                            "enum": [
+                                                "piece",
+                                                "box",
+                                                "pack",
+                                                "ream",
+                                                "set",
+                                                "kg",
+                                                "litre",
+                                                "metre"
+                                            ]
+                                        },
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                                "consumable",
+                                                "returnable"
+                                            ]
+                                        },
+                                        "track_serials": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "unit",
+                                        "kind",
+                                        "track_serials"
+                                    ]
+                                },
+                                "quantity_requested": {
+                                    "type": "string"
+                                },
+                                "quantity_approved": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Lowered by HR (K5); null until approved."
+                                },
+                                "quantity_handed_over": {
+                                    "type": "string"
+                                },
+                                "quantity_remaining": {
+                                    "type": "string"
+                                },
+                                "approval_note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "item",
+                                "quantity_requested",
+                                "quantity_approved",
+                                "quantity_handed_over",
+                                "quantity_remaining",
+                                "approval_note"
+                            ]
                         }
                     },
                     "handovers": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "number": {
+                                    "type": "string",
+                                    "description": "HO-YYYY-NNNN"
+                                },
+                                "handed_over_at": {
+                                    "type": "string",
+                                    "description": "ISO 8601"
+                                },
+                                "acknowledged_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "ISO 8601; null until the receiver acknowledges."
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "number",
+                                "handed_over_at",
+                                "acknowledged_at"
+                            ]
                         }
                     },
                     "approval": {
@@ -45044,6 +46106,7 @@
                     "status_label",
                     "close_note",
                     "submitted_by_user_id",
+                    "submitted_by",
                     "created_at"
                 ],
                 "title": "ItemRequestResource"
@@ -45125,6 +46188,25 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "changed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
                     }
                 },
                 "required": [
@@ -45134,7 +46216,8 @@
                     "employment_type",
                     "started_on",
                     "ended_on",
-                    "changed_by_user_id"
+                    "changed_by_user_id",
+                    "changed_by"
                 ],
                 "title": "JobHistoryResource"
             },
@@ -45365,6 +46448,25 @@
                             "null"
                         ]
                     },
+                    "submitted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "has_attachment": {
                         "type": "boolean",
                         "description": "\"Report attached: yes/no\" (E5), visible to everyone who sees the request."
@@ -45386,7 +46488,28 @@
                         "type": "array",
                         "description": "Active counted days (detail view).",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "description": "Y-m-d"
+                                },
+                                "part": {
+                                    "type": "string",
+                                    "enum": [
+                                        "full",
+                                        "hours"
+                                    ]
+                                },
+                                "amount": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "part",
+                                "amount"
+                            ]
                         }
                     },
                     "approval": {
@@ -45422,6 +46545,7 @@
                     "reason",
                     "recorded_by_hr",
                     "submitted_by_user_id",
+                    "submitted_by",
                     "created_at"
                 ],
                 "title": "LeaveRequestResource"
@@ -45608,6 +46732,29 @@
                     "employee_id": {
                         "type": "string"
                     },
+                    "employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
                     "leave_type_id": {
                         "type": "string"
                     },
@@ -45642,6 +46789,25 @@
                             "null"
                         ]
                     },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -45652,6 +46818,7 @@
                 "required": [
                     "id",
                     "employee_id",
+                    "employee",
                     "leave_type_id",
                     "kind",
                     "year",
@@ -45660,6 +46827,7 @@
                     "effective_on",
                     "reason",
                     "created_by_user_id",
+                    "created_by",
                     "created_at"
                 ],
                 "title": "LedgerEntryResource"
@@ -45759,6 +46927,25 @@
                             "null"
                         ]
                     },
+                    "updated_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "updated_at": {
                         "type": [
                             "string",
@@ -45776,6 +46963,7 @@
                     "placeholders",
                     "is_active",
                     "updated_by_user_id",
+                    "updated_by",
                     "updated_at"
                 ],
                 "title": "LetterTemplateResource"
@@ -46024,6 +47212,25 @@
                             "null"
                         ]
                     },
+                    "submitted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -46059,6 +47266,7 @@
                     "converted_leave_request_id",
                     "converted_issue_id",
                     "submitted_by_user_id",
+                    "submitted_by",
                     "created_at"
                 ],
                 "title": "MemoResource"
@@ -46343,6 +47551,25 @@
                             "null"
                         ]
                     },
+                    "decided_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "decided_at": {
                         "type": [
                             "string",
@@ -46372,6 +47599,7 @@
                     "reason",
                     "status",
                     "decided_by_user_id",
+                    "decided_by",
                     "decided_at",
                     "decision_note",
                     "created_at"
@@ -46645,7 +47873,7 @@
                     },
                     "label": {
                         "type": "string",
-                        "description": "Translated display name."
+                        "description": "The permission's name in the request language, from the labels dictionary (V32)."
                     }
                 },
                 "required": [
@@ -49108,10 +50336,48 @@
                             "null"
                         ]
                     },
+                    "requested_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "approved_by_user_id": {
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "approved_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "approved_at": {
@@ -49185,7 +50451,9 @@
                     "changes_pending",
                     "pending_changes",
                     "requested_by_user_id",
+                    "requested_by",
                     "approved_by_user_id",
+                    "approved_by",
                     "approved_at"
                 ],
                 "title": "ScheduleOverrideResource"
@@ -49358,6 +50626,32 @@
                     "item_id": {
                         "type": "string"
                     },
+                    "item": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "code": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name"
+                        ]
+                    },
                     "type": {
                         "description": "receipt | handover | return | adjustment_in | adjustment_out | write_off",
                         "$ref": "#/components/schemas/StockMovementType"
@@ -49378,6 +50672,25 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "actor": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
                         ]
                     },
                     "item_request_id": {
@@ -49426,12 +50739,14 @@
                 "required": [
                     "id",
                     "item_id",
+                    "item",
                     "type",
                     "direction",
                     "quantity",
                     "balance_after",
                     "occurred_at",
                     "actor_user_id",
+                    "actor",
                     "item_request_id",
                     "handover_id",
                     "custody_record_id",
@@ -50387,6 +51702,32 @@
                     "item_id": {
                         "type": "string"
                     },
+                    "item": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "code": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name"
+                        ]
+                    },
                     "serial_number": {
                         "type": "string"
                     },
@@ -50404,6 +51745,7 @@
                 "required": [
                     "id",
                     "item_id",
+                    "item",
                     "serial_number",
                     "status",
                     "notes"
@@ -51176,6 +52518,25 @@
                             "null"
                         ]
                     },
+                    "decided_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
                     "decided_at": {
                         "type": [
                             "string",
@@ -51211,6 +52572,7 @@
                     "status",
                     "requested_by",
                     "decided_by_user_id",
+                    "decided_by",
                     "decided_at",
                     "decision_note",
                     "created_at"
@@ -51323,6 +52685,29 @@
                                 "type": "boolean",
                                 "description": "false: title + date only (the employee's manager)."
                             },
+                            "employee": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (full view only; display fields).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "employee_number": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name",
+                                    "employee_number"
+                                ]
+                            },
                             "number": {
                                 "type": [
                                     "string",
@@ -51355,10 +52740,48 @@
                                     "null"
                                 ]
                             },
+                            "drafted_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (display fields only; null when you may not open it).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
                             "approved_by_user_id": {
                                 "type": [
                                     "string",
                                     "null"
+                                ]
+                            },
+                            "approved_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (display fields only; null when you may not open it).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
                                 ]
                             },
                             "acknowledged_at": {
@@ -51396,12 +52819,15 @@
                             "subject",
                             "issued_at",
                             "is_full_view",
+                            "employee",
                             "number",
                             "status",
                             "body",
                             "template_id",
                             "drafted_by_user_id",
+                            "drafted_by",
                             "approved_by_user_id",
+                            "approved_by",
                             "acknowledged_at",
                             "employee_document_id",
                             "signed_copy_attachment_ids",
@@ -52680,6 +54106,29 @@
                                     null
                                 ]
                             },
+                            "employee": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (full view only; display fields).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "employee_number": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name",
+                                    "employee_number"
+                                ]
+                            },
                             "number": {
                                 "type": [
                                     "string",
@@ -52748,6 +54197,29 @@
                                     "null"
                                 ]
                             },
+                            "recommended_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (display fields only; null when you may not open it).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "employee_number": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name",
+                                    "employee_number"
+                                ]
+                            },
                             "proposed_level": {
                                 "type": [
                                     "string",
@@ -52788,6 +54260,25 @@
                                 "type": [
                                     "string",
                                     "null"
+                                ]
+                            },
+                            "dismissed_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Summary (display fields only; null when you may not open it).",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
                                 ]
                             },
                             "dismissed_at": {
@@ -52845,6 +54336,7 @@
                             "employee_name",
                             "status",
                             "final_level",
+                            "employee",
                             "number",
                             "incident_date",
                             "description",
@@ -52856,12 +54348,14 @@
                             "informed_at",
                             "source",
                             "recommended_by_employee_id",
+                            "recommended_by",
                             "proposed_level",
                             "proposal_text",
                             "proposed_at",
                             "decision_note",
                             "decided_at",
                             "dismissed_by_user_id",
+                            "dismissed_by",
                             "dismissed_at",
                             "dismiss_reason",
                             "employee_document_id",

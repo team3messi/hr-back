@@ -72,10 +72,13 @@ UUID columns (accounts without an employee record get empty lists, never a 500);
 - **Sweeps:** `tests/Feature/Security/AllRoutesRequireAuthTest` (every route requires authentication, with and without
   an `Accept` header) and `tests/Feature/Store/NoEmployeeListsTest` (no 5xx for any account type on any parameter-free
   route). A new signed route is added to the sweep's signed-route list.
-- **Parallel local runs:** when several people or processes test at once, give each its own database
-  (`DB_DATABASE=hr_test_<n>`, created like `hr_test`) and its own fake disk with ParaTest's process label
-  (`TEST_TOKEN=<n>`, any short label; it is not a credential). Run Pint, PHPStan and Pest only on your own files: a
-  formatter run over a shared folder rewrites files someone else is editing.
+- **Parallel local runs:** when several people or processes test at once, give each run its own database
+  (`DB_DATABASE=hr_test_<n>`, created like `hr_test`). That alone keeps concurrent runs apart: under `--parallel`
+  ParaTest numbers its processes 1..N in every run, and `tests/Support/ParallelRunToken` adds the run's database name,
+  so each process gets its own database (`hr_test_<n>_test_<n>_<p>`) and its own `Storage::fake` disk
+  (`local_test_<n>_<p>`). Without `--parallel`, also set `TEST_TOKEN=<n>` (a short label, not a credential) so the fake
+  disk differs from other sequential runs. Run Pint, PHPStan and Pest only on your own files: a formatter run over a
+  shared folder rewrites files someone else is editing.
 
 ## 5. Security process
 

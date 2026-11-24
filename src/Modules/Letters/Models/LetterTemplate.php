@@ -7,7 +7,9 @@ namespace Modules\Letters\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Modules\Identity\Models\User;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Shared\Concerns\Auditable;
 
@@ -30,6 +32,12 @@ final class LetterTemplate extends Model
 {
     use Auditable;
     use HasUuids;
+
+    /** @return BelongsTo<User, $this> */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by_user_id');
+    }
 
     protected function casts(): array
     {

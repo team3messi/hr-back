@@ -13,6 +13,6 @@ final class ListContracts
     /** @return LengthAwarePaginator<int, Contract> newest first, deleted contracts excluded */
     public function handle(Employee $employee, int $perPage): LengthAwarePaginator
     {
-        return $employee->contracts()->paginate($perPage);
+        return $employee->contracts()->with(Contract::SUMMARY)->paginate($perPage);
     }
 }

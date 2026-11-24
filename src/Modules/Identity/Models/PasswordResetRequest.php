@@ -58,6 +58,12 @@ final class PasswordResetRequest extends Model
         return ['reason', 'decision_note'];
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function decidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by_user_id');
+    }
+
     protected function casts(): array
     {
         return [

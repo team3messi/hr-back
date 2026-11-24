@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Models\User;
 use Modules\Requests\Models\FaultReport;
-use Modules\Requests\Models\FaultReportStatusChange;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Requests\Services\RequestAbilities;
 
@@ -61,14 +60,34 @@ final class FaultReportResource extends JsonResource
                 return $photo instanceof RequestAttachment ? new AttachmentResource($photo) : null;
             }),
             /** Status history, oldest first (detail view only). */
-            'history' => $this->whenLoaded('statusChanges', fn (): array => $this->statusChanges->map(fn (FaultReportStatusChange $change): array => [
-                'from_status' => $change->from_status,
-                'to_status' => $change->to_status,
+            'history' => $this->whenLoaded('statusChanges', fn (): array => self::history($this->resource)),
+        ];
+    }
+
+    /**
+     * The status changes, oldest first (a typed method, so the OpenAPI document gets the item shape).
+     *
+     * @return list<array{from_status: string|null, to_status: string, note: string|null, changed_by: array{id: string, name: string}|null, occurred_at: string}>
+     */
+    private static function history(FaultReport $report): array
+    {
+        $rows = [];
+
+        foreach ($report->statusChanges as $change) {
+            $rows[] = [
+                /** @var 'open'|'in_progress'|'resolved'|'closed_not_fault'|null */
+                'from_status' => $change->from_status?->value,
+                /** @var 'open'|'in_progress'|'resolved'|'closed_not_fault' */
+                'to_status' => $change->to_status->value,
+                /** @var string|null */
                 'note' => $change->note,
+                /** @var array{id: string, name: string}|null */
                 'changed_by' => $change->changedBy === null ? null : ['id' => $change->changedBy->id, 'name' => $change->changedBy->name],
                 /** ISO 8601 */
                 'occurred_at' => $change->occurred_at->toIso8601String(),
-            ])->values()->all()),
-        ];
+            ];
+        }
+
+        return $rows;
     }
 }

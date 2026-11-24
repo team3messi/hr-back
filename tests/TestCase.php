@@ -5,11 +5,28 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\OpenApiContract;
+use Tests\Support\ParallelRunToken;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * Under --parallel, a token unique per run AND process (see ParallelRunToken), so concurrent runs never share a
+     * per-process database or a Storage::fake disk.
+     */
+    protected function refreshApplication()
+    {
+        parent::refreshApplication();
+
+        $token = ParallelRunToken::resolve();
+
+        if ($token !== null) {
+            ParallelTesting::resolveTokenUsing(fn (): string => $token);
+        }
+    }
+
     /**
      * Every test response also goes through the OpenAPI contract check (opt-in: OPENAPI_CONTRACT, see OpenApiContract).
      *

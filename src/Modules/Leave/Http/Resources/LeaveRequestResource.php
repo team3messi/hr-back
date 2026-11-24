@@ -7,10 +7,12 @@ namespace Modules\Leave\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Models\User;
+use Modules\Leave\Enums\DayPart;
 use Modules\Leave\Models\LeaveRequest;
-use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Services\LeaveRequestAbilities;
 use Modules\Requests\Http\Resources\AttachmentResource;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 use Modules\Workflow\Http\Resources\ApprovalInstanceResource;
 use Modules\Workflow\Models\ApprovalInstance;
 
@@ -24,9 +26,19 @@ use Modules\Workflow\Models\ApprovalInstance;
  */
 final class LeaveRequestResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['submittedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $viewer = $request->user();
         $viewer = $viewer instanceof User ? $viewer : null;
         $leave = $this->resource;
@@ -74,16 +86,15 @@ final class LeaveRequestResource extends JsonResource
             /** Recorded directly by HR: approved without an approval chain. */
             'recorded_by_hr' => $leave->recorded_by_hr,
             'submitted_by_user_id' => $leave->submitted_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'submitted_by' => Summaries::user($this->resource->submittedBy, self::viewerOf($request)),
             /** "Report attached: yes/no" (E5), visible to everyone who sees the request. */
             'has_attachment' => $this->whenLoaded('attachments', fn (): bool => $leave->attachments->isNotEmpty()),
             /** The type requires a document for this request (final approval waits for it, E5). Null when the type is hidden (H-17). */
             'attachment_required' => $this->whenLoaded('leaveType', fn (): ?bool => $seesType ? $leave->requiresAttachment() : null),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             /** Active counted days (detail view). */
-            'days' => $this->whenLoaded('days', fn (): array => $leave->days
-                ->filter(fn (LeaveRequestDay $day): bool => $day->is_active)
-                ->map(fn (LeaveRequestDay $day): array => ['date' => $day->date->toDateString(), 'part' => $day->part, 'amount' => $day->amount])
-                ->values()->all()),
+            'days' => $this->whenLoaded('days', fn (): array => self::days($leave)),
             /** Approval steps and timeline (detail view; null for HR-recorded leave). */
             'approval' => $this->when(
                 $leave->relationLoaded('approvalInstance') && $leave->approvalInstance?->relationLoaded('events') === true,
@@ -93,5 +104,30 @@ final class LeaveRequestResource extends JsonResource
             ),
             'created_at' => $leave->created_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * The active counted days (a foreach body, so the OpenAPI document gets the item shape).
+     *
+     * @return list<array{date: string, part: DayPart, amount: float}>
+     */
+    private static function days(LeaveRequest $leave): array
+    {
+        $rows = [];
+
+        foreach ($leave->days as $day) {
+            if ($day->is_active) {
+                $rows[] = [
+                    /** Y-m-d */
+                    'date' => $day->date->toDateString(),
+                    /** @var 'full'|'hours' */
+                    'part' => $day->part,
+                    /** @var float */
+                    'amount' => $day->amount,
+                ];
+            }
+        }
+
+        return $rows;
     }
 }

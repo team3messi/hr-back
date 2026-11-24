@@ -6,6 +6,7 @@ namespace Modules\Exports\Actions;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use Modules\Exports\Enums\ExportError;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
@@ -164,6 +165,7 @@ final readonly class RunExport
                 match ($export->format) {
                     ExportFormat::Xlsx => $this->xlsx->write($table, $labels, $local, $title),
                     ExportFormat::Pdf => $this->pdf->write($table, $labels, $local, $title, $locale === 'ar'),
+                    ExportFormat::Json => throw new LogicException('A JSON export is never queued.'),
                 };
                 $rowCount = $table->count();
             }

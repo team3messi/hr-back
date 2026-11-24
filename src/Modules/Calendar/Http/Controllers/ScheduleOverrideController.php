@@ -55,7 +55,7 @@ final class ScheduleOverrideController
             $this->actor($request),
         );
 
-        // Same answer as respond(): 202 while the override waits for a second person, else 201 (two returns so the
+        // 202 while the override waits for a second person, else 201 (two returns so the
         // OpenAPI document lists both).
         if ($override->isPending() || $override->hasPendingChanges()) {
             /** @status 202 */
@@ -77,13 +77,23 @@ final class ScheduleOverrideController
      */
     public function update(SaveOverrideRequest $request, ScheduleOverride $override, SaveScheduleOverride $action): JsonResponse
     {
-        return $this->respond($action->handle(
+        $override = $action->handle(
             $override,
             $request->overrideAttributes(),
             $request->ids('department_ids'),
             $request->ids('employee_ids'),
             $this->actor($request),
-        ), 200);
+        );
+
+        // 202 while the change waits for a second person, else 200 (two returns so the
+        // OpenAPI document lists both).
+        if ($override->isPending() || $override->hasPendingChanges()) {
+            /** @status 202 */
+            return (new ScheduleOverrideResource($override))->response()->setStatusCode(202);
+        }
+
+        /** @status 200 */
+        return (new ScheduleOverrideResource($override))->response()->setStatusCode(200);
     }
 
     /**
@@ -146,11 +156,6 @@ final class ScheduleOverrideController
     }
 
     /** 202 while the override, or a proposed edit of it, waits for a second person's approval (H-31 / H-32). */
-    private function respond(ScheduleOverride $override, int $status): JsonResponse
-    {
-        return (new ScheduleOverrideResource($override))->response()->setStatusCode($override->isPending() || $override->hasPendingChanges() ? 202 : $status);
-    }
-
     private function actor(Request $request): ?User
     {
         $user = $request->user();

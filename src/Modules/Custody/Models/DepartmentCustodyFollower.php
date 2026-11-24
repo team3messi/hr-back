@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Concerns\Auditable;
 
@@ -49,6 +50,12 @@ final class DepartmentCustodyFollower extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function appointedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'appointed_by_user_id');
     }
 
     protected function casts(): array

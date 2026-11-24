@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Actions\CreateUserAccount;
 use Modules\Identity\Actions\IssueTemporaryPassword;
 use Modules\Identity\Actions\ListUsers;
@@ -66,6 +67,8 @@ final class UserController
      * `hr` / `system_admin` accounts by an active CEO or Deputy CEO. Never your own account (403). The last active
      * system admin cannot be deactivated (422). Protected-role accounts notify the CEO and the Deputy CEO. Already
      * inactive: no change.
+     *
+     * @throws ValidationException the last active system admin
      */
     public function deactivate(Request $request, User $user, SetAccountActive $action): UserResource
     {
@@ -78,6 +81,8 @@ final class UserController
      * Activate an account.
      *
      * Same rights as deactivating. The account of a terminated employee cannot be activated (422).
+     *
+     * @throws ValidationException the account of a terminated employee
      */
     public function activate(Request $request, User $user, SetAccountActive $action): UserResource
     {

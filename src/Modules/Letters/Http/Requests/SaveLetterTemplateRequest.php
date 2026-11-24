@@ -61,7 +61,10 @@ final class SaveLetterTemplateRequest extends FormRequest
     private function templateKind(): ?LetterKind
     {
         if ($this->isMethod('POST')) {
-            return LetterKind::tryFrom($this->string('kind')->toString());
+            // Called by a rule closure, before `kind` itself is known to be a string (an array answers 422, L-ARR1).
+            $raw = $this->input('kind');
+
+            return is_string($raw) ? LetterKind::tryFrom($raw) : null;
         }
 
         $template = $this->route('template');

@@ -21,7 +21,9 @@ final class PublishCircularRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $scope = CircularScope::tryFrom($this->string('scope')->toString());
+        // Before validation: the raw input may be anything (an array must reach the rules and answer 422, L-ARR1).
+        $raw = $this->input('scope');
+        $scope = is_string($raw) ? CircularScope::tryFrom($raw) : null;
 
         // An unknown scope is a validation error (422) for an organizational publisher, a 403 for anyone else.
         if ($scope === null) {

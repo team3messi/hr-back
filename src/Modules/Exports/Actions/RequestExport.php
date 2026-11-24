@@ -9,6 +9,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
 use Modules\Exports\Enums\ExportStatus;
@@ -22,7 +23,8 @@ use Throwable;
 
 /**
  * POST exports: allowed exactly when the requester may call the list with these filters now (the list's own route
- * answers the first page), then always queued (Q4). Q5(c): 5 accepted exports per user per 10 minutes.
+ * answers the first page), then queued (Q4) for xlsx / pdf; V31 `json` is answered at once by ExportRowsAsJson with
+ * the same checks. Q5(c): 5 accepted exports (any format) per user per 10 minutes.
  */
 final readonly class RequestExport
 {
@@ -37,6 +39,19 @@ final readonly class RequestExport
 
     /** @param  array<string, mixed>  $filters */
     public function handle(User $user, ExportList $list, ExportFormat $format, array $filters): Export
+    {
+        $filters = $this->check($user, $list, $format, $filters);
+
+        return $this->throttled($user, fn (): Export => $this->create($user, $list, $format, $filters));
+    }
+
+    /**
+     * The checks every export passes before it runs (mayExport, format, filters): returns the normalized filters.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function check(User $user, ExportList $list, ExportFormat $format, array $filters): array
     {
         if (! $this->source->mayExport($user, $list)) {
             throw new AuthorizationException(__('exports.forbidden'));
@@ -55,10 +70,24 @@ final readonly class RequestExport
                 __('exports.unknown_filter'),
             ));
         }
+
+        return $filters;
+    }
+
+    /**
+     * Q5(c): 5 accepted exports (any format, V31 json included) per user per 10 minutes. The slot is RESERVED
+     * atomically before the (slow) work, so requests arriving meanwhile see it; a request refused afterwards (403 /
+     * 422) gives its slot back.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function throttled(User $user, callable $work): mixed
+    {
         $limiter = 'exports:'.$user->id;
 
-        // Q5(c): the slot is RESERVED atomically before the (slow) probe, so requests arriving meanwhile see it; a
-        // request refused afterwards (403 / 422) gives its slot back.
         if (RateLimiter::hit($limiter, self::WINDOW_SECONDS) > self::PER_WINDOW) {
             RateLimiter::increment($limiter, self::WINDOW_SECONDS, -1);
 
@@ -66,7 +95,7 @@ final readonly class RequestExport
         }
 
         try {
-            return $this->create($user, $list, $format, $filters);
+            return $work();
         } catch (Throwable $e) {
             RateLimiter::increment($limiter, self::WINDOW_SECONDS, -1);
 
@@ -74,8 +103,12 @@ final readonly class RequestExport
         }
     }
 
-    /** @param  array<string, mixed>  $filters */
-    private function create(User $user, ExportList $list, ExportFormat $format, array $filters): Export
+    /**
+     * The list's own answer for these filters, now: 200 goes on; 422 → its errors under `filters.*`; else 403.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function probe(User $user, ExportList $list, array $filters): void
     {
         $probe = $this->source->probe($user, $list, $filters);
 
@@ -86,6 +119,16 @@ final readonly class RequestExport
         if ($probe['status'] !== 200) {
             throw new AuthorizationException(__('exports.forbidden'));
         }
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function create(User $user, ExportList $list, ExportFormat $format, array $filters): Export
+    {
+        if ($format === ExportFormat::Json) {
+            throw new LogicException('A JSON export is answered at once (ExportRowsAsJson), never queued.');
+        }
+
+        $this->probe($user, $list, $filters);
 
         $export = Export::query()->create([
             'user_id' => $user->id,
@@ -151,7 +194,7 @@ final readonly class RequestExport
      * @param  array<mixed>  $body
      * @return array<string, list<string>>
      */
-    private function filterErrors(array $body): array
+    public function filterErrors(array $body): array
     {
         $errors = [];
         $listErrors = isset($body['errors']) && is_array($body['errors']) ? $body['errors'] : [];

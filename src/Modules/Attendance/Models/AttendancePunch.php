@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Attendance\Enums\PunchSource;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
 use Modules\Shared\Concerns\Auditable;
 
 /**
@@ -101,6 +102,24 @@ final class AttendancePunch extends Model
     public function auditExcluded(): array
     {
         return ['raw'];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function quarantineReleasedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'quarantine_released_by_user_id');
     }
 
     protected function casts(): array

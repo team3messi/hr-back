@@ -15,6 +15,11 @@ final class SaveEvaluationCriterion
         $criterion ??= new EvaluationCriterion;
         $criterion->fill($data)->save();
 
+        // A new row gets its DB defaults (e.g. is_active) only in the table: reload so the answer shows what is stored.
+        if ($criterion->wasRecentlyCreated) {
+            $criterion->refresh();
+        }
+
         return $criterion;
     }
 }

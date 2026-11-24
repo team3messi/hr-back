@@ -10,7 +10,9 @@ use Modules\Attendance\Models\AttendanceDevice;
 use Modules\Attendance\Models\AttendancePunch;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Resources\LoadsSummaries;
 use Modules\Shared\Services\OwnRecordGuard;
+use Modules\Shared\Support\Summaries;
 
 /**
  * A punch, voided ones included (flagged): punches are never deleted (T5). The raw device record is not exposed.
@@ -19,9 +21,19 @@ use Modules\Shared\Services\OwnRecordGuard;
  */
 final class AttendancePunchResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['employee', 'createdBy.employee', 'voidedBy.employee', 'quarantineReleasedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         return [
             'id' => $this->id,
             /** F3 (quarantine list rows, M-2): true ⇔ POST attendance/quarantined-punches/{id}/release | void answers 2xx now. */
@@ -36,10 +48,14 @@ final class AttendancePunchResource extends JsonResource
             /** The approved fingerprint correction that added it (source = correction). */
             'fingerprint_correction_id' => $this->fingerprint_correction_id,
             'created_by_user_id' => $this->created_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'created_by' => Summaries::user($this->resource->createdBy, self::viewerOf($request)),
             'is_voided' => $this->voided_at !== null,
             /** ISO 8601 */
             'voided_at' => $this->voided_at?->toIso8601String(),
             'voided_by_user_id' => $this->voided_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'voided_by' => Summaries::user($this->resource->voidedBy, self::viewerOf($request)),
             'void_reason' => $this->void_reason,
             /** Security audit G-04: a device punch outside the accepted window waits for HR (not applied while true). */
             'is_quarantined' => $this->quarantined_at !== null && $this->quarantine_released_at === null && $this->voided_at === null,
@@ -49,6 +65,8 @@ final class AttendancePunchResource extends JsonResource
             'quarantined_at' => $this->quarantined_at?->toIso8601String(),
             'quarantine_released_at' => $this->quarantine_released_at?->toIso8601String(),
             'quarantine_released_by_user_id' => $this->quarantine_released_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'quarantine_released_by' => Summaries::user($this->resource->quarantineReleasedBy, self::viewerOf($request)),
             /** H-16: the device's offline period for a quarantined batch: last contact before → delivered at (ISO 8601). */
             'device_offline_since' => $this->quarantine_device_offline_since?->toIso8601String(),
             'delivered_at' => $this->quarantined_at === null ? null : $this->created_at?->toIso8601String(),

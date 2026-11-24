@@ -61,6 +61,12 @@ final class Issue extends Model
             || ($user->employee?->isManagerOf($this->reporter) ?? false);
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function handledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handled_by_user_id');
+    }
+
     protected function casts(): array
     {
         return ['status' => IssueStatus::class, 'resolved_at' => 'datetime'];

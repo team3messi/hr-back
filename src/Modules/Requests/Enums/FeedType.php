@@ -103,8 +103,10 @@ enum FeedType: string
     public function relations(): array
     {
         return match ($this) {
-            self::LeaveRequest => ['employee', 'leaveType', 'approvalInstance.steps'],
+            // + the resources' summary relations (no N+1 in the feed).
+            self::LeaveRequest => ['employee', 'leaveType', 'approvalInstance.steps', 'submittedBy.employee'],
             self::FaultReport => ['reporter'],
+            self::ItemRequest, self::Memo => ['employee', 'approvalInstance.steps', 'submittedBy.employee'],
             default => ['employee', 'approvalInstance.steps'],
         };
     }

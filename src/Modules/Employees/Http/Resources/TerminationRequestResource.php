@@ -12,13 +12,25 @@ use Modules\Employees\Models\EmployeeTerminationRequest;
 use Modules\Employees\Policies\TerminationRequestAccess;
 use Modules\Employees\Services\CaseSalary;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /** @mixin EmployeeTerminationRequest */
 final class TerminationRequestResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['decidedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         /** @var EmployeeTerminationRequest $termination */
         $termination = $this->resource;
         $viewer = $request->user();
@@ -49,6 +61,8 @@ final class TerminationRequestResource extends JsonResource
             'status' => $termination->status->value,
             'requested_by' => ['id' => $termination->requestedBy->id, 'name' => $termination->requestedBy->name],
             'decided_by_user_id' => $termination->decided_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'decided_by' => Summaries::user($this->resource->decidedBy, self::viewerOf($request)),
             'decided_at' => $termination->decided_at?->toIso8601String(),
             'decision_note' => $termination->decision_note,
             'created_at' => $termination->created_at?->toIso8601String(),

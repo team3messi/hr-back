@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Modules\Shared\Http\Controllers\AuditLogController;
+use Modules\Shared\Http\Controllers\LabelsController;
 use Modules\Shared\Http\Controllers\SettingsController;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
@@ -11,4 +12,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::patch('settings', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+
+    // V32: the labels dictionary (every code's phrase, request language).
+    Route::get('labels', [LabelsController::class, 'index'])->name('labels.index');
 });

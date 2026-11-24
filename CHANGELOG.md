@@ -3,6 +3,30 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-24: JSON list exports, names next to ids, labels dictionary (additive)
+
+- **JSON list exports (V31):** `POST exports {"format": "json", …}` answers `200 {"data": [rows]}` at once: the same
+  columns, order, access rules, filters and rate limit (5 per 10 minutes, all formats) as the Excel export, raw values
+  (escape `=` `+` `-` `@` tab and carriage return with `'` before writing a spreadsheet). More than
+  `HR_EXPORTS_JSON_MAX_ROWS` rows (default 10,000) → 422 on `filters`; `store_workbook` and `room_inventory` stay
+  Excel-only (422 on `format`). One audit entry per export; no file is stored. Excel / PDF exports are unchanged (202).
+- **Names next to ids:** list and detail responses now carry small summaries next to the existing `*_id` fields, e.g.
+  contracts `employee {id, name, employee_number, department {id, name}}` and `created_by {id, name}`;
+  `submitted_by`, `decided_by`, `approved_by`, `handled_by`, `item {id, code, name}`, `room {id, name}`, … across
+  attendance, schedules, letters, leave, memos, requests, store, custody, documents, employees, identity and approvals.
+  A summary the viewer may not open is `null`. Restricted views (e.g. a warning recommender's view) are unchanged.
+- **New `GET labels`** (any signed-in user, same body for everyone): `{"data": {"<group>": {"<code>": "<phrase>"}}}` for
+  every code the API returns (statuses, kinds, levels, types, conditions, units, request types, audit actions …) plus
+  `roles`, `permissions` and `modules` (the permission prefix), in the request language (`Accept-Language: ar`, else
+  English). Codes with dots keep them (`permissions["employees.view_all"]`). Cache it per language; it changes only
+  with a deploy.
+- **`GET permissions`:** `label` now comes from the same dictionary, so every permission has a real name in both
+  languages (33 of 58 showed a raw key before, L-V32a).
+- **Fixes:** sending a list where text is expected now answers 422 instead of 500 (change password, letter templates,
+  circulars); `POST evaluation-criteria` returns `is_active` as stored (`true` by default; was `null`).
+- **Documentation:** more response shapes and error statuses typed in `docs/openapi.json` (Identity, Employees, Leave,
+  Memos, Requests, Store, Performance, Custody, Documents and others).
+
 ## 2026-11-24: Frontend QA fixes (additive)
 
 - **Leave balances:** every balance also returns `pending` (days held by pending requests; same as `reserved`) and

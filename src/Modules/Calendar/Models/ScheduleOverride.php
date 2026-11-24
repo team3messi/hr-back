@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Identity\Models\User;
 use Modules\Shared\Concerns\Auditable;
 use Modules\Shared\Concerns\HasTranslatedName;
 
@@ -94,6 +95,18 @@ final class ScheduleOverride extends Model
     public function scopeActiveOn(Builder $query, string $date): void
     {
         $query->whereDate('starts_on', '<=', $date)->whereDate('ends_on', '>=', $date);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function requestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_user_id');
     }
 
     protected function casts(): array

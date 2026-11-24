@@ -10,13 +10,25 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Attendance\Actions\ApproveAttendanceDevice;
 use Modules\Attendance\Models\AttendanceDevice;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /** @mixin AttendanceDevice */
 final class AttendanceDeviceResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['approvedBy.employee', 'registeredBy.employee', 'allowedIpsChangedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $viewer = $request->user();
         $viewer = $viewer instanceof User ? $viewer : null;
 
@@ -39,9 +51,15 @@ final class AttendanceDeviceResource extends JsonResource
             /** G-46: pending | approved. While pending (new device, or allowed IPs changed), every punch is quarantined. */
             'approval_status' => $this->approval_status,
             'approved_by_user_id' => $this->approved_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'approved_by' => Summaries::user($this->resource->approvedBy, self::viewerOf($request)),
             'approved_at' => $this->approved_at?->toIso8601String(),
             'registered_by_user_id' => $this->registered_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'registered_by' => Summaries::user($this->resource->registeredBy, self::viewerOf($request)),
             'allowed_ips_changed_by_user_id' => $this->allowed_ips_changed_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'allowed_ips_changed_by' => Summaries::user($this->resource->allowedIpsChangedBy, self::viewerOf($request)),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

@@ -23,9 +23,10 @@ final class ChangePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'string', 'current_password:sanctum'],
+            // bail: a non-string never reaches current_password (password_verify on an array is a TypeError, L-ARR1).
+            'current_password' => ['bail', 'required', 'string', 'current_password:sanctum'],
             /** New password: 8+ characters, at least one letter and one number; must differ from the current one. */
-            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults(), new PasswordMaxBytes],
+            'password' => ['bail', 'required', 'string', 'confirmed', 'different:current_password', Password::defaults(), new PasswordMaxBytes],
         ];
     }
 

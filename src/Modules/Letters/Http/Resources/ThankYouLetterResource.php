@@ -10,6 +10,8 @@ use Modules\Identity\Models\User;
 use Modules\Letters\Models\ThankYouLetter;
 use Modules\Letters\Policies\LetterAccess;
 use Modules\Letters\Services\LetterAbilities;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /**
  * A thank-you letter. The employee's manager only learns that one was issued (#7): id, subject, issued date.
@@ -18,9 +20,19 @@ use Modules\Letters\Services\LetterAbilities;
  */
 final class ThankYouLetterResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['employee', 'draftedBy.employee', 'approvedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $user = $request->user();
         $full = $user instanceof User && app(LetterAccess::class)->thankYouFull($user, $this->resource);
 
@@ -53,6 +65,8 @@ final class ThankYouLetterResource extends JsonResource
             ...$head,
             'view' => 'full',
             ...$summary,
+            /** Summary (full view only; display fields). */
+            'employee' => Summaries::employee($this->resource->employee, self::viewerOf($request), visible: true),
             /** TL-YYYY-NNNN, null until issued. */
             'number' => $this->number,
             /** draft | issued | cancelled */
@@ -61,7 +75,11 @@ final class ThankYouLetterResource extends JsonResource
             'body' => $this->body,
             'template_id' => $this->template_id,
             'drafted_by_user_id' => $this->drafted_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'drafted_by' => Summaries::user($this->resource->draftedBy, self::viewerOf($request)),
             'approved_by_user_id' => $this->approved_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'approved_by' => Summaries::user($this->resource->approvedBy, self::viewerOf($request)),
             'acknowledged_at' => $this->acknowledged_at?->toIso8601String(),
             'employee_document_id' => $this->employee_document_id,
             /** @var list<string> Ids of the uploaded signed copies (download via attachments/{id}/download). */

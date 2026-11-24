@@ -12,13 +12,25 @@ use Modules\Calendar\Actions\DiscardPendingScheduleOverride;
 use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Calendar\Models\ScheduleOverrideTarget;
 use Modules\Identity\Models\User;
+use Modules\Shared\Http\Resources\LoadsSummaries;
+use Modules\Shared\Support\Summaries;
 
 /** @mixin ScheduleOverride */
 final class ScheduleOverrideResource extends JsonResource
 {
+    use LoadsSummaries;
+
+    /** @return list<string> */
+    protected static function summaryRelations(): array
+    {
+        return ['requestedBy.employee', 'approvedBy.employee'];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $this->loadSummaries();
+
         $viewer = $request->user();
         $gate = $viewer instanceof User ? Gate::forUser($viewer) : null;
         $pending = $viewer instanceof User && $this->resource->exists && ApproveScheduleOverride::hasPendingPart($this->resource);
@@ -54,7 +66,11 @@ final class ScheduleOverrideResource extends JsonResource
             /** The proposed version (null when nothing waits). */
             'pending_changes' => $this->resource->pending_changes,
             'requested_by_user_id' => $this->requested_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'requested_by' => Summaries::user($this->resource->requestedBy, self::viewerOf($request)),
             'approved_by_user_id' => $this->approved_by_user_id,
+            /** Summary (display fields only; null when you may not open it). */
+            'approved_by' => Summaries::user($this->resource->approvedBy, self::viewerOf($request)),
             'approved_at' => $this->approved_at?->toIso8601String(),
             /**
              * Targeted departments (each covers its whole subtree). Empty when applies_to_everyone.

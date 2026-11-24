@@ -20,6 +20,7 @@ use Modules\Identity\Http\Resources\AuthUserResource;
 use Modules\Identity\Http\Resources\LoginResource;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\RefreshCookie;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
  * @tags Auth
@@ -103,7 +104,14 @@ final class AuthController
 
         $logout->handle($user instanceof User ? $user : null, $cookie->read($request));
 
-        return response()->json(['message' => __('identity.logged_out')])->withCookie($cookie->forget());
+        return response()->json([
+            /**
+             * In the request language.
+             *
+             * @var string
+             */
+            'message' => __('identity.logged_out'),
+        ])->withCookie($cookie->forget());
     }
 
     /**
@@ -116,7 +124,14 @@ final class AuthController
     {
         $logout->handle($this->user($request), allDevices: true);
 
-        return response()->json(['message' => __('identity.logged_out')])->withCookie($cookie->forget());
+        return response()->json([
+            /**
+             * In the request language.
+             *
+             * @var string
+             */
+            'message' => __('identity.logged_out'),
+        ])->withCookie($cookie->forget());
     }
 
     /**
@@ -139,6 +154,8 @@ final class AuthController
      * stored access token with the new one. Every other device is logged out.
      *
      * @response LoginResource
+     *
+     * @throws TooManyRequestsHttpException more than 6 attempts a minute
      */
     public function changePassword(ChangePasswordRequest $request, ChangePassword $changePassword, RefreshCookie $cookie): JsonResponse
     {

@@ -57,6 +57,7 @@ final class ContractController extends Controller
         $notes = $request->filled('notes') ? $request->string('notes')->toString() : null;
         $salary = $request->filled('salary') ? $request->string('salary')->toString() : null;
 
+        /** @status 201 */
         return new ContractResource($action->handle(
             $employee,
             EmploymentType::from($request->string('type')->toString()),
@@ -65,7 +66,7 @@ final class ContractController extends Controller
             $notes,
             $this->uploadedFile($request),
             $salary,
-        ));
+        )->load(Contract::SUMMARY));
     }
 
     /**
@@ -76,7 +77,7 @@ final class ContractController extends Controller
      */
     public function update(UpdateContractRequest $request, Contract $contract, UpdateContract $action): ContractResource
     {
-        return new ContractResource($action->handle($contract, $request->safe()->except('file'), $this->uploadedFile($request)));
+        return new ContractResource($action->handle($contract, $request->safe()->except('file'), $this->uploadedFile($request))->load(Contract::SUMMARY));
     }
 
     /**

@@ -78,6 +78,18 @@ final class ThankYouLetter extends Model implements HasAttachments
         return ['body'];
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function draftedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'drafted_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_user_id');
+    }
+
     protected function casts(): array
     {
         return [
