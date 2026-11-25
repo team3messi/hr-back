@@ -39,7 +39,7 @@ it('names who signed an inventory count in the request language', function () {
     $signer = $this->x->w->itManager->fresh()->employee;
     $signer->update(['full_name_ar' => 'حيدر الزبيدي', 'full_name_en' => 'Haidar Al-Zubaidi']);
     $count = InventoryCount::factory()->create([
-        'department_id' => $signer->department_id, 'status' => CountStatus::Submitted, 'counted_by_employee_id' => $signer->id,
+        'department_id' => $signer->department_id, 'status' => CountStatus::Completed, 'counted_by_employee_id' => $signer->id,
         'submitted_at' => now(), 'signed_by_employee_id' => $signer->id, 'signed_at' => now(),
     ]);
 

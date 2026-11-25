@@ -32,11 +32,11 @@ final class RoomCountPdf
         $rows = '';
 
         foreach ($form->rows as $i => $row) {
-            $rows .= '<tr><td class="c">'.($i + 1).'</td><td>'.e($row['item']).'</td><td class="c">'.e($row['quantity']).'</td><td class="c">'.e($row['condition']).'</td></tr>';
+            $rows .= '<tr><td class="c">'.($i + 1).'</td><td>'.e($row['item']).'</td><td class="c">'.e($row['quantity']).'</td><td class="c">'.e($row['condition']).'</td><td class="c">'.e($row['difference']).'</td></tr>';
         }
 
         if ($rows === '') {
-            $rows = '<tr><td class="c">&nbsp;</td><td></td><td></td><td></td></tr>';
+            $rows = '<tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
         }
 
         $mpdf = new Mpdf([
@@ -65,6 +65,7 @@ final class RoomCountPdf
         $responsible = e($form->responsible);
         $signature = e($form->signature);
         $signedDate = e($form->signedDate);
+        $differences = $form->differences === '' ? '' : '<p>'.e($form->differences).'</p>';
         $mpdf->WriteHTML(<<<HTML
             <html dir="rtl"><head><style>
                 body { font-family: dejavusans; font-size: 12pt; }
@@ -80,6 +81,7 @@ final class RoomCountPdf
                 <p>{$roomLabel} {$room}</p>
                 <p>{$dateLabel} {$date}</p>
                 <table><thead><tr>{$head}</tr></thead><tbody>{$rows}</tbody></table>
+                {$differences}
                 <div class="sign">
                     <p>{$responsibleLabel} {$responsible}</p>
                     <p>{$signatureLabel} {$signature}</p>

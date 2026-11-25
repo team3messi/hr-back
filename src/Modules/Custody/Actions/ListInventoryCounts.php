@@ -14,7 +14,7 @@ use Modules\Custody\Services\RoomAccess;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 
-/** Counts the user may see: all with inventory.manage / custody.view_all; else departments they manage or follow (room-less counts) and the rooms they see (R11). */
+/** Counts the user may see: all with inventory.manage / custody.view_all / inventory.conduct (V38); else departments they manage or follow (room-less counts) and the rooms they see (R11). */
 final class ListInventoryCounts
 {
     /** @return LengthAwarePaginator<int, InventoryCount> */
@@ -22,7 +22,8 @@ final class ListInventoryCounts
     {
         $query = InventoryCount::query()->with(['department', 'room']);
 
-        if (! $user->can(Permission::InventoryManage->value) && ! $user->can(Permission::CustodyViewAll->value)) {
+        if (! $user->can(Permission::InventoryManage->value) && ! $user->can(Permission::CustodyViewAll->value)
+            && ! $user->can(Permission::InventoryConduct->value)) {
             $departments = [
                 ...($user->employee?->managedDepartmentSubtreeIds() ?? []),
                 ...DepartmentCustodyFollower::query()->where('employee_id', $user->employee_id)->pluck('department_id')->all(),

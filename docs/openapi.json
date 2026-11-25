@@ -15127,6 +15127,84 @@
                         "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
+            },
+            "post": {
+                "operationId": "custody.counts.store",
+                "summary": "Open a count now (V38, `inventory.conduct`): `room_id` (an active room, even empty) or `department_id` (its\nroom-less shared custody; none \u2192 422). Due today, no schedule; a room count's lines start as the room's record.\nOne open count per room / per department's room-less custody: another one \u2192 409 `count_already_open`",
+                "tags": [
+                    "Custody"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OpenInventoryCountRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`InventoryCountResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/InventoryCountResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "department",
+                                                        "room",
+                                                        "signed_by",
+                                                        "discrepancy_count",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
             }
         },
         "/inventory-counts/{count}": {
@@ -15272,7 +15350,7 @@
         "/inventory-counts/{count}/submit": {
             "post": {
                 "operationId": "custody.counts.submit",
-                "summary": "Submit a count for review (every line counted). R6: a room count is signed by the room's responsible only, who\nre-enters their password (`password`; a wrong one \u2192 422, nothing signed); differences are sent to HR",
+                "summary": "Submit a count (every line counted): V38, it is final (`completed`); nothing is applied to custody or stock. R6: a room count is signed by the room's responsible only, who\nre-enters their password (`password`; a wrong one \u2192 422, nothing signed); differences are sent to HR",
                 "tags": [
                     "Custody"
                 ],
@@ -15367,7 +15445,9 @@
         "/inventory-counts/{count}/review": {
             "post": {
                 "operationId": "custody.counts.review",
-                "summary": "Review a submitted count (`inventory.manage`; never whoever counted or signed). Quantity discrepancies are resolved\nwith write-offs / returns / registrations; a room count's condition differences are applied (split when needed)",
+                "description": "V38: answers 410 Gone",
+                "summary": "Removed (V38): a submitted count is final, there is no review. Always 410 Gone, whatever the id",
+                "deprecated": true,
                 "tags": [
                     "Custody"
                 ],
@@ -15376,66 +15456,35 @@
                         "name": "count",
                         "in": "path",
                         "required": true,
-                        "description": "The count ID",
                         "schema": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
                         }
                     }
                 ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CountActionRequest"
-                            }
-                        }
-                    }
-                },
                 "responses": {
-                    "200": {
-                        "description": "`InventoryCountResource`",
+                    "410": {
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/InventoryCountResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "department",
-                                                        "room",
-                                                        "signed_by",
-                                                        "discrepancy_count",
-                                                        "lines"
-                                                    ]
-                                                }
-                                            ]
+                                        "message": {
+                                            "type": "string"
                                         }
                                     },
                                     "required": [
-                                        "data"
+                                        "message"
                                     ]
                                 }
                             }
                         }
                     },
-                    "404": {
-                        "$ref": "#/components/responses/NotFoundHttpException"
-                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     }
                 }
             }
@@ -41520,7 +41569,7 @@
             },
             "CountActionRequest": {
                 "type": "object",
-                "description": "Count actions on the route's `count`: fill lines / submit (the follow-up person or the department's managers; a room\ncount: the room's responsible only, R6), review (inventory.manage, never by whoever counted or signed). A room count\nthe caller may not see answers 404 (R11, M-1). Authorized before validation.",
+                "description": "Count actions on the route's `count`: fill lines / submit (the follow-up person or the department's managers; a room\ncount: the room's responsible only, R6). V38: no review step. A room count\nthe caller may not see answers 404 (R11, M-1). Authorized before validation.",
                 "properties": {
                     "notes": {
                         "type": [
@@ -41626,10 +41675,10 @@
             },
             "CountStatus": {
                 "type": "string",
+                "description": "| |\n|---|\n| `open` <br/>  |\n| `completed` <br/> V38: submitted = final; there is no review step (old submitted / reviewed counts were migrated to it). |",
                 "enum": [
                     "open",
-                    "submitted",
-                    "reviewed"
+                    "completed"
                 ],
                 "title": "CountStatus"
             },
@@ -46532,7 +46581,7 @@
                         "description": "Y-m-d"
                     },
                     "status": {
-                        "description": "open | submitted | reviewed",
+                        "description": "open | completed (V38: a submitted count is final)\n| |\n|---|\n| `open` <br/>  |\n| `completed` <br/> V38: submitted = final; there is no review step (old submitted / reviewed counts were migrated to it). |",
                         "$ref": "#/components/schemas/CountStatus"
                     },
                     "counted_by_employee_id": {
@@ -48520,6 +48569,29 @@
                 ],
                 "title": "NotificationResource"
             },
+            "OpenInventoryCountRequest": {
+                "type": "object",
+                "description": "V38: open an inventory count of a room or of a department's room-less shared custody (`inventory.conduct`; 403 before validation).",
+                "properties": {
+                    "room_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "An active room: its custody (counted even when empty). Exactly one of room_id / department_id."
+                    },
+                    "department_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "A department: its room-less shared custody (422 when it holds none)."
+                    }
+                },
+                "title": "OpenInventoryCountRequest"
+            },
             "OpeningBalanceRequest": {
                 "type": "object",
                 "properties": {
@@ -48926,6 +48998,7 @@
                     "custody.manage",
                     "custody.write_off",
                     "inventory.manage",
+                    "inventory.conduct",
                     "roles.grant_storekeeper",
                     "evaluations.view_all",
                     "evaluations.respond",

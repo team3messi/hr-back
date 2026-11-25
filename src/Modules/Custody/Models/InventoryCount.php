@@ -22,7 +22,7 @@ use Modules\Shared\Concerns\Auditable;
 
 /**
  * One count session of a department's shared custody (K7): opened by the schedule job (or ad hoc), counted by the
- * follow-up person (or the manager) within 3 working days, then reviewed by Administration.
+ * follow-up person (or the manager) within 3 working days. V38: submitting completes it (final; no review).
  *
  * @property string $id
  * @property string|null $schedule_id
@@ -31,19 +31,20 @@ use Modules\Shared\Concerns\Auditable;
  * @property CountStatus $status
  * @property string|null $counted_by_employee_id
  * @property Carbon|null $submitted_at
- * @property string|null $reviewed_by_user_id
+ * @property string|null $reviewed_by_user_id history only: counts reviewed before V38
  * @property Carbon|null $reviewed_at
  * @property string|null $notes
  * @property string|null $room_id R7: a room count (one per room); null = the department's room-less shared custody
  * @property string|null $signed_by_employee_id R6: the room's responsible who signed (the submit with password)
  * @property Carbon|null $signed_at
+ * @property bool $has_differences V38: a counted quantity or condition differs from the records (set at submit)
  * @property Carbon|null $created_at
  * @property-read Department $department
  * @property-read Room|null $room
  * @property-read Employee|null $signedBy
  * @property-read Collection<int, InventoryCountLine> $lines
  */
-#[Fillable(['schedule_id', 'department_id', 'due_on', 'status', 'counted_by_employee_id', 'submitted_at', 'reviewed_by_user_id', 'reviewed_at', 'notes', 'room_id', 'signed_by_employee_id', 'signed_at'])]
+#[Fillable(['schedule_id', 'department_id', 'due_on', 'status', 'counted_by_employee_id', 'submitted_at', 'reviewed_by_user_id', 'reviewed_at', 'notes', 'room_id', 'signed_by_employee_id', 'signed_at', 'has_differences'])]
 #[UseFactory(InventoryCountFactory::class)]
 final class InventoryCount extends Model
 {
@@ -95,6 +96,7 @@ final class InventoryCount extends Model
         return [
             'due_on' => 'date',
             'status' => CountStatus::class,
+            'has_differences' => 'boolean',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'signed_at' => 'datetime',

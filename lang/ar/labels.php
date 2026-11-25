@@ -66,7 +66,7 @@ return [
 
     // --- العهد ---
     'count_frequency' => ['monthly' => 'كل شهر', 'quarterly' => 'كل ثلاثة أشهر', 'semiannual' => 'كل ستة أشهر', 'annual' => 'كل سنة'],
-    'count_status' => ['open' => 'قيد الجرد', 'submitted' => 'مقدّم للمراجعة', 'reviewed' => 'تمت مراجعته'],
+    'count_status' => ['open' => 'قيد الجرد', 'completed' => 'مكتمل'],
     'custody_condition' => ['new' => 'جديد', 'used' => 'مستعمل', 'damaged' => 'تالف'],
     'custody_status' => ['open' => 'في العهدة', 'returned' => 'مُرجعة', 'written_off' => 'مشطوبة', 'transferred' => 'منقولة'],
     'holder_type' => ['employee' => 'موظف', 'department' => 'قسم'],
@@ -324,6 +324,7 @@ return [
         ],
         'inventory' => [
             'manage' => 'إدارة جداول الجرد ومراجعته',
+            'conduct' => 'تنفيذ الجرد',
         ],
         'evaluations' => [
             'view_all' => 'عرض جميع التقييمات',

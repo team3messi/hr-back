@@ -39,7 +39,7 @@ final class InventoryCountResource extends JsonResource
             'signed_at' => $this->signed_at?->toIso8601String(),
             /** Y-m-d */
             'due_on' => $this->due_on->toDateString(),
-            /** open | submitted | reviewed */
+            /** open | completed (V38: a submitted count is final) */
             'status' => $this->status,
             'counted_by_employee_id' => $this->counted_by_employee_id,
             /** Summary (display fields only; null when you may not open it). */

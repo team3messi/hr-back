@@ -21,9 +21,10 @@ use Modules\Shared\Services\OwnRecordGuard;
  *  - an employee's custody: the employee, their managers (subtree), custody.view_all (administration, hr, storekeeper);
  *  - a department's shared custody: its managers (subtree), its follow-up person, custody.view_all;
  *  - returns / transfers: custody.manage (storekeeper); write-offs and damaged-return decisions: custody.write_off
- *    (administration); count schedules and reviews: inventory.manage (administration);
+ *    (administration); count schedules: inventory.manage; counts: inventory.conduct (any), followers / heads / room responsibles (their own) (V38) (administration);
  *  - counting: the department's follow-up person or its managers; a room count (R6, R11): seen by the room's viewers
- *    (RoomAccess), filled and signed by the room's responsible only; termination checks: employees.manage or view_all.
+ *    (RoomAccess), filled and signed by the room's responsible; V38: `inventory.conduct` sees, opens, fills and submits
+ *    any count (room or department); termination checks: employees.manage or view_all.
  */
 final class CustodyPolicy
 {
@@ -96,11 +97,17 @@ final class CustodyPolicy
 
         return $user->can(Permission::InventoryManage->value)
             || $user->can(Permission::CustodyViewAll->value)
+            || $user->can(Permission::InventoryConduct->value)
             || $this->managesOrFollows($user, $count->department_id);
     }
 
     public function fillCount(User $user, InventoryCount $count): bool
     {
+        // V38: a conductor counts any room or department; the follower / heads / room responsible keep their own.
+        if ($user->can(Permission::InventoryConduct->value)) {
+            return true;
+        }
+
         if ($count->room_id !== null) {
             return $this->isRoomResponsible($user, $count);
         }
@@ -108,9 +115,13 @@ final class CustodyPolicy
         return $this->managesOrFollows($user, $count->department_id);
     }
 
-    /** R11: a room count is seen exactly by those who see the room (HR, storekeeper, its department's head, its responsible). */
+    /** R11: a room count is seen by those who see the room (HR, storekeeper, its department's head, its responsible); V38: and conductors. */
     public function viewRoomCount(User $user, InventoryCount $count): bool
     {
+        if ($user->can(Permission::InventoryConduct->value)) {
+            return true;
+        }
+
         $room = $count->room;
 
         return $room instanceof Room && app(RoomAccess::class)->mayView($user, $room);

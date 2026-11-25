@@ -66,7 +66,7 @@ return [
 
     // --- Custody ---
     'count_frequency' => ['monthly' => 'Every month', 'quarterly' => 'Every three months', 'semiannual' => 'Every six months', 'annual' => 'Every year'],
-    'count_status' => ['open' => 'Counting', 'submitted' => 'Submitted for review', 'reviewed' => 'Reviewed'],
+    'count_status' => ['open' => 'Counting', 'completed' => 'Completed'],
     'custody_condition' => ['new' => 'New', 'used' => 'Used', 'damaged' => 'Damaged'],
     'custody_status' => ['open' => 'In custody', 'returned' => 'Returned', 'written_off' => 'Written off', 'transferred' => 'Transferred'],
     'holder_type' => ['employee' => 'Employee', 'department' => 'Department'],
@@ -324,6 +324,7 @@ return [
         ],
         'inventory' => [
             'manage' => 'Manage inventory count schedules and reviews',
+            'conduct' => 'Conduct inventory counts',
         ],
         'evaluations' => [
             'view_all' => 'See all evaluations',

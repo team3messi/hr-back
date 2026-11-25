@@ -20,7 +20,6 @@ use Modules\Custody\Events\DamagedReturnRecorded;
 use Modules\Custody\Events\InventoryCountDue;
 use Modules\Custody\Events\InventoryCountOverdue;
 use Modules\Custody\Events\InventoryCountReminder;
-use Modules\Custody\Events\InventoryCountSubmitted;
 use Modules\DepartmentReports\Events\DepartmentReminderDue;
 use Modules\DepartmentReports\Events\DepartmentsEscalated;
 use Modules\DepartmentReports\Events\EvaluationAcknowledgmentDue;
@@ -118,7 +117,6 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         // Custody returns, department counts and handover reminders (notifications build, 2026-11-24).
         Event::listen(DamagedReturnRecorded::class, [SendCustodyNotifications::class, 'damagedReturnRecorded']);
         Event::listen(DamagedReturnDecided::class, [SendCustodyNotifications::class, 'damagedReturnDecided']);
-        Event::listen(InventoryCountSubmitted::class, [SendCustodyNotifications::class, 'countSubmitted']);
         Event::listen(HandoverAcknowledgmentDue::class, [SendCustodyNotifications::class, 'handoverDue']);
         Event::listen(StepReminded::class, [SendWorkflowNotifications::class, 'stepReminded']);
         Event::listen(StepEscalated::class, [SendWorkflowNotifications::class, 'stepEscalated']);

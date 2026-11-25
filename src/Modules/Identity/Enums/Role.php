@@ -64,6 +64,7 @@ enum Role: string
                 Permission::CustodyViewAll,
                 Permission::CustodyWriteOff,
                 Permission::InventoryManage,
+                Permission::InventoryConduct,
                 Permission::RolesGrantStorekeeper,
                 Permission::EvaluationsViewAll,
                 Permission::EvaluationsRespond,

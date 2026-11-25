@@ -84,20 +84,27 @@ it('ROOMS (RM-R7): HR schedules per room; a department schedule opens one count 
         ->toBe(collect([$this->room, $room2])->sort()->values()->all(), 'R7: a department schedule did not open one count per room');
 });
 
-it('ROOMS (RM-R6): only the room\'s responsible signs, with the right password; a wrong password signs nothing', function () {
+it('ROOMS (RM-R6, V38): the room\'s responsible or an inventory.conduct holder signs with THEIR OWN password; nobody else; a wrong password signs nothing', function (string $signer) {
+    // V38 (decision 2026-11-25): "anyone with inventory.conduct can count ANY room"; whoever submits re-enters their own
+    // password and is recorded as the signer. Anyone else (not the responsible, no inventory.conduct) is refused.
     $count = rcOpen($this->w, $this->room);
-    foreach (['manager', 'hr', 'storekeeper', 'employee'] as $who) {
+    $custodyBefore = collect(rmRoomRecords($this->room))->map(fn ($r): string => $r->item_id.':'.$r->condition.':'.(float) $r->quantity)->sort()->values()->all();
+    foreach (['manager', 'storekeeper', 'employee'] as $who) {
         expect(rmCall($this->w->{$who}, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())
             ->toBeIn([403, 404], "R6: {$who} signed the room count");
     }
-    expect(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'wrong-password'])->status())->toBe(422, 'R6: a wrong password signed')
+    $u = $this->w->{$signer};
+    expect(rmCall($u, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'wrong-password'])->status())->toBe(422, "R6: a wrong password signed ({$signer})")
         ->and(DB::table('inventory_counts')->where('id', $count)->value('signed_at'))->toBeNull();
-    expect(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBe(200, 'R6: the responsible cannot sign');
+    expect(rmCall($u, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBe(200, "R6: {$signer} cannot sign");
     $row = DB::table('inventory_counts')->where('id', $count)->first();
-    expect($row->signed_at)->not->toBeNull()->and($row->signed_by_employee_id)->toBe($this->w->colleague->employee_id);
-});
+    expect($row->signed_at)->not->toBeNull()
+        ->and($row->signed_by_employee_id)->toBe($u->fresh()->employee_id, "R6: the recorded signer is not the submitter ({$signer})");
+    $custodyAfter = collect(rmRoomRecords($this->room))->map(fn ($r): string => $r->item_id.':'.$r->condition.':'.(float) $r->quantity)->sort()->values()->all();
+    expect($custodyAfter)->toBe($custodyBefore, 'V38: the count changed the room\'s custody');
+})->with(['the room\'s responsible' => ['colleague'], 'an inventory.conduct holder (hr)' => ['hr']]);
 
-it('ROOMS (RM-R6): differences go to HR; the counter never reviews, even holding hr; the review applies them, splitting by condition', function () {
+it('ROOMS (RM-R6, V38): differences go to HR; the count is final and never changes custody; the removed review answers 410', function () {
     $count = rcOpen($this->w, $this->room);
     $chairLine = DB::table('inventory_count_lines')->where('inventory_count_id', $count)->whereIn('custody_record_id', DB::table('custody_records')->where('item_id', $this->chair->id)->pluck('id'))->value('id');
     $lines = DB::table('inventory_count_lines')->where('inventory_count_id', $count)->get()->map(fn ($l): array => ['id' => $l->id, 'counted_quantity' => (string) (float) $l->expected_quantity, 'condition' => null])->all();
@@ -107,14 +114,17 @@ it('ROOMS (RM-R6): differences go to HR; the counter never reviews, even holding
         : $l, $lines);
     rmCall($this->w->colleague, 'PUT', "/api/v1/inventory-counts/{$count}/lines", ['lines' => $lines])->assertOk();
     $hrNotices = DB::table('notifications')->where('notifiable_id', $this->w->admin->id)->count();
+    $custodyBefore = collect(rmRoomRecords($this->room))->map(fn ($r): string => $r->item_id.':'.$r->condition.':'.(float) $r->quantity)->sort()->values()->all();
     rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->assertOk();
     expect(DB::table('notifications')->where('notifiable_id', $this->w->admin->id)->count())->toBeGreaterThan($hrNotices, 'R6: HR is not told of the differences');
 
+    // V38 (decision 2026-11-25): no review step; a submitted count is final and never changes custody.
+    expect(DB::table('inventory_counts')->where('id', $count)->value('status'))->toBe('completed', 'V38: a submitted count is not final');
     $this->w->colleague->assignRole('hr');
-    expect(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/review", ['notes' => 'ok'])->status())->toBeIn([403, 404], 'R6: the counter reviewed its own count');
-    expect(rmCall($this->w->hr, 'POST', "/api/v1/inventory-counts/{$count}/review", ['notes' => 'ok'])->status())->toBe(200);
-    $chairs = collect(rmRoomRecords($this->room))->where('item_id', $this->chair->id)->map(fn ($r): string => $r->condition.':'.(float) $r->quantity)->sort()->values()->all();
-    expect($chairs)->toBe(['damaged:1', 'new:2'], 'R6: the review did not split the condition difference');
+    expect(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/review", ['notes' => 'ok'])->status())->toBe(410, 'V38: the removed review step still answers');
+    expect(rmCall($this->w->hr, 'POST', "/api/v1/inventory-counts/{$count}/review", ['notes' => 'ok'])->status())->toBe(410, 'V38: the removed review step still answers');
+    $custodyAfter = collect(rmRoomRecords($this->room))->map(fn ($r): string => $r->item_id.':'.$r->condition.':'.(float) $r->quantity)->sort()->values()->all();
+    expect($custodyAfter)->toBe($custodyBefore, 'V38: the count changed the room\'s custody');
 });
 
 it('ROOMS (§5): PDF and .docx links for the room\'s viewers only; the .docx is the form, split by condition, serial printed, signed by name and time', function () {

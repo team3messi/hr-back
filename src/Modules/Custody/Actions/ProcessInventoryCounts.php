@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Custody\Actions;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Modules\Calendar\Exceptions\NoWorkingDayFound;
@@ -20,7 +19,7 @@ use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Models\Room;
-use Modules\Custody\Services\CustodyRecords;
+use Modules\Custody\Services\InventoryCountOpener;
 
 /**
  * The daily count job (K7, C3, C4), idempotent:
@@ -39,7 +38,7 @@ final readonly class ProcessInventoryCounts
     public const int DEADLINE_WORKING_DAYS = 3;
 
     public function __construct(
-        private CustodyRecords $records,
+        private InventoryCountOpener $opener,
         private WorkCalendar $calendar,
     ) {}
 
@@ -126,44 +125,17 @@ final readonly class ProcessInventoryCounts
         $opened = 0;
 
         foreach ($this->targets($schedule) as [$departmentId, $roomId]) {
-            $alreadyOpen = InventoryCount::query()->where('status', CountStatus::Open)
-                ->when($roomId === null, fn (Builder $q) => $q->where('department_id', $departmentId)->whereNull('room_id'))
-                ->when($roomId !== null, fn (Builder $q) => $q->where('room_id', $roomId))
-                ->exists();
-            $records = CustodyRecord::query()->where('status', CustodyStatus::Open)->where('holder_type', HolderType::Department)
-                ->when($roomId === null, fn (Builder $q) => $q->where('holder_department_id', $departmentId)->whereNull('room_id'))
-                ->when($roomId !== null, fn (Builder $q) => $q->where('room_id', $roomId))
-                ->orderBy('opened_at')->orderBy('id')
-                ->get();
+            $records = $this->opener->records($departmentId, $roomId);
 
             // A room is counted even when empty (its form is signed); room-less custody only when there is some.
-            if ($alreadyOpen || ($roomId === null && $records->isEmpty())) {
+            if ($this->opener->hasOpen($departmentId, $roomId) || ($roomId === null && $records->isEmpty())) {
                 continue;
             }
 
             try {
                 // A savepoint: a concurrent run that opened the same count (partial unique indexes "one open room-less
                 // count per department" / "one open count per room") only rolls back this one, not the whole schedule.
-                $count = DB::transaction(function () use ($schedule, $departmentId, $roomId, $records): InventoryCount {
-                    $count = InventoryCount::query()->create([
-                        'schedule_id' => $schedule->id,
-                        'department_id' => $departmentId,
-                        'room_id' => $roomId,
-                        'due_on' => $schedule->next_due_on->toDateString(),
-                        'status' => CountStatus::Open,
-                    ]);
-
-                    foreach ($records as $record) {
-                        $expected = $this->records->openQuantity($record);
-                        // R6: a room count starts as the room's record (quantity and condition); the responsible
-                        // corrects what differs, then signs.
-                        $count->lines()->create($roomId === null
-                            ? ['custody_record_id' => $record->id, 'expected_quantity' => $expected]
-                            : ['custody_record_id' => $record->id, 'expected_quantity' => $expected, 'counted_quantity' => $expected, 'condition' => $record->condition?->value]);
-                    }
-
-                    return $count;
-                });
+                $count = $this->opener->open($departmentId, $roomId, $schedule->next_due_on->toDateString(), $schedule->id, $records);
             } catch (UniqueConstraintViolationException) {
                 continue;
             }

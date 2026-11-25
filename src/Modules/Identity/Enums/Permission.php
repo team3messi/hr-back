@@ -54,6 +54,8 @@ enum Permission: string
     case CustodyManage = 'custody.manage';
     case CustodyWriteOff = 'custody.write_off';
     case InventoryManage = 'inventory.manage';
+    // V38: open, fill and submit an inventory count of any room or department (not sensitive).
+    case InventoryConduct = 'inventory.conduct';
     case RolesGrantStorekeeper = 'roles.grant_storekeeper';
 
     // M3, M5, M7

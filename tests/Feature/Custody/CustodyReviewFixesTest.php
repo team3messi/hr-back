@@ -129,7 +129,7 @@ it('(LOW) opens one count per department even when another run opened one meanwh
         ->and(InventoryCount::query()->where('department_id', $this->w->it->id)->count())->toBe(1);
 });
 
-it('(LOW) shows count discrepancies clearly in the review response (flag only)', function () {
+it('(LOW) shows count discrepancies clearly in the completed count (flag only; V38: no review)', function () {
     $record = makeCustody($this->w->it, '4');
     DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
@@ -141,8 +141,9 @@ it('(LOW) shows count discrepancies clearly in the review response (flag only)',
     $this->postJson("/api/v1/inventory-counts/{$count->id}/submit")->assertOk();
 
     actingAsUser($this->w->admin);
-    $this->postJson("/api/v1/inventory-counts/{$count->id}/review")
+    $this->getJson("/api/v1/inventory-counts/{$count->id}")
         ->assertOk()
+        ->assertJsonPath('data.status', 'completed')
         ->assertJsonPath('data.discrepancy_count', 1)
         ->assertJsonPath('data.lines.0.has_discrepancy', true)
         ->assertJsonPath('data.lines.0.difference', '-1.000');

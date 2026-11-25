@@ -75,16 +75,15 @@ it('sends no damaged-return notice for a good return', function () {
     expect(cnKinds($this->w->hr))->not->toContain('custody_return.awaiting_decision');
 });
 
-it('tells the reviewers that a department count was submitted, never whoever counted', function () {
+it('V38: completing a count without differences sends no review notice to anyone (there is no review)', function () {
     $count = InventoryCount::factory()->create(['department_id' => $this->w->it->id, 'status' => CountStatus::Open]);
 
     DB::transaction(fn () => app(SubmitInventoryCount::class)->handle($count, $this->w->manager, null));
 
-    $note = DB::table('notifications')->where('notifiable_id', $this->w->hr->id)->where('type', 'inventory_count.submitted')->sole();
-    expect(json_decode($note->data, true)['url_path'])->toBe('/custody/counts/'.$count->id)
-        ->and(cnKinds($this->w->admin))->toContain('inventory_count.submitted')
-        ->and(cnKinds($this->w->manager))->not->toContain('inventory_count.submitted')
-        ->and(cnKinds($this->w->employee))->not->toContain('inventory_count.submitted');
+    expect($count->fresh()->status)->toBe(CountStatus::Completed)
+        ->and(DB::table('notifications')->where('type', 'like', 'inventory_count.%')->count())->toBe(0)
+        ->and(cnKinds($this->w->hr))->toBe([])
+        ->and(cnKinds($this->w->admin))->toBe([]);
 });
 
 it('reminds the receiver of an unacknowledged handover after 2 days, at most once a day', function () {

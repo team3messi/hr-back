@@ -3,6 +3,19 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+## 2026-11-25: Inventory counts without review (V38)
+
+- ⚠ **No review step:** submitting a count (`POST inventory-counts/{id}/submit`) is final; the status goes
+  `open → completed` (`submitted` and `reviewed` no longer occur). Nothing is applied to custody or stock; the count
+  shows its differences, and HR gets a notice when a completed count differs.
+- ⚠ **`POST inventory-counts/{id}/review`** is removed: always `410 Gone`. Hide the Review button.
+- **New permission `inventory.conduct`** (HR by default, not sensitive): see, fill and submit any room or department
+  count. The follow-up person, the department's managers and the room's responsible person keep counting their own.
+- **`POST inventory-counts {room_id | department_id}`** (`inventory.conduct`): open a count now (due today).
+  `201`; `403`; `409 {code: "count_already_open"}` when one is already open for that room / department's room-less
+  custody; `422` for an inactive room, both or neither target, or a department with no shared custody outside rooms.
+- Unchanged: schedules, rooms and the follow-up person stay with `inventory.manage`.
+
 ## 2026-11-25: Approvals inbox summary (additive)
 
 - **`GET approvals/inbox`** rows also carry `step_id`, `request_type`, `subject_id`, `reference`, `title` (request

@@ -88,14 +88,14 @@ it('wrong passwords are throttled (429 after 5 a minute)', function () {
     expect(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->status())->toBe(429);
 });
 
-it('a whole-record condition change is applied; a quantity difference is recorded, never applied', function () {
+it('V38: a condition change and a quantity difference are recorded, never applied to custody', function () {
     $other = StoreItem::factory()->returnable()->create(['name_ar' => 'طاولة']);
     rmRegister($this->w->hr, $this->room, [['item_id' => $other->id, 'quantity' => 2, 'condition' => 'new']])->assertCreated();
     // The table was registered after the count opened: it is not in this count.
     rmCall($this->w->colleague, 'PUT', "/api/v1/inventory-counts/{$this->count}/lines", ['lines' => [['id' => $this->line, 'counted_quantity' => '4', 'condition' => 'damaged']]])->assertOk();
     rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
-    rmCall($this->w->hr, 'POST', "/api/v1/inventory-counts/{$this->count}/review", [])->assertOk();
-    expect(CustodyRecord::query()->where('room_id', $this->room)->where('item_id', $this->chair->id)->pluck('condition')->map->value->all())->toBe(['damaged']);
+    rmCall($this->w->hr, 'POST', "/api/v1/inventory-counts/{$this->count}/review", [])->assertStatus(410);
+    expect(CustodyRecord::query()->where('room_id', $this->room)->where('item_id', $this->chair->id)->pluck('condition')->map->value->all())->not->toContain('damaged');
 
     rcfOpen($this->w, ['room_id' => $this->room]);
     $count = (string) DB::table('inventory_counts')->where('room_id', $this->room)->where('status', 'open')->value('id');
@@ -104,7 +104,6 @@ it('a whole-record condition change is applied; a quantity difference is recorde
     rmCall($this->w->colleague, 'PUT', "/api/v1/inventory-counts/{$count}/lines", ['lines' => $body])->assertOk();
     rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->assertOk();
     expect(rmCall($this->w->hr, 'GET', "/api/v1/inventory-counts/{$count}")->json('data.discrepancy_count'))->toBe(2);
-    rmCall($this->w->hr, 'POST', "/api/v1/inventory-counts/{$count}/review", [])->assertOk();
     expect(CustodyRecord::query()->where('room_id', $this->room)->orderBy('item_id')->pluck('quantity')->map(fn ($q): float => (float) $q)->sort()->values()->all())->toBe([2.0, 4.0]);
 });
 

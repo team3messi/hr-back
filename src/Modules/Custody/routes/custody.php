@@ -27,6 +27,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('inventory-schedules', [InventoryCountController::class, 'storeSchedule'])->name('custody.schedules.store');
     Route::patch('inventory-schedules/{schedule}', [InventoryCountController::class, 'updateSchedule'])->whereUuid('schedule')->name('custody.schedules.update');
     Route::get('inventory-counts', [InventoryCountController::class, 'index'])->name('custody.counts.index');
+    Route::post('inventory-counts', [InventoryCountController::class, 'store'])->name('custody.counts.store');
     Route::get('inventory-counts/{count}', [InventoryCountController::class, 'show'])->whereUuid('count')->name('custody.counts.show');
     Route::put('inventory-counts/{count}/lines', [InventoryCountController::class, 'saveLines'])->whereUuid('count')->name('custody.counts.lines');
     Route::post('inventory-counts/{count}/submit', [InventoryCountController::class, 'submit'])->whereUuid('count')->name('custody.counts.submit');

@@ -10,18 +10,15 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Custody\Enums\CustodyCondition;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Policies\CustodyPolicy;
-use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
-use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Store\Services\Decimal;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Count actions on the route's `count`: fill lines / submit (the follow-up person or the department's managers; a room
- * count: the room's responsible only, R6), review (inventory.manage, never by whoever counted or signed). A room count
+ * count: the room's responsible only, R6). V38: no review step. A room count
  * the caller may not see answers 404 (R11, M-1). Authorized before validation.
  */
 final class CountActionRequest extends FormRequest
@@ -34,24 +31,6 @@ final class CountActionRequest extends FormRequest
         if ($count instanceof InventoryCount && $count->room_id !== null
             && ! ($user instanceof User && app(CustodyPolicy::class)->viewRoomCount($user, $count))) {
             throw new NotFoundHttpException;
-        }
-
-        if ($this->routeIs('custody.counts.review')) {
-            // Security audit G-43 / H-04: whoever counted never reviews their own count.
-            if (! $user instanceof User || ! $user->can(Permission::InventoryManage->value)) {
-                return false;
-            }
-
-            if (! $count instanceof InventoryCount) {
-                return true;
-            }
-
-            // Whoever counted = whoever submitted, or signed (a room count), or the department's follow-up person (who fills the lines).
-            $follower = DepartmentCustodyFollower::query()->where('department_id', $count->department_id)->value('employee_id');
-
-            return ! OwnRecordGuard::same($count->counted_by_employee_id, $user->employee_id)
-                && ! OwnRecordGuard::same($count->signed_by_employee_id, $user->employee_id)
-                && ! OwnRecordGuard::same(is_string($follower) ? $follower : null, $user->employee_id);
         }
 
         return Gate::allows(CustodyPolicy::FILL_COUNT, [$count]);

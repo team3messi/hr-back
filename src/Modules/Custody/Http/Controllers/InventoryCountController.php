@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace Modules\Custody\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Custody\Actions\ListInventoryCounts;
-use Modules\Custody\Actions\ReviewInventoryCount;
+use Modules\Custody\Actions\OpenInventoryCount;
 use Modules\Custody\Actions\SaveCountSchedule;
 use Modules\Custody\Actions\SaveInventoryCountLines;
 use Modules\Custody\Actions\SubmitInventoryCount;
 use Modules\Custody\Http\Requests\CountActionRequest;
 use Modules\Custody\Http\Requests\ListCountsRequest;
+use Modules\Custody\Http\Requests\OpenInventoryCountRequest;
 use Modules\Custody\Http\Requests\SaveCountScheduleRequest;
 use Modules\Custody\Http\Resources\CountScheduleResource;
 use Modules\Custody\Http\Resources\InventoryCountResource;
@@ -22,12 +24,14 @@ use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
  * Inventory counts of shared custody (K7): Administration's schedules; counts opened by the daily job, filled and
- * submitted by the department's follow-up person (or its manager) within 3 working days, reviewed by Administration.
+ * submitted by the department's follow-up person (or its manager) within 3 working days. V38: a submitted count is
+ * final (completed); there is no review step.
  *
  * @tags Custody: inventory counts
  */
@@ -81,7 +85,7 @@ final class InventoryCountController
     }
 
     /**
-     * Submit a count for review (every line counted). R6: a room count is signed by the room's responsible only, who
+     * Submit a count (every line counted): V38, it is final (`completed`); nothing is applied to custody or stock. R6: a room count is signed by the room's responsible only, who
      * re-enters their password (`password`; a wrong one → 422, nothing signed); differences are sent to HR.
      *
      * @throws TooManyRequestsHttpException 5 wrong passwords in a minute
@@ -92,12 +96,31 @@ final class InventoryCountController
     }
 
     /**
-     * Review a submitted count (`inventory.manage`; never whoever counted or signed). Quantity discrepancies are resolved
-     * with write-offs / returns / registrations; a room count's condition differences are applied (split when needed).
+     * Removed (V38): a submitted count is final, there is no review. Always 410 Gone, whatever the id.
+     *
+     * @deprecated V38: answers 410 Gone
      */
-    public function review(CountActionRequest $request, InventoryCount $count, ReviewInventoryCount $action): InventoryCountResource
+    public function review(): JsonResponse
     {
-        return new InventoryCountResource($action->handle($count, $this->user($request), $request->notes())->load(self::WITH));
+        /**
+         * @status 410
+         *
+         * @body array{message: string}
+         */
+        return response()->json(['message' => __('custody.count_review_removed')], 410);
+    }
+
+    /**
+     * Open a count now (V38, `inventory.conduct`): `room_id` (an active room, even empty) or `department_id` (its
+     * room-less shared custody; none → 422). Due today, no schedule; a room count's lines start as the room's record.
+     * One open count per room / per department's room-less custody: another one → 409 `count_already_open`.
+     *
+     * @throws ConflictHttpException
+     */
+    public function store(OpenInventoryCountRequest $request, OpenInventoryCount $action): InventoryCountResource
+    {
+        /** @status 201 */
+        return new InventoryCountResource($action->handle($request->roomId(), $request->departmentId())->load(self::WITH));
     }
 
     private function user(Request $request): User

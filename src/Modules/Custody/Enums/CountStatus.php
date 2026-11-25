@@ -7,6 +7,6 @@ namespace Modules\Custody\Enums;
 enum CountStatus: string
 {
     case Open = 'open';
-    case Submitted = 'submitted';
-    case Reviewed = 'reviewed';
+    /** V38: submitted = final; there is no review step (old submitted / reviewed counts were migrated to it). */
+    case Completed = 'completed';
 }

@@ -130,7 +130,7 @@ describe('count sessions', function () {
         $this->count = InventoryCount::query()->sole();
     });
 
-    it('is filled and submitted by the follow-up person, then reviewed by Administration', function () {
+    it('is filled and submitted by the follow-up person, and the submitted count is final (V38: no review)', function () {
         $lineId = $this->count->lines()->sole()->id;
         actingAsUser($this->w->colleague);
 
@@ -139,14 +139,16 @@ describe('count sessions', function () {
             ->assertOk()
             ->assertJsonPath('data.lines.0.difference', '-1.000');
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit", ['notes' => 'تم'])
-            ->assertOk()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.counted_by_employee_id', $this->w->colleague->employee_id);
+            ->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.counted_by_employee_id', $this->w->colleague->employee_id);
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", ['lines' => [['id' => $lineId, 'counted_quantity' => '4']]])
             ->assertUnprocessable()->assertJsonValidationErrors('count');
-        $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review")->assertForbidden();
+        $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertUnprocessable()->assertJsonValidationErrors('count');
 
+        // V38: the review endpoint is gone for everyone; the count stays completed, never reviewed.
         actingAsUser($this->w->admin);
-        $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => 'سيُشطب المفقود'])
-            ->assertOk()->assertJsonPath('data.status', 'reviewed')->assertJsonPath('data.reviewed_by_user_id', $this->w->admin->id);
+        $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => 'x'])
+            ->assertStatus(410)->assertJsonPath('message', __('custody.count_review_removed'));
+        expect($this->count->fresh()->status->value)->toBe('completed')->and($this->count->fresh()->reviewed_by_user_id)->toBeNull();
     });
 
     it('refuses a line of another count', function () {
@@ -168,7 +170,7 @@ describe('count sessions', function () {
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", [])->assertForbidden();
 
         actingAsUser($this->w->admin);
-        $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", [])->assertForbidden(); // Administration reviews, does not count
+        $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", [])->assertUnprocessable(); // V38: HR (inventory.conduct) may count any department
         $this->getJson('/api/v1/inventory-counts?status=open')->assertJsonCount(1, 'data');
     });
 });

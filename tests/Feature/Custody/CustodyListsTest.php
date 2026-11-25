@@ -70,7 +70,7 @@ describe('GET custody/{custody}', function (): void {
         actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody/{$this->personal->id}/write-off", ['quantity' => '1', 'reason' => 'مفقود'])->assertCreated();
 
-        $count = InventoryCount::factory()->create(['department_id' => $this->w->it->id, 'due_on' => '2026-11-20', 'status' => CountStatus::Reviewed]);
+        $count = InventoryCount::factory()->create(['department_id' => $this->w->it->id, 'due_on' => '2026-11-20', 'status' => CountStatus::Completed]);
         InventoryCountLine::factory()->create(['inventory_count_id' => $count->id, 'custody_record_id' => $this->shared->id, 'expected_quantity' => '2', 'counted_quantity' => '2', 'condition' => 'good']);
 
         actingAsUser($this->w->employee);

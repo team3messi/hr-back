@@ -84,12 +84,6 @@ return [
             'written_off' => 'شُطبت',
         ],
     ],
-    'inventory_count' => [
-        'submitted' => [
-            'title' => 'تم تقديم جرد عهدة',
-            'body' => 'تم تقديم جرد عهدة :department وهو بانتظار مراجعتك.',
-        ],
-    ],
     'handover_reminder' => [
         'due' => [
             'title' => 'يرجى تأكيد استلام عهدة',

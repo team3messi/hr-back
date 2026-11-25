@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\CountStatus;
-use Modules\Custody\Events\InventoryCountSubmitted;
 use Modules\Custody\Events\RoomCountDifferencesFound;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Services\RoomCountDifferences;
@@ -19,11 +18,14 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * Submits an OPEN count for Administration's review; every line must have a counted quantity (K7).
+ * Submits an OPEN count; every line must have a counted quantity (K7). V38: the count is then final (`completed`);
+ * nothing is applied to custody or stock.
  *
  * R6: a room count is the room's responsible's electronic signature: their password is re-checked (a wrong one is a 422
- * and signs nothing; 5 wrong tries a minute → 429), then signed_by / signed_at are recorded with the submit. When the
- * count differs from the room's records (quantity or condition), HR is notified after the commit.
+ * and signs nothing; 5 wrong tries a minute → 429), then signed_by / signed_at are recorded with the submit.
+ * V38: for BOTH kinds (room and department), the differences from the records (quantity or condition) are recorded:
+ * `has_differences` is set at submit, the lines keep expected / counted, and HR (inventory.manage, never the counter) is
+ * notified after the commit. Differences are only reported: nothing is changed.
  */
 final readonly class SubmitInventoryCount
 {
@@ -49,8 +51,10 @@ final readonly class SubmitInventoryCount
             }
 
             $now = now();
+            $differs = $this->differences->any($locked);
             $locked->update([
-                'status' => CountStatus::Submitted,
+                'has_differences' => $differs,
+                'status' => CountStatus::Completed, // V38: final, nothing is reviewed or applied
                 'counted_by_employee_id' => $counter->employee_id,
                 'submitted_at' => $now,
                 'notes' => $notes,
@@ -58,15 +62,12 @@ final readonly class SubmitInventoryCount
             ]);
 
             if ($locked->room_id !== null) {
-                $differs = $this->differences->any($locked);
                 $this->audit->record(AuditAction::Updated, $locked, meta: ['operation' => 'room_count_signed', 'differences' => $differs], actorUserId: $counter->id);
+            }
 
-                if ($differs) {
-                    DB::afterCommit(fn () => RoomCountDifferencesFound::dispatch($locked->id));
-                }
-            } else {
+            if ($differs) {
                 $countId = $locked->id;
-                DB::afterCommit(fn () => InventoryCountSubmitted::dispatch($countId, $counter->id));
+                DB::afterCommit(fn () => RoomCountDifferencesFound::dispatch($countId));
             }
 
             return $locked->load('lines.record');

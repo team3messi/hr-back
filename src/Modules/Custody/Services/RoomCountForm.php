@@ -17,7 +17,7 @@ final readonly class RoomCountForm
     public const string DATE_LABEL = 'تاريخ الجرد:';
 
     /** @var list<string> */
-    public const array HEADERS = ['ت', 'اسم المادة أو الغرض', 'العدد', 'الحالة'];
+    public const array HEADERS = ['ت', 'اسم المادة أو الغرض', 'العدد', 'الحالة', 'الفرق'];
 
     public const string RESPONSIBLE_LABEL = 'اسم مسؤول الغرفة :';
 
@@ -25,11 +25,18 @@ final readonly class RoomCountForm
 
     public const string SIGNED_DATE_LABEL = 'التاريخ :';
 
-    /** Column widths of the company form, in twips (ت · item · count · condition). */
-    public const array COLUMN_TWIPS = [684, 5420, 1312, 1825];
+    /** V38: the differences column's header (added to the company form; its width is taken from the item column). */
+    public const string DIFFERENCE_HEADER = 'الفرق';
+
+    /** Column widths, in twips (ت · item · count · condition · difference); the company form's total width. */
+    public const array COLUMN_TWIPS = [684, 4320, 1312, 1825, 1100];
+
+    /** The item column of the company template, before the differences column took its share. */
+    public const int TEMPLATE_ITEM_TWIPS = 5420;
 
     /**
-     * @param  list<array{item: string, quantity: string, condition: string}>  $rows  one per line, in order (numbered when printed)
+     * @param  list<array{item: string, quantity: string, condition: string, difference: string}>  $rows  one per line, in order (numbered when printed)
+     * @param  string  $differences  V38: the differences summary under the table (empty while unsigned)
      */
     public function __construct(
         public string $room,
@@ -38,5 +45,6 @@ final readonly class RoomCountForm
         public string $responsible,
         public string $signature,
         public string $signedDate,
+        public string $differences = '',
     ) {}
 }

@@ -84,12 +84,6 @@ return [
             'written_off' => 'written off',
         ],
     ],
-    'inventory_count' => [
-        'submitted' => [
-            'title' => 'Inventory count submitted',
-            'body' => 'The custody count of :department was submitted and waits for your review.',
-        ],
-    ],
     'handover_reminder' => [
         'due' => [
             'title' => 'Please confirm a handover',

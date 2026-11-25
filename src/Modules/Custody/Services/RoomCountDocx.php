@@ -78,8 +78,11 @@ final class RoomCountDocx
 
         $this->append($xp, $this->paragraphWith($xp, $body, 'اسم الغرفة'), $form->room);
         $this->append($xp, $this->paragraphWith($xp, $body, 'تاريخ الجرد'), $form->countDate);
+        $this->addDifferenceColumn($xp);
         $this->rows($xp, $form);
-        $this->append($xp, $this->paragraphWith($xp, $body, 'اسم مسؤول الغرفة'), $form->responsible);
+        $responsible = $this->paragraphWith($xp, $body, 'اسم مسؤول الغرفة');
+        $this->differencesSummary($xp, $responsible, $form->differences);
+        $this->append($xp, $responsible, $form->responsible);
         $this->append($xp, $this->paragraphWith($xp, $body, 'التوقيع'), $form->signature);
         $this->append($xp, $this->paragraphWith($xp, $body, 'التاريخ :'), $form->signedDate);
 
@@ -113,7 +116,7 @@ final class RoomCountDocx
 
             $cells = $xp->query('./w:tc', $tr);
 
-            foreach ([(string) ($i + 1), $row['item'], $row['quantity'], $row['condition']] as $c => $value) {
+            foreach ([(string) ($i + 1), $row['item'], $row['quantity'], $row['condition'], $row['difference']] as $c => $value) {
                 $cell = $cells === false ? null : $cells->item($c);
 
                 if ($cell instanceof DOMElement) {
@@ -125,6 +128,90 @@ final class RoomCountDocx
         }
 
         $table->removeChild($template);
+    }
+
+    /**
+     * V38: a fifth column "الفرق" after the condition column: a grid column, and a copy of the condition cell in the
+     * header and the data row (the data row is the template of every line). Its width comes out of the item column, so
+     * the table keeps the form's total width.
+     */
+    private function addDifferenceColumn(DOMXPath $xp): void
+    {
+        $grid = $this->first($xp, '/w:document/w:body/w:tbl/w:tblGrid');
+        $columns = $xp->query('./w:gridCol', $grid);
+
+        if ($columns === false || $columns->length !== 4) {
+            throw new RuntimeException('The room form table does not have the expected four columns.');
+        }
+
+        $item = $columns->item(1);
+        $last = $columns->item(3);
+
+        if (! $item instanceof DOMElement || ! $last instanceof DOMElement) {
+            throw new RuntimeException('The room form grid is incomplete.');
+        }
+
+        $width = RoomCountForm::COLUMN_TWIPS[4];
+        $item->setAttributeNS(self::W, 'w:w', (string) (RoomCountForm::TEMPLATE_ITEM_TWIPS - $width));
+        $added = $last->cloneNode(true);
+
+        if ($added instanceof DOMElement) {
+            $added->setAttributeNS(self::W, 'w:w', (string) $width);
+            $grid->appendChild($added);
+        }
+
+        foreach ([1, 2] as $row) {
+            $cells = $xp->query("/w:document/w:body/w:tbl/w:tr[{$row}]/w:tc");
+
+            if ($cells === false || $cells->length < 4) {
+                throw new RuntimeException('The room form table row is incomplete.');
+            }
+
+            $itemCell = $cells->item(1);
+            $conditionCell = $cells->item(3);
+
+            if (! $itemCell instanceof DOMElement || ! $conditionCell instanceof DOMElement) {
+                throw new RuntimeException('The room form table row is incomplete.');
+            }
+
+            $this->setWidth($xp, $itemCell, RoomCountForm::TEMPLATE_ITEM_TWIPS - $width);
+
+            $copy = $conditionCell->cloneNode(true);
+
+            if ($copy instanceof DOMElement) {
+                $this->setWidth($xp, $copy, $width);
+                $this->setText($xp, $copy, $row === 1 ? RoomCountForm::DIFFERENCE_HEADER : '');
+                $conditionCell->parentNode?->appendChild($copy);
+            }
+        }
+    }
+
+    private function setWidth(DOMXPath $xp, DOMElement $cell, int $twips): void
+    {
+        $widths = $xp->query('./w:tcPr/w:tcW', $cell);
+        $tcW = $widths === false ? null : $widths->item(0);
+
+        if ($tcW instanceof DOMElement) {
+            $tcW->setAttributeNS(self::W, 'w:w', (string) $twips);
+            $tcW->setAttributeNS(self::W, 'w:type', 'dxa');
+        }
+    }
+
+    /** V38: the differences summary as its own paragraph, just before the responsible's line (none while unsigned). */
+    private function differencesSummary(DOMXPath $xp, DOMElement $before, string $summary): void
+    {
+        if ($summary === '') {
+            return;
+        }
+
+        $paragraph = $before->cloneNode(true);
+
+        if (! $paragraph instanceof DOMElement) {
+            return;
+        }
+
+        $this->setText($xp, $paragraph, $summary);
+        $before->parentNode?->insertBefore($paragraph, $before);
     }
 
     /** Sets the first text node of a cell, empties the others. */

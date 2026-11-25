@@ -370,7 +370,7 @@ Re-fetch `auth/me` after role changes and on app start; managed departments can 
 | Role | Default permissions |
 |---|---|
 | employee | none (self-service only) |
-| hr (Administration & HR) | employees.view_all, employees.manage, employees.view_financial, accounts.manage, organization.manage, contracts.view_all, contracts.manage, documents.view_all, documents.manage, document_types.manage, schedules.view_all, schedules.manage, settings.manage, audit.view, leave_types.manage, leave.view_all, leave_balances.manage, leave.record_any_date, approval_chains.manage, delegations.manage, requests.view_all, fault_reports.manage, attendance.view_all, attendance.manage, attendance.devices, store.manage_catalog, store.adjust_stock, store.view_all, store.import, custody.view_all, custody.write_off, custody.import_disputes.decide, inventory.manage, roles.grant_storekeeper, evaluations.view_all, evaluations.respond, performance.manage, department_reports.view_all, letters.templates.manage, thank_you.draft, warnings.manage, contracts.renewals.manage, circulars.publish_org, circulars.view_all, memos.view_all, issues.manage, clearance.manage, correspondence.manage, recruitment.manage, training.manage, hr_imports.manage |
+| hr (Administration & HR) | employees.view_all, employees.manage, employees.view_financial, accounts.manage, organization.manage, contracts.view_all, contracts.manage, documents.view_all, documents.manage, document_types.manage, schedules.view_all, schedules.manage, settings.manage, audit.view, leave_types.manage, leave.view_all, leave_balances.manage, leave.record_any_date, approval_chains.manage, delegations.manage, requests.view_all, fault_reports.manage, attendance.view_all, attendance.manage, attendance.devices, store.manage_catalog, store.adjust_stock, store.view_all, store.import, custody.view_all, custody.write_off, custody.import_disputes.decide, inventory.manage, inventory.conduct, roles.grant_storekeeper, evaluations.view_all, evaluations.respond, performance.manage, department_reports.view_all, letters.templates.manage, thank_you.draft, warnings.manage, contracts.renewals.manage, circulars.publish_org, circulars.view_all, memos.view_all, issues.manage, clearance.manage, correspondence.manage, recruitment.manage, training.manage, hr_imports.manage |
 | ceo | employees.view_all, attendance.view_all, thank_you.draft, thank_you.approve (+ the `ceo` complaint channel, complaint delegations, granting protected roles, V7 account actions) |
 | deputy_ceo | employees.view_all, attendance.view_all, warnings.decide, contracts.renewals.decide, performance.monitor (+ the `deputy_ceo` complaint channel, access-log oversight, monthly complaint counts, V7 account actions, approving thank-you letters to the CEO) |
 | system_admin | roles.manage (ordinary permissions only, V8), settings.manage, audit.view (values hidden, V11). Device registration is HR's. |
@@ -650,7 +650,8 @@ Offer both from the "recorded absent" / "missing punch" notification and from th
 | Custody record | personal: the holder, their managers; shared: the department's managers / follow-up person; `custody.view_all` | `GET custody/{id}` | The handover (number, acknowledged, `handed_over_by {id, name}`, `handed_over_at`), returns, write-offs and count history. |
 | Damaged returns queue | `custody.write_off` or `custody.view_all` | `GET custody-returns?status=pending_decision\|decided&condition=&employee_id=` | `pending_decision` = damaged, not yet decided, **oldest first**. Each row embeds the custody record. |
 | Custody follow-up person | the department manager or `inventory.manage` | `PUT departments/{id}/custody-follower` | |
-| Inventory counts | schedules and review: `inventory.manage`; fill / submit: the department's follow-up person or managers | `GET/POST inventory-schedules`, `PATCH inventory-schedules/{id}`, `GET inventory-counts`, `GET inventory-counts/{id}`, `PUT inventory-counts/{id}/lines`, `POST …/{id}/submit`, `POST …/{id}/review` | Statuses: open → submitted → reviewed. The reviewer is never the counter. |
+| Inventory schedules | `inventory.manage` (HR) | `GET/POST inventory-schedules`, `PATCH inventory-schedules/{id}` | The daily job opens the counts (one per room; one per department's room-less shared custody). |
+| Inventory counts (V38) | see / fill / submit: `inventory.conduct` (HR by default) on **any** room or department; also the department's follow-up person or managers (room-less custody) and the room's responsible person (a room count); see only: `inventory.manage`, `custody.view_all`, the room's viewers | `GET inventory-counts`, `GET inventory-counts/{id}`, `PUT inventory-counts/{id}/lines`, `POST …/{id}/submit`; open now: `POST inventory-counts {room_id \| department_id}` (`inventory.conduct`) | Statuses: open → completed. **Submit is final**: nothing is reviewed or applied to custody or stock. The result shows the differences (`discrepancy_count`; per line `difference`, `has_discrepancy`, condition); when a completed count differs, HR (`inventory.manage`) gets a notice (never the counter). **Open now**: exactly one of `room_id` (an active room, counted even when empty; lines pre-filled from the room) or `department_id` (its room-less shared custody); due today, no schedule, no "count due" notice. `201`; `403` without `inventory.conduct` (before validation); `409 {code: "count_already_open"}` when that room / department already has an open count; `422` for an inactive or unknown room, both or neither target, or a department with no shared custody outside rooms. ⚠ `POST inventory-counts/{id}/review` is removed: always `410`. |
 | Recipient picker | the storekeeper | `GET store/recipients?search=` | Active employees only: id, name, employee number, department (V25). |
 
 ### 6.12 Rooms and room inventory
@@ -672,8 +673,9 @@ responsible person. Everyone else gets 404 or an empty list; **employees see no 
   per room.
 - The responsible person fills `PUT inventory-counts/{id}/lines`. Lines open pre-filled; a mixed condition goes in
   `lines.*.conditions: [{condition, quantity}]`, summing to `counted_quantity`.
-- The responsible person **signs** with `POST inventory-counts/{id}/submit {password}` (wrong password 422; 5 per
-  minute). Differences go to HR.
+- The responsible person (or an `inventory.conduct` holder, V38) **signs** with `POST inventory-counts/{id}/submit {password}`
+  (wrong password 422; 5 per minute); the signer is recorded. The count is then final (`completed`); differences go
+  to HR.
 - Print / Word: `GET inventory-counts/{id}/pdf-link` and `…/docx-link`. Arabic, right-to-left, A4: title, room or
   department name, count date, the table (ت · اسم المادة أو الغرض · العدد · الحالة), then the responsible person's name,
   the electronic signature (name and time) and the signing date. Conditions print as جديد / مستعمل / تالف; mixed
@@ -1005,7 +1007,7 @@ The company's Excel workbook: sheet **"رصيد المواد"** (items) and **"�
 Every notification is also emailed (when the user has an address) with a button to `{FRONTEND_URL}{url_path}`. The
 person who acted is never notified of their own action. Every workflow step notifies: a request received and moved to
 the next approver, decisions, delegations, overrides waiting for a second person, letters waiting for approval,
-damaged returns, inventory counts submitted, handovers unacknowledged after 2 days.
+damaged returns, inventory counts completed with differences, handovers unacknowledged after 2 days.
 
 ### 9.2 Deep links (`url_path` → screen)
 

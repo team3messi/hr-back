@@ -8,15 +8,12 @@ use Illuminate\Notifications\DatabaseNotification;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Events\DamagedReturnDecided;
 use Modules\Custody\Events\DamagedReturnRecorded;
-use Modules\Custody\Events\InventoryCountSubmitted;
 use Modules\Custody\Models\CustodyReturn;
 use Modules\Custody\Models\DepartmentCustodyFollower;
-use Modules\Custody\Models\InventoryCount;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifier;
-use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Store\Events\HandoverAcknowledgmentDue;
 use Modules\Store\Models\Handover;
 
@@ -80,32 +77,6 @@ final readonly class SendCustodyNotifications
             subjectType: $message->subjectType,
             subjectId: $message->subjectId,
             urlPath: $message->urlPath,
-        ));
-    }
-
-    public function countSubmitted(InventoryCountSubmitted $event): void
-    {
-        $count = InventoryCount::query()->with('department')->find($event->inventoryCountId);
-
-        if (! $count instanceof InventoryCount) {
-            return;
-        }
-
-        $follower = DepartmentCustodyFollower::query()->where('department_id', $count->department_id)->value('employee_id');
-        $reviewers = User::query()->permission(Permission::InventoryManage->value)->where('is_active', true)->get()
-            ->reject(fn (User $u): bool => $u->id === $event->actorUserId
-                || OwnRecordGuard::same($count->counted_by_employee_id, $u->employee_id)
-                || OwnRecordGuard::same($count->signed_by_employee_id, $u->employee_id)
-                || OwnRecordGuard::same(is_string($follower) ? $follower : null, $u->employee_id));
-
-        $this->notifier->send($reviewers, new NotificationMessage(
-            kind: 'inventory_count.submitted',
-            titleKey: 'notifications.inventory_count.submitted.title',
-            bodyKey: 'notifications.inventory_count.submitted.body',
-            localizedParams: ['department' => ['ar' => $count->department->name_ar, 'en' => $count->department->name_en]],
-            subjectType: 'inventory_count',
-            subjectId: $count->id,
-            urlPath: '/custody/counts/'.$count->id,
         ));
     }
 

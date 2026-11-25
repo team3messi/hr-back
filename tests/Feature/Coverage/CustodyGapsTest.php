@@ -23,8 +23,9 @@ beforeEach(function () {
     $this->count = InventoryCount::query()->sole();
 });
 
-it('lets only the follow-up person (or the manager) submit a count: others 403, unknown 404', function () {
-    foreach ([$this->w->employee, $this->w->storekeeper, $this->w->hr, managerUserOf(Department::factory()->create())] as $refused) {
+it('lets only the follow-up person, the manager or an inventory.conduct holder submit a count: others 403, unknown 404', function () {
+    // V38: HR holds inventory.conduct and may count any department, so it is no longer refused here.
+    foreach ([$this->w->employee, $this->w->storekeeper, managerUserOf(Department::factory()->create())] as $refused) {
         actingAsUser($refused);
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertForbidden();
     }
@@ -33,11 +34,12 @@ it('lets only the follow-up person (or the manager) submit a count: others 403, 
     $this->postJson('/api/v1/inventory-counts/01a1f3cc-0000-7000-8000-000000000000/submit')->assertNotFound();
 });
 
-it('refuses to review a count that is not submitted, and validates the notes', function () {
+it('answers 410 Gone on the removed review endpoint (V38), whatever the count, its status or the body', function () {
     actingAsUser($this->w->admin);
-    $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review")->assertUnprocessable()->assertJsonValidationErrors('count');
-    $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => str_repeat('x', 2001)])
-        ->assertUnprocessable()->assertJsonValidationErrors('notes');
+    $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review")->assertStatus(410);
+    $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => str_repeat('x', 2001)])->assertStatus(410);
+    $this->postJson('/api/v1/inventory-counts/01a1f3cc-0000-7000-8000-000000000000/review')->assertStatus(410);
+    expect($this->count->fresh()->status->value)->toBe('open');
 });
 
 it('lets only inventory.manage holders (HR) update a schedule (403 / 404), and validates the update', function () {

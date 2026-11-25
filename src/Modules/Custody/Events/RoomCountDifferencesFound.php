@@ -6,7 +6,7 @@ namespace Modules\Custody\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** R6: a signed room count differs from the room's records (quantity or condition): HR reviews it. */
+/** R6 / V38: a completed count (room or department) differs from the records (quantity or condition): HR is told. */
 final readonly class RoomCountDifferencesFound
 {
     use Dispatchable;

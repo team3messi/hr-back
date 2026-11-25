@@ -11,7 +11,9 @@ return [
     'holder_inactive' => 'The new holder must be an active employee or department.',
     'receiver_not_allowed' => 'For a department, the receiver must be its custody follow-up person or its manager.',
     'count_not_open' => 'This count is no longer open.',
-    'count_not_submitted' => 'Only a submitted count can be reviewed.',
+    'count_already_open' => 'This room or department already has an open count.',
+    'nothing_to_count' => 'This department holds no shared custody outside rooms to count.',
+    'count_review_removed' => 'Inventory count review was removed: a submitted count is final.',
     'line_not_in_count' => 'This line does not belong to the count.',
     'count_incomplete' => 'Every line must be counted before submitting.',
     'follower_not_in_department' => 'The follow-up person must be an active employee of this department.',
@@ -46,7 +48,8 @@ return [
         'conditions_sum' => 'The quantities per condition must add up to the counted quantity.',
         'sign_too_many' => 'Too many wrong passwords. Try again in a minute.',
         'notifications' => [
-            'room_count_differences' => ['title' => 'Room count with differences', 'body' => 'The count of :room was signed with quantity or condition differences: it needs a review.'],
+            'room_count_differences' => ['title' => 'Room count with differences', 'body' => 'The count of :room was signed with quantity or condition differences. They are recorded on the count; stock and custody are unchanged.'],
+            'count_differences' => ['title' => 'Inventory count with differences', 'body' => 'The custody count of :department was completed with quantity or condition differences. They are recorded on the count; stock and custody are unchanged.'],
         ],
     ],
 ];
