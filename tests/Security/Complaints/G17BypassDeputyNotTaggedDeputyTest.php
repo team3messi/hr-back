@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBE G-17 (owner decision (a)) (re-verification). Asserts the SAFE behaviour; FAILS while the bypass works.
+ * BYPASS PROBE G-17 (decision (a)) (re-verification). Asserts the SAFE behaviour; FAILS while the bypass works.
  * Fix: PreviewComplaintLevel::resolve refuses when the forced REASONS contain both Ceo and DeputyCeo
  * (src/Modules/Complaints/Actions/PreviewComplaintLevel.php:~77-82). But the reason is the FIRST matching rule:
  * - LevelResolver::forParty checks isAdminHrStaff BEFORE the Deputy role (src/Modules/Complaints/Services/LevelResolver.php:~54-60),

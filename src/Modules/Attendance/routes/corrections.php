@@ -10,5 +10,5 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('attendance/corrections', [FingerprintCorrectionController::class, 'index'])->name('attendance.corrections.index');
     Route::post('attendance/corrections', [FingerprintCorrectionController::class, 'store'])->name('attendance.corrections.store');
     Route::get('attendance/corrections/{correction}', [FingerprintCorrectionController::class, 'show'])->whereUuid('correction')->name('attendance.corrections.show');
-    Route::post('attendance/corrections/{correction}/withdraw', [FingerprintCorrectionController::class, 'withdraw'])->whereUuid('correction')->name('attendance.corrections.withdraw');
+    Route::post('attendance/corrections/{correction}/withdraw', [FingerprintCorrectionController::class, 'withdraw'])->whereUuid('correction')->middleware('visible:correction')->name('attendance.corrections.withdraw');
 });

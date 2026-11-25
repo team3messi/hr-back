@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions TR-T1–TR-T8, LIGHT tier: the module's own rules, security review, 2026-11-23). Target: tests/Security/Training/.
- * Written from the plan only (not from the implementation).
+ *
  * PICKED CONTRACT (CONFIRMED 2026-11-23; permission `training.manage`, HR):
  * - POST trainings (multipart) {course_name, provider, starts_on, ends_on, hours, certificate?, employee_id? (HR only)}
  * → 201 {data.id}: an employee submits ITS OWN (an employee_id from a non-HR is refused or ignored); HR may add one

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-11 (owner: "With no active storekeeper, HR can hand over (logged, never to self).")
- * Written from docs/security/audit-2026-11.md §4 only. Scenario (d2b4500): the storekeeper is away / disabled; approved item requests
+ * Security spec: H-11 (owner: "With no active storekeeper, HR can hand over (logged, never to self).")
+ * Scenario (d2b4500): the storekeeper is away / disabled; approved item requests
  * stall because only store.handover may deliver. Safe: with NO active storekeeper an HR member can record a handover
  * (audited), never to themselves. contract notes (guard): while an active storekeeper exists, HR still cannot hand over.
  * Tagged tests FAIL on d2b4500; untagged guards pass.

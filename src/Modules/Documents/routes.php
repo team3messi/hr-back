@@ -12,8 +12,8 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('document-types', [DocumentTypeController::class, 'store'])->name('document-types.store');
     Route::patch('document-types/{documentType}', [DocumentTypeController::class, 'update'])->name('document-types.update');
 
-    Route::get('employees/{employee}/documents', [EmployeeDocumentController::class, 'index'])->name('employees.documents.index');
-    Route::post('employees/{employee}/documents', [EmployeeDocumentController::class, 'store'])->name('employees.documents.store');
+    Route::get('employees/{employee}/documents', [EmployeeDocumentController::class, 'index'])->middleware('visible:employee')->name('employees.documents.index');
+    Route::post('employees/{employee}/documents', [EmployeeDocumentController::class, 'store'])->middleware('visible:employee')->name('employees.documents.store');
 
     Route::get('documents/{document}/download', [EmployeeDocumentController::class, 'downloadLink'])->name('documents.download');
     Route::delete('documents/{document}', [EmployeeDocumentController::class, 'destroy'])->name('documents.destroy');

@@ -26,13 +26,13 @@ it('lets hr issue a temporary password for a BRAND-NEW employee account (H-01: n
     $response = $this->postJson("/api/v1/users/{$target->id}/temporary-password")
         ->assertOk()
         ->assertJsonPath('data.user.id', $target->id)
-        ->assertJsonPath('data.user.must_change_password', true);
+        ->assertJsonPath('data.user.must_change_password', false); // V36: no forced change
 
     $password = $response->json('data.temporary_password');
     $target->refresh();
 
     expect(Hash::check($password, $target->password))->toBeTrue()
-        ->and($target->must_change_password)->toBeTrue()
+        ->and($target->must_change_password)->toBeFalse()
         ->and($target->tokens()->count())->toBe(0)
         ->and(AuditLog::query()->where('action', AuditAction::TemporaryPasswordIssued)->sole()->subject_id)->toBe($target->id)
         ->and(json_encode(AuditLog::all()->toArray()))->not->toContain($password);
@@ -170,7 +170,7 @@ describe('sensitive accounts never get a readable password (review fix, two-pers
         expect((string) $approved->headers->get('Cache-Control'))->toContain('no-store');
         $password = $approved->json('data.temporary_password');
         expect(Hash::check($password, $staff->fresh()->password))->toBeTrue()
-            ->and($staff->fresh()->must_change_password)->toBeTrue()
+            ->and($staff->fresh()->must_change_password)->toBeFalse() // V36: no forced change
             ->and($staff->tokens()->count())->toBe(0)
             ->and(json_encode(AuditLog::all()->toArray()))->not->toContain($password)
             ->and(json_encode(DB::table('notifications')->get()))->not->toContain($password);

@@ -27,6 +27,7 @@ use Modules\Requests\Contracts\HasAttachments;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Requests\Services\AttachmentStore;
 use Modules\Workflow\Contracts\Approvable;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -68,7 +69,7 @@ use Modules\Workflow\Services\StepAuthority;
     'reason', 'status', 'submitted_by_user_id', 'recorded_by_hr', 'original_ends_on',
 ])]
 #[UseFactory(LeaveRequestFactory::class)]
-final class LeaveRequest extends Model implements Approvable, HasAttachments
+final class LeaveRequest extends Model implements Approvable, HasAttachments, SummarizesForInbox
 {
     /** @use HasFactory<LeaveRequestFactory> */
     use HasFactory;
@@ -298,5 +299,35 @@ final class LeaveRequest extends Model implements Approvable, HasAttachments
             'recorded_by_hr' => 'boolean',
             'original_ends_on' => 'date',
         ];
+    }
+
+    /** @return list<string> */
+    public static function inboxRelations(): array
+    {
+        return ['leaveType'];
+    }
+
+    /** Leave requests have no document number. */
+    public function inboxReference(): ?string
+    {
+        return null;
+    }
+
+    /** "<type>: 3 days, 2026-12-01 → 2026-12-03"; hourly "<type>: 1:30 hours, 2026-12-01"; a restricted type as "Leave" (H-17). */
+    public function inboxTitle(?User $viewer): string
+    {
+        $type = $this->leaveType->shapeFor($this->leaveType->visibleTo($viewer, $this->employee_id))['name'];
+
+        if ($this->leaveType->isHourly()) {
+            $minutes = (int) round($this->amount);
+
+            return __('workflow.inbox.leave_hours', ['type' => $type, 'duration' => sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60), 'date' => $this->starts_on->toDateString()]);
+        }
+
+        $days = rtrim(rtrim(number_format($this->amount, 2, '.', ''), '0'), '.');
+
+        return __($days === '1' ? 'workflow.inbox.leave_one_day' : 'workflow.inbox.leave_days', [
+            'type' => $type, 'days' => $days, 'from' => $this->starts_on->toDateString(), 'to' => $this->ends_on->toDateString(),
+        ]);
     }
 }

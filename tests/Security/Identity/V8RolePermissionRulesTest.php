@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC / GUARDS (owner decision V8, with V1, V6, V20, V21, V26; security review, 2026-11-24, V8 mapping task).
+ * SECURITY SPEC / GUARDS (decision V8, with V1, V6, V20, V21, V26; security review, 2026-11-24, V8 mapping task).
  * V8: the system admin edits ORDINARY permissions; SENSITIVE permissions and the system admin role only by the CEO.
  * V21: nobody changes their own roles; the system admin can't edit the permissions of roles it grants.
  * Review fixes: the executive seats (ceo, deputy_ceo) move on the server only; their roles' permissions never change
  * through the API; nobody edits a role they hold; the SEAT_BOUND permissions never move through the API.
- * This file fills the gaps found when mapping V8 to tests/Security (other rules are pinned elsewhere, see the review
- * record §29). Every check asserts both the status and that nothing changed.
+ * This file fills the gaps found when mapping V8 to tests/Security (other V8 rules are pinned in Identity/*, Correspondence,
+ * Recruitment and StoreImport access tests). Every check asserts both the status and that nothing changed.
  * World: tests/Feature/Complaints/Core/Support/CoreWorld.php (+ a storekeeper).
  */
 

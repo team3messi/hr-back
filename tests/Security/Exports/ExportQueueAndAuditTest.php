@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (the decisions items 1, 4 and item 5 bullet 6; the API contract (docs/DECISIONS.md); owner decision Q4).
+ * SECURITY SPEC (the decisions items 1, 4 and item 5 bullet 6; the API contract (docs/DECISIONS.md); decision Q4).
  * Scenario: row values or filter values copied into the queued job (and so into jobs / failed_jobs payloads), or into
  * the audit log.
  * SAFE: every export is queued (202, no synchronous path: with a fake queue the export stays `queued` and one job is

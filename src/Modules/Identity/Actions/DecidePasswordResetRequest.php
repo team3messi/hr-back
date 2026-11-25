@@ -65,7 +65,7 @@ final readonly class DecidePasswordResetRequest
             } elseif ($approve) {
                 $account = User::query()->whereKey($locked->user_id)->lockForUpdate()->firstOrFail();
                 $password = $this->passwords->generate();
-                $account->forceFill(['password' => $password, 'must_change_password' => true])->save();
+                $account->forceFill(['password' => $password, 'must_change_password' => false])->save(); // V36
                 $this->tokens->revokeAll($account);
                 $this->audit->record(AuditAction::TemporaryPasswordIssued, $account, meta: ['reason' => 'approved_reset_request', 'request_id' => $locked->id]);
                 TemporaryPasswordIssued::dispatch($account->id, $decider->id);

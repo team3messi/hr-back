@@ -27,8 +27,12 @@ final class AuthUserResource extends JsonResource
             'email' => $this->email,
             /** Language of emails and notifications (`ar` or `en`). Saved at login from Accept-Language; change with PATCH auth/me/locale. */
             'locale' => $this->preferredLocale(),
-            /** True while the temporary password has not been changed: only auth endpoints are usable. */
-            'must_change_password' => $this->must_change_password,
+            /**
+             * Deprecated (V36): always false. There is no forced password change any more.
+             *
+             * @var bool
+             */
+            'must_change_password' => false,
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             /** @var list<string> */
             'roles' => $this->getRoleNames()->values()->all(),

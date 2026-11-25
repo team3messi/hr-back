@@ -92,8 +92,9 @@ it('runs the foundation flow end to end through the API', function () {
     $employeeRefresh = $login->getCookie('hr_refresh_token', decrypt: false)?->getValue();
     expect($employeeRefresh)->toBeString()->not->toBeEmpty();
 
-    api('GET', 'auth/me', $employee)->assertOk()->assertJsonPath('data.must_change_password', true);
-    api('GET', 'me/profile', $employee)->assertForbidden()->assertJsonPath('code', 'password_change_required');
+    // V36: no forced change: the new account works at once with the password it was given.
+    api('GET', 'auth/me', $employee)->assertOk()->assertJsonPath('data.must_change_password', false);
+    api('GET', 'me/profile', $employee)->assertOk();
 
     // Changing the password ends every session and starts a new one for this device (new token + cookie).
     $changed = api('POST', 'auth/change-password', $employee, [
@@ -123,7 +124,7 @@ it('runs the foundation flow end to end through the API', function () {
     expect($visibleIds)->toContain($employeeId)->not->toContain($outsiderId);
 
     api('GET', "employees/{$employeeId}", $manager)->assertOk();
-    api('GET', "employees/{$outsiderId}", $manager)->assertForbidden();
+    api('GET', "employees/{$outsiderId}", $manager)->assertNotFound(); // A.18
     api('GET', "employees/{$employeeId}/contracts", $manager)->assertForbidden();
     api('GET', "employees/{$employeeId}/contracts", $employee)->assertOk()->assertJsonCount(1, 'data');
 

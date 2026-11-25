@@ -10,6 +10,7 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Services\FinancialAttributeFilter;
 use Modules\HrImports\Contracts\HrImportKindHandler;
 use Modules\HrImports\Enums\HrImportChoice;
 use Modules\HrImports\Enums\HrImportKind;
@@ -38,7 +39,10 @@ final readonly class ContractsKind implements HrImportKindHandler
 
     private const array DIGITS = ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', '٫' => '.'];
 
-    public function __construct(private CreateContract $create) {}
+    public function __construct(
+        private CreateContract $create,
+        private FinancialAttributeFilter $financial,
+    ) {}
 
     public function check(HrImport $import, array $rows, User $uploader): void
     {
@@ -178,7 +182,10 @@ final readonly class ContractsKind implements HrImportKindHandler
                 continue;
             }
 
-            if ($type instanceof EmploymentType && $salary !== false && ! $check->hasErrors() && $this->same($contract, $type, $start, $end, $salary)) {
+            // FR-HI5: `unchanged` compares the salary, so it is used only for an uploader who may see salaries (F6);
+            // for anyone else every overlap is the existing_contract conflict (no salary oracle).
+            if ($type instanceof EmploymentType && $salary !== false && ! $check->hasErrors()
+                && $this->financial->canView($uploader, $employee->id) && $this->same($contract, $type, $start, $end, $salary)) {
                 $check->unchanged('unchanged_contract');
             } else {
                 $check->conflict('existing_contract', false, ['contract_id' => $contract->id], [

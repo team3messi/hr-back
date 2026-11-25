@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: G-16 / P-B10 / P-B09 + owner decision H-17:
+ * Security spec: G-16 / P-B10 / P-B09 + decision H-17:
  * "The manager (first-stage approver) sees 'leave', never the restricted type; HR and the employee see it. Apply the
  * same rule to the leave_attachment_missing notification and to approval step notes (P-B09)."
  * Restricted type = attachment_restricted (seeded: sick, maternity). A safe response to a manager contains neither the

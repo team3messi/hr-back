@@ -6,6 +6,7 @@ namespace Modules\Identity\Actions;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Events\TemporaryPasswordIssued;
@@ -36,6 +37,11 @@ final readonly class CreateEmployeeAccount
     {
         $email = $email === null ? $employee->email : mb_strtolower(trim($email));
 
+        // FR-HI1 (defence in depth): a terminated or deleted employee never gets a login account (SetAccountActive).
+        if ($employee->trashed() || $employee->status === EmployeeStatus::Terminated) {
+            throw ValidationException::withMessages(['employee' => __('identity.account_employee_terminated')]);
+        }
+
         if ($employee->user()->exists()) {
             throw ValidationException::withMessages([
                 'employee' => __('identity.account_already_exists'),
@@ -54,7 +60,7 @@ final readonly class CreateEmployeeAccount
             'name' => $employee->full_name_ar,
             'email' => $email,
             'password' => $temporaryPassword,
-            'must_change_password' => true,
+            'must_change_password' => false, // V36: works at once with the password it was given
             'is_active' => true,
         ]);
 

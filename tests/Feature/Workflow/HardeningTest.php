@@ -201,11 +201,11 @@ describe('#3 robustness of the scheduled runs', function () {
     });
 });
 
-it('#5 answers 403 before validating the body for someone who may not decide', function () {
+it('#5 answers before validating the body for someone who may not decide (404: the test request is hidden, A.18)', function () {
     $instance = World::submit($this->w->employee);
     Sanctum::actingAs($this->w->hr);
 
-    $this->postJson("/api/v1/approval-steps/{$instance->steps[0]->id}/reject", [])->assertForbidden();
+    $this->postJson("/api/v1/approval-steps/{$instance->steps[0]->id}/reject", [])->assertNotFound();
 });
 
 describe('#6 chain step rules', function () {

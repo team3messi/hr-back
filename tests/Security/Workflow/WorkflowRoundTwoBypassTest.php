@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (round-2 re-verification of the developer fixes). Each asserts the SAFE behaviour.
+ * Security spec (round-2 re-verification of the developer fixes). Each asserts the SAFE behaviour.
  * P-A01 (c): targeting a PARENT department covers the HR member's own department (targets include each department's
  * whole subtree), so it is self-targeting too. Safe: 403/422, like targeting the own department.
  * G-11 (c): the storekeeper manages department D and hands stock to D WITHOUT naming a receiver; the default receiver

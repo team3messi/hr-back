@@ -9,6 +9,7 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Modules\Identity\Models\User;
+use Modules\Shared\Services\MailSwitch;
 use RuntimeException;
 
 /**
@@ -48,18 +49,24 @@ final class ProductionCheckCommand extends Command
     /** The test-only complaints key committed in phpunit.xml (public; refused in production). */
     private const string PUBLIC_TEST_COMPLAINTS_KEY = 'base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=';
 
-    protected $description = 'Check the production configuration (environment, debug, mail, complaints key, file serving, accounts with a known default password); fails on any problem';
+    protected $description = 'Check the production configuration (environment, debug, mail, complaints key, file serving, accounts with a known default password, the refresh cookie, https origins); fails on any problem';
 
     public function handle(): int
     {
         $failures = array_filter([
             'APP_ENV' => $this->environmentProblem(),
             'APP_DEBUG' => config()->boolean('app.debug') ? 'debug mode is on: errors would show code, SQL and settings.' : null,
-            'MAIL_MAILER' => $this->mailProblem(),
+            'MAIL_MAILER' => MailSwitch::enabled() ? $this->mailProblem() : null, // no email service: nothing to deliver
             'HR_COMPLAINTS_KEY' => $this->complaintsKeyProblem(),
             'FILESYSTEM (config/filesystems.php)' => $this->filesProblem(),
             'DEFAULT_PASSWORDS' => $this->defaultPasswordsProblem(),
+            'HR_REFRESH_COOKIE_SECURE' => config('hr.auth.refresh_cookie.secure') === true ? null : 'the refresh-token cookie is not Secure: the 90-day refresh token would travel over plain HTTP (set it to true).',
+            'CORS_ALLOWED_ORIGINS (FRONTEND_URL)' => $this->originsProblem(),
         ]);
+
+        if (! MailSwitch::enabled()) {
+            $this->info('INFO MAIL_ENABLED: email is disabled: no email is sent (password resets go through HR in the app); MAIL_MAILER is not checked.');
+        }
 
         foreach ($failures as $name => $problem) {
             $this->error("FAIL {$name}: {$problem}");
@@ -183,6 +190,30 @@ final class ProductionCheckCommand extends Command
         }
 
         return null;
+    }
+
+    /**
+     * RC-01: the browser origins the API trusts with credentials (CORS_ALLOWED_ORIGINS, default FRONTEND_URL) and the
+     * frontend address used in reset / confirm-email links must all be https:// (never `*`). Names the origins only.
+     */
+    private function originsProblem(): ?string
+    {
+        $origins = config('cors.allowed_origins');
+        $bad = [];
+
+        foreach ([...(is_array($origins) ? $origins : []), config('hr.frontend_url')] as $origin) {
+            if (! is_string($origin) || ! str_starts_with(mb_strtolower(trim($origin)), 'https://')) {
+                $bad[] = is_string($origin) && $origin !== '' ? $origin : '(empty)';
+            }
+        }
+
+        $patterns = config('cors.allowed_origins_patterns');
+
+        if (is_array($patterns) && $patterns !== []) {
+            $bad[] = 'allowed_origins_patterns is set (list exact https:// origins instead)';
+        }
+
+        return $bad === [] ? null : 'every trusted browser origin and FRONTEND_URL must be https://; not: '.implode(', ', array_unique($bad)).'.';
     }
 
     /** Active accounts whose password is a known default one: the count and emails only, never the password. */

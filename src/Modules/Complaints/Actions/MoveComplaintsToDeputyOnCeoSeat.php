@@ -13,7 +13,9 @@ use Modules\Complaints\Enums\ComplaintStatus;
 use Modules\Complaints\Events\ComplaintRouted;
 use Modules\Complaints\Models\Complaint;
 use Modules\Complaints\Models\ComplaintAssignment;
+use Modules\Complaints\Notifications\ComplaintNotifier;
 use Modules\Complaints\Services\ComplaintAccessLogger;
+use Modules\Complaints\Services\ComplaintVisibilityService;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -26,10 +28,18 @@ use Modules\Organization\Models\Department;
  * routing notices follow. Also when the CEO becomes the manager of an accused department (L-V30a, reason
  * `ceo_became_manager`, run after the manager change). Idempotent: complaints already with the Deputy are left alone; a holder without the ceo
  * role (e.g. the Deputy seat) changes nothing.
+ * RA-3 (decided 2026-11-25): a complaint the Deputy CEO filed or is a party to is NOT moved (the Deputy could not
+ * handle it); it stays in its current channel, where the new CEO, as a party, still never sees it. Left in the CEO
+ * channel with no eligible handler, it waits there and the content-free "no eligible handler" alert goes out (V22,
+ * ComplaintNotifier::alertUnhandled, once per complaint).
  */
 final readonly class MoveComplaintsToDeputyOnCeoSeat
 {
-    public function __construct(private ComplaintAccessLogger $log) {}
+    public function __construct(
+        private ComplaintAccessLogger $log,
+        private ComplaintVisibilityService $visibility,
+        private ComplaintNotifier $notifier,
+    ) {}
 
     /**
      * @param  string  $reason  `seat_change` (the accused took the CEO seat) or `ceo_became_manager` (L-V30a: the CEO
@@ -56,12 +66,18 @@ final readonly class MoveComplaintsToDeputyOnCeoSeat
             ->pluck('id');
 
         $moved = 0;
+        $stays = [];
 
         foreach ($ids as $id) {
-            $moved += DB::transaction(function () use ($id, $reason): int {
+            $moved += DB::transaction(function () use ($id, $reason, &$stays): int {
                 $complaint = Complaint::query()->whereKey($id)->lockForUpdate()->first();
 
-                if (! $complaint instanceof Complaint || $complaint->status === ComplaintStatus::Closed || $complaint->channel === ComplaintChannel::DeputyCeo) {
+                if (! $complaint instanceof Complaint || $complaint->status === ComplaintStatus::Closed || $complaint->channel === ComplaintChannel::DeputyCeo
+                    || $this->deputyIsInvolved($complaint)) {
+                    if ($complaint instanceof Complaint && $complaint->channel === ComplaintChannel::Ceo) {
+                        $stays[] = $complaint->id;
+                    }
+
                     return 0;
                 }
 
@@ -82,6 +98,29 @@ final readonly class MoveComplaintsToDeputyOnCeoSeat
             });
         }
 
+        foreach ($stays as $id) {
+            $complaint = Complaint::query()->with('parties.department')->find($id);
+
+            if ($complaint instanceof Complaint && $this->visibility->handlers($complaint) === []) {
+                $this->notifier->alertUnhandled($complaint);
+            }
+        }
+
         return $moved;
+    }
+
+    /** RA-3: whether a Deputy CEO seat holder filed the complaint or is one of its parties. */
+    private function deputyIsInvolved(Complaint $complaint): bool
+    {
+        $complaint->loadMissing('parties.department');
+
+        foreach (User::query()->role(Role::DeputyCeo->value)->with('employee')->get() as $deputy) {
+            if (($deputy->employee_id !== null && $deputy->employee_id === $complaint->complainant_employee_id)
+                || $this->visibility->isParty($deputy, $complaint)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

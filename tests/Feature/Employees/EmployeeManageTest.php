@@ -77,7 +77,7 @@ describe('POST employees', function () {
 
         expect($user->employee_id)->toBe($employee->id)
             ->and($user->email)->toBe('new@example.com')
-            ->and($user->must_change_password)->toBeTrue()
+            ->and($user->must_change_password)->toBeFalse() // V36: usable at once
             ->and($user->hasRole(Role::Employee->value))->toBeTrue()
             ->and(Hash::check($response->json('account.temporary_password'), $user->password))->toBeTrue()
             ->and($employee->jobHistory()->get())->toHaveCount(1)
@@ -335,7 +335,7 @@ describe('PATCH employees/{id}', function () {
         $employee = employeeWithJobHistory();
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '1'])->assertForbidden();
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '1'])->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 
     it('forbids a department manager and the employee themself', function () {
@@ -458,7 +458,7 @@ describe('POST employees/{id}/terminate', function () {
         $employee = employeeWithJobHistory();
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'x'])->assertForbidden();
+        $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'x'])->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
@@ -710,12 +710,12 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     it('forbids every role without employees.manage', function (Role $role) {
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['termination_reason' => 'x'])->assertForbidden();
+        $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['termination_reason' => 'x'])->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 });
 
 describe('authorization before validation (review fix 1)', function () {
-    it('answers 403, not 422, to an unauthorized user sending a duplicate national ID or email', function () {
+    it('answers 403 / 404 (A.18: another employee\'s record is hidden from a plain employee), never 422, to an unauthorized user sending a duplicate national ID or email', function () {
         $existing = Employee::factory()->create();
         Sanctum::actingAs(userWithRoles());
 
@@ -723,10 +723,10 @@ describe('authorization before validation (review fix 1)', function () {
             ->assertForbidden()
             ->assertJsonMissingPath('errors');
         $this->patchJson("/api/v1/employees/{$existing->id}", ['national_id_number' => Employee::factory()->create()->national_id_number])
-            ->assertForbidden();
-        $this->postJson("/api/v1/employees/{$existing->id}/terminate", [])->assertForbidden();
-        $this->postJson("/api/v1/employees/{$existing->id}/photo", [])->assertForbidden();
-        $this->postJson("/api/v1/employees/{$existing->id}/contracts", [])->assertForbidden();
+            ->assertNotFound()->assertJsonMissingPath('errors');
+        $this->postJson("/api/v1/employees/{$existing->id}/terminate", [])->assertNotFound();
+        $this->postJson("/api/v1/employees/{$existing->id}/photo", [])->assertNotFound();
+        $this->postJson("/api/v1/employees/{$existing->id}/contracts", [])->assertNotFound();
     });
 });
 

@@ -10,6 +10,7 @@ use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
 use Modules\Notifications\Notifications\EmailNotification;
 use Modules\Notifications\Notifier;
+use Modules\Shared\Services\MailSwitch;
 
 /** V9: same audience as NotifyProtectedRolesChanged: the active CEO and Deputy CEO. */
 final readonly class NotifyAccountStatusChanged
@@ -50,7 +51,7 @@ final readonly class NotifyAccountStatusChanged
 
         // G-15: the person whose account changed is told too, by email, even when the account is now disabled (the
         // Notifier skips inactive users) and even when they are the seat holder the recipients above no longer list.
-        if ($user->email !== null && $user->email !== '' && ! ($user->is_active && $recipients->contains(fn (User $r): bool => $r->is($user)))) {
+        if (MailSwitch::enabled() && $user->email !== null && $user->email !== '' && ! ($user->is_active && $recipients->contains(fn (User $r): bool => $r->is($user)))) {
             $user->notify(new EmailNotification($message, evenIfInactive: true));
         }
     }

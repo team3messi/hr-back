@@ -7,7 +7,7 @@ declare(strict_types=1);
  * the requester (`by`), like the other file links. The signed print route re-checks at open: the requester is active
  * and may still view the handover. Another user (a URL re-signed or edited for someone else) → 403; expired → 403;
  * requester deactivated or no longer allowed → 403. The response carries `Cache-Control: no-store` and
- * `X-Content-Type-Options: nosniff`. The Bearer route keeps its policy. Written from the decisions only.
+ * `X-Content-Type-Options: nosniff`. The Bearer route keeps its policy.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -79,5 +79,6 @@ it('A3 guard: the Bearer print route keeps its policy', function () {
     Sanctum::actingAs($this->s['user']);
     $this->get("/api/v1/handovers/{$this->handover->id}/print")->assertOk();
     Sanctum::actingAs(userWithRoles());
-    $this->get("/api/v1/handovers/{$this->handover->id}/print")->assertForbidden();
+    // RA-1 / A.18 (2026-11-25): a user who may not see the handover gets 404, like an unknown id.
+    $this->get("/api/v1/handovers/{$this->handover->id}/print")->assertNotFound();
 });

@@ -239,12 +239,12 @@ describe('POST attendance/corrections/{id}/withdraw', function () {
         $this->postJson("/api/v1/attendance/corrections/{$onBehalf}/withdraw")->assertOk()->assertJsonPath('data.status', 'cancelled');
     });
 
-    it('refuses others (403) and a decided correction (422)', function () {
+    it('refuses others (403 when they see it, 404 when it is hidden: A.18) and a decided correction (422)', function () {
         $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
 
-        foreach ([$this->w->manager, $this->w->hr, $this->w->colleague] as $other) {
+        foreach ([[$this->w->manager, 403], [$this->w->hr, 403], [$this->w->colleague, 404]] as [$other, $status]) {
             actingAsUser($other);
-            $this->postJson("/api/v1/attendance/corrections/{$correction->id}/withdraw")->assertForbidden();
+            $this->postJson("/api/v1/attendance/corrections/{$correction->id}/withdraw")->assertStatus($status);
         }
 
         decideCorrection($this->w->manager, $correction);

@@ -37,7 +37,7 @@ it('EXP: (1) exported rows and values == the list API for this viewer and filter
     $post = expPost($user, $key, $filters);
     expect($post->status())->toBeLessThan(500, "EXP {$case}/{$viewer}: 5xx");
 
-    if ($viewer === 'sysadmin') { // owner (plan §6 matrix): the system admin exports settings / audit lists only → 403 on all 13 list keys
+    if ($viewer === 'sysadmin') { // (exports plan matrix): the system admin exports settings / audit lists only → 403 on all 13 list keys
         expect($post->status())->toBe(403, "EXP {$case}/sysadmin: the system admin may not export {$key}");
 
         return;
@@ -50,7 +50,8 @@ it('EXP: (1) exported rows and values == the list API for this viewer and filter
     }
 
     if ($api['status'] !== 200) {
-        if ($post->status() === 403) {
+        // A.18 (2026-11-25): an employee outside the viewer's scope answers 404 on the list and on the export probe.
+        if ($post->status() === 403 || ($post->status() === 404 && $api['status'] === 404)) {
             return;
         }
         expect($post->status())->toBe(202, "EXP {$case}/{$viewer}: list answers {$api['status']}, export must be 403 or empty, got {$post->status()}");

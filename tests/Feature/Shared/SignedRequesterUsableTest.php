@@ -38,11 +38,11 @@ it('stops a link minted before the requester got a temporary password or was dis
     $this->user->forceFill($change)->save();
 
     $this->getJson($url)->assertForbidden()->assertJsonPath('code', 'signed_link_unusable');
-})->with(['admin reset' => [['must_change_password' => true]], 'disabled' => [['is_active' => false]]]);
+})->with(['admin reset' => [['password' => 'T3mp-issued-pass']], 'disabled' => [['is_active' => false]]]); // V36: a reset changes the password (no flag)
 
 it('answers 404 instead on routes whose rule hides an unusable signer as unknown', function () {
     $url = ($this->link)('la3.echo-404');
-    $this->user->forceFill(['must_change_password' => true])->save();
+    $this->user->forceFill(['is_active' => false])->save(); // V36: the flag no longer makes a signer unusable
 
     $this->getJson($url)->assertNotFound();
 });

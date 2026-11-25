@@ -69,6 +69,15 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
     /*
+    | Email (MAIL_ENABLED). Off by default: no email is queued or sent anywhere (in-app notifications still go out,
+    | password resets never rely on an emailed link). Set true together with the MAIL_* settings to turn email on.
+    | Read it through Modules\Shared\Services\MailSwitch::enabled().
+    */
+    'mail' => [
+        'enabled' => (bool) env('MAIL_ENABLED', false),
+    ],
+
+    /*
     | Authentication (agreed 2026-11-19, replaces Q11's single long-lived token):
     | short-lived Bearer access token + rotating refresh token in an HttpOnly cookie.
     */

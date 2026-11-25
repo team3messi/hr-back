@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decisions the access rules + §3 step 4, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (not from the implementation). Contract picks: see StoreImportSupport.php.
+ * Contract picks: see StoreImportSupport.php.
  * - `store.import` is a new SENSITIVE permission, held by default by the storekeeper and HR roles only;
  * - upload: storekeeper and HR 202; everyone else 403, nothing stored;
  * - the preview, the choices and the confirm belong to the UPLOADER only: anyone else (another storekeeper, another HR

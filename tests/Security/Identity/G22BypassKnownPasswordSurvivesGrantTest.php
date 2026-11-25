@@ -5,14 +5,14 @@ declare(strict_types=1);
 /*
  * BYPASS PROBE (re-verification of G-22). Asserts the SAFE behaviour: FAILS while the bypass works.
  *
- * Scenario (the one §6.1 names: "an account HR already controls, HR set its password"): a brand-new account has never
+ * Scenario (the one the G-22 finding names: "an account HR already controls, HR set its password"): a brand-new account has never
  * logged in, so HR legitimately gets its readable temporary password (POST /users/{id}/temporary-password, H-01).
  * Before the holder signs in, the CEO grants it hr (PUT /users/{id}/roles). HR then logs in with the temporary password
  * it holds, changes it, and owns a second hr account.
  *
  * Why the fix misses it: Identity/Actions/SyncUserRoles.php:73-77 (and Console/GrantRoleCommand.php:69) only revoke
  * tokens / refresh tokens / sessions. A session is not the only credential: the password HR knows still works. The safe
- * behaviour in docs/security/audit-2026-11.md §6.1 (G-22) is "revokes tokens and sessions AND sends a reset link", i.e. the
+ * behaviour in docs/SECURITY.md (finding ids) (G-22) is "revokes tokens and sessions AND sends a reset link", i.e. the
  * credential itself is rotated (unknown random password + link to the holder's own address).
  * Safe: after the sensitive grant the previously known password no longer logs in.
  */

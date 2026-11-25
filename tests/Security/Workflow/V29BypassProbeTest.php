@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY PROBES (owner decision V29 (5), FULL-tier review, security review, 2026-11-24). Bypass attempts against the
+ * SECURITY PROBES (decision V29 (5), FULL-tier review, security review, 2026-11-24). Bypass attempts against the
  * V29 change. Decision text: V29Support.php.
  *  P1  a chain step left with the role ceo / deputy_ceo (saved before V29 refused them) still routes a NEW request
  *      to the CEO / the Deputy;

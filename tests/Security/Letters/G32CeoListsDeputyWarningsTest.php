@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Letters/. G-32 (Low): a warning case about the Deputy
- * CEO is decided by the CEO (owner decision, LetterAccess::ceoDecidesFor), but ListWarnings only gives the full list to
+ * Security spec (Low). Target: tests/Security/Letters/. G-32 (Low): a warning case about the Deputy
+ * CEO is decided by the CEO (decision, LetterAccess::ceoDecidesFor), but ListWarnings only gives the full list to
  * warnings.manage / warnings.decide holders, so GET /warnings never shows the CEO the cases waiting for them; they can
  * only open one from the notification. A missed notification leaves the case waiting forever (renewals list correctly).
  * SAFE behaviour: GET /warnings for the CEO includes every case the CEO decides (cases about the Deputy CEO, from

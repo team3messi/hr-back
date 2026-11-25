@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (docs/the rooms decisions RM-R1, RM-R2, RM-R11, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php.
+ * Picks: RoomsSupport.php.
  * - RM-R1 / picks: rooms are created and edited by HR; a general room is an HR-department room and needs a responsible;
  * - RM-R2: a department head sets the responsible of ITS OWN department's rooms only, to an employee of that department
  * only, and changes nothing else; HR sets the responsible of general rooms (any active employee); audited;

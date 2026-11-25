@@ -68,7 +68,7 @@ describe('POST employees/{id}/photo', function () {
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
-            ->assertForbidden();
+            ->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
@@ -97,6 +97,7 @@ describe('GET employees/{id}/photo', function () {
 
         $this->app['auth']->forgetGuards();
         $download = $this->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        expect((string) $download->headers->get('Cache-Control'))->toContain('no-store'); // RC-02
         expect($download->streamedContent())->toBe('JPEGDATA');
     });
 

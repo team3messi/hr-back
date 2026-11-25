@@ -17,6 +17,9 @@ beforeEach(function () {
         'hr.complaints.key' => $this->key,
         'hr.complaints.key_file' => null,
         'filesystems.disks.local.serve' => false,
+        'hr.auth.refresh_cookie.secure' => true, // RC-01
+        'cors.allowed_origins' => ['https://hr.example.com'],
+        'hr.frontend_url' => 'https://hr.example.com',
     ]);
     app()['env'] = 'production'; // BE-02: the check requires APP_ENV=production
     $this->files = [];
@@ -88,3 +91,15 @@ it('refuses the public test complaints key in HR_COMPLAINTS_KEY_FILE too', funct
 
     $this->artisan('hr:production-check')->expectsOutputToContain('public test key')->assertFailed();
 });
+
+it('RC-01: names an http or wildcard origin, FRONTEND_URL and a non-Secure refresh cookie', function (array $config, string $expected) {
+    config($config);
+
+    $this->artisan('hr:production-check')->expectsOutputToContain($expected)->assertFailed();
+})->with([
+    'http origin' => [['cors.allowed_origins' => ['https://hr.example.com', 'http://hr.example.com']], 'http://hr.example.com'],
+    'wildcard origin' => [['cors.allowed_origins' => ['*']], 'CORS_ALLOWED_ORIGINS'],
+    'origin pattern' => [['cors.allowed_origins_patterns' => ['#^https?://.*$#']], 'allowed_origins_patterns'],
+    'http frontend url' => [['hr.frontend_url' => 'http://hr.example.com'], 'CORS_ALLOWED_ORIGINS (FRONTEND_URL)'],
+    'cookie not secure' => [['hr.auth.refresh_cookie.secure' => false], 'HR_REFRESH_COOKIE_SECURE'],
+]);

@@ -62,6 +62,9 @@ final readonly class ApplyHrImport
                     'rows_skipped' => count($rows) - count($ok),
                 ], actorUserId: $actor->id);
 
+                // FR-HI4: the parsed rows (salaries, emails, phones) go with the file; the summary stays.
+                HrImportRow::query()->where('hr_import_id', $locked->id)->delete();
+
                 if ($path !== null) {
                     DB::afterCommit(fn (): bool => Storage::disk('local')->delete($path));
                 }

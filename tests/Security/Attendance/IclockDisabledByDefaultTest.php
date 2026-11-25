@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: /ICLOCK DISABLED BY DEFAULT (owner): the fingerprint connection method is decided at
+ * Security spec: /ICLOCK DISABLED BY DEFAULT (owner): the fingerprint connection method is decided at
  * the end, before go-live (G-04 DEFERRED). Until then the ZKTeco push endpoints are off by default.
  * CONTRACT: config('hr.attendance.device_push_enabled') ← env HR_DEVICE_PUSH_ENABLED, default false; read per request
  * (so it can be toggled at runtime); off → every /iclock route answers 404 (no device lookup, no punch stored);
- * on → the current behaviour. Written from docs/security/audit-2026-11.md only.
+ * on → the current behaviour.
  */
 
 use Illuminate\Support\Facades\DB;

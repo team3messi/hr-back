@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Test support (security review, 2026-11-24; owner decision V30 (4)). Not a test file.
+ * Test support (security review, 2026-11-24; decision V30 (4)). Not a test file.
  * Since V30 a complaint against the CEO can no longer be filed, but those filed before V30 stay with the Deputy until
  * closed. Guards that need "an open complaint accusing the CEO" build one here exactly as FileComplaint wrote it under
  * V2: the complaint (ceo_accused, Deputy channel, the complainant's head frozen as routing manager), the party row

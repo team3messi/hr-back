@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V32, docs/DECISIONS.md; with V28; security review, 2026-11-24). Specs first.
+ * SECURITY SPEC (decision V32, docs/DECISIONS.md; with V28; security review, 2026-11-24). Specs first.
  * DECIDED (V32): screens never show a code. Every code the API returns (statuses, kinds, levels, roles, conditions,
  * units, types, request types) has a clear Arabic phrase (English with Accept-Language: en, V28), served by ONE labels
  * dictionary, GET labels (per request language, cached). Permission and module names come from the same dictionary

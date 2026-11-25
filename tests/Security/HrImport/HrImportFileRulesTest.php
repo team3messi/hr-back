@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC: HR go-live imports, file rules and formulas (owner request, 2026-11-24; FULL tier, security review).
- * Specs first. Contract picks: HrImportSupport.php. The store import's file rules apply (review record §14):
+ * Specs first. Contract picks: HrImportSupport.php. The store import's file rules apply (the same as the store import):
  *  - .xlsx by content: a CSV renamed .xlsx, or a .csv file → 422, nothing kept;
  *  - the row limit (setting store_import_max_rows) → 422;
  *  - (c) values only: a formula cell is read as its cached value, a formula without a cached value is a row error, and

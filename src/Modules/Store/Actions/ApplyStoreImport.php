@@ -168,13 +168,11 @@ final readonly class ApplyStoreImport
     }
 
     /**
-     * Re-checked when a queued apply runs (L-SI1): an active account that may use the app (no pending password change)
-     * and still holds `store.import` (a rooms import also `inventory.manage`).
+     * Re-checked when a queued apply runs (L-SI1): an active account that still holds `store.import` (a rooms import also `inventory.manage`).
      */
     public static function uploaderMayApply(User $uploader, StoreImport $import): bool
     {
         return $uploader->is_active
-            && ! $uploader->must_change_password
             && $uploader->can(Permission::StoreImport->value)
             && (! $import->isRooms() || $uploader->can(Permission::InventoryManage->value));
     }

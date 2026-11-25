@@ -14,7 +14,11 @@ final class ConfirmEmailChange extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly string $token, public readonly string $language) {}
+    public function __construct(public readonly string $token, public readonly string $language)
+    {
+        // Queued only once the change is committed: a rolled-back change never mails, a mail failure never touches it.
+        $this->afterCommit();
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array

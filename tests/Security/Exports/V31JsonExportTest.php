@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V31, docs/DECISIONS.md; FULL tier, security review, 2026-11-24).
+ * SECURITY SPEC (decision V31, docs/DECISIONS.md; FULL tier, security review, 2026-11-24).
  * DECIDED (V31): list exports are built in the frontend from JSON: POST exports {format: "json"} returns every row
  * matching the filters directly (same columns and scope as the Excel export, no pagination) up to a configured limit
  * (default 10,000; above it 422: narrow the filters). Same mayExport check, scoping and audit entry (who, list,
@@ -78,7 +78,7 @@ it('V31 (1)(2): JSON export = xlsx export: same decision, same rows and values, 
     $json = v31Json($user, $key, $filters);
     expect($json->status())->toBeLessThan(500, "V31 {$case}/{$viewer}: 5xx");
 
-    if (in_array($xlsx->status(), [403, 422], true)) {
+    if (in_array($xlsx->status(), [403, 404, 422], true)) { // 404: A.18, an employee outside the viewer's scope
         expect($json->status())->toBe($xlsx->status(), "V31 {$case}/{$viewer}: xlsx answers {$xlsx->status()}, json {$json->status()}");
 
         return;

@@ -122,10 +122,10 @@ describe('POST approval-steps/{id}/approve and reject', function () {
             ->assertJsonPath('data.steps.0.note', 'Budget');
     });
 
-    it('forbids users who may not decide the step (403)', function () {
+    it('hides a step of a request the user may not see (404, A.18; the test request has no view policy)', function () {
         Sanctum::actingAs($this->w->hr);
 
-        $this->postJson("/api/v1/approval-steps/{$this->instance->steps[0]->id}/approve")->assertForbidden();
+        $this->postJson("/api/v1/approval-steps/{$this->instance->steps[0]->id}/approve")->assertNotFound();
     });
 
     it('answers 422 when the step was already decided', function () {

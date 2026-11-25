@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V30, docs/DECISIONS.md; FULL tier, security review, 2026-11-24).
+ * SECURITY SPEC (decision V30, docs/DECISIONS.md; FULL tier, security review, 2026-11-24).
  * DECIDED (V30): complaints against the CEO are not supported (there is no company owner). The CEO cannot be named as
  * the accused, directly or through a department the CEO manages (422); the CEO is not offered in the accused picker.
  * The CEO's own complaint against HR staff or the HR department still goes to the Deputy alone, shown as "handled by

@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Validator;
 use Modules\Employees\Actions\CreateEmployee;
 use Modules\Employees\Actions\UpdateEmployee;
+use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
@@ -203,12 +204,15 @@ final readonly class EmployeesKind implements HrImportKindHandler
             $check->error('phone_invalid');
         }
 
-        $this->checkEmails($check, $data, $existing, $emails);
+        $this->checkEmails($check, $data, $existing, $emails, $uploader);
 
         $flag = ImportText::yesNo($data['is_manager'] ?? null);
 
         if ($flag === 'invalid') {
             $check->error('manager_flag_invalid');
+        } elseif ($flag === true && ! $uploader->can(Permission::OrganizationManage->value)) {
+            // FR-HI2 / H-03: appointing a head needs organization.manage, exactly like PATCH departments/{id}.
+            $check->error('manager_not_allowed');
         } elseif ($flag === true && $department instanceof Department) {
             $self = $existing instanceof Employee && OwnRecordGuard::same($existing->id, $uploader->employee_id);
 
@@ -228,7 +232,7 @@ final readonly class EmployeesKind implements HrImportKindHandler
      * @param  array<string, mixed>  $data
      * @param  array<string, int>  $emails
      */
-    private function checkEmails(RowCheck $check, array $data, ?Employee $existing, array $emails): void
+    private function checkEmails(RowCheck $check, array $data, ?Employee $existing, array $emails, User $uploader): void
     {
         $email = mb_strtolower(ImportText::clean($data['email'] ?? null));
         $account = mb_strtolower(ImportText::clean($data['account_email'] ?? null));
@@ -246,8 +250,14 @@ final readonly class EmployeesKind implements HrImportKindHandler
             return;
         }
 
-        if (filter_var($account, FILTER_VALIDATE_EMAIL) === false) {
+        if (! $uploader->can(Permission::AccountsManage->value)) {
+            // FR-HI3: a login account (new or existing employee) needs accounts.manage (sensitive).
+            $check->error('account_not_allowed');
+        } elseif (filter_var($account, FILTER_VALIDATE_EMAIL) === false) {
             $check->error('email_invalid', ['column' => $this->header('account_email')]);
+        } elseif ($existing instanceof Employee && ($existing->trashed() || $existing->status === EmployeeStatus::Terminated)) {
+            // FR-HI1: a terminated (or deleted) employee never gets an active login account.
+            $check->error('account_employee_terminated');
         } elseif ($existing instanceof Employee && $existing->user !== null) {
             $check->error('account_exists');
         } elseif ($account !== $email && ($emails[$account] ?? 0) > 1) {

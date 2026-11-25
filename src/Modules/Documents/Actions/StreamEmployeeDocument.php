@@ -34,6 +34,7 @@ final readonly class StreamEmployeeDocument
         return $disk->download($document->file_path, $document->original_name, [
             'Content-Type' => $document->mime_type,
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private', // RC-02
         ]);
     }
 }

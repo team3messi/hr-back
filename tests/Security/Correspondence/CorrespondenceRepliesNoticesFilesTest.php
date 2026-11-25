@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions CO5, CO6, CO7 + the decided pins, FULL tier, security review, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * Target: tests/Security/Correspondence/. Picks: CorrespondenceSupport.php.
  * - CO5: an outgoing letter's `in_reply_to` key is present ({id, number, direction}) only for a viewer who sees the
  * referenced letter; the reverse list (`replies`) shows only replies the viewer sees;
  * - CO6: assignment notices for a CONFIDENTIAL letter are generic (no subject, counterparty, reference); reminders

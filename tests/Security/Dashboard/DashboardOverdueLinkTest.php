@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (§2 Dashboard; handover §10.1 item (b), security review, 2026-11-22). Target: tests/Security/Dashboard/.
- * Written from the plan and the decided confirmed pin only (not from the implementation): the overdue list is
+ * SECURITY SPEC (Dashboard overdue link, security review, 2026-11-22). Target: tests/Security/Dashboard/.
+ * the overdue list is
  * GET /api/v1/approvals/pending?overdue=1 (page-paginated, meta.total), overdue = the pending step's escalate_at < now;
  * a department head sees its subtree's requests, requests.view_all sees all, nobody sees their own requests.
  * The dashboard's `team_overdue_requests` (department head) and `overdue_requests` (HR) are `count` widgets whose

@@ -27,6 +27,6 @@ final class PendingApprovalController
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        return PendingApprovalResource::collection($action->handle($user, $request->overdueOnly(), $request->perPage()));
+        return PendingApprovalResource::collection($action->handle($user, $request->overdueOnly(), $request->perPage(), $request->requestTypes()));
     }
 }

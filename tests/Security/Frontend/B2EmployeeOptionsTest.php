@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision B2-2 / B3-4, docs/DECISIONS.md, security review, 2026-11-23).
- * Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * Target: tests/Security/Frontend/.
  * GET /api/v1/employees/options?search= → rows {id, employee_number, name} of ACTIVE employees only, no other field;
  * scoped to who the viewer may pick; throttled.
  * DECIDED (2026-11-23): a delegate can be ANY active employee, so the audience is HR, the CEO, the Deputy and every

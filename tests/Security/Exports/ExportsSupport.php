@@ -135,7 +135,7 @@ if (! function_exists('expWorld')) {
     }
 
     /**
-     * The list endpoint behind each export case (§6 "the same list Action").
+     * The list endpoint behind each export case (the exports decision: "the same list Action").
      * Each case: [list key, filters(x, viewer user), api path(filters) → [path, query], row key(row) → ?string].
      * contract notes (mapping where the API contract (docs/DECISIONS.md) names only the key): see the comment on each case.
      *

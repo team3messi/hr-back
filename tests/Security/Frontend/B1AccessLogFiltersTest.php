@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision B1-3, docs/DECISIONS.md; V15, V16, V23; security review,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (not from the implementation):
+ * 2026-11-23). Target: tests/Security/Frontend/.
  * GET /api/v1/complaint-access-logs gains `from`, `to` and `action` filters; they only NARROW what the viewer already
  * sees; never a filter by user (V23).
  * Pinned here (equivalence with the unfiltered list, so nothing is re-typed):

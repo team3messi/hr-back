@@ -50,7 +50,7 @@ All other ids (`V`, `F`, `C`, `H`, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, `I`, `
 
 ## Accounts, roles and security rules
 
-- **P1-Q (accounts)** — A user account is separate from the employee record and linked one-to-one; sign-in by email or employee number; HR creates accounts with a temporary password changed at first sign-in (Q9); no self-registration; leavers' accounts are disabled and their data kept (2026-11-18).
+- **P1-Q (accounts)** — A user account is separate from the employee record and linked one-to-one; sign-in by email or employee number; HR creates accounts with an initial password (Q9; no forced change since V36); no self-registration; leavers' accounts are disabled and their data kept (2026-11-18).
 - **P1-Q11** — Original token design (2026-11-18). Superseded by S24.
 - **P1-Q12** — A sign-in expires after 30 days of inactivity (2026-11-18).
 - **P1-Q44** — A new installation contains only the first system admin, roles and permissions, default settings and the default company schedule (2026-11-18).
@@ -119,6 +119,8 @@ All other ids (`V`, `F`, `C`, `H`, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, `I`, `
 - **P10-Q2** (was Q2) — An HR member's salary is edited by another HR member, and by the CEO or Deputy only when no other HR member exists (2026-11-22).
 - **P10-Q3** (was Q3) — Currency is IQD only, with 2 decimals (2026-11-22).
 - **V35** — Go-live imports by HR: employees, opening leave balances (as of a given date) and current contracts, from downloadable templates. Each import is previewed with row errors and choices, then confirmed all-or-nothing; only values are read, never formulas; uploads are audited with counts only. Requires the sensitive permission `hr_imports.manage`. Rows match by employee number and never overwrite an existing record without HR's choice; an account email creates the account with a one-time temporary password; an opening balance is one opening entry (entitled + carried over). Leave requests, complaints, evaluations and warnings are not imported (2026-11-24).
+- **V36 (client decision)** — No forced password change: a new account (created by HR, by the go-live import, by a temporary password or a password-reset approval, and the first system administrator) works at once with the password it was given; `must_change_password` stays in `GET auth/me` but is always false (deprecated). Users can still change their password at any time, and known default passwords are always refused. Supersedes the first-sign-in change of P1-Q / Q9 and V7 (2026-11-25).
+- **V37 (client decision)** — The system runs without an email service: `MAIL_ENABLED=false` (the default) skips the email channel everywhere while in-app notifications still go out; password reset by email is unavailable (users contact HR: an ordinary account is reset through the two-person request in the app, a sensitive account by the server command `identity:reset-password`, both audited); an email address changed by HR applies at once (audited, the account is signed out everywhere); the production check accepts this mode. Email stays fully built and is turned on later by setting the mail settings and `MAIL_ENABLED=true`. A mail failure never breaks or rolls back an action (2026-11-25).
 
 ## Clearance
 
@@ -275,6 +277,8 @@ All other ids (`V`, `F`, `C`, `H`, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, `I`, `
 - **V22** — When no eligible HR handler exists, the complaint waits (2026-11-21).
 - **V23** — Access-log oversight shows "assigned handler" for current handlers and names for others (2026-11-21).
 - **V30** — Complaints against the CEO are not accepted: the CEO cannot be named as the accused, directly or through a department the CEO manages directly (its sub-departments do not count), and is not offered in the accused picker. The CEO's own complaint against HR staff or the HR department goes to the Deputy alone. Complaints filed against the CEO before this rule stay with the Deputy until closed (2026-11-24).
+  A complaint the Deputy CEO filed or is a party to is not moved to the Deputy when the CEO seat changes; it stays in its current channel (2026-11-25).
+  If such a complaint is in the CEO channel and the new CEO is a party, it waits there; if the Deputy CEO filed it they get the content-free "no eligible handler" alert (V22), otherwise it is logged for the operator (2026-11-25).
 - **F8** — Complaints are not shown on the employee record (2026-11-21).
 
 ## Performance and department reports

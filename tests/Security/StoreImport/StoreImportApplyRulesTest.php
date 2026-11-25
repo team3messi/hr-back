@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decisions SI-D1, SI-D2, SI-D5, SI-D6, SI-D9 + §3 step 4, FULL tier, security review, 2026-11-23).
- * Target: tests/Security/StoreImport/. Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * Target: tests/Security/StoreImport/. Contract picks: StoreImportSupport.php.
  * - SI-D1: re-import NEVER changes stock (an existing item with a quantity → skipped); with update_details only the
  * descriptive fields change (category, min_stock, notes…), audited; track_serials never changes once serials exist;
  * - SI-D2: a handover row with رقم التسليم is existing → skipped, nothing created;

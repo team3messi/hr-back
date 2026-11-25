@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC , Complaints: G-18 (+ H-12), H-19 (P-B03). Tagged tests FAIL on d2b4500.
+ * Security spec, Complaints: G-18 (+ H-12), H-19 (P-B03). Tagged tests FAIL on d2b4500.
  */
 
 use Illuminate\Support\Facades\DB;

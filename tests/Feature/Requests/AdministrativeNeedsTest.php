@@ -213,9 +213,21 @@ describe('POST administrative-needs/{id}/withdraw', function () {
             'colleague' => $this->w->colleague,
         });
 
-        $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertForbidden();
+        // A.18 / RA-2: the manager and Administration see the need (403); the colleague does not (404, like an unknown id).
+        $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertStatus($who === 'colleague' ? 404 : 403);
         expect($need->refresh()->status->value)->toBe('pending');
     })->with(['manager', 'administration', 'colleague']);
+
+    it('answers 403 (not 404) to HR deciding the manager step of a need HR can see (A.18: see first, then act)', function () {
+        $need = submitNeed($this->w->employee);
+        actingAsUser($this->w->admin);
+        $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertOk();
+
+        foreach (['approve', 'reject'] as $action) {
+            $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id."/{$action}", ['reason' => 'x'])->assertForbidden();
+        }
+        expect($need->refresh()->status->value)->toBe('pending');
+    });
 
     it('never cancels a need completed meanwhile (stale withdraw racing the final approval)', function () {
         $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);

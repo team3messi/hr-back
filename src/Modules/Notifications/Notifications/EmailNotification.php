@@ -11,6 +11,7 @@ use Illuminate\Notifications\Notification;
 use Modules\Identity\Models\User;
 use Modules\Notifications\Listeners\QueueWebPush;
 use Modules\Notifications\NotificationMessage;
+use Modules\Shared\Services\MailSwitch;
 
 /**
  * The email copy of a notification, queued. Written in the recipient's language (HasLocalePreference, E7).
@@ -47,7 +48,8 @@ final class EmailNotification extends Notification implements ShouldQueue
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        // MAIL_ENABLED off: no email channel at all (also for a copy queued before the switch was turned off).
+        return MailSwitch::enabled() ? ['mail'] : [];
     }
 
     public function toMail(object $notifiable): MailMessage

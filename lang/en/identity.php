@@ -3,11 +3,11 @@
 return [
     'account_already_exists' => 'This employee already has a login account.',
     'account_disabled' => 'This account is disabled.',
-    'password_change_required' => 'You must change your temporary password before continuing.',
     'login_failed' => 'The login details are incorrect.',
     'login_throttled' => 'Too many failed login attempts. Try again in :seconds seconds.',
     'logged_out' => 'Logged out.',
     'password_changed' => 'Your password has been changed.',
+    'reset_by_email_unavailable' => 'Password reset by email is not available. Please contact HR to reset your password.',
     'reset_link_sent' => 'If an active account with this email exists, a password reset link has been sent to it.',
     'reset_token_invalid' => 'This password reset link is invalid or has expired.',
     'password_reset' => 'Your password has been reset. You can now log in.',
@@ -49,6 +49,7 @@ return [
     'reset_request_not_pending' => 'This reset request has already been decided or cancelled.',
     'new_account_needs_email' => 'An email address is required: every new account needs one (it is the only way to reset its password).',
     'sensitive_needs_email' => 'This CEO, Deputy CEO, HR or system admin account has no email address: set one on the server (identity:change-email), then send a reset link.',
+    'sensitive_reset_on_server' => 'Email is switched off: a CEO, Deputy CEO, HR or system admin password is reset on the server only (php artisan identity:reset-password).',
     'roles_combination' => 'The CEO and Deputy CEO roles can not be combined with HR.',
     'sensitive_account_rule' => 'You can not act on this account: the CEO\'s account belongs to the Deputy CEO, the Deputy CEO\'s to the CEO, HR and system admin accounts to the CEO or Deputy CEO.',
     'sensitive_permissions_ceo_only' => 'Only the CEO can change sensitive permissions or the system admin role.',
@@ -95,6 +96,7 @@ return [
         'email_change_requested' => ['subject' => 'Your login email is about to change', 'body' => 'Someone asked to change the login email of your account to :email. It changes only when that address confirms.', 'warning' => 'If you did not ask for this, contact HR or the CEO\'s office now.'],
         'confirm_email_change' => ['subject' => 'Confirm your new login email', 'body' => 'Use the button below within 24 hours to make this your login email.', 'action' => 'Confirm this email'],
     ],
+    'password_known_default' => 'This password is too common and easy to guess. Choose another one.',
     'password_too_long' => 'The password may be at most :bytes bytes long (about 36 Arabic or 72 Latin characters).',
     'action_not_possible_now' => 'This action is not possible right now.',
 ];

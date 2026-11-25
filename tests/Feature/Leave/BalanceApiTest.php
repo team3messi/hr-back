@@ -57,10 +57,11 @@ describe('GET employees/{id}/leave-balances', function () {
             $this->getJson("/api/v1/employees/{$this->employee->id}/leave-types/available")->assertOk();
         }
 
-        foreach ([userWithRoles(), userWithRoles([Role::Ceo]), userWithRoles([Role::Storekeeper]), userWithRoles([Role::SystemAdmin], withEmployee: false)] as $user) {
+        // A.18: the CEO sees the employee (403 on the balances); the others may not see them at all (404).
+        foreach ([[userWithRoles(), 404], [userWithRoles([Role::Ceo]), 403], [userWithRoles([Role::Storekeeper]), 404], [userWithRoles([Role::SystemAdmin], withEmployee: false), 404]] as [$user, $status]) {
             Sanctum::actingAs($user);
-            $this->getJson($url)->assertForbidden();
-            $this->getJson("/api/v1/employees/{$this->employee->id}/leave-entitlements")->assertForbidden();
+            $this->getJson($url)->assertStatus($status);
+            $this->getJson("/api/v1/employees/{$this->employee->id}/leave-entitlements")->assertStatus($status);
         }
     });
 

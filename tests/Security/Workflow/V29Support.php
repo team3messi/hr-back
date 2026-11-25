@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Shared support for the V29 approval-routing specs (owner decision V29, docs/DECISIONS.md; FULL tier, security review,
+ * Shared support for the V29 approval-routing specs (decision V29, docs/DECISIONS.md; FULL tier, security review,
  * 2026-11-24). Not a test file.
  * DECIDED (V29): every approval chain (leave, administrative_need, fingerprint_correction, item_request, memo; NOT
  * complaints): (1) employee → its department manager, then HR; (2) a manager's own request skips the manager step,

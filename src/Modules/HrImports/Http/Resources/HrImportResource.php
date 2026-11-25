@@ -29,7 +29,7 @@ final class HrImportResource extends JsonResource
             'expires_at' => $this->expires_at?->toIso8601String(),
             'applied_at' => $this->applied_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
-            /** The preview rows (until applied, expired or pruned), in Excel row order. */
+            /** The preview rows in Excel row order; none once the import is applied (deleted with the file, FR-HI4), expired or pruned. */
             'rows' => HrImportRowResource::collection($this->whenLoaded('rows')),
             /** F3: true ⇔ PATCH choices / POST confirm answer 2xx now (a ready preview within its 30 minutes). */
             'abilities' => [

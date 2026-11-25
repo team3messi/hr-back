@@ -31,7 +31,7 @@ class InitialAdminSeeder extends Seeder
             'name' => $admin['name'],
             'email' => $admin['email'],
             'password' => $admin['password'],
-            'must_change_password' => true,
+            'must_change_password' => false, // V36
             'is_active' => true,
         ]);
 

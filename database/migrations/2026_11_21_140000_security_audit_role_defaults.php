@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Security audit (docs/security/audit-2026-11.md): the role seeder only ADDS missing default permissions, so removals need a
+ * Security hardening (docs/SECURITY.md): the role seeder only ADDS missing default permissions, so removals need a
  * migration. H-10: HR loses performance.monitor (the Deputy CEO's). G-05: the system admin loses attendance.devices.
  */
 return new class extends Migration

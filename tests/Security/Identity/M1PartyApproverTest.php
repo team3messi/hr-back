@@ -8,7 +8,7 @@ declare(strict_types=1);
  * approve flag is false and the endpoint answers 403 — but for an ordinary account the ONLY reason a seat holder can't
  * approve is being a party, so the refusal itself tells the accused that this employee has an open complaint against them
  * (a complaint must never be visible to its party, anywhere).
- * The security review's proposal (needs the owner's confirmation, §9.8): the request is INVISIBLE to a party seat holder, like any
+ * The security review's proposal (decision M-1): the request is INVISIBLE to a party seat holder, like any
  * record they may not see: absent from their GET password-reset-requests, no notification about it, and approve /
  * reject answer 404 (as for an unknown id). The other seat holder decides it.
  */

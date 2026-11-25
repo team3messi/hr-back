@@ -119,14 +119,14 @@ it('lets the department manager see schedules in the whole subtree', function ()
 it('refuses the manager of another department', function () {
     actingAsUser(managerUserOf(Department::factory()->create()));
 
-    $this->getJson("/api/v1/employees/{$this->employee->id}/schedule")->assertForbidden();
+    $this->getJson("/api/v1/employees/{$this->employee->id}/schedule")->assertNotFound(); // A.18: outside the viewer's scope
 });
 
 it('refuses a manager of a sub-department for the parent department staff', function () {
     $parentEmployee = Employee::factory()->inDepartment($this->parent)->create();
     actingAsUser(managerUserOf($this->child));
 
-    $this->getJson("/api/v1/employees/{$parentEmployee->id}/schedule")->assertForbidden();
+    $this->getJson("/api/v1/employees/{$parentEmployee->id}/schedule")->assertNotFound(); // A.18
 });
 
 it('allows hr and administration (schedules.view_all)', function (Role $role) {
@@ -138,7 +138,9 @@ it('allows hr and administration (schedules.view_all)', function (Role $role) {
 it('refuses other roles', function (Role $role) {
     actingAsUser(userWithRoleList($role));
 
-    $this->getJson("/api/v1/employees/{$this->employee->id}/schedule")->assertForbidden();
+    // A.18: a role that may see the employee (the CEO / Deputy) gets 403; one that may not see them gets 404.
+    $sees = in_array($role, [Role::Ceo, Role::DeputyCeo], true);
+    $this->getJson("/api/v1/employees/{$this->employee->id}/schedule")->assertStatus($sees ? 403 : 404);
 })->with(plainRoles());
 
 it('returns 404 for an unknown employee', function () {

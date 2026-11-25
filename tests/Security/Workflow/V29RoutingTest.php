@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V29 (1)–(4), FULL tier, security review, 2026-11-24). Target: tests/Security/Workflow/.
+ * SECURITY SPEC (decision V29 (1)–(4), FULL tier, security review, 2026-11-24). Target: tests/Security/Workflow/.
  * Every V29 chain, for each of the five request types (dataset): see V29Support.php for the decision text.
  *  (1) an employee's request: its department manager first, then HR; never the CEO, the Deputy or a parent manager;
  *  (2) a department manager's own request: no manager step (never a parent-department manager, never itself): HR;

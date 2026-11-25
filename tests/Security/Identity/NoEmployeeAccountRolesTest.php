@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision, FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
+ * SECURITY SPEC (decision, FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
  * Rule: an account WITHOUT an employee record may hold only `system_admin`.
  *  - PUT users/{id}/roles: any role other than system_admin (hr, storekeeper, employee, …) on a no-employee account →
  *    422 on `roles` (a generic roles error), the roles unchanged and nothing audited; [system_admin] alone stays allowed;

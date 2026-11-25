@@ -49,12 +49,12 @@ it('logs in by employee number', function () {
         ->assertJsonPath('data.user.id', $user->id);
 });
 
-it('lets a user with a temporary password log in and reports it', function () {
-    User::factory()->mustChangePassword()->create(['email' => 'ali@company.test']);
+it('lets a user with a temporary password log in; V36: no forced change, the deprecated flag is always false', function () {
+    User::factory()->mustChangePassword()->create(['email' => 'ali@company.test']); // a legacy row still flagged
 
     $this->postJson('/api/v1/auth/login', ['login' => 'ali@company.test', 'password' => 'password1'])
         ->assertOk()
-        ->assertJsonPath('data.user.must_change_password', true);
+        ->assertJsonPath('data.user.must_change_password', false);
 });
 
 it('audit-logs a successful login', function () {

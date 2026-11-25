@@ -245,7 +245,7 @@ it('lets a user with a temporary password refresh', function () {
     $this->user->update(['must_change_password' => true]);
     $session = loginSession();
 
-    refreshWithToken($session['refresh'])->assertOk()->assertJsonPath('data.user.must_change_password', true);
+    refreshWithToken($session['refresh'])->assertOk()->assertJsonPath('data.user.must_change_password', false); // V36: always false
 });
 
 it('logout revokes this session, clears the cookie and leaves other devices logged in', function () {

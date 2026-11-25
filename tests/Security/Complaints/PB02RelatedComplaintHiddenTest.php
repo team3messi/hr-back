@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (Low item). Target area: tests/Security/Complaints/. P-B02.
- * Finding (docs/security/audit-2026-11.md §6.1): a handler sees `related_complaint_id`, even when it points to a hidden very
+ * Finding (docs/SECURITY.md (finding ids)): a handler sees `related_complaint_id`, even when it points to a hidden very
  * confidential complaint. Still open: ComplaintResource::toArray returns $complaint->related_complaint_id to every
  * complainant/handler view with no visibility check.
  * Scenario: an employee files a very confidential complaint against HR (not visible to their IT manager), then a normal

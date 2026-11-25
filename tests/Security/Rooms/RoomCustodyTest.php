@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (docs/the rooms decisions RM-R3, RM-R4, RM-R5, RM-R8, RM-R9, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php.
+ * Picks: RoomsSupport.php.
  * - RM-R4-2 registration handover: HR registers items in a room WITHOUT stock: a numbered handover (HO-YYYY-NNNN, kind
  * registration), no stock movement, a new item created returnable with zero stock (audited); department custody of
  * the room's department with room, condition, serial; nobody else may register;

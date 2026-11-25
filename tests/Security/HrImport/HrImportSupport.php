@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * Shared support for the HR go-live import specs (owner request, 2026-11-24; FULL tier, security review). Not a test
- * file. The same pattern as the store-workbook import (tests/Security/StoreImport, review record §14).
+ * file. The same pattern as the store-workbook import (tests/Security/StoreImport).
  * Every contract name the request leaves open is fixed HERE ONLY (the security review's picks); if the builder's
  * names differ, adjust this file, never the rules in the specs.
  *
@@ -27,7 +27,7 @@ declare(strict_types=1);
  * - Audit actions `hr_import.uploaded` and `hr_import.applied`, meta {kind, file_name, rows_total, rows_applied,
  *   rows_skipped}; never a cell value.
  * - Accounts (owner, 2026-11-24): an account email creates the account as the single endpoint does (temporary
- *   password, must_change_password); confirm returns each new account's temporary password ONCE:
+ *   password; V36: no forced change at first sign-in); confirm returns each new account's temporary password ONCE:
  *   data.accounts: [{employee_number, email, temporary_password}]; never stored, audited, logged or shown again.
  * - Cell values: department by its code, job title by its Arabic name, leave type by its Arabic name; gender and
  *   employment / contract type by their codes (male, permanent, …); the manager flag "نعم"; dates Y-m-d.

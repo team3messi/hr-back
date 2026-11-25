@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner item, extends H-22+ / checklist §7 #1; rewritten 2026-11-25 when the demo seeders and
+ * SECURITY SPEC (owner item, extends H-22+ / the pre-launch checklist in docs/SECURITY.md §4; rewritten 2026-11-25 when the demo seeders and
  * hr:demo-reset were removed). Target: tests/Security/Platform/.
  * `php artisan hr:production-check` must FAIL, naming DEFAULT_PASSWORDS, when an ACTIVE account signs in with a known
  * default password, whatever its email domain (or without an email). The list is ONE public constant,
@@ -31,7 +31,7 @@ function defaultPasswordsBaseline(): void
         'app.env' => 'production',
         'mail.default' => 'smtp',
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)),
-        'filesystems.disks.local.serve' => false,
+        'filesystems.disks.local.serve' => false, 'hr.auth.refresh_cookie.secure' => true, 'cors.allowed_origins' => ['https://hr.example.com'], 'hr.frontend_url' => 'https://hr.example.com',
     ]);
     app()['env'] = 'production';
     DB::table('users')->update(['password' => Hash::make('Str0ng-'.bin2hex(random_bytes(8)))]);

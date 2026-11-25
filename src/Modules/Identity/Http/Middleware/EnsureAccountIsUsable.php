@@ -11,11 +11,10 @@ use Modules\Identity\Services\AuthTokens;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Alias `account.usable`. Use after `auth:sanctum` on every protected endpoint except the
- * auth endpoints a user needs before changing their temporary password (me, change-password, logout).
+ * Alias `account.usable`. Use after `auth:sanctum` on every protected endpoint.
  *
  * - Disabled account → 403 `account_disabled` (and its access and refresh tokens are revoked).
- * - Temporary password not yet changed → 403 `password_change_required`.
+ * V36: a password given by someone else (new account, temporary password) no longer blocks anything: no forced change.
  */
 final readonly class EnsureAccountIsUsable
 {
@@ -35,13 +34,6 @@ final readonly class EnsureAccountIsUsable
             return response()->json([
                 'message' => __('identity.account_disabled'),
                 'code' => 'account_disabled',
-            ], Response::HTTP_FORBIDDEN);
-        }
-
-        if ($user->must_change_password) {
-            return response()->json([
-                'message' => __('identity.password_change_required'),
-                'code' => 'password_change_required',
             ], Response::HTTP_FORBIDDEN);
         }
 

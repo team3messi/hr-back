@@ -14,7 +14,7 @@
         "/auth/login": {
             "post": {
                 "operationId": "auth.login",
-                "description": "Log in with an email address or an employee number plus password. Returns a short-lived access token\n(`expires_in` seconds, 15 minutes by default) to send as `Authorization: Bearer <token>`.\n\nAlso sets the refresh cookie (the browser keeps it; JavaScript cannot read it):\n`Set-Cookie: hr_refresh_token=<random>; Max-Age=2592000; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict`.\nCall `POST auth/refresh` with `credentials: 'include'` to get a new access token. The session ends after\n30 days without a refresh.\n\nEvery failure (unknown login, wrong password, disabled account) returns the same 422 message.\nAfter 5 failed attempts within a minute for the same login and IP, returns 429.\nWhen `user.must_change_password` is true, only the auth endpoints work until the password is changed.",
+                "description": "Log in with an email address or an employee number plus password. Returns a short-lived access token\n(`expires_in` seconds, 15 minutes by default) to send as `Authorization: Bearer <token>`.\n\nAlso sets the refresh cookie (the browser keeps it; JavaScript cannot read it):\n`Set-Cookie: hr_refresh_token=<random>; Max-Age=2592000; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict`.\nCall `POST auth/refresh` with `credentials: 'include'` to get a new access token. The session ends after\n30 days without a refresh.\n\nEvery failure (unknown login, wrong password, disabled account) returns the same 422 message.\nAfter 5 failed attempts within a minute for the same login and IP, returns 429.\nV36: no forced password change; `user.must_change_password` is deprecated and always false.",
                 "summary": "Log in",
                 "tags": [
                     "Accounts & access"
@@ -183,7 +183,7 @@
         "/auth/forgot-password": {
             "post": {
                 "operationId": "auth.forgot-password",
-                "description": "Emails a reset link to an active account with this email. Always returns the same 200 response,\nwhether or not such an account exists. Users without an email ask HR for a temporary password.",
+                "description": "Emails a reset link to an active account with this email. Always returns the same 200 response,\nwhether or not such an account exists. Users without an email ask HR for a temporary password.\nWhen email is switched off (MAIL_ENABLED=false): 422 on `email` for every address (\"contact HR\"), still\nthrottled; HR resets the password in the app instead.",
                 "summary": "Request a password-reset link",
                 "tags": [
                     "Accounts & access"
@@ -247,7 +247,7 @@
         "/auth/reset-password": {
             "post": {
                 "operationId": "auth.reset-password",
-                "description": "Sets a new password using the token from the emailed link. Clears `must_change_password` and logs out\nevery device. Invalid or expired token \u2192 422 on `email`.",
+                "description": "Sets a new password using the token from the emailed link and logs out\nevery device. Invalid or expired token \u2192 422 on `email`.",
                 "summary": "Reset the password",
                 "tags": [
                     "Accounts & access"
@@ -505,7 +505,7 @@
         "/auth/change-password": {
             "post": {
                 "operationId": "auth.change-password",
-                "description": "Requires the current password. Clears `must_change_password` and ends EVERY session, including this\ndevice's old access token and refresh cookie, then starts a new session for this device: the response\nhas the same body as login (new access token) and sets a new `hr_refresh_token` cookie. Replace the\nstored access token with the new one. Every other device is logged out.",
+                "description": "Requires the current password. Ends EVERY session, including this\ndevice's old access token and refresh cookie, then starts a new session for this device: the response\nhas the same body as login (new access token) and sets a new `hr_refresh_token` cookie. Replace the\nstored access token with the new one. Every other device is logged out.",
                 "summary": "Change own password",
                 "tags": [
                     "Accounts & access"
@@ -1885,9 +1885,19 @@
                     {
                         "name": "request_type",
                         "in": "query",
-                        "description": "Only steps of this request type.",
+                        "description": "Only steps of this request type (kept for compatibility; prefer `type`).",
                         "schema": {
                             "$ref": "#/components/schemas/RequestType"
+                        }
+                    },
+                    {
+                        "name": "type[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/components/schemas/RequestType"
+                            }
                         }
                     },
                     {
@@ -2034,6 +2044,13 @@
                                                     "type": "integer",
                                                     "description": "Total number of items being paginated.",
                                                     "minimum": 0
+                                                },
+                                                "counts_by_type": {
+                                                    "type": "object",
+                                                    "description": "Per request type, over my whole inbox (all pages, without the `request_type` / `type` filter): badges.",
+                                                    "additionalProperties": {
+                                                        "type": "integer"
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -2044,7 +2061,8 @@
                                                 "path",
                                                 "per_page",
                                                 "to",
-                                                "total"
+                                                "total",
+                                                "counts_by_type"
                                             ]
                                         }
                                     },
@@ -2100,6 +2118,16 @@
                         "description": "1: only steps past their deadline (escalate_at before now; a step without a deadline is never overdue).",
                         "schema": {
                             "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "type[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/components/schemas/RequestType"
+                            }
                         }
                     },
                     {
@@ -22616,6 +22644,9 @@
                             }
                         }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -35271,6 +35302,18 @@
                                     "type": "string",
                                     "const": "nosniff"
                                 }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "no-store, private"
+                                }
+                            },
+                            "Content-Security-Policy": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+                                }
                             }
                         }
                     },
@@ -35397,6 +35440,12 @@
                                 "schema": {
                                     "type": "string",
                                     "const": "no-store, private"
+                                }
+                            },
+                            "Content-Security-Policy": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
                                 }
                             }
                         }
@@ -38122,7 +38171,7 @@
                     },
                     "must_change_password": {
                         "type": "boolean",
-                        "description": "True while the temporary password has not been changed: only auth endpoints are usable."
+                        "description": "Deprecated (V36): always false. There is no forced password change any more."
                     },
                     "last_login_at": {
                         "type": [
@@ -45560,7 +45609,7 @@
                     },
                     "rows": {
                         "type": "array",
-                        "description": "The preview rows (until applied, expired or pruned), in Excel row order.",
+                        "description": "The preview rows in Excel row order; none once the import is applied (deleted with the file, FR-HI4), expired or pruned.",
                         "items": {
                             "$ref": "#/components/schemas/HrImportRowResource"
                         }
@@ -46028,6 +46077,10 @@
             "InboxItemResource": {
                 "type": "object",
                 "properties": {
+                    "step_id": {
+                        "type": "string",
+                        "description": "The step waiting for me (decide it with POST approval-steps/{step_id}/approve | reject)."
+                    },
                     "abilities": {
                         "type": "object",
                         "description": "F3: true \u21d4 POST approval-steps/{id}/approve | reject would answer 2xx (with a valid body).",
@@ -46044,8 +46097,249 @@
                             "reject"
                         ]
                     },
+                    "subject_id": {
+                        "type": "string",
+                        "description": "The request record's id (its type is in `subject.type`)."
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "The step's status (always `pending` in the inbox).",
+                        "const": "pending"
+                    },
+                    "request_type": {
+                        "type": "string",
+                        "description": "The request type (names in `GET labels`).",
+                        "enum": [
+                            "leave",
+                            "administrative_need",
+                            "fingerprint_correction",
+                            "store_item",
+                            "memo"
+                        ]
+                    },
+                    "reference": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The request's document number (item requests `IR-\u2026`, memos `MM-\u2026`); null for leave requests, administrative\nneeds and fingerprint corrections, which have none."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "A short summary line in the request language, built only from what this approver may see (a restricted\nleave type shows as \"Leave\"; never a salary or confidential content). Leave: \"<type>: 3 days,\n             * 2026-12-01 \u2192 2026-12-03\"; item request: \"<n> items\"; administrative need: its title; fingerprint\ncorrection: \"<date>: punch correction\"; memo: its subject."
+                    },
+                    "requester": {
+                        "type": "object",
+                        "description": "The requester (`employee_id` = `id`) and their current department (names in the request language).",
+                        "properties": {
+                            "employee_id": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "department": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "employee_id",
+                            "id",
+                            "name",
+                            "department"
+                        ]
+                    },
+                    "submitted_at": {
+                        "type": "string",
+                        "description": "ISO 8601"
+                    },
+                    "current_step": {
+                        "type": "object",
+                        "description": "The step waiting for me: its label (request language) and approver kind (`department_manager` or `role`).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "approver_kind": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "label",
+                            "approver_kind"
+                        ]
+                    },
+                    "subject": {
+                        "type": "object",
+                        "description": "The request record, to open its detail page: `type` = `leave_request` | `item_request` |\n`administrative_need` | `fingerprint_correction` | `memo`.",
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "id"
+                        ]
+                    },
                     "step": {
-                        "$ref": "#/components/schemas/ApprovalStepResource"
+                        "type": "object",
+                        "description": "The step: `position`, `label` (request language), `kind` (`department_manager`, or the deciding role for a role\nstep, e.g. `hr`), plus the full step fields.",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "position": {
+                                "type": "integer"
+                            },
+                            "label": {
+                                "type": "string",
+                                "description": "e.g. \"Awaiting department manager\", in the request language."
+                            },
+                            "approver_kind": {
+                                "$ref": "#/components/schemas/ApproverKind"
+                            },
+                            "approver_role": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "status": {
+                                "description": "waiting | pending | approved | rejected | skipped",
+                                "$ref": "#/components/schemas/StepStatus"
+                            },
+                            "assigned_employee": {
+                                "anyOf": [
+                                    {
+                                        "description": "The manager the step is assigned to (department_manager steps), or null.",
+                                        "$ref": "#/components/schemas/EmployeeSummaryResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "assigned_role": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "The role that decides (role steps, or a manager step that went up to HR)."
+                            },
+                            "escalation_level": {
+                                "type": "integer"
+                            },
+                            "activated_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "remind_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "escalate_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "decided_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "on_behalf_of": {
+                                "anyOf": [
+                                    {
+                                        "description": "Set when a delegate decided on behalf of the assigned manager (R18).",
+                                        "$ref": "#/components/schemas/EmployeeSummaryResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "note": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Approval note or rejection reason."
+                            },
+                            "decided_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "skip_reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "submitted_on_behalf | rejected | cancelled"
+                            },
+                            "kind": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "position",
+                            "label",
+                            "approver_kind",
+                            "approver_role",
+                            "status",
+                            "assigned_role",
+                            "escalation_level",
+                            "activated_at",
+                            "remind_at",
+                            "escalate_at",
+                            "note",
+                            "decided_at",
+                            "skip_reason",
+                            "kind"
+                        ]
                     },
                     "acting_as": {
                         "type": [
@@ -46140,7 +46434,17 @@
                     }
                 },
                 "required": [
+                    "step_id",
                     "abilities",
+                    "subject_id",
+                    "status",
+                    "request_type",
+                    "reference",
+                    "title",
+                    "requester",
+                    "submitted_at",
+                    "current_step",
+                    "subject",
                     "step",
                     "acting_as",
                     "request"
@@ -54629,7 +54933,8 @@
                                 "type": "boolean"
                             },
                             "must_change_password": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "Deprecated (V36): always false. There is no forced password change any more."
                             },
                             "last_login_at": {
                                 "type": [

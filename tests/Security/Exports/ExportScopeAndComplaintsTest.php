@@ -35,7 +35,7 @@ function expScopeAssertNoExtraRows(string $viewer, string $list, array $filters,
     $u = expViewer(test()->x, $viewer);
     $r = expPost($u, $list, $filters);
     expect($r->status())->toBeLessThan(500);
-    if ($r->status() === 403) {
+    if (in_array($r->status(), [403, 404], true)) { // A.18 (2026-11-25): an employee outside the scope answers 404
         return;
     }
     expect($r->status())->toBe(202, "EXP scope {$viewer}/{$list}: expected 403 or an empty export, got {$r->status()}: ".$r->getContent());

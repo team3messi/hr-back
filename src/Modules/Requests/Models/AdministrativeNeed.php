@@ -24,6 +24,7 @@ use Modules\Requests\Contracts\HasAttachments;
 use Modules\Requests\Enums\AdministrativeNeedStatus;
 use Modules\Shared\Concerns\Auditable;
 use Modules\Workflow\Contracts\Approvable;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -52,7 +53,7 @@ use Modules\Workflow\Services\StepAuthority;
  */
 #[Fillable(['employee_id', 'title', 'description', 'status', 'completion_note', 'completed_by_user_id', 'completed_at', 'submitted_by_user_id'])]
 #[UseFactory(AdministrativeNeedFactory::class)]
-final class AdministrativeNeed extends Model implements Approvable, HasAttachments
+final class AdministrativeNeed extends Model implements Approvable, HasAttachments, SummarizesForInbox
 {
     use Auditable;
 
@@ -195,5 +196,23 @@ final class AdministrativeNeed extends Model implements Approvable, HasAttachmen
             'status' => AdministrativeNeedStatus::class,
             'completed_at' => 'datetime',
         ];
+    }
+
+    /** @return list<string> */
+    public static function inboxRelations(): array
+    {
+        return [];
+    }
+
+    /** Administrative needs have no document number. */
+    public function inboxReference(): ?string
+    {
+        return null;
+    }
+
+    /** Its title. */
+    public function inboxTitle(?User $viewer): string
+    {
+        return $this->title;
     }
 }

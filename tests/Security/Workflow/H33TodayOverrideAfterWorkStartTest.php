@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Workflow/.
- * H-33 (owner, DECIDED, docs/security/audit-2026-11.md §8.3 #8): "an override starting TODAY counts as past once the workday has
+ * Security spec (Low items). Target: tests/Security/Workflow/.
+ * H-33 (owner, DECIDED, docs/SECURITY.md (finding ids)): "an override starting TODAY counts as past once the workday has
  * started for ANY of its targets (by their schedule's start time today). Created before the start of work: applies at
  * once. Created after: needs a second person, like H-32."
  * Today's code (Calendar/Actions/SaveScheduleOverride.php applyApprovalRule) treats only dates BEFORE today as past

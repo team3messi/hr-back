@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V29 (5)–(7) and the V29 pins (c), (d), (f), FULL tier, security review, 2026-11-24).
+ * SECURITY SPEC (decision V29 (5)–(7) and the V29 pins (c), (d), (f), FULL tier, security review, 2026-11-24).
  * Target: tests/Security/Workflow/. Decision text: V29Support.php.
  *  (c)   an overdue department-manager step (workflow:process-deadlines) escalates to HR (escalation_level + 1), never
  *        to a manager above, the CEO or the Deputy; at the HR step the HR-own-request → deputy_ceo fallback still applies;

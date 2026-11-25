@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,10 +19,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Modules\Employees\Models\Employee;
 use Modules\Shared\Concerns\Auditable;
+use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Models\AuditLog;
+use Modules\Shared\Services\MailSwitch;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -33,7 +39,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $email
  * @property string $locale ar | en (E7): language of emails and notifications
  * @property string $password
- * @property bool $must_change_password
+ * @property bool $must_change_password V36: always false (kept for the API's deprecated field)
  * @property bool $is_active
  * @property Carbon|null $last_login_at
  * @property string|null $pending_email G-41: a requested new login email, live only after the new address confirms
@@ -69,6 +75,24 @@ final class User extends Authenticatable implements HasLocalePreference
     }
 
     /** E7: Laravel mail and notifications are sent in this language. */
+    /**
+     * The reset-link email (Laravel's ResetPassword): never when email is off (MAIL_ENABLED=false); otherwise sent only
+     * after the surrounding transaction commits, and a mail failure is reported, never thrown: it can't roll back or
+     * fail the action that asked for the link (a role grant, an HR reset).
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        if (! MailSwitch::enabled()) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($token): void {
+            rescue(fn () => $this->notify(new ResetPassword($token)), report: true);
+        });
+    }
+
     public function preferredLocale(): string
     {
         $locale = $this->locale ?? null;
@@ -88,6 +112,20 @@ final class User extends Authenticatable implements HasLocalePreference
     public function auditExcluded(): array
     {
         return ['last_login_at', 'pending_email_token_hash']; // G-41: the confirmation token never reaches the audit log
+    }
+
+    /**
+     * Whether the holder ever set a password of their own (change password, or the emailed reset link), optionally
+     * after $since. Read from the audit log (rows are never deleted); passwords given by someone else (a new account,
+     * a temporary / approved-reset password, a rotation) don't count. V36 / H-01: replaces must_change_password.
+     */
+    public function hasSetOwnPassword(?CarbonInterface $since = null): bool
+    {
+        return AuditLog::query()
+            ->where('subject_id', $this->id)
+            ->whereIn('action', [AuditAction::PasswordChanged, AuditAction::PasswordReset])
+            ->when($since !== null, fn ($query) => $query->where('occurred_at', '>', $since))
+            ->exists();
     }
 
     /** L-A3: EVERY password write stamps password_changed_at (change, reset link, temporary / approved reset, rotation). */

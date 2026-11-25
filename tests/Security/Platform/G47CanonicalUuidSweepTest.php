@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: G-47 CANONICAL UUIDs (owner rule, systemic). Re-verification found the same bug in
+ * Security spec: G-47 CANONICAL UUIDs (owner rule, systemic). Re-verification found the same bug in
  * G-07, G-10, G-11 and P-A01: self-checks compared the actor's id with the RAW request string, while the uuid rule,
  * Rule::exists and PostgreSQL accept an UPPER-CASE uuid; strtoupper(own id) passed validation, missed the check and
  * still landed on the actor's own record. Owner fix: normalize every UUID to lower-case at the BOUNDARY (route binding +

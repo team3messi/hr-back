@@ -83,6 +83,6 @@ it('V24: the CEO and the Deputy read the whole list, in the executive view (read
 it('requires authentication and a usable account', function () {
     $this->getJson('/api/v1/users')->assertUnauthorized();
 
-    Sanctum::actingAs(tap(User::factory()->mustChangePassword()->create())->assignRole('hr'));
-    $this->getJson('/api/v1/users')->assertForbidden()->assertJsonPath('code', 'password_change_required');
+    Sanctum::actingAs(tap(User::factory()->inactive()->create())->assignRole('hr'));
+    $this->getJson('/api/v1/users')->assertForbidden()->assertJsonPath('code', 'account_disabled'); // V36: only a disabled account is unusable
 });

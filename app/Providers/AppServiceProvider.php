@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Modules\Attendance\Models\FingerprintCorrection;
+use Modules\Identity\Rules\NotKnownDefaultPassword;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Requests\Models\AdministrativeNeed;
 use Modules\Requests\Models\FaultReport;
@@ -75,8 +76,8 @@ class AppServiceProvider extends ServiceProvider
             'department_report' => 'Modules\\DepartmentReports\\Models\\DepartmentReport',
         ]);
 
-        // Password rules (agreed P8): at least 8 characters, one letter and one number.
-        Password::defaults(fn () => Password::min(8)->letters()->numbers());
+        // Password rules (agreed P8): at least 8 characters, one letter and one number; never a known default one (RC-05).
+        Password::defaults(fn () => Password::min(8)->letters()->numbers()->rules([new NotKnownDefaultPassword]));
 
         // API docs (/docs/api) are the contract with hr-front: open everywhere except production (agreed F1).
         Gate::define('viewApiDocs', fn (mixed $user = null): bool => ! $this->app->isProduction());

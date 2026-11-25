@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-16 quarantine review (owner, DECIDED §6.3):
+ * Security spec: H-16 quarantine review (decided):
  * (1) HR releases or voids quarantined punches but NEVER their own (403 / skipped); with no other HR member, the CEO or
  * the Deputy CEO may; every release / void is audited.
  * (2) Outages are common (the device buffers and pushes late): HR releases a quarantined BATCH from one device in one

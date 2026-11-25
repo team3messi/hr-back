@@ -6,9 +6,14 @@ namespace Modules\Workflow\Actions;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\InstanceStatus;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
@@ -23,28 +28,86 @@ use Modules\Workflow\Models\Delegation;
 final class ListApprovalInbox
 {
     /**
+     * @param  list<RequestType>  $types  only these request types (empty: all)
      * @param  array{0: 'person'|'role', 1: string|null}|null  $approverKind  narrows to person- or role-assigned steps
      * @return LengthAwarePaginator<int, ApprovalInstanceStep>
      */
-    public function handle(User $user, ?RequestType $requestType, int $perPage, ?array $approverKind = null): LengthAwarePaginator
+    public function handle(User $user, array $types, int $perPage, ?array $approverKind = null): LengthAwarePaginator
     {
-        return $this->pendingSteps($user, $requestType)
-            // Dashboard: count e.g. the HR-step approvals apart; applied after the inbox rule, so it only narrows.
-            ->when($approverKind !== null && $approverKind[0] === 'person', fn (Builder $q) => $q->whereNotNull('assigned_employee_id'))
-            ->when($approverKind !== null && $approverKind[0] === 'role', fn (Builder $q) => $q->whereNull('assigned_employee_id')->where('assigned_role', $approverKind[1] ?? null))
-            ->with(['instance.requester.department', 'instance.submitter', 'assignedEmployee'])
+        $page = $this->narrow($this->pendingSteps($user, $types), $approverKind)
+            ->with(['instance.requester.department', 'instance.submitter', 'instance.subject', 'instance.steps', 'assignedEmployee.user.roles'])
             ->orderBy('activated_at')
             ->orderBy('id')
             ->paginate($perPage);
+
+        // The summary's relations, one query per request type for the whole page (never per row).
+        $page->getCollection()
+            ->map(fn (ApprovalInstanceStep $step): Model => $step->instance->subject)
+            ->filter(fn (Model $subject): bool => $subject instanceof SummarizesForInbox)
+            ->groupBy(fn (Model $subject): string => $subject::class)
+            ->each(function (Collection $subjects, string $class): void {
+                /** @var class-string<SummarizesForInbox> $class */
+                $relations = $class::inboxRelations();
+
+                if ($relations !== []) {
+                    (new EloquentCollection($subjects->all()))->load($relations);
+                }
+            });
+
+        return $page;
+    }
+
+    /**
+     * The number of steps per request type in the viewer's WHOLE inbox (every page, without the type filter; the
+     * approver-kind narrowing applies), every type present (0 when none): the same rule as the list, so each count
+     * equals the list filtered to that type, and the dashboard counters.
+     *
+     * @param  array{0: 'person'|'role', 1: string|null}|null  $approverKind
+     * @return array<string, int>
+     */
+    public function countsByType(User $user, ?array $approverKind = null): array
+    {
+        // The inbox rule as a subquery of step rows, then grouped by the request type (never a join inside the rule).
+        $steps = $this->narrow($this->pendingSteps($user, null), $approverKind)->select('approval_instance_steps.approval_instance_id')->toBase();
+        $counts = DB::query()->fromSub($steps, 'inbox')
+            ->join('approval_instances', 'approval_instances.id', '=', 'inbox.approval_instance_id')
+            ->groupBy('approval_instances.request_type')
+            ->selectRaw('approval_instances.request_type as request_type, count(*) as aggregate')
+            ->pluck('aggregate', 'request_type')
+            ->all();
+
+        $result = [];
+
+        foreach (RequestType::cases() as $type) {
+            $result[$type->value] = (int) ($counts[$type->value] ?? 0);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Dashboard: count e.g. the HR-step approvals apart; applied after the inbox rule, so it only narrows.
+     *
+     * @param  Builder<ApprovalInstanceStep>  $query
+     * @param  array{0: 'person'|'role', 1: string|null}|null  $approverKind
+     * @return Builder<ApprovalInstanceStep>
+     */
+    private function narrow(Builder $query, ?array $approverKind): Builder
+    {
+        return $query
+            ->when($approverKind !== null && $approverKind[0] === 'person', fn (Builder $q) => $q->whereNotNull('assigned_employee_id'))
+            ->when($approverKind !== null && $approverKind[0] === 'role', fn (Builder $q) => $q->whereNull('assigned_employee_id')->where('assigned_role', $approverKind[1] ?? null));
     }
 
     /**
      * The inbox rule itself (D3 / D4 / E1, delegations), unordered: also used by the requests feed (F2 awaiting_me).
      *
+     * @param  RequestType|list<RequestType>|null  $types  only these request types (null or empty: all)
      * @return Builder<ApprovalInstanceStep>
      */
-    public function pendingSteps(User $user, ?RequestType $requestType): Builder
+    public function pendingSteps(User $user, RequestType|array|null $types): Builder
     {
+        $typeValues = array_map(fn (RequestType $type): string => $type->value, $types instanceof RequestType ? [$types] : ($types ?? []));
         $employeeId = $user->employee_id;
         $roles = $user->getRoleNames()->all();
         // V29: the CEO and the Deputy CEO never decide a step as a delegate (existing delegations to them are ignored).
@@ -62,9 +125,9 @@ final class ListApprovalInbox
                 $query->whereIn('assigned_employee_id', $executive ? [] : array_values(array_filter([$employeeId, ...$delegatorIds], is_string(...))))
                     ->orWhereIn('assigned_role', $roles);
             })
-            ->whereHas('instance', function (Builder $instance) use ($employeeId, $requestType): void {
+            ->whereHas('instance', function (Builder $instance) use ($employeeId, $typeValues): void {
                 $instance->where('status', InstanceStatus::Pending)
-                    ->when($requestType, fn (Builder $q, RequestType $type) => $q->where('request_type', $type->value))
+                    ->when($typeValues !== [], fn (Builder $q) => $q->whereIn('request_type', $typeValues))
                     ->when($employeeId, fn (Builder $q, string $id) => $q->where('requester_employee_id', '!=', $id));
             })
             // E1: not when the user (or the manager they acted for) approved an earlier step of the request,

@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Platform/.
+ * Security spec (Low items). Target: tests/Security/Platform/.
  * P-A05: id arrays have no size cap (privileged DoS: each element runs its own `exists` query and `distinct` is
  * quadratic). Still open: e.g. Calendar/Http/Requests/SaveOverrideRequest.php `employee_ids` / `department_ids`
  * => ['sometimes', 'array'] and Circulars/Http/Requests/PublishCircularRequest.php `department_ids` (min:1, no max).
  * P-A06: a malformed request-history `cursor` → 500. Still open: Requests/Http/Requests/RequestHistoryRequest.php
  * validates `cursor` as a plain string; a well-formed (base64 JSON) cursor with non-date / non-uuid values reaches
  * PostgreSQL in ListEmployeeRequestHistory::cursorPaginate → invalid input syntax → 500.
- * SAFE BEHAVIOUR (docs/security/audit-2026-11.md §6.1): "`max:` on arrays; a bad cursor → 422".
+ * SAFE BEHAVIOUR (docs/SECURITY.md (finding ids)): "`max:` on arrays; a bad cursor → 422".
  * Contract note: the cap is at most 1000 elements (the test sends 1001); the size error is reported on the array key
  * itself (errors.employee_ids / errors.department_ids), not only per element.
  * Tagged tests FAIL today: P-A05 → only per-element `exists` errors (no error on the array key); P-A06 → 500.

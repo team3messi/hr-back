@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V24, FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
+ * SECURITY SPEC (decision V24, FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
  * `GET users` (the account list) becomes readable by the CEO and the Deputy CEO, READ-ONLY:
  *  - CEO and Deputy → 200; no row carries a secret field anywhere in the JSON (password / hash, remember token, API or
  *    refresh tokens, reset tokens, temporary passwords, 2FA / OTP secrets); the flags `must_change_password` and

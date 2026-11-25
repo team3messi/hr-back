@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * BYPASS PROBES (§3 clearance, FULL review, security review, 2026-11-22). Target: tests/Security/Clearance/.
+ * BYPASS PROBES (clearance, FULL review, security review, 2026-11-22). Target: tests/Security/Clearance/.
  * Written from the plan's rules (V11 audit redaction, P-B11 "who is terminated" hidden from the system admin, the
  * system document type rules (G-31: coded types locked, never visible to managers), "nothing is ever deleted" / Q-CL3
  * "the certificate stays in the file as history") and the item-of-this-clearance rule. Untagged probes that pass are

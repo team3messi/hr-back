@@ -21,7 +21,7 @@ and the decision register [`docs/DECISIONS.md`](docs/DECISIONS.md); code comment
 
 ## 2. Branches and pull requests
 
-- `main` is protected: no direct pushes. Every change goes through a pull request that CI has passed.
+- `main` is protected: no direct pushes. Every change goes through a pull request that has passed the gate.
 - Branch from the latest `main`; name branches by purpose: `feature/hr-imports-contracts`, `fix/leave-quote-half-day`,
   `docs/deployment-backups`.
 - Keep a pull request to one subject. Describe what changed, why, the decision ids involved, and any change to the API
@@ -46,7 +46,7 @@ and the decision register [`docs/DECISIONS.md`](docs/DECISIONS.md); code comment
 
 ## 4. The gate
 
-Run before every push; CI runs the same on every push and pull request:
+Run before every push:
 
 ```bash
 vendor/bin/pint --test
@@ -150,7 +150,7 @@ failure reads `OpenAPI contract: <kind> <METHOD> <path> <status>: <detail>`, wit
 
 | `OPENAPI_CONTRACT` | Effect |
 |---|---|
-| unset or `fail` | A mismatch fails the test (default; used by the gate and CI) |
+| unset or `fail` | A mismatch fails the test (default; used by the gate) |
 | `report` | Each mismatch is appended as one JSON line to the file in `OPENAPI_CONTRACT_REPORT`; tests do not fail on it |
 | `off` | No check |
 

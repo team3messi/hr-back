@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (round-3 re-verification of H-25 and H-29). Each asserts the SAFE behaviour.
+ * Security spec (round-3 re-verification of H-25 and H-29). Each asserts the SAFE behaviour.
  * H-25 (b): the complaint accuses a DEPARTMENT the Deputy manages (the Deputy is a party as its manager, V23); the seat
  * is then removed on the server. Safe: CEO delegates still never see it.
  * H-29 (b): HR requests a reset for an ORDINARY account without an email (pending approval); before the approval the

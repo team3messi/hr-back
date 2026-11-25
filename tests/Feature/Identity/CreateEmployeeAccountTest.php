@@ -23,7 +23,7 @@ it('creates an active account with the employee role, synced name and email, and
         ->and($user->email)->toBe('ali@company.test')
         ->and($user->name)->toBe($employee->full_name_ar)
         ->and($user->is_active)->toBeTrue()
-        ->and($user->must_change_password)->toBeTrue()
+        ->and($user->must_change_password)->toBeFalse() // V36: usable at once
         ->and($user->hasRole('employee'))->toBeTrue()
         ->and(Hash::check($password, $user->password))->toBeTrue()
         ->and($user->password)->not->toBe($password);

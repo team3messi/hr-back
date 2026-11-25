@@ -58,7 +58,7 @@ describe('GET employees/{id}/contracts', function () {
     it('forbids every other role', function (Role $role) {
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
@@ -155,7 +155,7 @@ describe('POST employees/{id}/contracts', function () {
     it('forbids every role without contracts.manage, and the employee themself', function (Role $role) {
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => 'permanent', 'starts_on' => '2026-01-01'])->assertForbidden();
+        $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => 'permanent', 'starts_on' => '2026-01-01'])->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
@@ -261,6 +261,7 @@ describe('GET contracts/{id}/file', function () {
 
         $this->app['auth']->forgetGuards();
         $download = $this->get($response->json('data.url'))->assertOk()->assertDownload('contract.pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
+        expect((string) $download->headers->get('Cache-Control'))->toContain('no-store'); // RC-02
         expect($download->streamedContent())->toBe('PDFDATA');
 
         $log = AuditLog::query()->where('action', 'document_downloaded')->sole();

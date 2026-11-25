@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (re-verification of G-46). Scenario: HR1 registers a rogue device (pending), pushes punches for
+ * Security spec (re-verification of G-46). Scenario: HR1 registers a rogue device (pending), pushes punches for
  * a COLLEAGUE (quarantined as device_pending, as G-46 requires), then releases them HIMSELF through the quarantine review
  * (single release or release-batch: allowed for any HR member except on their OWN punches). The colleague's forged
  * punches are applied without any second person. Safe: punches quarantined because their device is pending can only be

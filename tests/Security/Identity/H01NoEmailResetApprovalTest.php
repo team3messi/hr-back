@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-01 addition (owner): accounts WITHOUT an email are reset through an approval:
+ * Security spec: H-01 addition (owner): accounts WITHOUT an email are reset through an approval:
  * HR submits (POST /users/{id}/temporary-password → 202, a pending password_reset_requests row), the CEO or the Deputy
  * CEO approves (POST /password-reset-requests/{id}/approve → 200), and the one-time password is shown ONCE to the
  * APPROVER. The owner notes the G-03 hole moves to the approver, hence:

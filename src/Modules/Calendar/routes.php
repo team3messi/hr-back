@@ -31,5 +31,5 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         ->except(['show']);
 
     Route::get('calendar/working-days', WorkingDaysController::class)->name('calendar.working-days');
-    Route::get('employees/{employee}/schedule', EmployeeScheduleController::class)->name('employees.schedule');
+    Route::get('employees/{employee}/schedule', EmployeeScheduleController::class)->middleware('visible:employee')->name('employees.schedule');
 });

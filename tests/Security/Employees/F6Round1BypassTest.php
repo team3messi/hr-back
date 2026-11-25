@@ -8,7 +8,7 @@ declare(strict_types=1);
  * (b) the developer extension, pinned at the decided request: termination_reason and the approve/reject note refuse the
  * employee's salary figure (guard: passes today);
  * (Detector evasion — a zero-width space, a hyphen or words inside the figure — is accepted by the detector; reported
- * to the owner with the 7-format question, §9.7; not a test.)
+ * to the owner with the 7-format question; not a test.)
  */
 
 use Illuminate\Support\Facades\DB;

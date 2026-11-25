@@ -11,7 +11,7 @@ declare(strict_types=1);
  * and refunded (system actor). The termination itself is audited elsewhere, so this may be accepted as Info.
  * 2. Leave/Actions/RefundNonWorkingDays.php:109 — a holiday added over HR-recorded leave refunds the days; the timeline
  * event is written only when an instance exists (:113), so nothing records the refund on recorded leave.
- * SAFE (docs/security/audit-2026-11.md §6.1 "an audit row (actor, reason, days)"): an audit_logs row whose subject is the leave request,
+ * SAFE (docs/SECURITY.md (finding ids) "an audit row (actor, reason, days)"): an audit_logs row whose subject is the leave request,
  * carrying the cancelled / refunded dates. Verdict suggestion: Info / owner choice (system-driven, no human actor).
  */
 

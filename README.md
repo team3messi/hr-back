@@ -38,7 +38,7 @@ Each module lives in `src/Modules/<Name>` with its own routes, models, actions, 
 | HrImports | One-time go-live imports: employees, opening leave balances, current contracts |
 | Exports | Excel / PDF files and JSON list exports, scoped to the requester |
 | Dashboard | Per-viewer counters, each equal to the list it links to |
-| Notifications | In-app notifications, email, Web Push |
+| Notifications | In-app notifications, Web Push, and email when `MAIL_ENABLED=true` (off by default) |
 | Shared | Audit log, settings, document numbering, the labels dictionary, shared middleware and services |
 
 
@@ -81,7 +81,7 @@ php -r 'echo "base64:".base64_encode(random_bytes(32)), PHP_EOL;'
 
 # 4. The first system administrator: set these in .env before seeding
 #    HR_ADMIN_EMAIL=admin@example.com
-#    HR_ADMIN_PASSWORD=<temporary password, changed at first sign-in>
+#    HR_ADMIN_PASSWORD=<initial password; change it after the first sign-in>
 
 # 5. Schema and reference data
 php artisan migrate --seed
@@ -89,7 +89,7 @@ php artisan migrate --seed
 
 `db:seed` creates the roles and permissions, the default work schedule, the leave types and approval defaults, the
 system content (evaluation criteria, system document types, one letter template per kind) and the first system administrator from `HR_ADMIN_NAME`,
-`HR_ADMIN_EMAIL` and `HR_ADMIN_PASSWORD`. That account must change its password at first sign-in.
+`HR_ADMIN_EMAIL` and `HR_ADMIN_PASSWORD`. Change that password after the first sign-in (V36: no forced change).
 
 The database starts empty apart from this reference data: create departments, job titles and employees through the API, or load them with the HR go-live imports (see [`docs/API.md`](docs/API.md)). `php artisan hr:production-check` fails if any active account uses a known default password.
 
@@ -106,6 +106,8 @@ After pulling new code: `composer install && php artisan migrate && php artisan 
 | Queue worker | `php artisan queue:work database --tries=3 --backoff=60` (emails, exports, large imports) |
 | Scheduler | `php artisan schedule:work` (`php artisan schedule:list` shows every job) |
 
+Email is off by default (`MAIL_ENABLED=false`, decision V37): notifications are in-app only and password resets go through HR. To turn it on, set the `MAIL_*` settings and `MAIL_ENABLED=true` (see `docs/DEPLOYMENT.md`).
+
 Run the three in separate terminals. Without a queue worker, emails, queued exports and large imports wait in the
 `jobs` table.
 
@@ -120,7 +122,7 @@ follow each user's saved language; PDF and Word documents are always Arabic.
 
 ## Tests and quality gate
 
-The gate must pass before every push and is run by CI on every push and pull request:
+The gate must pass before every push:
 
 ```bash
 vendor/bin/pint --test                                         # code style

@@ -10,6 +10,7 @@ use Modules\Identity\Models\User;
 use Modules\Workflow\Actions\ListApprovalInbox;
 use Modules\Workflow\Http\Requests\ListApprovalInboxRequest;
 use Modules\Workflow\Http\Resources\InboxItemResource;
+use Modules\Workflow\Services\StepFacts;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
@@ -24,13 +25,26 @@ final class ApprovalInboxController extends Controller
      * delegated to me today, or waiting for one of my roles (e.g. HR). Never my own requests, nor requests
      * where I approved an earlier step. Oldest first; paginated.
      *
-     * @throws AccessDeniedHttpException 403 `password_change_required` / `account_disabled` (the account must set a new password first, or was disabled)
+     * @throws AccessDeniedHttpException 403 `account_disabled` (the account was disabled)
      */
     public function index(ListApprovalInboxRequest $request, ListApprovalInbox $action): AnonymousResourceCollection
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        return InboxItemResource::collection($action->handle($user, $request->requestType(), $request->perPage(), $request->approverKind()));
+        $page = $action->handle($user, $request->requestTypes(), $request->perPage(), $request->approverKind());
+        $facts = StepFacts::forPage(collect($page->items()), $user);
+        $rows = InboxItemResource::collection($page);
+
+        foreach ($rows->collection ?? [] as $row) {
+            if ($row instanceof InboxItemResource) {
+                $row->facts = $facts;
+            }
+        }
+
+        return $rows->additional(['meta' => [
+            /** Per request type, over my whole inbox (all pages, without the `request_type` / `type` filter): badges. */
+            'counts_by_type' => $action->countsByType($user, $request->approverKind()),
+        ]]);
     }
 }

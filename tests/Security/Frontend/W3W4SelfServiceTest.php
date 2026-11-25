@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision W-3 / W-4, docs/DECISIONS.md; G-41, V11, files rule A.18;
- * security review, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answers only (not from the implementation):
+ * security review, 2026-11-23). Target: tests/Security/Frontend/.
  * W-3 POST /api/v1/me/photo {photo}: the caller's OWN photo only, audited (the upload rules of POST employees/{id}/photo:
  * jpg/png content-checked, size limit).
  * W-4 PATCH /api/v1/me/profile: whitelist phone and address only; never email (the G-41 flow stays the only way); audited.

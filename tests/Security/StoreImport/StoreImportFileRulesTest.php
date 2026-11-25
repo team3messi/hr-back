@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decisions the file rules + SI-D9 + §3 step 4, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (not from the implementation). Contract picks: see StoreImportSupport.php.
+ * Contract picks: see StoreImportSupport.php.
  * - `.xlsx` only, by CONTENT: a text file, a CSV or a plain zip named .xlsx → 422, nothing stored;
  * - size and row limits come from SETTINGS (store_import_max_mb, store_import_max_rows): above them → 422, nothing stored;
  * - formulas are never evaluated or stored as text: a formula cell with a cached value imports that value; a formula

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions CO1, CO3, CO4, Q-CO1 + §8 data / risks, FULL tier, security review, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * Target: tests/Security/Correspondence/. Picks: CorrespondenceSupport.php.
  * - CO3: registered → assigned → in_progress → closed; an assignee may set in_progress / closed; only HR reopens (audited);
  * - CO4: an assignee changes status, attachments and comments only: subject, counterparty, dates, the confidential flag
  * and the assignees are HR's;

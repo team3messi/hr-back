@@ -53,6 +53,7 @@ final class ExportController extends Controller
      *
      * @throws AccessDeniedHttpException the list is closed to you with these filters
      * @throws TooManyRequestsHttpException more than 5 exports in 10 minutes (Q5c)
+     * @throws NotFoundHttpException a filter names an employee (or another path record) outside your scope (A.18)
      */
     public function store(StoreExportRequest $request, RequestExport $action, ExportRowsAsJson $json): JsonResponse
     {

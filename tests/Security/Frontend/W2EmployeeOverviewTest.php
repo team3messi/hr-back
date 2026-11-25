@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision W-2, docs/DECISIONS.md; F6, H-17, M-1; security review,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * 2026-11-23). Target: tests/Security/Frontend/.
  * GET /api/v1/employees/{id}/overview: one call for the record tabs; EACH PART applies its own permission and masking;
  * a part the viewer may not see is ABSENT (not empty, not 403).
  * CONTRACT used here (part keys: DECIDED 2026-11-23, see overviewParts; never complaints, F8):

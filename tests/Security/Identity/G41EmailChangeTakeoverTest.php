@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: Each test asserts the SAFE behaviour and FAILS on 992a466.
+ * Security spec: Each test asserts the SAFE behaviour and FAILS on 992a466.
  *
  * G-41 (Critical): email change + reset link = account takeover.
  * Scenario A (ordinary account, defeats the H-01 fix): HR calls PATCH /api/v1/employees/{complainant}

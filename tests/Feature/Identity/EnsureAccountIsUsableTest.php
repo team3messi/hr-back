@@ -21,12 +21,10 @@ it('requires authentication', function () {
     $this->getJson('/__usable-probe')->assertUnauthorized();
 });
 
-it('blocks accounts that must still change their temporary password', function () {
+it('V36: never blocks an account for an unchanged temporary password (even a legacy row still flagged)', function () {
     Sanctum::actingAs(User::factory()->mustChangePassword()->create());
 
-    $this->getJson('/__usable-probe')
-        ->assertForbidden()
-        ->assertJsonPath('code', 'password_change_required');
+    $this->getJson('/__usable-probe')->assertOk();
 });
 
 it('blocks an already-authenticated user whose account was disabled and revokes their access and refresh tokens', function () {

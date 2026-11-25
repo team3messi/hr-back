@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     config([
-        'app.debug' => false, 'mail.default' => 'smtp', 'filesystems.disks.local.serve' => false,
+        'app.debug' => false, 'mail.default' => 'smtp', 'filesystems.disks.local.serve' => false, 'hr.auth.refresh_cookie.secure' => true, 'cors.allowed_origins' => ['https://hr.example.com'], 'hr.frontend_url' => 'https://hr.example.com',
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)), 'hr.complaints.key_file' => null,
     ]);
     $this->app['env'] = 'production';

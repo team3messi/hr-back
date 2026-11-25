@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (re-verification of H-09). Scenario: since H-09 the system admin no longer GRANTS storekeeper,
+ * Security spec (re-verification of H-09). Scenario: since H-09 the system admin no longer GRANTS storekeeper,
  * so the V21 lock ("nobody but the CEO edits the permissions of a role they may grant") no longer covers the storekeeper
  * role for them. The system admin calls PUT /roles/{storekeeper}/permissions adding the ordinary permission
  * roles.grant_storekeeper → every storekeeper can now grant storekeeper (re-opening what H-09 closed: "HR and the CEO").

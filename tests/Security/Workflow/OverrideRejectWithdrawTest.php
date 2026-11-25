@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision, 2026-11-22; decision contract). Target: tests/Security/Workflow/.
+ * SECURITY SPEC (decision, 2026-11-22; decision contract). Target: tests/Security/Workflow/.
  * All THREE pending kinds of a schedule override: a pending create (past dates), a pending edit (`pending_changes`)
  * and a pending deletion.
  * REJECT POST /schedule-overrides/{id}/reject {note (required)}: an approver per mayApprove (another schedules.manage holder,
@@ -16,7 +16,7 @@ declare(strict_types=1);
  * (reject / withdraw) and in the exec queue (a rejected / withdrawn item leaves the CEO's queue).
  * Bypasses: the requester cannot reject their own (403); an approver cannot withdraw someone else's (403);
  * nothing pending → 422 for both; reject without a note → 422.
- * Written from the owner decision and the decided endpoint contract, not from any implementation's code.
+ *
  */
 
 use Database\Seeders\RolesAndPermissionsSeeder;

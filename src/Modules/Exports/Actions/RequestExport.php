@@ -19,6 +19,7 @@ use Modules\Exports\Services\ExportSource;
 use Modules\Identity\Models\User;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 /**
@@ -104,7 +105,8 @@ final readonly class RequestExport
     }
 
     /**
-     * The list's own answer for these filters, now: 200 goes on; 422 → its errors under `filters.*`; else 403.
+     * The list's own answer for these filters, now: 200 goes on; 422 → its errors under `filters.*`; 404 (a record of
+     * the list's path, e.g. an employee, outside your scope: A.18) → 404; else 403.
      *
      * @param  array<string, mixed>  $filters
      */
@@ -114,6 +116,10 @@ final readonly class RequestExport
 
         if ($probe['status'] === 422) {
             throw ValidationException::withMessages($this->filterErrors($probe['body']));
+        }
+
+        if ($probe['status'] === 404) {
+            throw new NotFoundHttpException;
         }
 
         if ($probe['status'] !== 200) {

@@ -6,20 +6,21 @@ use Illuminate\Support\Facades\Route;
 use Modules\Custody\Http\Controllers\CustodyController;
 use Modules\Custody\Http\Controllers\CustodyRecordController;
 use Modules\Custody\Http\Controllers\InventoryCountController;
+use Modules\Custody\Policies\CustodyPolicy;
 
 // Custody and inventory counts.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
-    Route::get('employees/{employee}/custody', [CustodyController::class, 'employee'])->whereUuid('employee')->name('custody.employee');
-    Route::get('employees/{employee}/termination-checks', [CustodyController::class, 'terminationChecks'])->whereUuid('employee')->name('custody.termination-checks');
+    Route::get('employees/{employee}/custody', [CustodyController::class, 'employee'])->whereUuid('employee')->middleware('visible:employee,view|'.CustodyPolicy::VIEW_EMPLOYEE)->name('custody.employee');
+    Route::get('employees/{employee}/termination-checks', [CustodyController::class, 'terminationChecks'])->whereUuid('employee')->middleware('visible:employee,view|'.CustodyPolicy::TERMINATION_CHECKS)->name('custody.termination-checks');
     Route::get('departments/{department}/custody', [CustodyController::class, 'department'])->whereUuid('department')->name('custody.department');
     Route::put('departments/{department}/custody-follower', [CustodyController::class, 'appointFollower'])->whereUuid('department')->name('custody.follower');
 
     Route::get('custody', [CustodyRecordController::class, 'index'])->name('custody.index');
     Route::get('custody/{custody}', [CustodyRecordController::class, 'show'])->whereUuid('custody')->name('custody.show');
     Route::get('custody-returns', [CustodyRecordController::class, 'returns'])->name('custody.returns.index');
-    Route::post('custody/{custody}/return', [CustodyController::class, 'return'])->whereUuid('custody')->name('custody.return');
-    Route::post('custody/{custody}/write-off', [CustodyController::class, 'writeOff'])->whereUuid('custody')->name('custody.write-off');
-    Route::post('custody/{custody}/transfer', [CustodyController::class, 'transfer'])->whereUuid('custody')->name('custody.transfer');
+    Route::post('custody/{custody}/return', [CustodyController::class, 'return'])->whereUuid('custody')->middleware('visible:custody,custody.view-record')->name('custody.return');
+    Route::post('custody/{custody}/write-off', [CustodyController::class, 'writeOff'])->whereUuid('custody')->middleware('visible:custody,custody.view-record')->name('custody.write-off');
+    Route::post('custody/{custody}/transfer', [CustodyController::class, 'transfer'])->whereUuid('custody')->middleware('visible:custody,custody.view-record')->name('custody.transfer');
     Route::post('custody-returns/{return}/decision', [CustodyController::class, 'decide'])->whereUuid('return')->name('custody.returns.decide');
 
     Route::get('inventory-schedules', [InventoryCountController::class, 'schedules'])->name('custody.schedules.index');

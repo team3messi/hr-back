@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. G-35 (Low): there is no absolute session
+ * Security spec (Low). Target: tests/Security/Identity/. G-35 (Low): there is no absolute session
  * lifetime. RefreshSession only checks inactivity (`hr.auth.refresh_inactivity_days`, 30): a refresh family that keeps
  * refreshing (a stolen cookie replayed every few days by a script) never expires and never forces a new password login.
  * SAFE behaviour: a refresh family has an absolute lifetime counted from the LOGIN that started it; past it,
  * POST /auth/refresh answers 401 (the user logs in again with the password), however often the family refreshed.
- * Owner decision: exactly 90 days from the password login (config hr.auth.refresh_absolute_days, env
+ * Decision: exactly 90 days from the password login (config hr.auth.refresh_absolute_days, env
  * HR_REFRESH_ABSOLUTE_DAYS, default 90; the family start is copied on rotation). Pinned: day 89 refreshes, day 90 + 1 min
  * is refused (401).
  * Tagged test FAILS today: every refresh up to day 100 (and beyond) answers 200.
@@ -41,7 +41,7 @@ function g35Refresh(string $token): TestResponse
     return test()->withoutToken()->withCredentials()->withUnencryptedCookie(G35_COOKIE, $token)->postJson('/api/v1/auth/refresh');
 }
 
-it('G-35: a refresh family ends exactly 90 days after the password login (owner decision), however often it refreshes', function () {
+it('G-35: a refresh family ends exactly 90 days after the password login (decision), however often it refreshes', function () {
     expect(config('hr.auth.refresh_absolute_days'))->toBe(90, 'G-35: hr.auth.refresh_absolute_days is not 90 by default');
     app('auth')->forgetGuards();
     $start = now()->toImmutable();

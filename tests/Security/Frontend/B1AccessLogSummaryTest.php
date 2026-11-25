@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision B1-4, docs/DECISIONS.md; V15, V16, V23; security review,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer and the V-rules only (not from the implementation):
+ * 2026-11-23). Target: tests/Security/Frontend/.
  * GET /api/v1/complaint-access-logs/summary: per opaque reference, the entry count and the last access; no complaint
  * data, no per-user totals.
  * CONTRACT used here (contract notes on the key names; the decided them, adjust b14Count/b14Last only):

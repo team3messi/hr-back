@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Leave/.
+ * Security spec (Low items). Target: tests/Security/Leave/.
  * P-A02: cancelling HR-recorded leave (an approved LeaveRequest with NO approval instance) refunds the days with nothing
  * audited: Leave/Actions/CancelLeaveRequest.php sets status Cancelled + refundDays and only dispatches the
  * LeaveCancelled event; LeaveRequest is not Auditable and no AuditLogger call exists on this path.
- * SAFE BEHAVIOUR (docs/security/audit-2026-11.md §6.1): "an audit row (actor, reason, days)". Observable: an audit_logs row whose
+ * SAFE BEHAVIOUR (docs/SECURITY.md (finding ids)): "an audit row (actor, reason, days)". Observable: an audit_logs row whose
  * subject is the leave request, actor_user_id = the canceller, and whose old/new/meta values contain the reason and
  * the cancelled days. Contract note: the action name (e.g. leave_cancelled) and the exact JSON keys are the developer's
  * choice; the test only requires the reason text and the first cancelled date (or a `days`/`amount` key) in the row.

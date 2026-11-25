@@ -17,7 +17,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('leave-types/{leaveType}/entitlements', [EntitlementDefaultController::class, 'show'])->whereUuid('leaveType')->name('leave-types.entitlements.show');
     Route::put('leave-types/{leaveType}/entitlements', [EntitlementDefaultController::class, 'update'])->whereUuid('leaveType')->name('leave-types.entitlements.update');
 
-    Route::prefix('employees/{employee}')->whereUuid('employee')->group(function (): void {
+    Route::prefix('employees/{employee}')->whereUuid('employee')->middleware('visible:employee')->group(function (): void {
         Route::get('leave-types/available', [LeaveTypeController::class, 'available'])->name('employees.leave-types.available');
         Route::get('leave-entitlements', [EntitlementOverrideController::class, 'index'])->name('employees.leave-entitlements.index');
         Route::post('leave-entitlements', [EntitlementOverrideController::class, 'store'])->name('employees.leave-entitlements.store');
@@ -32,7 +32,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('leave-requests/quote', QuoteController::class)->name('leave-requests.quote');
     Route::get('leave-requests', [LeaveRequestController::class, 'index'])->name('leave-requests.index');
     Route::post('leave-requests', [LeaveRequestController::class, 'store'])->name('leave-requests.store');
-    Route::prefix('leave-requests/{leaveRequest}')->whereUuid('leaveRequest')->group(function (): void {
+    Route::prefix('leave-requests/{leaveRequest}')->whereUuid('leaveRequest')->middleware('visible:leaveRequest')->group(function (): void {
         Route::get('/', [LeaveRequestController::class, 'show'])->name('leave-requests.show');
         Route::post('withdraw', [LeaveRequestController::class, 'withdraw'])->name('leave-requests.withdraw');
         Route::post('cancel', [LeaveRequestController::class, 'cancel'])->name('leave-requests.cancel');

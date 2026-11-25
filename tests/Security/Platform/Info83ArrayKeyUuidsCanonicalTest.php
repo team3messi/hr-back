@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Info residual, docs/security/audit-2026-11.md §8.3 #7 / §6.6 G-47 row). Target:
+ * Security spec (Info residual, docs/SECURITY.md (finding ids)). Target:
  * tests/Security/Platform/. G-47's CanonicalizeUuids lower-cases every UUID VALUE in route parameters, query, form and
  * JSON bodies, but not UUIDs used as array KEYS ({"scores": {"<UUID>": 3}}). No self-check reads ids from keys today,
  * so this is latent: the first endpoint that keys input by employee / criterion id reopens the G-47 bypass.
@@ -22,7 +22,7 @@ beforeEach(function () {
     Route::middleware('api')->match(['GET', 'POST'], 'api/v1/__info83-echo', fn (Request $request) => response()->json(['all' => $request->all()]));
 });
 
-it('Info §8.3 #7: a UUID used as an array key is canonicalized like a UUID value', function () {
+it('Info-83: a UUID used as an array key is canonicalized like a UUID value', function () {
     $upper = 'ABCDEF01-2345-4678-9ABC-DEF012345678';
     $lower = strtolower($upper);
 
@@ -36,7 +36,7 @@ it('Info §8.3 #7: a UUID used as an array key is canonicalized like a UUID valu
     expect(array_keys($query['scores']))->toBe([$lower]);
 });
 
-it('Info §8.3 #7 guard: UUID values are already canonicalized', function () {
+it('Info-83 guard: UUID values are already canonicalized', function () {
     $upper = 'ABCDEF01-2345-4678-9ABC-DEF012345678';
 
     $json = $this->postJson('/api/v1/__info83-echo', ['ids' => [$upper], 'id' => $upper])->assertOk()->json('all');

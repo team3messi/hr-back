@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY PROBES (owner decision V28, light review, security review, 2026-11-24). English is now the API default:
+ * SECURITY PROBES (decision V28, light review, security review, 2026-11-24). English is now the API default:
  * an error must not say more in one language than in the other. 401 / 403 / 404 / 405 / 422 / unknown route answer the
  * same JSON keys in en and ar, and no message names a model class, a table, an id or a stack frame. An unsupported or
  * hostile Accept-Language falls back to English (never loads another locale).
  * L-V28a (accepted 2026-11-24, untagged): a 404 from route-model binding says "No query results for model [Modules\\…\\Employee] <id>" (debug
  * off, both languages; not caused by V28): it names the model class and the id, and is never translated.
  * Not pinned: 403 (no access at all) vs 404 (unknown id) on a permission-gated record route is the accepted precedent
- * (§10, clearance: "403 for anyone with no access"); ids are random UUIDv7.
+ * (the clearance precedent: "403 for anyone with no access"); ids are random UUIDv7.
  */
 
 use Illuminate\Routing\Middleware\SubstituteBindings;

@@ -113,14 +113,14 @@ describe('GET employees/{id}', function () {
         Sanctum::actingAs(userWithRoles(employee: $manager));
 
         $this->getJson("/api/v1/employees/{$inSupport->id}")->assertOk();
-        $this->getJson("/api/v1/employees/{$outside->id}")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$outside->id}")->assertNotFound(); // A.18: outside the subtree → hidden
     });
 
     it('forbids other roles from seeing someone else', function (Role $role) {
         $other = Employee::factory()->create();
         Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->getJson("/api/v1/employees/{$other->id}")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$other->id}")->assertStatus(a18Status($role));
     })->with(rolesExcept([Role::Hr, Role::Ceo, Role::DeputyCeo]));
 
     it('returns 404 for unknown, malformed or deleted employees and 401 when logged out', function () {
@@ -183,7 +183,7 @@ describe('GET employees/{id}/job-history', function () {
         $employee = Employee::factory()->create();
         Sanctum::actingAs(userWithRoles([Role::Employee]));
 
-        $this->getJson("/api/v1/employees/{$employee->id}/job-history")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$employee->id}/job-history")->assertNotFound(); // A.18: hidden
     });
 
     it('requires authentication', function () {

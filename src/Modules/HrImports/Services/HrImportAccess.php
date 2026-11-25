@@ -49,10 +49,10 @@ final class HrImportAccess
         }
     }
 
-    /** Re-checked when a queued job runs: an active, usable account that still holds hr_imports.manage. */
+    /** Re-checked when a queued job runs: an active account that still holds hr_imports.manage. */
     public static function uploaderMay(User $uploader): bool
     {
-        return $uploader->is_active && ! $uploader->must_change_password && $uploader->can(Permission::HrImportsManage->value);
+        return $uploader->is_active && $uploader->can(Permission::HrImportsManage->value);
     }
 
     private static function conflict(string $code): HttpResponseException

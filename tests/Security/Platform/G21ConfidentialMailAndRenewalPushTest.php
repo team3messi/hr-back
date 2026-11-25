@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Platform/. G-21 (Low): confidential notifications leak
+ * Security spec (Low). Target: tests/Security/Platform/. G-21 (Low): confidential notifications leak
  * names outside the app.
  * (a) EmailNotification::toMail never masks: the warning emails to HR / the Deputy carry ":employee" in the body
  * ("A manager recommended a warning for <name>"), so the employee's name and the fact of the case sit in mailboxes,

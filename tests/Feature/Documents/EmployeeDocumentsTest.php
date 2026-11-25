@@ -94,17 +94,17 @@ describe('GET employees/{id}/documents', function () {
 
     it('refuses the manager of another department and of a sub-department for parent staff', function () {
         actingAsUser(managerUserOf(Department::factory()->create()));
-        $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertNotFound(); // A.18: another department
 
         $parentEmployee = Employee::factory()->inDepartment($this->parent)->create();
         actingAsUser(managerUserOf($this->child));
-        $this->getJson("/api/v1/employees/{$parentEmployee->id}/documents")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$parentEmployee->id}/documents")->assertNotFound(); // A.18: parent staff are hidden
     });
 
     it('refuses other roles and other employees', function (Role $role) {
         actingAsUser(userWithRoleList($role));
 
-        $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertStatus((in_array($role, [Role::Employee, Role::SystemAdmin, Role::Storekeeper], true) ? 404 : 403) /* A.18: those roles cannot see another employee */);
     })->with(plainRoles());
 
     it('filters by document type', function () {
@@ -264,7 +264,7 @@ describe('POST employees/{id}/documents', function () {
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
             'file' => UploadedFile::fake()->create('a.pdf', 100, 'application/pdf'),
-        ], ['Accept' => 'application/json'])->assertForbidden();
+        ], ['Accept' => 'application/json'])->assertStatus((in_array($role, [Role::Employee, Role::SystemAdmin, Role::Storekeeper], true) ? 404 : 403) /* A.18: those roles cannot see another employee */);
     })->with([...plainRoles()]);
 
     it('is forbidden for the employee and their manager', function () {
@@ -348,7 +348,8 @@ describe('GET documents/{id}/file (signed)', function () {
 
         expect($response->streamedContent())->toBe('%PDF-1.4 test')
             ->and($response->headers->get('content-disposition'))->toContain('contract.pdf')
-            ->and($response->headers->get('x-content-type-options'))->toBe('nosniff');
+            ->and($response->headers->get('x-content-type-options'))->toBe('nosniff')
+            ->and((string) $response->headers->get('cache-control'))->toContain('no-store'); // RC-02
 
         $entry = AuditLog::query()->where('action', AuditAction::DocumentDownloaded)->sole();
         expect($entry->subject_id)->toBe($this->visibleDoc->id)

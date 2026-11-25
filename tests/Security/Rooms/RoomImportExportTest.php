@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (docs/the rooms decisions RM-R10, §5 + the decided decisions of 2026-11-23, FULL tier, security review). Target: tests/Security/Rooms/.
- * Written from the plan and the decided pins only (not from the implementation).
+ *
  * DECIDED: (1) POST store/imports with template=rooms; a sheet without the form's labels → error. (2) labels are cells,
  * the value in the next cell or after the colon; the table is found by its column titles. (3) the room text matches an
  * existing ACTIVE room exactly (name_ar / name_en / code); a department-only match or an unknown text → needs_choice;

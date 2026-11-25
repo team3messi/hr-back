@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Actions\IssueTemporaryPassword;
 use Modules\Identity\Enums\PasswordResetRequestStatus;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\PasswordResetRequest;
 use Modules\Identity\Models\User;
+use Modules\Shared\Services\MailSwitch;
 
 /**
  * F3 flags of an account: each one answers "would this endpoint succeed for this viewer on
@@ -40,11 +42,12 @@ final readonly class UserAbilities
     {
         $sensitive = $this->isSensitive($target);
 
-        if (! $sensitive && $target->last_login_at === null && $target->must_change_password) {
+        if (! $sensitive && IssueTemporaryPassword::isBrandNew($target)) {
             return true; // a brand-new ordinary account: a one-time password
         }
 
-        if ($target->email === null || $target->email === '') {
+        if (! MailSwitch::enabled() || $target->email === null || $target->email === '') {
+            // Email off (MAIL_ENABLED=false) counts as no email: no reset link can arrive.
             // H-29: a sensitive account without an email → 422; otherwise a two-person request, one pending at a time.
             // M-1: only the viewer's OWN pending request (one they see) turns the flag off; another member's request is
             // invisible to them, so it never shows in their flags (the endpoint then answers a generic 422).

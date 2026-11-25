@@ -79,7 +79,7 @@ describe('GET employees/{id}/attendance', function () {
             'storekeeper' => userWithRoleList(Role::Storekeeper),
         });
 
-        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance")->assertNotFound(); // A.18: hidden employee
     })->with(['colleague', 'other manager', 'storekeeper']);
 
     it('validates the range (max 93 days)', function (string $query, string $error) {
@@ -123,7 +123,7 @@ describe('GET employees/{id}/attendance/punches', function () {
     it('refuses a colleague', function () {
         actingAsUser($this->w->colleague);
 
-        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/punches?from=2026-11-22&to=2026-11-22")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/punches?from=2026-11-22&to=2026-11-22")->assertNotFound(); // A.18
     });
 });
 
@@ -200,7 +200,7 @@ describe('monthly totals', function () {
         fakeAttendanceTotals();
 
         actingAsUser($this->w->colleague);
-        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?year=2026&month=11")->assertForbidden();
+        $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?year=2026&month=11")->assertNotFound(); // A.18
         $this->getJson("/api/v1/attendance/monthly?department_id={$this->w->it->id}&year=2026&month=11")->assertForbidden();
 
         actingAsUser($this->w->employee);

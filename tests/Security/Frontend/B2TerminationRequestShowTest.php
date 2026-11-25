@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision B2-4, docs/DECISIONS.md; V19, M-1, M-6, F3; security review,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * 2026-11-23). Target: tests/Security/Frontend/.
  * GET /api/v1/termination-requests/{id}: the same visibility as the list rows (404 otherwise, never 403), the same
  * `abilities`.
  * CONTRACT used here: for every actor, the show answers 200 with `data` identical to that actor's list row when the row

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (re-verification bypass of G-05 / G-10). G-45 (Medium, new).
+ * Security spec (re-verification bypass of G-05 / G-10). G-45 (Medium, new).
  * Scenario: an HR member (attendance.devices, still an HR default after G-05) registers a "device" with any serial
  * and their HOME address as the single /32 allowed IP (H-16 accepts it: a single address), then POSTs
  * /iclock/cdata?SN=…&table=ATTLOG from home with "<own fingerprint>\t<today 07:55>". The punch is fresh, so it is not
  * quarantined (H-16 only quarantines back-dated / future punches), and it is applied to the HR member's OWN
  * attendance: this bypasses G-10 / H-04 (HR can't record a manual punch for itself).
- * Safe (proposal, needs an owner decision on the exact rule): a punch for an HR member that arrives through a device
+ * Safe (proposal, needs an decision on the exact rule): a punch for an HR member that arrives through a device
  * that the same HR member registered or whose allow-list they last changed is not applied (quarantined for another
  * HR member), or device registration / allow-list changes need a second person.
  */

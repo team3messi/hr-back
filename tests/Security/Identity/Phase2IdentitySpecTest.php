@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC , Identity: G-15, G-22, H-20. Tagged tests FAIL on d2b4500.
+ * Security spec, Identity: G-15, G-22, H-20. Tagged tests FAIL on d2b4500.
  */
 
 use Illuminate\Support\Facades\DB;

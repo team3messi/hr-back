@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low items). Target: tests/Security/Workflow/.
+ * Security spec (Low items). Target: tests/Security/Workflow/.
  * G-26: when a step falls to last resort, the earlier-approver exclusion is dropped, so a manager who also holds hr can
  * approve the HR step of a request they submitted on someone's behalf (no other HR user, no CEO).
  * P-B14: the submitter is excluded only when their manager step was skipped (`submitted_on_behalf`); with a chain whose
  * manager step is missing or is decided by someone else, an HR member who submitted on behalf decides the HR step.
  * Current code: Workflow/Services/ApproverResolver.php exclusionsForStep returns an EMPTY Exclusions for a last-resort
  * step, and exclusionsFor adds submitted_by_user_id only for a skipped `submitted_on_behalf` step.
- * SAFE BEHAVIOUR (docs/security/audit-2026-11.md §6.1 P-B14): "submitted_by_user_id is always excluded from the steps" — including a
+ * SAFE BEHAVIOUR (docs/SECURITY.md (finding ids) P-B14): "submitted_by_user_id is always excluded from the steps" — including a
  * last-resort step. Observable: ApprovalEngine::approve by the submitter throws AuthorizationException (as for the
  * requester, D3). G-26 edge (owner, DECIDED): nobody left → the step escalates up (never the submitter; not refused).
  * Tagged tests FAIL today (the submitter's approve succeeds); the guard passes.
@@ -38,7 +38,7 @@ function g26PendingStep(ApprovalInstance $instance): ApprovalInstanceStep
 }
 
 it('G-26: a manager holding hr who submitted on behalf cannot decide the last-resort HR step; it escalates to the Deputy CEO', function () {
-    // Owner decision (G-26 edge): when excluding the submitter leaves nobody at a step, the step escalates up (next level;
+    // Decision (G-26 edge): when excluding the submitter leaves nobody at a step, the step escalates up (next level;
     // at the top HR; if HR is the submitter, another HR member, else the CEO / Deputy); never back to the submitter, and
     // the submission is NOT refused.
     $submitter = World::user($this->w->manager);

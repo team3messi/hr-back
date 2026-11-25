@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision M-1, the decisions "Owner decisions on the security review's review").
+ * SECURITY SPEC (decision M-1, the decisions "Decisions on the security review's review").
  * A flag depends ONLY on data the viewer can already see; when the endpoint then refuses because of a HIDDEN record (a
  * pending termination, an open warning, a restricted leave type…), a viewer who may not know about it gets a GENERIC
  * 422 message with no mention of the hidden record.

@@ -52,7 +52,8 @@ final class PrivateFiles
     }
 
     /**
-     * Prevents browsers from guessing another content type (e.g. rendering an upload as HTML).
+     * Prevents browsers from guessing another content type (e.g. rendering an upload as HTML) and from keeping the
+     * file on disk (RC-02: shared office PCs).
      *
      * @template T of Response
      *
@@ -62,6 +63,7 @@ final class PrivateFiles
     public function hardened(Response $response): Response
     {
         $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;
     }

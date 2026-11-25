@@ -3,6 +3,53 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+## 2026-11-25: Approvals inbox summary (additive)
+
+- **`GET approvals/inbox`** rows also carry `step_id`, `request_type`, `subject_id`, `reference`, `title` (request
+  language), `requester {employee_id, name, department {id, name}}`, `submitted_at`, `step {position, kind, label}` and
+  `status`, for leave, item requests, administrative needs, fingerprint corrections and memos; every existing field is
+  kept. `meta.counts_by_type` gives the per-type totals of the whole inbox. Filter `?request_type=` (alias `type`).
+
+## 2026-11-25: Running without email (client decision V37)
+
+- **`MAIL_ENABLED`** (default `false`): no email is sent or queued; in-app notifications still go out. Email stays
+  built; set the `MAIL_*` settings and `MAIL_ENABLED=true` to turn it on.
+- ⚠ **`POST auth/forgot-password`** with email off answers `422` on `email` with "contact HR" (the same for every
+  address).
+- **Resets without email:** HR resetting a used ordinary account goes through the two-person request (approved by the
+  CEO / Deputy CEO, one-time password shown once); sensitive accounts are reset on the server with
+  `php artisan identity:reset-password {email}`.
+- **Email changes by HR** apply at once when email is off (audited; the account is signed out everywhere).
+- **`hr:production-check`** accepts email off; with email on it still requires a delivering mailer.
+
+## 2026-11-25: No forced password change (client decision V36)
+
+- ⚠ **No forced change at first sign-in:** new accounts (created by HR, by a temporary password or a password-reset
+  approval, by the go-live import, and the first administrator) work at once with the password they were given. The
+  `403 {code: "password_change_required"}` answer no longer exists.
+- **`GET auth/me`:** `must_change_password` is kept for compatibility but is **always `false`** (deprecated; it will
+  be removed in a later version).
+- Unchanged: `POST auth/change-password`, and the refusal of known default passwords.
+
+## 2026-11-25: Final security review fixes (⚠ 404 on actions of hidden records)
+
+- ⚠ **Hidden records answer 404 on every route**, not only on `GET`: actions on a leave request, item request, handover
+  (incl. `print` / `print-link`), administrative need, fault report, fingerprint correction, memo, issue, custody
+  record or clearance the caller may not see, and approving / rejecting a step of such a request, answer `404`. `403`
+  stays for a visible record whose action the caller may not take; `422` for state.
+- **HR go-live imports:** new row errors `account_not_allowed` (creating an account needs `accounts.manage`),
+  `account_employee_terminated`, `manager_not_allowed` (the department-head column needs `organization.manage`). An
+  applied import keeps only its status and summary (`rows` is empty). A row repeating a stored contract is `skipped`
+  only for an uploader allowed to see salaries; otherwise it is a conflict.
+- **Passwords:** a known default password (e.g. `password1`, `12345678`) is refused wherever a password is chosen
+  (`422` on `password`).
+- **Headers:** API responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  `X-Frame-Options: DENY`; authenticated file downloads are `Cache-Control: no-store`; printable handover pages carry a
+  Content-Security-Policy.
+- **Complaints:** a complaint the Deputy CEO filed or is a party to is not moved to the Deputy when the CEO seat changes
+  (decision V30).
+- **Production check:** also requires a `Secure` refresh cookie and `https://` frontend / CORS origins.
+
 ## 2026-11-25: Repository cleanup for delivery
 
 - **JSON exports:** the `200` answer of `POST exports {format: "json"}` also carries `columns: [{key, label}]`, one entry
@@ -12,8 +59,7 @@ reference is the OpenAPI document `docs/openapi.json`, also browsable under `/do
   the project (the last version that has them is tagged `demo-data-final`). `php artisan hr:production-check` now fails
   when any active account uses a known default password.
 - **Documentation:** `docs/API.md` replaces the frontend guide (errors with examples, exports, imports);
-  `docs/DEPLOYMENT.md`, `README.md` and `.env.example` rewritten; CI runs Pint, PHPStan and the tests on every push and
-  pull request.
+  `docs/DEPLOYMENT.md`, `README.md` and `.env.example` rewritten.
 
 ## 2026-11-25: End-to-end check fixes (⚠ 403 → 404 on hidden records)
 

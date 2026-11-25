@@ -26,6 +26,6 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('evaluations/{evaluation}/hr-response', [EvaluationController::class, 'respond'])->name('evaluations.hr-response');
     });
 
-    Route::get('employees/{employee}/evaluations/summary', [PerformanceController::class, 'yearSummary'])->whereUuid('employee')->name('employees.evaluations.summary');
+    Route::get('employees/{employee}/evaluations/summary', [PerformanceController::class, 'yearSummary'])->whereUuid('employee')->middleware('visible:employee')->name('employees.evaluations.summary');
     Route::get('performance/consistency', [PerformanceController::class, 'consistency'])->name('performance.consistency');
 });

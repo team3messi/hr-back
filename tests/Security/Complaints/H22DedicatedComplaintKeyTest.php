@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: R-02 / H-22 (owner): "A dedicated complaint key outside .env and outside the app
+ * Security spec: R-02 / H-22 (owner): "A dedicated complaint key outside .env and outside the app
  * directory (a file or env var injected at deploy; a KMS is optional). Required in production, with a documented
  * offline backup and rotation procedure."
  *
@@ -125,7 +125,7 @@ it('production check baseline: a correct production configuration passes', funct
         'app.debug' => false,
         'mail.default' => 'smtp',
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)),
-        'filesystems.disks.local.serve' => false,
+        'filesystems.disks.local.serve' => false, 'hr.auth.refresh_cookie.secure' => true, 'cors.allowed_origins' => ['https://hr.example.com'], 'hr.frontend_url' => 'https://hr.example.com',
     ]);
     $this->app['env'] = 'production';
     config(['app.env' => 'production']); // BE-02 setup re-alignment (2026-11-24): the check also reads config('app.env')
@@ -138,7 +138,7 @@ it('production check baseline: a correct production configuration passes', funct
 
 it('H-22+: the production check fails with APP_DEBUG on or the private disk served', function (array $bad, string $name) {
     config([
-        'app.debug' => false, 'mail.default' => 'smtp', 'filesystems.disks.local.serve' => false,
+        'app.debug' => false, 'mail.default' => 'smtp', 'filesystems.disks.local.serve' => false, 'hr.auth.refresh_cookie.secure' => true, 'cors.allowed_origins' => ['https://hr.example.com'], 'hr.frontend_url' => 'https://hr.example.com',
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)), ...$bad,
     ]);
     $this->app['env'] = 'production';

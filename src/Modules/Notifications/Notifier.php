@@ -8,9 +8,11 @@ use Illuminate\Support\Str;
 use Modules\Identity\Models\User;
 use Modules\Notifications\Notifications\EmailNotification;
 use Modules\Notifications\Notifications\InAppNotification;
+use Modules\Shared\Services\MailSwitch;
 
 /**
- * Sends a notification to users: in-app always, plus a queued email when the user has an email address.
+ * Sends a notification to users: in-app always, plus a queued email when email is on (MAIL_ENABLED) and the user has an
+ * email address. The email is queued after commit: a mail failure never touches the action that caused it.
  * Inactive accounts are skipped. Each copy is written in the recipient's own language (E7).
  */
 final class Notifier
@@ -32,7 +34,7 @@ final class Notifier
             $inApp->id = Str::uuid7()->toString();
             $user->notify($inApp);
 
-            if ($user->email !== null && $user->email !== '') {
+            if (MailSwitch::enabled() && $user->email !== null && $user->email !== '') {
                 $user->notify(new EmailNotification($message));
             }
         }

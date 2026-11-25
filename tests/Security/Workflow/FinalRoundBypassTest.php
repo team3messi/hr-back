@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (final re-verification of G-46 and H-31). Each asserts the SAFE behaviour.
+ * Security spec (final re-verification of G-46 and H-31). Each asserts the SAFE behaviour.
  * G-46 (c): a pending device delivers a 60-day-old buffered punch; approving the DEVICE must not apply it: the
  * back-dated rule (H-16) still holds it in quarantine for an explicit HR review.
  * H-31 (c): a past, department-targeted override (allowed for one HR member) is switched to applies_to_everyone=true

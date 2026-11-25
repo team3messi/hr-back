@@ -15,6 +15,7 @@ use Modules\Identity\Notifications\ConfirmEmailChange;
 use Modules\Identity\Notifications\EmailChangeRequestedNotice;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
+use Modules\Shared\Services\MailSwitch;
 
 /**
  * G-41 (owner): an email change on an account can't hand the account to whoever controls the new address.
@@ -22,6 +23,8 @@ use Modules\Shared\Services\AuditLogger;
  *    (24 h; only its sha256 is stored) goes to the NEW address.
  * 2. confirm(): the link's token applies the change to the login account AND the employee record, records
  *    email_changed_at (reset links are blocked for 72 h after it) and signs the account out everywhere.
+ * No email service (client, MAIL_ENABLED=false): nothing could be confirmed, so request() applies the change at once (step 2 without
+ * the link; audited with mail_disabled). The takeover above needs an emailed reset link, which is never sent then.
  * Sensitive accounts (ceo, deputy_ceo, hr, system_admin) only reach this through the server command
  * identity:change-email (the API refuses them); their confirmed change notifies the CEO and the Deputy CEO (V9).
  */
@@ -56,6 +59,14 @@ final readonly class EmailChange
             }
 
             $this->assertFree($locked, $newEmail);
+
+            // No email service (MAIL_ENABLED=false): nothing could be confirmed, so the change applies at once. The
+            // G-41 takeover (a reset link to the new address) can't happen while no email is ever sent.
+            if (! MailSwitch::enabled()) {
+                $this->apply($locked, $newEmail, ['email_change' => 'applied', 'via' => $via, 'mail_disabled' => true], null);
+
+                return;
+            }
 
             $token = Str::random(64);
             $locked->forceFill([
@@ -92,30 +103,42 @@ final readonly class EmailChange
             $newEmail = $user->pending_email;
             $this->assertFree($user, $newEmail, 'token');
 
-            $old = $user->email;
-            $user->forceFill([
-                'email' => $newEmail,
-                'email_changed_at' => now(),
-                'pending_email' => null,
-                'pending_email_token_hash' => null,
-                'pending_email_expires_at' => null,
-            ])->save();
-
-            if ($user->employee_id !== null) {
-                Employee::query()->whereKey($user->employee_id)->firstOrFail()->forceFill(['email' => $newEmail])->save();
-            }
-
-            $this->tokens->revokeAll($user); // whoever was signed in before the change is signed out
-
-            $this->audit->record(AuditAction::Updated, $user, old: ['email' => $old], new: ['email' => $newEmail], meta: ['email_change' => 'confirmed'], actorUserId: $user->id);
-
-            $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'];
-            if ($sensitive !== []) {
-                SensitiveAccountChanged::dispatch($user->id, SensitiveAccountChanged::EMAIL_CHANGED, $sensitive, null);
-            }
-
-            return $user;
+            return $this->apply($user, $newEmail, ['email_change' => 'confirmed'], $user->id);
         });
+    }
+
+    /**
+     * Applies the new address to the login account AND the employee record, records email_changed_at (reset links
+     * are blocked for 72 h), signs the account out everywhere, audits it and tells the CEO / Deputy for a sensitive
+     * account. Inside the caller's transaction, on a locked row.
+     *
+     * @param  array<string, string|bool>  $meta
+     */
+    private function apply(User $user, string $newEmail, array $meta, ?string $actorUserId): User
+    {
+        $old = $user->email;
+        $user->forceFill([
+            'email' => $newEmail,
+            'email_changed_at' => now(),
+            'pending_email' => null,
+            'pending_email_token_hash' => null,
+            'pending_email_expires_at' => null,
+        ])->save();
+
+        if ($user->employee_id !== null) {
+            Employee::query()->whereKey($user->employee_id)->firstOrFail()->forceFill(['email' => $newEmail])->save();
+        }
+
+        $this->tokens->revokeAll($user); // whoever was signed in before the change is signed out
+
+        $this->audit->record(AuditAction::Updated, $user, old: ['email' => $old], new: ['email' => $newEmail], meta: $meta, actorUserId: $actorUserId);
+
+        $sensitive = RoleGrantGuard::protectedChanges([], array_values(array_filter($user->getRoleNames()->all(), is_string(...))))['added'];
+        if ($sensitive !== []) {
+            SensitiveAccountChanged::dispatch($user->id, SensitiveAccountChanged::EMAIL_CHANGED, $sensitive, null);
+        }
+
+        return $user;
     }
 
     /** @throws ValidationException */

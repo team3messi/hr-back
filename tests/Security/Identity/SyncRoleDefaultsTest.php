@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision (D), FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
+ * SECURITY SPEC (decision (D), FULL tier, security review, 2026-11-23). Target: tests/Security/Identity/.
  * `php artisan identity:sync-role-defaults` (idempotent; also run once by a migration):
  *  - ADDS every default permission (Role::defaultPermissions) a role lacks, each audit-logged (role, permission,
  *    "added by deploy sync"); a SENSITIVE (V8) addition is flagged in the output and in the audit row;

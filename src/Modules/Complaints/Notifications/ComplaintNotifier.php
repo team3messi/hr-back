@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Complaints\Notifications;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Modules\Complaints\Contracts\ComplaintVisibility;
 use Modules\Complaints\Enums\ComplaintChannel;
 use Modules\Complaints\Enums\ComplaintEvent;
@@ -99,12 +100,20 @@ final readonly class ComplaintNotifier
      * ineligible HR member, e.g. under the accused manager, would tip off the accused's team), so the Deputy CEO gets a
      * content-free "a complaint is waiting" alert: no subject, no complaint id, no link; only the opaque reference the
      * oversight uses (to tell repeated alerts apart). Once per complaint; never a Deputy who is the complainant or a party.
+     * RA-3 (2026-11-25): also a complaint left in the CEO channel without an eligible handler (the new CEO is a party and
+     * the Deputy is involved). There the Deputy is alerted when they FILED it (their own complaint: nothing leaks), never
+     * when they are a party; when no Deputy is alerted, the application log gets a warning with the opaque reference
+     * only, so an operator knows a complaint is waiting.
      */
     public function alertUnhandled(Complaint $complaint): void
     {
-        if ($complaint->channel !== ComplaintChannel::Hr || $this->visibility->recipients($complaint, ComplaintEvent::NeedsAttention) !== []) {
+        if (! in_array($complaint->channel, [ComplaintChannel::Hr, ComplaintChannel::Ceo], true)
+            || $this->visibility->recipients($complaint, ComplaintEvent::NeedsAttention) !== []) {
             return;
         }
+
+        $ceoChannel = $complaint->channel === ComplaintChannel::Ceo;
+        $alerted = false;
 
         $kind = 'complaint_'.ComplaintEvent::Unhandled->value;
         $ref = app(ComplaintReference::class)->of($complaint->id);
@@ -113,9 +122,13 @@ final readonly class ComplaintNotifier
             ->get();
 
         foreach ($deputies as $deputy) {
-            if ($deputy->employee_id === $complaint->complainant_employee_id || $this->visibility->isParty($deputy, $complaint)) {
+            $filedIt = $deputy->employee_id === $complaint->complainant_employee_id;
+
+            if ((! $ceoChannel && $filedIt) || $this->visibility->isParty($deputy, $complaint)) {
                 continue;
             }
+
+            $alerted = true;
 
             $already = DB::table('notifications')->where('notifiable_id', $deputy->id)->where('type', $kind)
                 ->whereRaw("data->>'subject_id' = ?", [$ref])->exists();
@@ -130,6 +143,10 @@ final readonly class ComplaintNotifier
                     urlPath: null,
                 ));
             }
+        }
+
+        if ($ceoChannel && ! $alerted) {
+            Log::warning('A complaint is waiting without an eligible handler.', ['complaint_ref' => $ref]);
         }
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (§2 Dashboard = F1; decided D1–D6, 2026-11-22). Target: tests/Security/Dashboard/.
- * Written from docs/DECISIONS.md and the decided pins only (not from the implementation).
+ *
  * CONTRACT: GET /api/v1/dashboard → {data: {widgets: [{key, kind: count|value|grouped, value, link?, as_of}]}}.
  * - keys fixed per account type (D2); several account types → the union (D3);
  * - a `count` widget carries `link` = a relative API path with query ("/api/v1/…"), only to a PAGE-paginated list;

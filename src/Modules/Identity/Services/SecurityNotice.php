@@ -12,7 +12,7 @@ use Modules\Shared\Models\AuditLog;
 
 /**
  * H-01 (owner): after a password reset approved for an account WITHOUT an email, its holder sees, until they change
- * the password: who asked for it, who approved it and the account's recent logins (to spot a login that wasn't theirs).
+ * a password of their own: who asked for it, who approved it and the account's recent logins (to spot a login that wasn't theirs).
  */
 final class SecurityNotice
 {
@@ -23,15 +23,13 @@ final class SecurityNotice
      */
     public static function for(User $user): ?array
     {
-        if (! $user->must_change_password) {
-            return null;
-        }
-
         $reset = PasswordResetRequest::query()->with('requestedBy')
             ->where('user_id', $user->id)->where('status', PasswordResetRequestStatus::Approved)
             ->latest('decided_at')->first();
 
-        if (! $reset instanceof PasswordResetRequest) {
+        // V36: shown until the holder sets a password of their own after the approved reset (no longer read from
+        // must_change_password, which is always false).
+        if (! $reset instanceof PasswordResetRequest || $user->hasSetOwnPassword($reset->decided_at)) {
             return null;
         }
 

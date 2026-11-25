@@ -10,7 +10,7 @@ use Modules\Store\Http\Controllers\ItemRequestController;
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('item-requests', [ItemRequestController::class, 'index'])->name('item-requests.index');
     Route::post('item-requests', [ItemRequestController::class, 'store'])->name('item-requests.store');
-    Route::prefix('item-requests/{itemRequest}')->whereUuid('itemRequest')->group(function (): void {
+    Route::prefix('item-requests/{itemRequest}')->whereUuid('itemRequest')->middleware('visible:itemRequest')->group(function (): void {
         Route::get('/', [ItemRequestController::class, 'show'])->name('item-requests.show');
         Route::post('withdraw', [ItemRequestController::class, 'withdraw'])->name('item-requests.withdraw');
         Route::patch('lines', [ItemRequestController::class, 'lower'])->name('item-requests.lines');
@@ -20,7 +20,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 
     Route::get('handovers', [HandoverController::class, 'index'])->name('handovers.index');
     Route::post('handovers', [HandoverController::class, 'store'])->name('handovers.store');
-    Route::prefix('handovers/{handover}')->whereUuid('handover')->group(function (): void {
+    Route::prefix('handovers/{handover}')->whereUuid('handover')->middleware('visible:handover')->group(function (): void {
         Route::get('/', [HandoverController::class, 'show'])->name('handovers.show');
         Route::post('acknowledge', [HandoverController::class, 'acknowledge'])->name('handovers.acknowledge');
         Route::post('attachments', [HandoverController::class, 'attach'])->name('handovers.attachments');

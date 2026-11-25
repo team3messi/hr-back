@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Platform/. G-30 (Low), the server-request-forgery half:
+ * Security spec (Low). Target: tests/Security/Platform/. G-30 (Low), the server-request-forgery half:
  * PushSubscriptionRequest accepts any `url:https` endpoint, and SendWebPush later POSTs to it from the server. Any
  * logged-in employee can make the server send requests to internal hosts (loopback, private ranges, the cloud metadata
  * address, intranet names). The body is encrypted, so it is a limited SSRF (port scan / blind POST).

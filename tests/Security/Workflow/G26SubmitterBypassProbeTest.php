@@ -69,4 +69,4 @@ it('G-26 bypass: the only HR member who submitted on behalf never decides; the s
 });
 
 // (The 'stranded step' probe was removed: decision 2026-11-22, an accepted residual consistent with V20 vacancies:
-// the step stays pending, never the submitter. See docs/security/audit-2026-11.md §9.12.)
+// the step stays pending, never the submitter. See docs/SECURITY.md (finding ids))

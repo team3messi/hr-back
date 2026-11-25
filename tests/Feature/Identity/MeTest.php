@@ -50,10 +50,10 @@ it('returns a null employee and no managed departments for accounts without an e
         ->assertJsonPath('data.permissions', ['audit.view', 'roles.manage', 'settings.manage'] /* G-05: devices stay with HR */);
 });
 
-it('works while the temporary password is still unchanged', function () {
+it('works while the temporary password is still unchanged; V36: the deprecated flag is always false', function () {
     Sanctum::actingAs(User::factory()->mustChangePassword()->create());
 
-    $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.must_change_password', true);
+    $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.must_change_password', false);
 });
 
 it('requires authentication', function () {

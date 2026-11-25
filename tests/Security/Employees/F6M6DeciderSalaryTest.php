@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (F6 + owner decision M-6, the decisions "Owner decisions on the security review's review").
+ * SECURITY SPEC (F6 + decision M-6, the decisions "Decisions on the security review's review").
  * Narrow exception to F6: the decider of an OPEN renewal or termination case sees THAT ONE employee's current salary ON
  * THE CASE ONLY, while the case awaits THEIR decision. Never in lists, exports or other screens; every such view is
  * audited; HR must not put salary figures in free-text notes (the recommendation / note fields reject them).
@@ -111,7 +111,7 @@ it('M-6: a pending protected-account termination shows that employee\'s salary t
 });
 
 /*
- * Owner decision (2026-11-22): the renewal recommendation carries a structured `proposed_salary` (IQD, string decimal
+ * Decision (2026-11-22): the renewal recommendation carries a structured `proposed_salary` (IQD, string decimal
  * like salary), set by HR in POST contract-renewals/{id}/recommend, protected like salary: visible ONLY to HR and to the
  * case's decider while the case awaits their decision (the M-6 rule); ABSENT in lists, exports and for everyone else;
  * "[hidden]" in audit values for the system admin.

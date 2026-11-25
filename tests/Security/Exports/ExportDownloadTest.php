@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (the decisions item 2 + item 5 bullet 5, the API contract (docs/DECISIONS.md), owner decision Q5(a) 24 h lifetime).
+ * SECURITY SPEC (the decisions item 2 + item 5 bullet 5, the API contract (docs/DECISIONS.md), decision Q5(a) 24 h lifetime).
  * Scenario: an export link is leaked or forwarded, used after the file expired, used after the requester lost the list
  * permission or was deactivated, or its signature is edited.
  * SAFE: GET exports/{id}, download-link: requester only (404 for others); the signed file: another user → 403, expired

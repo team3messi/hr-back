@@ -20,4 +20,14 @@ return [
     // V29: chains never contain a CEO or Deputy CEO step.
     'chain_role_not_allowed' => 'لا يمكن أن تتضمن سلسلة الموافقات خطوة للرئيس التنفيذي أو نائبه: الموافقات للموارد البشرية.',
     'delegate_executive' => 'لا يمكن تعيين المدير التنفيذي أو نائبه مفوَّضاً في الموافقات.',
+    'conflicting_type_filters' => 'مرشحا نوع الطلب يحددان أنواعًا مختلفة.',
+    // The approvals inbox summary line (title), per request type.
+    'inbox' => [
+        'leave_one_day' => ':type: يوم واحد، من :from إلى :to',
+        'leave_days' => ':type: :days أيام، من :from إلى :to',
+        'leave_hours' => ':type: :duration ساعة، :date',
+        'one_item' => 'مادة واحدة',
+        'items' => ':count مواد',
+        'correction' => ':date: تصحيح بصمة',
+    ],
 ];

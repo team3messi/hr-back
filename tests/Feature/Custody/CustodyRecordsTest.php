@@ -74,7 +74,7 @@ describe('GET employees/{id}/custody', function () {
         }
 
         actingAsUser($this->w->colleague);
-        $this->getJson($url)->assertForbidden();
+        $this->getJson($url)->assertNotFound(); // A.18: a colleague cannot see the employee at all
     });
 });
 

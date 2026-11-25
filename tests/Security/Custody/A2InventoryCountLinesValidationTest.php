@@ -7,7 +7,7 @@ declare(strict_types=1);
  * `lines` required array; `id` = uuid of a line of THIS count; `counted_quantity` decimal ≥ 0; `condition` enum;
  * `note` ≤ 2000. Security: a line id from ANOTHER count → 422 and that line is never updated.
  * Scenario: the follow-up person of IT sends a real line id of the OPS count in IT's count; negative / non-decimal
- * quantities. Written from the decisions only.
+ * quantities.
  * STATUS: already enforced by the current code (CountActionRequest rules + SaveInventoryCountLines line_not_in_count),
  * so these are permanent GUARDS (untagged); A2's remaining work is the OpenAPI body (A1).
  */

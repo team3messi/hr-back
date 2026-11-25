@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (docs/the rooms decisions RM-R6, RM-R7, §5, FULL tier, security review, 2026-11-23). Target: tests/Security/Rooms/.
- * Written from the approved plan only (not from the implementation). Picks: RoomsSupport.php (confirmed).
+ * Picks: RoomsSupport.php (confirmed).
  * - RM-R7: HR schedules counts per room, or per department (one count per room of that department);
  * - RM-R6: the room's responsible confirms quantity and condition and SIGNS electronically: the submit re-enters the
  * password (a wrong one → 422, nothing signed); nobody else signs; signed_at / signed_by recorded;

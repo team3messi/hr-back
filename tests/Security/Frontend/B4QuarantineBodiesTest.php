@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decision B4-1, docs/DECISIONS.md; H-16+, V11; security review,
- * 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
+ * 2026-11-23). Target: tests/Security/Frontend/.
  * release and void of a quarantined punch get their own request bodies; VOID REQUIRES a `reason` (audited); release
  * takes none.
  * Pinned here: void without a reason → 422 and nothing changes; the reason is in the void's audit row for HR and

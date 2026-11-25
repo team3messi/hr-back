@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions CO1, CO2, C4 + §8, FULL tier, security review, 2026-11-23). Target: tests/Security/Correspondence/.
- * Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * Picks: CorrespondenceSupport.php.
  * - CO1: `correspondence.manage` is new, SENSITIVE, HR's by default; registering, editing and assigning need it;
  * - CO2: a letter is seen by HR, the CEO, the Deputy and its assignees; everyone else gets 404 (the same as an unknown
  * id) and never finds it in the list or the `q` search;

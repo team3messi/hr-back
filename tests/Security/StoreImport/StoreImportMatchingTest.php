@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (decisions SI-D7 + §6.1 + Q-CL3, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * SECURITY SPEC (decisions SI-D7 + Q-CL3, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
+ * Contract picks: StoreImportSupport.php.
  * - the employee number (الرقم الوظيفي) wins; else an exact full Arabic / English name (spaces trimmed and collapsed);
  * - a letter-folded-only match is a SUGGESTION (needs_choice): NEVER applied unless the uploader accepts it — a confirm
  * without the choice never opens custody for the suggested employee;
@@ -90,7 +90,7 @@ it('STORE-IMPORT (SI-D7): department only → department custody; employee + ano
         ->and(DB::table('custody_records')->where('holder_department_id', $other->id)->exists())->toBeFalse('D7: the mismatched department got the custody');
 });
 
-it('STORE-IMPORT (SI-D7 + §6.1): a terminated match is a warning; once confirmed the custody joins the clearance, reopening a completed one', function () {
+it('STORE-IMPORT (SI-D7): a terminated match is a warning; once confirmed the custody joins the clearance, reopening a completed one', function () {
     siAs($this->s['hr']);
     $this->postJson("/api/v1/employees/{$this->ahmad->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'End'])->assertSuccessful();
     $c = $this->getJson("/api/v1/employees/{$this->ahmad->id}/clearance")->assertOk()->json('data');

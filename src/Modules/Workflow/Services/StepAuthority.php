@@ -22,7 +22,8 @@ final readonly class StepAuthority
 {
     public function __construct(private ApproverResolver $resolver) {}
 
-    public function actingAs(User $user, ApprovalInstanceStep $step): ?ActingAs
+    /** @param  StepFacts|null  $facts  prefetched for a page of steps (the inbox); null = query live */
+    public function actingAs(User $user, ApprovalInstanceStep $step, ?StepFacts $facts = null): ?ActingAs
     {
         $instance = $step->instance;
 
@@ -30,7 +31,7 @@ final readonly class StepAuthority
             return null;
         }
 
-        if ($this->resolver->exclusionsForStep($step)->excludesUser($user->id, $user->employee_id)) {
+        if ($this->resolver->exclusionsForStep($step, $facts)->excludesUser($user->id, $user->employee_id)) {
             return null;
         }
 
@@ -39,7 +40,9 @@ final readonly class StepAuthority
             $assignee = $step->assignedEmployee;
 
             // L-V29d: an assignee who now holds the CEO / Deputy seat can't decide (nor can their delegate).
-            if ($assignee === null || ! $assignee->isManagerOf($instance->requester) || ApproverResolver::isExecutive($assignee)) {
+            $manages = $assignee !== null && ($facts !== null ? $facts->manages($assignee, $instance->requester) : $assignee->isManagerOf($instance->requester));
+
+            if ($assignee === null || ! $manages || ApproverResolver::isExecutive($assignee)) {
                 return null;
             }
 
@@ -47,11 +50,13 @@ final readonly class StepAuthority
                 return ActingAs::Assignee;
             }
 
-            $isDelegate = $user->employee_id !== null && Delegation::query()
-                ->activeOn(now())
-                ->where('delegator_employee_id', $step->assigned_employee_id)
-                ->where('delegate_employee_id', $user->employee_id)
-                ->exists();
+            $isDelegate = $user->employee_id !== null && ($facts !== null
+                ? in_array($step->assigned_employee_id, $facts->delegators, true)
+                : Delegation::query()
+                    ->activeOn(now())
+                    ->where('delegator_employee_id', $step->assigned_employee_id)
+                    ->where('delegate_employee_id', $user->employee_id)
+                    ->exists());
 
             // V29: the CEO and the Deputy CEO never decide these steps, also not as delegates (existing ones ignored).
             return $isDelegate && ($user->employee === null || ! ApproverResolver::isExecutive($user->employee)) ? ActingAs::Delegate : null;

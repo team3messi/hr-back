@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions REC-R4, REC-R3, REC-R9 + §6 tests, FULL tier, security review, 2026-11-23). Target: tests/Security/Recruitment/.
- * Written from the plan only (not from the implementation). Picks: RecruitmentSupport.php.
+ * Picks: RecruitmentSupport.php.
  * - REC-R4: the CV is a PDF ONLY (content-checked: a DOCX, an image or a disguised file → 422), ≤ 10 MB, uploaded by HR,
  * on the private disk, served ONLY through a 5-minute signed link bound to the requester and re-checked at open
  * (a head who loses the department, or anyone else, cannot open it); attachment + nosniff + no-store;

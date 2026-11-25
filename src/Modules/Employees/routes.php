@@ -8,6 +8,7 @@ use Modules\Employees\Http\Controllers\ContractController;
 use Modules\Employees\Http\Controllers\EmployeeController;
 use Modules\Employees\Http\Controllers\SignedFileController;
 use Modules\Employees\Http\Controllers\TerminationRequestController;
+use Modules\Employees\Http\Middleware\HideEmployeeFromBearerOutsider;
 use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 
 /*
@@ -24,7 +25,7 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('employees/options', [EmployeeController::class, 'options'])->middleware('throttle:60,1')->name('employees.options');
     Route::post('employees', [EmployeeController::class, 'store'])->name('employees.store');
 
-    Route::whereUuid('employee')->group(function (): void {
+    Route::whereUuid('employee')->middleware('visible:employee')->group(function (): void { // A.18: outside your scope → 404
         Route::get('employees/{employee}', [EmployeeController::class, 'show'])->name('employees.show');
         Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
         Route::post('employees/{employee}/terminate', [EmployeeController::class, 'terminate'])->name('employees.terminate');
@@ -55,11 +56,13 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
 });
 
 // Signed-URL targets (no token; the URL is issued by the authorized endpoints above and expires after 5 minutes).
+// The photo first hides the employee from a Bearer caller who may not see them (A.18: 404), then checks the signature.
+Route::get('files/employee-photos/{employee}', [SignedFileController::class, 'photo'])
+    ->whereUuid('employee')
+    ->middleware([HideEmployeeFromBearerOutsider::class, 'signed', EnsureSignedRequesterUsable::class.':by,404'])
+    ->name('employees.photo.download');
+
 Route::middleware('signed')->group(function (): void {
-    Route::get('files/employee-photos/{employee}', [SignedFileController::class, 'photo'])
-        ->whereUuid('employee')
-        ->middleware(EnsureSignedRequesterUsable::class.':by,404')
-        ->name('employees.photo.download');
     Route::get('files/contracts/{contract}', [SignedFileController::class, 'contract'])
         ->whereUuid('contract')
         ->middleware(EnsureSignedRequesterUsable::class.':user,404')

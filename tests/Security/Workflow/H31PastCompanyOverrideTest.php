@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-31 (owner, DECIDED): "a company-wide schedule override (applies_to_everyone=true)
+ * Security spec: H-31 (owner, DECIDED): "a company-wide schedule override (applies_to_everyone=true)
  * for FUTURE dates is allowed for one HR member, audited (not self-targeting). A company-wide override covering PAST
  * dates (it would erase lateness / absences already recorded, the HR member's own included) needs a SECOND person
- * (another HR member, or the CEO/Deputy)." Written from docs/security/audit-2026-11.md only.
+ * (another HR member, or the CEO/Deputy)."
  *
  * CONTRACT fixed here:
  * POST /schedule-overrides (or PATCH) with applies_to_everyone=true and a date range that includes a date before

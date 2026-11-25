@@ -30,6 +30,17 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 final class HandoverController
 {
+    /**
+     * The printable record's headers: no sniffing, never cached (RC-02), and a CSP that allows no script, no other
+     * resource and no framing (RC-03: an escaping slip on the API origin could otherwise reach auth/refresh).
+     */
+    private const array HTML_HEADERS = [
+        'Content-Type' => 'text/html; charset=UTF-8',
+        'X-Content-Type-Options' => 'nosniff',
+        'Cache-Control' => 'no-store, private',
+        'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    ];
+
     public const array RELATIONS = ['lines.item', 'lines.unit', 'recipientEmployee', 'recipientDepartment', 'receivedBy', 'attachments'];
 
     /**
@@ -120,10 +131,7 @@ final class HandoverController
     {
         Gate::authorize('view', $handover);
 
-        return response($view->render($handover), 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return response($view->render($handover), 200, self::HTML_HEADERS);
     }
 
     /**
@@ -154,11 +162,7 @@ final class HandoverController
     {
         $by = $request->query('by');
 
-        return response($action->handle($handover, is_string($by) ? $by : null), 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'no-store, private',
-        ]);
+        return response($action->handle($handover, is_string($by) ? $by : null), 200, self::HTML_HEADERS);
     }
 
     private function user(Request $request): User

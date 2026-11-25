@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-16 (owner): "Yes, both (/32 per device + quarantine in code, VPN or reverse proxy
- * in deployment)." Code part only (the deployment part is a checklist item, §7):
+ * Security spec: H-16 (owner): "Yes, both (/32 per device + quarantine in code, VPN or reverse proxy
+ * in deployment)." Code part only (the deployment part is a pre-launch checklist item, docs/SECURITY.md §4):
  * (a) a device's allow-list holds single addresses only (IPv4 /32, IPv6 /128): a range is refused (422) on create and
  * on update, so no other host behind the office NAT range can push;
  * (b) device punches older than the correction window (setting attendance_correction_window_working_days) are

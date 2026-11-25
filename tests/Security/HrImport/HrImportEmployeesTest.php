@@ -15,8 +15,8 @@ declare(strict_types=1);
  *      a manager flag for a department that already has a head is needs_choice too (skip keeps the head);
  *  (f) the single endpoint's rules: a duplicate email or an employee number with '@' is a row error; the same number
  *      twice in the file is never two employees; nobody appoints themselves head through the import (H-03 / G-07).
- *  (accounts, owner 2026-11-24) each new account's temporary password is returned once in the confirm response; it
- *      opens the account, which must change its password; it is never in the preview, GET hr-imports/{id}, the audit,
+ *  (accounts, owner 2026-11-24; V36) each new account's temporary password is returned once in the confirm response;
+ *      it opens the account at once (V36: no forced change); it is never in the preview, GET hr-imports/{id}, the audit,
  *      the log or any database row.
  * Tagged: fails today (no hr-imports routes).
  */
@@ -194,7 +194,8 @@ it('HR-IMPORT employees (accounts): the temporary password is returned once in t
 
     $user = User::query()->where('email', $email)->first();
     expect($user)->not->toBeNull()
-        ->and((bool) $user->must_change_password)->toBeTrue('HR-IMPORT accounts: the new account need not change its password')
+        // V36 (client decision): no forced password change; the account works at once with the given password.
+        ->and((bool) $user->must_change_password)->toBeFalse('HR-IMPORT accounts: the new account is still forced to change its password (V36)')
         ->and(Hash::check($temp, (string) $user->password))->toBeTrue('HR-IMPORT accounts: the returned password does not open the account');
 
     expect(str_contains($preview, $temp))->toBeFalse('HR-IMPORT accounts: the password is in the preview')

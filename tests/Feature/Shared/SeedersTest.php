@@ -19,7 +19,7 @@ it('seeds the default company schedule: Saturday to Thursday, 08:00 to 16:00', f
         ->and($days->every(fn ($d) => substr($d->starts_at, 0, 5) === '08:00' && substr($d->ends_at, 0, 5) === '16:00'))->toBeTrue();
 });
 
-it('creates the initial system_admin from config, forced to change password', function () {
+it('creates the initial system_admin from config, usable at once (V36: no forced change)', function () {
     config(['hr.initial_admin' => ['name' => 'Admin', 'email' => 'root@company.test', 'password' => 'Initial123']]);
 
     $this->seed(DatabaseSeeder::class);
@@ -27,7 +27,7 @@ it('creates the initial system_admin from config, forced to change password', fu
     $admin = User::query()->where('email', 'root@company.test')->sole();
 
     expect($admin->hasRole('system_admin'))->toBeTrue()
-        ->and($admin->must_change_password)->toBeTrue()
+        ->and($admin->must_change_password)->toBeFalse()
         ->and($admin->employee_id)->toBeNull();
 });
 

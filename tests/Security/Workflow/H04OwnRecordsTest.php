@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-04 remainder (owner: "Block. An HR member's own records are changed by another HR
- * member; if there is none, by the CEO or Deputy."). Written from docs/security/audit-2026-11.md §4 / §6.3 only.
+ * Security spec: H-04 remainder (owner: "Block. An HR member's own records are changed by another HR
+ * member; if there is none, by the CEO or Deputy.").
  * Scenarios (d2b4500): an HR member (contracts.manage / employees.manage / custody.write_off) extends their OWN
  * contract, edits their own job / department / hire date, or writes off the custody they hold.
  * Safe: 403 for their own records; another active HR member may; with no other active HR member, the CEO or Deputy may.

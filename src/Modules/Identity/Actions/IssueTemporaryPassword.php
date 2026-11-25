@@ -19,7 +19,9 @@ use Modules\Identity\Services\EmailChange;
 use Modules\Identity\Services\RoleGrantGuard;
 use Modules\Identity\Services\TemporaryPasswordGenerator;
 use Modules\Shared\Enums\AuditAction;
+use Modules\Shared\Models\AuditLog;
 use Modules\Shared\Services\AuditLogger;
+use Modules\Shared\Services\MailSwitch;
 
 /**
  * Replaces a user's password with a generated temporary one (shown once), forces a change at
@@ -28,6 +30,10 @@ use Modules\Shared\Services\AuditLogger;
  * H-01 (G-03): only a brand-new ORDINARY account that has never logged in gets a readable temporary password (shown
  * once, change forced, the user told). Every other account (any account that has logged in, and every sensitive
  * one) gets a reset link at its OWN address instead; its password is unchanged until its holder uses the link.
+ *
+ * Email off (MAIL_ENABLED=false): no link can arrive, so every account is treated as one without an email: an ordinary
+ * account takes the two-person path (CEO / Deputy CEO approval → a one-time password shown in the app); a sensitive one
+ * is reset on the server only (php artisan identity:reset-password).
  */
 final readonly class IssueTemporaryPassword
 {
@@ -60,13 +66,13 @@ final readonly class IssueTemporaryPassword
             // H-01 (G-03): a readable password only for a BRAND-NEW ordinary account: never logged in and still on the
             // initial temporary password it was created with. Every other account gets a reset link at its own address.
             if ($sensitive !== [] || ! self::isBrandNew($locked)) {
-                // H-01 option B: no email → two people: a pending request the CEO / Deputy CEO approves.
-                if ($locked->email === null || $locked->email === '') {
+                // H-01 option B: no email (or email off) → two people: a pending request the CEO / Deputy CEO approves.
+                if (! MailSwitch::enabled() || $locked->email === null || $locked->email === '') {
                     // H-29 (owner): a SENSITIVE account without an email never takes the approval path (the approver
                     // would read a one-time password of an HR / admin / executive account): it gets an email on the
                     // server (identity:change-email) and then a reset link.
                     if ($sensitive !== []) {
-                        throw ValidationException::withMessages(['user' => __('identity.sensitive_needs_email')]);
+                        throw ValidationException::withMessages(['user' => __(MailSwitch::enabled() ? 'identity.sensitive_needs_email' : 'identity.sensitive_reset_on_server')]);
                     }
 
                     if ($actor !== null) {
@@ -79,7 +85,7 @@ final readonly class IssueTemporaryPassword
 
             $temporaryPassword = $this->passwords->generate();
 
-            $locked->forceFill(['password' => $temporaryPassword, 'must_change_password' => true])->save();
+            $locked->forceFill(['password' => $temporaryPassword, 'must_change_password' => false])->save(); // V36
             $this->tokens->revokeAll($locked);
 
             $this->audit->record(AuditAction::TemporaryPasswordIssued, $locked, meta: ['reason' => 'issued_by_admin']);
@@ -99,10 +105,25 @@ final readonly class IssueTemporaryPassword
         return ['user' => $account->load(['roles', 'employee']), 'temporary_password' => null, 'sent' => false, 'request' => $request];
     }
 
-    /** Never logged in and still holding the temporary password it was created with (must change it). */
+    /**
+     * H-01: a BRAND-NEW account, the only one that gets a readable password without the CEO / Deputy step: it never
+     * signed in (no last_login_at, no login_succeeded row), its current password was issued by the system (a
+     * temporary_password_issued row: account creation, HR import, temporary password, approved reset) and its holder
+     * never set one of their own. Any other account (used, or not created by the system) goes through the link or the
+     * two-person request, whatever its password history. V36: replaces must_change_password (always false now), which
+     * the system alone set; never "has not changed the password", since nobody is forced to change it any more.
+     */
     public static function isBrandNew(User $account): bool
     {
-        return $account->last_login_at === null && $account->must_change_password;
+        if ($account->last_login_at !== null || $account->hasSetOwnPassword()) {
+            return false;
+        }
+
+        $rows = AuditLog::query()->where('subject_id', $account->id);
+
+        // The legacy flag (set only by the system, false on every row since the V36 migration) still counts as the mark.
+        return ! (clone $rows)->where('action', AuditAction::LoginSucceeded)->exists()
+            && ($account->must_change_password || (clone $rows)->where('action', AuditAction::TemporaryPasswordIssued)->exists());
     }
 
     /**
@@ -111,7 +132,7 @@ final readonly class IssueTemporaryPassword
      */
     private function sendLink(User $account, array $sensitive, ?User $actor): array
     {
-        if ($account->email === null || $account->email === '') {
+        if (! MailSwitch::enabled() || $account->email === null || $account->email === '') {
             throw ValidationException::withMessages(['user' => __('identity.reset_link_needs_email')]);
         }
 

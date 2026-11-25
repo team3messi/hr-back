@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Low). Target: tests/Security/Identity/. G-23 (Low): the V11 redaction of
+ * Security spec (Low). Target: tests/Security/Identity/. G-23 (Low): the V11 redaction of
  * AuditLogResource misses two meta keys, so the system admin reads them in GET /audit-logs:
  * - `login` on login_failed / login_throttled rows: the raw string typed in the login field (it can be a password typed
  * into the wrong field) (Identity/Actions/Login.php fail / throttled);

@@ -9,7 +9,9 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Identity\Http\Middleware\EnsureAccountIsUsable;
 use Modules\Shared\Http\Middleware\CanonicalizeUuids;
+use Modules\Shared\Http\Middleware\EnsureRecordVisible;
 use Modules\Shared\Http\Middleware\JsonUnescapedUnicode;
+use Modules\Shared\Http\Middleware\SecurityHeaders;
 use Modules\Shared\Http\Middleware\SetLocaleFromHeader;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,10 +26,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // V28: the API language (Accept-Language, default en) and UTF-8 JSON for every answer, unmatched routes included.
         $middleware->append([SetLocaleFromHeader::class, JsonUnescapedUnicode::class]);
+        // RC-04: nosniff / no-referrer / no framing on every API answer (a header the response set is kept).
+        $middleware->append(SecurityHeaders::class);
         $middleware->api(prepend: [CanonicalizeUuids::class]);
         // G-47: UUIDs are canonicalized before route-model binding (and so before authorization and validation).
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: CanonicalizeUuids::class);
-        $middleware->alias(['account.usable' => EnsureAccountIsUsable::class]);
+        // A.18: `visible:<route parameter>[,<ability>]` → 404 for a record the caller may not see, on every action
+        // route; after route-model binding (it reads the bound record), before the form request (403 / 422).
+        // One alias() call: Laravel replaces (does not merge) the custom aliases on every call.
+        $middleware->alias(['account.usable' => EnsureAccountIsUsable::class, 'visible' => EnsureRecordVisible::class]);
+        $middleware->appendToPriorityList(SubstituteBindings::class, EnsureRecordVisible::class);
         // OBS-1: a pure JSON API never redirects guests (there is no login page): /api/* answers a JSON 401 whatever the
         // Accept header (the exception handler renders JSON for api/*).
         $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : '/');

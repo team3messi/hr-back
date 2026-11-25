@@ -19,6 +19,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class ClearanceAccess
 {
+    /** Gate ability (ClearanceRegistrar) for the `visible` middleware: may list it, or may act on it. */
+    public const string VIEW = 'clearances.view';
+
     /** A clearance list / screen at all (GET clearances). */
     public function mayList(User $user): bool
     {

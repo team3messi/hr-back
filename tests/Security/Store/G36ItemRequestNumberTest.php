@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision "Fixed instead", G-36; a PDF requirement: "record … the request number").
+ * SECURITY SPEC (decision "Fixed instead", G-36; a PDF requirement: "record … the request number").
  * Item requests get a human-readable number IR-YYYY-NNNN (sequential per year, gapless, like HO / TL / WR), shown in the
  * item-request resource and on the handover print.
  */

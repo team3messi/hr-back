@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision 2026-11-22 on the M-5 observation). The CEO AND the Deputy CEO get a READ-ONLY
+ * SECURITY SPEC (decision 2026-11-22 on the M-5 observation). The CEO AND the Deputy CEO get a READ-ONLY
  * view (GET users/{id}, and their rows in GET users if they can list) of EXACTLY the accounts each of them may act on
  * under V6 / V7 (role grants, account status, temporary password), showing only: login, roles, active flag, last login.
  * Every other account stays 404 for them, including their own when V7 doesn't let them act on it.

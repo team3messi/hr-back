@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC , owner decisions H-25, H-27, H-30 (§6.3, DECIDED). Written from docs/security/audit-2026-11.md only.
+ * Security spec, decisions H-25, H-27, H-30.
  * H-26 and H-28 already have specs: Organization/G07BypassMoveEmployeeUnderSelfTest.php, Leave/H21BypassPastHolidayRefundTest.php;
  * H-27 (head at filing) is Complaints/PB01BypassComplainantTransferredTest.php.
  */

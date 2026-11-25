@@ -19,6 +19,9 @@ beforeEach(function () {
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)),
         'hr.complaints.key_file' => null,
         'filesystems.disks.local.serve' => false,
+        'hr.auth.refresh_cookie.secure' => true, // RC-01
+        'cors.allowed_origins' => ['https://hr.example.com'],
+        'hr.frontend_url' => 'https://hr.example.com',
     ]);
     app()['env'] = 'production';
 });

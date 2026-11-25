@@ -14,6 +14,9 @@ use Modules\Memos\Models\Memo;
 /** Memos: own or a manager on behalf (D4); see Memo::isVisibleTo; withdraw by the employee or submitter. Issues: issues.manage. */
 final class MemoPolicy
 {
+    /** Gate ability (MemosRegistrar) for the `visible` middleware on issue routes: the same check as the issue show. */
+    public const string VIEW_ISSUE = 'issues.view';
+
     public function submitFor(User $user, Employee $employee): bool
     {
         return $user->employee_id !== null

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (Low item). G-19, rewritten after the owner's decision (the decisions "Owner decisions on
+ * SECURITY SPEC (Low item). G-19, rewritten after the owner's decision (the decisions "Decisions on
  * the security review's review"): CEO complaint delegations (grant / revoke) are logged in the COMPLAINT ACCESS LOG, never in
  * audit_logs; `complaint_delegations` is APPEND-ONLY at the database level (no UPDATE, no DELETE; a revocation is a new
  * row); the delegation reason is ENCRYPTED like other complaint text (the dedicated complaints key, H-22).

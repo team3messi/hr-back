@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions X1, X2 + C4 + the decided pins, FULL tier, security review, 2026-11-23).
- * Target: tests/Security/Correspondence/. Written from the plan only (not from the implementation). Picks: CorrespondenceSupport.php.
+ * Target: tests/Security/Correspondence/. Picks: CorrespondenceSupport.php.
  * - X1: the correspondence register exports through the Exports module (key `correspondence`) for HR, the CEO and the
  * Deputy only; the file holds exactly the exporter's visible letters (never one concerning the exporter), text cells
  * formula-escaped;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decisions SI-D8 + the export rule, FULL tier, security review, 2026-11-23). Target: tests/Security/StoreImport/.
- * Written from the approved plan and the decisions (exports) only (not from the implementation). Contract pick: list key `store_workbook`.
+ * Contract pick: list key `store_workbook`.
  * - a new Exports kind (queued, signed link, audited) for the storekeeper and HR only; everyone else 403;
  * - the same two sheets (رصيد المواد, حركة التسليم) with المسلّمة / المتبقي computed and رقم التسليم;
  * - formula-injection escaping: no text cell starts with = + - @, a tab or a carriage return (it is prefixed with ');

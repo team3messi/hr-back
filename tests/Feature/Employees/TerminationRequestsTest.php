@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Modules\Employees\Actions\DecideTerminationRequest;
@@ -150,9 +151,8 @@ it('V20 end to end: the Deputy terminates the CEO → sessions gone → CEO deci
     ProtectedRolesChanged::dispatch($boss->id, ['ceo'], [], null);
     expect($backlog())->toHaveCount(1);
 
-    // G-22: the grant rotated the password; the new CEO sets their own (via the emailed link) before acting.
-    expect($boss->fresh()->must_change_password)->toBeTrue();
-    $boss->refresh()->forceFill(['must_change_password' => false])->save();
+    // G-22: the grant rotated the password to an unknown one (V36: no flag; the old password simply stops working).
+    expect(Hash::check('password1', (string) $boss->fresh()?->password))->toBeFalse();
 
     Sanctum::actingAs($boss->fresh());
     $this->postJson("/api/v1/termination-requests/{$deputyId}/approve")->assertOk();

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend-QA item BE-03; owner decision V28; security review, 2026-11-24). Specs first.
+ * SECURITY SPEC (frontend-QA item BE-03; decision V28; security review, 2026-11-24). Specs first.
  * V28: errors follow the request language. With Accept-Language: ar:
  *  (1) the DEFAULT 403 message (a policy or form-request denial with no custom message) is Arabic;
  *  (2) every validation message is Arabic, attribute names included: no English word and no raw key
@@ -100,7 +100,9 @@ function be03InvalidBodies(CoreWorld|stdClass $w): array
 describe('BE-03 (1): the default 403 message follows the language', function () {
     it('is Arabic with ar and English without a header, for a policy denial and a form-request denial', function () {
         $cases = [
-            'policy deny (GET employees/{colleague} as an employee)' => fn (?string $l) => be03Call($this->w->employee, 'GET', "/api/v1/employees/{$this->w->colleague->employee_id}", [], $l),
+            // A.18 (2026-11-25): another employee's record now answers 404, so the policy deny is on the caller's OWN
+            // record (visible) with an action they may not take.
+            'policy deny (GET employees/{own}/termination-checks as an employee)' => fn (?string $l) => be03Call($this->w->employee, 'GET', "/api/v1/employees/{$this->w->employee->employee_id}/termination-checks", [], $l),
             'policy deny (GET employees as an employee)' => fn (?string $l) => be03Call($this->w->employee, 'GET', '/api/v1/employees', [], $l),
             'form-request deny (GET users as an employee)' => fn (?string $l) => be03Call($this->w->employee, 'GET', '/api/v1/users', [], $l),
         ];

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (§3 Custody clearance; owner Q-C1, Q-CL2, Q-CL3; decided C1–C9, 2026-11-22).
- * Target: tests/Security/Clearance/. Written from docs/DECISIONS.md and the decided pins only (not from the implementation).
+ * Target: tests/Security/Clearance/.
  * CONTRACT used here:
  * - termination (POST employees/{id}/terminate) opens a clearance after commit; a protected termination (V19) only
  * after the CEO / Deputy approval;
@@ -170,7 +170,8 @@ it('CLR (C1): the CEO acts on an HR member\'s clearance only when no other activ
     $this->postJson("/api/v1/termination-requests/{$req['id']}/approve")->assertOk();
     $c = clrOf($this->w->hr, $hrMember->employee->fresh());
 
-    expect(clrAddItem($this->w->ceo, $c['id'])->status())->toBe(403, 'C1: the CEO acted while another HR member is active');
+    // RA-1 / RA-2 / A.18 (2026-11-25): the CEO cannot see the clearance then, so the answer is 404 (the C1 rule is unchanged).
+    expect(clrAddItem($this->w->ceo, $c['id'])->status())->toBe(404, 'C1: the CEO acted while another HR member is active');
     expect(clrAddItem($this->w->hr, $c['id'])->status())->toBeIn([200, 201]);
 
     $this->w->hr->forceFill(['is_active' => false])->save(); // the last other clearance.manage holder leaves

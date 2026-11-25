@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Identity\Services\EmailChange;
+use Modules\Shared\Services\MailSwitch;
 
 /**
  * G-41 / decision (e): the ONLY way to change the login email of a ceo / deputy_ceo / hr / system_admin account (any
  * account works). Same flow as the API: the old address is told, the change waits for the new address to confirm;
- * audited (via=console); a confirmed sensitive change notifies the CEO and the Deputy CEO.
+ * audited (via=console); a confirmed sensitive change notifies the CEO and the Deputy CEO. With email switched off the
+ * change applies at once (EmailChange::request).
  */
 final class ChangeEmailCommand extends Command
 {
@@ -46,7 +48,9 @@ final class ChangeEmailCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("A confirmation link was sent to {$new}; {$user->email} was told. The change applies once confirmed.");
+        $this->info(MailSwitch::enabled()
+            ? "A confirmation link was sent to {$new}; {$user->email} was told. The change applies once confirmed."
+            : "Email is switched off (MAIL_ENABLED=false): the login email is now {$new} and the account was signed out everywhere.");
 
         return self::SUCCESS;
     }

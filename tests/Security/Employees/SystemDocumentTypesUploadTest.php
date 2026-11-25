@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision #14, FULL tier, security review, 2026-11-23). Target: tests/Security/Employees/.
+ * SECURITY SPEC (decision #14, FULL tier, security review, 2026-11-23). Target: tests/Security/Employees/.
  * SYSTEM document types (the coded ones: warning, clearance_certificate, thank_you_letter, contract_letter,
  * training_certificate, and any future coded type) are produced by the application only:
  *  - a manual upload into one via POST employees/{id}/documents → 422, nothing stored (no row, no file left);

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (frontend-QA item BE-02; with §6.4 H-22+ and docs/DEPLOYMENT.md go-live checklist; security review,
+ * SECURITY SPEC (frontend-QA item BE-02; with H-22+ and docs/DEPLOYMENT.md go-live checklist; security review,
  * 2026-11-24). Specs first.
  * `php artisan hr:production-check` must FAIL (non-zero exit, a clear reason naming the env variable) when:
  *  (a) APP_DEBUG is on (even when everything else is production-like), and
@@ -32,7 +32,7 @@ function be02Configure(string $env, array $overrides = []): void
         'app.env' => $env,
         'mail.default' => 'smtp',
         'hr.complaints.key' => 'base64:'.base64_encode(random_bytes(32)),
-        'filesystems.disks.local.serve' => false,
+        'filesystems.disks.local.serve' => false, 'hr.auth.refresh_cookie.secure' => true, 'cors.allowed_origins' => ['https://hr.example.com'], 'hr.frontend_url' => 'https://hr.example.com',
         ...$overrides,
     ]);
     app()['env'] = $env;

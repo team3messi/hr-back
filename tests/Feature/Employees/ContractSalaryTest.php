@@ -72,7 +72,7 @@ it('an employee sees their own salary but not a colleague\'s contracts', functio
 
     expect($this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/contracts")->assertOk()->json('data.0.salary'))->toBe('1000000.00')
         ->and($own->id)->toBeString();
-    $this->getJson("/api/v1/employees/{$this->w->colleague->employee_id}/contracts")->assertForbidden();
+    $this->getJson("/api/v1/employees/{$this->w->colleague->employee_id}/contracts")->assertNotFound(); // A.18: hidden
 });
 
 it('offers no salary placeholder to letter templates', function () {

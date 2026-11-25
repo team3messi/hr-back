@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions REC-R1, REC-R2, REC-R3 + §6 tests, FULL tier, security review, 2026-11-23). Target: tests/Security/Recruitment/.
- * Written from the plan only (not from the implementation). Picks: RecruitmentSupport.php.
+ * Picks: RecruitmentSupport.php.
  * - `recruitment.manage` is new, SENSITIVE, HR's only; HR creates, edits and moves stages (REC-R2), interview included;
  * - REC-R1: the EXACT hiring department's head sees that department's candidates (a parent head, another head: 404), in the
  * list, the search and the filters; it never changes the stage or the department;

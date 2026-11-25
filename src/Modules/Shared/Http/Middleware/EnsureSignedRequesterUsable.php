@@ -45,7 +45,7 @@ final class EnsureSignedRequesterUsable
         $id = $request->query($parameter);
         $user = is_string($id) && $id !== '' ? User::query()->find($id) : null;
 
-        if (! $user instanceof User || ! $user->is_active || $user->must_change_password
+        if (! $user instanceof User || ! $user->is_active
             || ! self::stampMatches($request, $user) || self::issuedBeforePasswordChange($request, $user)) {
             if ($status === '404') {
                 throw new NotFoundHttpException;

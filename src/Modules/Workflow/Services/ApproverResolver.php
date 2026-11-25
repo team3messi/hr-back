@@ -172,9 +172,31 @@ final readonly class ApproverResolver
      * The people excluded from deciding $step: none for a step that went to the last resort (E1 relaxed, only
      * the requester stays excluded), otherwise exclusionsFor().
      */
-    public function exclusionsForStep(ApprovalInstanceStep $step): Exclusions
+    /** @param  StepFacts|null  $facts  prefetched for a page of steps (the inbox, read-only); null = query live */
+    public function exclusionsForStep(ApprovalInstanceStep $step, ?StepFacts $facts = null): Exclusions
     {
-        return $this->isLastResort($step) ? $this->submitterExclusions($step->instance) : $this->exclusionsFor($step->instance, $step->position);
+        if ($facts === null) {
+            return $this->isLastResort($step) ? $this->submitterExclusions($step->instance) : $this->exclusionsFor($step->instance, $step->position);
+        }
+
+        // The same rule as below, from the prefetched facts and the loaded `instance.steps`.
+        $instance = $step->instance;
+        $exclusions = $instance->submitted_by_user_id === null
+            ? new Exclusions
+            : (new Exclusions)->with($instance->submitted_by_user_id, $facts->employeeOfUser($instance->submitted_by_user_id));
+
+        if ($facts->isLastResort($step)) {
+            return $exclusions;
+        }
+
+        foreach ($instance->steps->where('position', '<', $step->position) as $earlier) {
+            if ($earlier->status === StepStatus::Approved) {
+                $exclusions = $exclusions->with($earlier->decided_by_user_id, $earlier->on_behalf_of_employee_id)
+                    ->with(null, $facts->employeeOfUser($earlier->decided_by_user_id));
+            }
+        }
+
+        return $exclusions;
     }
 
     /** Whether the step was assigned as a last resort (meta reason no_other_approver). */
@@ -205,7 +227,7 @@ final readonly class ApproverResolver
 
     public function exclusionsFor(ApprovalInstance $instance, int $position): Exclusions
     {
-        // P-B14 (docs/security/audit-2026-11.md §6.1): the submitter is ALWAYS excluded from the steps, not only when their own manager
+        // P-B14 (docs/SECURITY.md): the submitter is ALWAYS excluded from the steps, not only when their own manager
         // step was skipped.
         $exclusions = $this->submitterExclusions($instance);
 

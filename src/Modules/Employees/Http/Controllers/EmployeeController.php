@@ -118,7 +118,7 @@ final class EmployeeController extends Controller
      * The logged-in user's own employee record. 404 for accounts without one (e.g. system admin).
      *
      * @throws NotFoundHttpException an account without an employee record
-     * @throws AccessDeniedHttpException the temporary password must be changed first (`password_change_required`)
+     * @throws AccessDeniedHttpException a disabled account (`account_disabled`)
      */
     public function me(Request $request): EmployeeResource
     {

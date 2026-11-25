@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: Owner decisions on the no-email reset flow (§6.3, DECIDED) and gap G-44.
+ * Security spec: Decisions on the no-email reset flow (decided) and gap G-44.
  *
  * Decision 2 (SUPERSEDED by the owner, 2026-11-22, M-1 general rule): BOTH seat holders parties (or the other seat
  * vacant) → the request stays pending, invisible (404) to the party seats, and HR sees only "waiting", no reason.
@@ -16,7 +16,7 @@ declare(strict_types=1);
  * (a pending password_reset_requests row); the login email stays unset and NOTHING is mailed to the new address;
  * approval through POST /password-reset-requests/{id}/approve (same party rules) then mails the G-41 confirmation to
  * the new address (the login email still stays unset until it is confirmed).
- * Written from docs/security/audit-2026-11.md only (owner independence rule): observables are HEAD columns, HTTP status and the
+ * Observables are HEAD columns, HTTP status and the
  * notification mail routes, never implementation internals.
  * Decision 3: the one-time password is never stored (hash only), never in logs, queued job payloads, failed_jobs,
  * notifications or audit values; shown ONCE in the approve response with Cache-Control: no-store; the audit records

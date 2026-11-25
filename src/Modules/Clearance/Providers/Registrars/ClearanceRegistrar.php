@@ -7,17 +7,21 @@ namespace Modules\Clearance\Providers\Registrars;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Modules\Clearance\Console\SendClearanceRemindersCommand;
 use Modules\Clearance\Events\ClearanceCompleted;
 use Modules\Clearance\Events\ClearanceOpened;
 use Modules\Clearance\Events\ClearanceReminderDue;
 use Modules\Clearance\Listeners\ClearanceTerminationListener;
 use Modules\Clearance\Listeners\SendClearanceNotifications;
+use Modules\Clearance\Models\Clearance;
+use Modules\Clearance\Services\ClearanceAccess;
 use Modules\Clearance\Services\ClearanceItems;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Events\EmployeeTerminated;
+use Modules\Identity\Models\User;
 use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Shared\Providers\Registrars\Registrar;
@@ -33,6 +37,14 @@ final class ClearanceRegistrar implements Registrar
 
     public function boot(Application $app): void
     {
+        // A.18: who may see a clearance (it is in their list, or they may act on it; the actions' own check), for the
+        // `visible` middleware on its action routes: anyone else gets 404.
+        Gate::define(ClearanceAccess::VIEW, function (User $user, Clearance $clearance) use ($app): bool {
+            $access = $app->make(ClearanceAccess::class);
+
+            return $access->mayList($user) || $access->mayAct($user, $clearance);
+        });
+
         if ($app->runningInConsole()) {
             \Illuminate\Console\Application::starting(function ($artisan): void {
                 $artisan->resolveCommands([SendClearanceRemindersCommand::class]);

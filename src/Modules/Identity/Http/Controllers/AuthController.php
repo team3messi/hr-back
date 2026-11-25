@@ -40,7 +40,7 @@ final class AuthController
      *
      * Every failure (unknown login, wrong password, disabled account) returns the same 422 message.
      * After 5 failed attempts within a minute for the same login and IP, returns 429.
-     * When `user.must_change_password` is true, only the auth endpoints work until the password is changed.
+     * V36: no forced password change; `user.must_change_password` is deprecated and always false.
      *
      * @unauthenticated
      *
@@ -148,7 +148,7 @@ final class AuthController
     /**
      * Change own password.
      *
-     * Requires the current password. Clears `must_change_password` and ends EVERY session, including this
+     * Requires the current password. Ends EVERY session, including this
      * device's old access token and refresh cookie, then starts a new session for this device: the response
      * has the same body as login (new access token) and sets a new `hr_refresh_token` cookie. Replace the
      * stored access token with the new one. Every other device is logged out.

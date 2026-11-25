@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (the decisions item 4 "huge exports (memory, disk, denial of service)"; owner decisions
+ * SECURITY SPEC (the decisions item 4 "huge exports (memory, disk, denial of service)"; decisions
  * Q4 (always queued) and Q5 (b) max 50,000 rows, (c) 5 exports per user per 10 minutes, (d) 2 running at a time).
  * (b) Scenario: HR exports more than 50,000 employees. SAFE: the export FAILS (status `failed`, error_code
  * `row_limit_exceeded` (contract notes on the code name)), no partial file (download-link → 409, no file under

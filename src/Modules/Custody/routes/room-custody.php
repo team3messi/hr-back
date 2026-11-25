@@ -8,5 +8,5 @@ use Modules\Custody\Http\Controllers\RoomCustodyController;
 // Room custody (RM-R4, RM-R5): registration handovers and splitting by condition.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('rooms/{room}/registrations', [RoomCustodyController::class, 'register'])->whereUuid('room')->name('rooms.registrations.store');
-    Route::post('custody/{custody}/split', [RoomCustodyController::class, 'split'])->whereUuid('custody')->name('custody.split');
+    Route::post('custody/{custody}/split', [RoomCustodyController::class, 'split'])->whereUuid('custody')->middleware('visible:custody,custody.view-record')->name('custody.split');
 });

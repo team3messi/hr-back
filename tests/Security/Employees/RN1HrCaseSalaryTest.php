@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (owner row RN-1, triage file; extends M-6 / F6; security review, 2026-11-23). Target: tests/Security/Employees/.
- * Written from the owner's row only (not from the implementation):
+ *
  * GET contract-renewals/{id}: an HR preparer (contracts.renewals.manage) WITH employees.view_financial also receives
  * `current_salary` on the case DETAIL, like proposed_salary.
  * Kept (pinned here): never to the case's own subject (an HR member never sees its own case); never in lists or for

@@ -2,7 +2,7 @@
 
 How to install hr-back on a server and keep it healthy. The configuration template is the root
 [`.env.example`](../.env.example); every production value is noted there inline. The mandatory pre-launch security
-checklist is §7 of [`security/audit-2026-11.md`](security/audit-2026-11.md).
+checklist is the "Pre-launch checklist" in [`SECURITY.md`](SECURITY.md).
 
 ## 1. Decisions before the server exists
 
@@ -67,7 +67,7 @@ php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createV
    work schedule, leave types and approval defaults, system content (evaluation criteria, system document types, one
    letter template per kind) and the first system administrator. They are idempotent and never overwrite later edits.
 6. **First system administrator:** created by `db:seed` from `HR_ADMIN_NAME`, `HR_ADMIN_EMAIL` and
-   `HR_ADMIN_PASSWORD` (a temporary password). The account must change it at the first sign-in; then remove
+   `HR_ADMIN_PASSWORD` (an initial password). Sign in and change it at once (there is no forced change, V36); then remove
    `HR_ADMIN_PASSWORD` from `.env`.
 7. **First CEO:** `php artisan identity:grant-role <email> ceo` (an account linked to an employee record). The CEO
    then grants the other protected roles in the app (decision V6). `identity:revoke-role` moves a seat later.
@@ -93,7 +93,8 @@ All variables with comments are in [`.env.example`](../.env.example). The ones t
 | Database | `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_TIMEZONE=Asia/Baghdad` (always equal to `APP_TIMEZONE`), `DB_SSLMODE` for a managed database |
 | Drivers | `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `FILESYSTEM_DISK=local` |
 | Logs | `LOG_CHANNEL=stack`, `LOG_STACK=daily`, `LOG_LEVEL=warning`, `LOG_DAILY_DAYS=30` |
-| Mail | `MAIL_MAILER=smtp` (never `log`: it would write password-reset links into the logs), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` |
+| Email on/off | `MAIL_ENABLED=false` (the default; decision V37): no email is sent, in-app notifications still go out, password reset by email is off (users contact HR), and the production check does not require a mail server. To turn email on later: set the `MAIL_*` values below and `MAIL_ENABLED=true`, then `php artisan config:cache` and restart the queue worker. |
+| Mail (only with `MAIL_ENABLED=true`) | `MAIL_MAILER=smtp` (never `log`: it would write password-reset links into the logs), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` |
 | Frontend and cookies | `FRONTEND_URL=https://hr.<domain>`, `CORS_ALLOWED_ORIGINS=https://hr.<domain>`, `HR_REFRESH_COOKIE_SECURE=true`, `HR_REFRESH_COOKIE_DOMAIN=` (empty = the API host only) |
 | Sessions | `HR_ACCESS_TOKEN_MINUTES=15`, `HR_REFRESH_INACTIVITY_DAYS=30`, `HR_REFRESH_ABSOLUTE_DAYS=90` |
 | Web Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:<it-contact>`; `HR_PUSH_ALLOWED_ENDPOINT_HOSTS` only if a browser push service is missing from the default list |
@@ -126,6 +127,7 @@ server {
 
     ssl_certificate     /etc/letsencrypt/live/hr-api.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/hr-api.example.com/privkey.pem;
+    # The API itself sends nosniff, Referrer-Policy and X-Frame-Options; the proxy adds HSTS.
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 
     client_max_body_size 12m;            # attachments are 10 MB
@@ -232,14 +234,34 @@ php artisan hr:production-check
 
 Exits non-zero and names the variable to fix for each failed check; it never prints a secret. It checks: `APP_ENV`
 is exactly `production`; debug is off; the mailer (followed through failover / round-robin chains) delivers mail; a
-dedicated complaints key is configured and differs from `APP_KEY`; files are served from the private disk; no active
-account uses a known default password. Run it after every configuration
+dedicated complaints key is configured and differs from `APP_KEY`; files are served from the private disk; the refresh
+cookie is `Secure` (`HR_REFRESH_COOKIE_SECURE=true`); `FRONTEND_URL` and every `CORS_ALLOWED_ORIGINS` entry use
+`https://`; no active account uses a known default password. Run it after every configuration
 change.
 
 ## 10. Mail, file storage, backups
 
-**Mail.** SMTP with TLS. Every user with an email receives notifications in their own language; password resets and
-email-change confirmations depend on it. Send a password reset as a smoke test and check it is not in the log.
+**Running without email (`MAIL_ENABLED=false`, decision V37).** Nothing is sent or queued by email and no mail failure
+can affect a request. Password resets: an ordinary account is reset by HR through the two-person request in the app (HR
+asks, the CEO or the Deputy approves, a one-time password is shown once); a sensitive account (HR, CEO, Deputy, system
+administrator) by the operator on the server: `php artisan identity:reset-password {email}` prints a one-time password
+once, signs the account out everywhere and is audited. An email address changed by HR applies at once (audited; the
+account is signed out). **Who may reset a password with email off.** Nobody resets their own account. In the app
+(`POST users/{id}/temporary-password`), the CEO's account is reset by the Deputy CEO, the Deputy's by the CEO, HR and
+system-administrator accounts by the CEO or the Deputy, other employees by HR, and accounts without an employee record by
+the system administrator. A brand-new ordinary account (never signed in, password issued by the system) gets a one-time
+password at once; a used ordinary account goes through a two-person request (an active CEO or Deputy who is neither the
+requester nor the holder approves; the one-time password is shown only in the approval answer). Sensitive accounts (HR,
+CEO, Deputy, system administrator) are never reset in the app: the operator runs `php artisan identity:reset-password
+{email}` on the server. Every reset signs the account out everywhere, tells the holder in the app and is audited.
+**Turning email on** later: configure the `MAIL_*` settings (section 5), set
+`MAIL_ENABLED=true`, run `php artisan config:cache`, restart the queue worker, and run `php artisan hr:production-check`
+(it then requires a delivering mailer).
+
+
+**Mail (when `MAIL_ENABLED=true`).** SMTP with TLS. Every user with an email then also receives notifications by email
+in their own language, and password resets and email-change confirmations go by email. Send a password reset as a
+smoke test and check it is not in the log.
 
 **Files.** Everything is on the private disk under `storage/app/private`: employee documents, contract files,
 attachments, photos, complaint files (encrypted), letters and certificates, imports, exports. Files are only served
@@ -315,7 +337,7 @@ php artisan hr:production-check
 
 ## 15. Go-live
 
-1. Every item of the pre-launch security checklist (§7 of `security/audit-2026-11.md`) is done.
+1. Every item of the pre-launch checklist in `docs/SECURITY.md` is done.
 2. `php artisan hr:production-check` passes.
 3. `migrate --force`, `db:seed --force`, `identity:sync-role-defaults` done; the system admin has changed the first
    password; `HR_ADMIN_PASSWORD` removed from `.env`; the first CEO granted with `identity:grant-role`.

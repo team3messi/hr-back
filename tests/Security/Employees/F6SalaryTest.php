@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (F6 salary). Written from docs/DECISIONS.md / the API contract (docs/DECISIONS.md) and the decisions C5 only.
+ * SECURITY SPEC (F6 salary).
  * Contract: contracts.salary (string decimal "1500000.00" or null), employees.current_salary (from the active contract).
  * Readable by the employee (own) and HR (employees.view_financial) only; for every other viewer the keys are ABSENT
  * (not null). Written by HR, never on their own contract (H-04). Sorting / filtering by salary for viewers who may not

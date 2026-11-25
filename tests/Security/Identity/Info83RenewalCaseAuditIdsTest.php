@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (Info residual, docs/security/audit-2026-11.md §8.3 #7 / §6.6 P-B11 row). Target:
+ * Security spec (Info residual, docs/SECURITY.md (finding ids)). Target:
  * tests/Security/Identity/. P-B11 redacted the subject keys of terminations, warnings and thank-you letters for viewers
  * without the hr role, but not those of `contract_renewal_case` rows: the system admin reads `employee_id` (whose
  * contract is being reviewed) and `new_contract_id` (it was renewed) in GET /audit-logs?subject_id=<case>.
@@ -45,14 +45,14 @@ function info83Rows($test, $viewer): array
     return $rows;
 }
 
-it('Info §8.3 #7: the system admin cannot read whose contract a renewal case is about, or its new contract', function () {
+it('Info-83: the system admin cannot read whose contract a renewal case is about, or its new contract', function () {
     $json = json_encode(info83Rows($this, $this->w->sysadmin)) ?: '';
 
     expect(str_contains($json, $this->w->employee->employee_id))->toBeFalse('renewal case employee_id visible to the system admin')
         ->and(str_contains($json, $this->renewed->id))->toBeFalse('renewal case new_contract_id visible to the system admin');
 });
 
-it('Info §8.3 #7 guard: HR still reads the renewal case ids', function () {
+it('Info-83 guard: HR still reads the renewal case ids', function () {
     $json = json_encode(info83Rows($this, $this->w->hr)) ?: '';
 
     expect(str_contains($json, $this->w->employee->employee_id))->toBeTrue()

@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: G-46 ROGUE DEVICE (owner rule; G-45 covers only self-punching). Scenario: an HR member
+ * Security spec: G-46 ROGUE DEVICE (owner rule; G-45 covers only self-punching). Scenario: an HR member
  * registers a device (or changes an existing device's allowed IP) to an address they control and pushes punches for a
  * COLLEAGUE: forged attendance with no second person involved. Owner rule: a new device, or ANY allowed-IP change, stays
  * INACTIVE until a SECOND person approves it (the CEO, the Deputy, or another HR member; never the person who made the
  * change); until then EVERY punch from it is QUARANTINED (not refused); the CEO and the Deputy are NOTIFIED of every
- * device registration and allowed-IP change. Written from docs/security/audit-2026-11.md only.
+ * device registration and allowed-IP change.
  *
  * CONTRACT fixed here:
  * POST /api/v1/attendance/devices/{device}/approve → 200 (approver ≠ the person who registered it / made the last

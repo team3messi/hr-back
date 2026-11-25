@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (decisions SI-D3, SI-D4, the security rules, H-04, FULL tier, security review, 2026-11-23).
- * Target: tests/Security/StoreImport/. Written from the approved plan only (not from the implementation). Contract picks: StoreImportSupport.php.
+ * Target: tests/Security/StoreImport/. Contract picks: StoreImportSupport.php.
  * - SI-D3: each recipient gets ONE summary notification (custody_import_summary) listing ONLY their own imported custody;
  * department custody → the department head gets it;
  * - a recipient disputes chosen lines of their own summary within 14 days (one dispute per summary); another person's

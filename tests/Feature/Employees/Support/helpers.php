@@ -62,3 +62,15 @@ if (! function_exists('userWithRoles')) {
         return $roles;
     }
 }
+
+if (! function_exists('a18Status')) {
+    /**
+     * A.18: the status a user with only $role gets on SOMEONE ELSE's employee record they may not use: 404 when the
+     * role cannot see other employees at all (employee, system admin, storekeeper: the record is hidden), 403 when it
+     * can (CEO, Deputy CEO: employees.view_all) but may not take this action.
+     */
+    function a18Status(Role $role): int
+    {
+        return in_array($role, [Role::Employee, Role::SystemAdmin, Role::Storekeeper], true) ? 404 : 403;
+    }
+}

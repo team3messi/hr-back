@@ -56,7 +56,7 @@ final readonly class CreateUserAccount
                 'name' => $name,
                 'email' => $email,
                 'password' => $this->passwords->generate(), // never shown to anyone
-                'must_change_password' => true,
+                'must_change_password' => false, // V36: no forced change; this unknown password is replaced via the reset link
                 'is_active' => true,
             ]);
 

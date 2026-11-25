@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (owner decision V25, FULL tier, security review, 2026-11-23). Target: tests/Security/Store/.
+ * SECURITY SPEC (decision V25, FULL tier, security review, 2026-11-23). Target: tests/Security/Store/.
  * A minimal lookup for the storekeeper's handover picker: GET /api/v1/store/recipients?search=
  *  - who (DECIDED 2026-11-23): `store.handover` or `custody.manage` holders only (the storekeeper; NOT HR by role);
  *    employee, department head, HR, CEO, Deputy, system admin → 403; a plain {data: […]} (≤ 50 rows, no meta); the

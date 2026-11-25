@@ -26,6 +26,7 @@ use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Shared\Concerns\Auditable;
 use Modules\Workflow\Contracts\Approvable;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -57,7 +58,7 @@ use Modules\Workflow\Services\StepAuthority;
 #[Fillable(['employee_id', 'date', 'requested_in', 'requested_out', 'requested_out_next_day', 'reason', 'status', 'submitted_by_user_id'])]
 #[UseFactory(FingerprintCorrectionFactory::class)]
 #[UsePolicy(FingerprintCorrectionPolicy::class)]
-final class FingerprintCorrection extends Model implements Approvable
+final class FingerprintCorrection extends Model implements Approvable, SummarizesForInbox
 {
     use Auditable;
 
@@ -181,5 +182,23 @@ final class FingerprintCorrection extends Model implements Approvable
             'requested_out_next_day' => 'boolean',
             'status' => CorrectionStatus::class,
         ];
+    }
+
+    /** @return list<string> */
+    public static function inboxRelations(): array
+    {
+        return [];
+    }
+
+    /** Fingerprint corrections have no document number. */
+    public function inboxReference(): ?string
+    {
+        return null;
+    }
+
+    /** "<date>: punch correction". */
+    public function inboxTitle(?User $viewer): string
+    {
+        return __('workflow.inbox.correction', ['date' => $this->date->toDateString()]);
     }
 }

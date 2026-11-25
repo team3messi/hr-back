@@ -200,7 +200,7 @@ describe('direct handovers, acknowledgment, scan, print', function () {
         expect($html)->toContain('dir="rtl"')->toContain($handover->number)->toContain('&lt;b&gt;سارة&lt;/b&gt;')->not->toContain('<b>سارة</b>');
 
         Sanctum::actingAs(userWithRoles());
-        $this->get("/api/v1/handovers/{$handover->id}/print")->assertForbidden();
+        $this->get("/api/v1/handovers/{$handover->id}/print")->assertNotFound(); // A.18 / RA-1: hidden → 404, never 403
     });
 
     it('lists handovers by visibility (usage history per employee, K6)', function () {

@@ -64,8 +64,8 @@ it('validates the handover scan upload', function () {
     $this->post($url, ['file' => UploadedFile::fake()->create('scan.pdf', 11 * 1024, 'application/pdf')], ['Accept' => 'application/json'])
         ->assertUnprocessable()->assertJsonValidationErrors('file');
 
-    Sanctum::actingAs(userWithRoles());
-    $this->post($url, ['file' => UploadedFile::fake()->create('scan.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertForbidden();
+    Sanctum::actingAs(userWithRoles()); // A.18: an unrelated user may not see the handover at all → 404
+    $this->post($url, ['file' => UploadedFile::fake()->create('scan.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertNotFound();
 });
 
 it('restoring a document that is not deleted changes nothing; only documents.manage may restore', function () {

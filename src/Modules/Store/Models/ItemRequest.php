@@ -27,6 +27,7 @@ use Modules\Store\Events\ItemRequestReadyForHandover;
 use Modules\Store\Policies\ItemRequestPolicy;
 use Modules\Store\Services\Decimal;
 use Modules\Workflow\Contracts\Approvable;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -54,7 +55,7 @@ use Modules\Workflow\Services\StepAuthority;
 #[Fillable(['number', 'employee_id', 'for_department_id', 'reason', 'status', 'submitted_by_user_id', 'close_note'])]
 #[UseFactory(ItemRequestFactory::class)]
 #[UsePolicy(ItemRequestPolicy::class)]
-final class ItemRequest extends Model implements Approvable
+final class ItemRequest extends Model implements Approvable, SummarizesForInbox
 {
     use Auditable;
 
@@ -200,5 +201,24 @@ final class ItemRequest extends Model implements Approvable
     protected function casts(): array
     {
         return ['status' => ItemRequestStatus::class];
+    }
+
+    /** @return list<string> */
+    public static function inboxRelations(): array
+    {
+        return ['lines'];
+    }
+
+    public function inboxReference(): ?string
+    {
+        return $this->number;
+    }
+
+    /** "<n> items". */
+    public function inboxTitle(?User $viewer): string
+    {
+        $count = $this->lines->count();
+
+        return __($count === 1 ? 'workflow.inbox.one_item' : 'workflow.inbox.items', ['count' => $count]);
     }
 }

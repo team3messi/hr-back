@@ -20,4 +20,14 @@ return [
     // V29: chains never contain a CEO or Deputy CEO step.
     'chain_role_not_allowed' => 'An approval chain cannot include a CEO or Deputy CEO step: approvals belong to HR.',
     'delegate_executive' => 'The CEO and the Deputy CEO cannot be delegates for approvals.',
+    'conflicting_type_filters' => 'The request_type and type filters name different request types.',
+    // The approvals inbox summary line (title), per request type.
+    'inbox' => [
+        'leave_one_day' => ':type: 1 day, :from → :to',
+        'leave_days' => ':type: :days days, :from → :to',
+        'leave_hours' => ':type: :duration hours, :date',
+        'one_item' => '1 item',
+        'items' => ':count items',
+        'correction' => ':date: punch correction',
+    ],
 ];

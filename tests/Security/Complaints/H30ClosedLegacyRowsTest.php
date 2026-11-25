@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC (re-verification of the decided H-30 CHECK). The CHECK was implemented as
+ * Security spec (re-verification of the decided H-30 CHECK). The CHECK was implemented as
  * (channel <> 'department_manager' OR routing_manager_employee_id IS NOT NULL OR status = 'closed'): CLOSED legacy rows
  * keep channel department_manager with no frozen manager. For such a row the routing manager falls back to the LIVE walk
  * (G-40), so a manager appointed AFTER the complaint (and after its closing) reads it.

@@ -159,8 +159,9 @@ Short-lived access token in memory, rotating refresh token in an HttpOnly cookie
 | Sign out | `POST auth/logout` (Bearer optional, credentials included) | Works with an expired token (cookie only). `401` = already signed out. Call `DELETE push-subscriptions` first if push is on. |
 | Sign out everywhere | `POST auth/logout-all` | |
 | Change password | `POST auth/change-password` `{current_password, password, password_confirmation}` | Answers a **sign-in-shaped body and a new cookie**: replace the stored token. Every other device is signed out. Password: at least 8 characters, letters and numbers. |
-| Temporary password | `user.must_change_password = true` | Only `auth/me`, `auth/change-password`, `auth/logout`, `auth/logout-all` and `auth/refresh` work; everything else answers `403 {code: "password_change_required"}`. Show a forced change-password screen. |
-| Forgot password | `POST auth/forgot-password` `{email}` | Always the same `200` (no account enumeration). Users without an email ask HR (`POST users/{id}/temporary-password`). |
+| `must_change_password` | **Deprecated (V36): always `false`.** | No forced change-password step exists any more; new accounts work at once with the password they were given. Keep reading the field if you like, but never block on it. |
+| Forgot password | `POST auth/forgot-password` `{email}` | **Email on** (`MAIL_ENABLED=true`): always the same `200` (no account enumeration). **Email off** (the default, V37): always the same `422` on `email` asking the user to contact HR. |
+| HR reset | `POST users/{id}/temporary-password` | A brand-new account (never signed in): `200` with a one-time password shown once. A used ordinary account: email on → a reset link is emailed (`200 {sent: true}`); email off or no email → `202` two-person request (the CEO / Deputy CEO approves, then the one-time password is shown once). A sensitive account (HR, CEO, Deputy, system admin) with email off → `422` (`identity.sensitive_reset_on_server`): the operator resets it on the server (`php artisan identity:reset-password`). All audited. |
 | Reset link | The email links to `{FRONTEND_URL}/reset-password?token=…&email=…` | The page calls `POST auth/reset-password` `{token, email, password, password_confirmation}`; a bad or expired token → `422` on `email`. Signs out every device. |
 | Email change | The new address receives `{FRONTEND_URL}/auth/confirm-email?token=…` | The page calls `POST auth/confirm-email`; answers `{data: {code, email_masked}, message}`. The address changes only once confirmed. |
 | Language | `PATCH auth/me/locale` `{locale: ar\|en}` | Language of this user's emails and notifications. |
@@ -232,7 +233,7 @@ Default denial:
 (English: `"You are not allowed to do this."`.) Specific codes:
 
 ```json
-{"message": "يجب تغيير كلمة المرور المؤقتة قبل المتابعة.", "code": "password_change_required"}
+{"message": "هذا الحساب معطّل.", "code": "account_disabled"}
 ```
 
 ```json
@@ -245,9 +246,8 @@ Default denial:
 
 | `code` | When | Client action |
 |---|---|---|
-| `password_change_required` | The account has a temporary password | Forced change-password screen |
 | `account_disabled` | The account was deactivated | Sign out |
-| `signed_link_unusable` | An export file or handover print link after the requester's password changed, the account was disabled or must change its password | Ask the app for a new link |
+| `signed_link_unusable` | An export file or handover print link after the requester's password changed or the account was disabled | Ask the app for a new link |
 
 Authorization is checked **before** validation: a caller who may not act gets 403 (or 404) even for an invalid body.
 
@@ -454,7 +454,7 @@ Files are never served with the Bearer token. Ask for a link, then open it:
 
 Answer: `{"data": {"url", "expires_at"}}`. The URL is valid **5 minutes**, bound to you, and needs no token. Fetch it
 right before opening; never cache it and never build file URLs yourself. Links stop working when your password
-changes, your account is disabled or must change its password (404, or 403 `signed_link_unusable` for export files and
+changes or your account is disabled (404, or 403 `signed_link_unusable` for export files and
 handover prints): ask for a new one.
 
 ### 5.2 Uploads
@@ -551,6 +551,36 @@ days and escalated after 3 (LV-R17); a manager on leave keeps their approvals (V
 | Request detail (any type) | see each module | the module's `GET …/{id}` | Every detail has the approval steps and a timeline. Step statuses: `waiting`, `pending` (current), `approved`, `rejected`, `skipped`. Instance statuses: `pending`, `approved`, `rejected`, `cancelled`, `completed`. |
 | Delegations | managers (own); `delegations.manage` (any manager) | `GET delegations?include_revoked=1`, `POST delegations`, `POST delegations/{id}/revoke` | A manager lets one active employee approve their steps between two dates (from today). One per manager at a time. |
 | Approval chains | `approval_chains.manage` | `GET approval-chains`, `GET/PATCH approval-chains/{id}`, `PUT approval-chains/{id}/steps` | Steps: `department_manager` or `role` (never CEO / Deputy). Changes apply to new requests only. An inactive chain blocks submissions of its type (422). |
+
+### Approvals inbox rows (`GET approvals/inbox`)
+
+Each row describes the request without fetching it. Fields (all existing fields are kept as well):
+
+```json
+{
+  "step_id": "uuid",
+  "request_type": "leave | store_item | administrative_need | fingerprint_correction | memo",
+  "subject_id": "uuid",
+  "reference": "IR-2026-0005",
+  "title": "طلب مواد: 3 مواد",
+  "requester": {"employee_id": "uuid", "name": "…", "department": {"id": "uuid", "name": "…"}},
+  "submitted_at": "2026-11-25T09:15:00+03:00",
+  "step": {"position": 1, "kind": "department_manager", "label": "موافقة مدير القسم"},
+  "status": "pending"
+}
+```
+
+- `reference`: item requests (`IR-…`) and memos (`MM-…`); `null` for leave, administrative needs and fingerprint
+  corrections (they have no document number). Open the detail page from `request_type` + `subject_id`.
+- `title` and `step.label` follow `Accept-Language`. The title shows only what this approver may already see on the
+  request (a restricted leave type shows as "Leave"; never salary or confidential content).
+- Filter: `?request_type=<type>` (alias `type`, one or more values); without it, every type. An unknown or conflicting
+  value → `422`.
+- `meta.counts_by_type` = `{leave, store_item, administrative_need, fingerprint_correction, memo}` over the approver's
+  whole inbox (every page, ignoring the type filter), so per-type badges stay right while a filter is applied; it
+  equals each type's filtered `meta.total` and the dashboard approvals counter (which may lag by up to 60 seconds).
+- `GET approvals/pending` is a different, oversight list (a head sees every pending step in their departments, HR sees
+  all); use the inbox for "waiting for me".
 
 ### 6.7 Requests feed
 
@@ -911,7 +941,9 @@ Rules:
   error. Nobody can import changes to their own record or contract.
 - **Employees:** a new number creates the employee; an existing number needs a choice (`skip` or `update`); a row that
   only repeats the stored employee is `skipped` by itself. A login account is created only when the row has
-  **بريد الحساب** (account email). The department-head column makes the employee head of a department without one; a
+  **بريد الحساب** (account email); that needs the uploader to hold `accounts.manage` (row error `account_not_allowed`
+  otherwise), and a terminated employee never gets one (`account_employee_terminated`). The department-head column
+  makes the employee head of a department without one and needs `organization.manage` (`manager_not_allowed`); a
   department that already has a head needs a choice (`skip` keeps the head).
 - **Opening balances:** `as_of` is the date the balances are valid on; it may be in the future but not before an
   employee's hire date. One row = one active employee and one leave type with a balance; **الرصيد المستحق** (entitled)
@@ -919,12 +951,14 @@ Rules:
   (entitled + carried over) for `as_of`'s year. A type already opened for that year: `skip` only (correct it later
   with an adjustment). The same employee and type twice in the file is an error on both rows.
 - **Contracts:** current contracts of active employees; `ends_on` required for fixed-term and trainee contracts; no
-  overlap with a stored contract or an earlier row.
+  overlap with a stored contract or an earlier row. A row repeating a stored contract is `skipped` only for an uploader
+  allowed to see salaries; for anyone else any overlap is a conflict (`skip`).
 - **One-time passwords.** `data.accounts` in the confirm answer = `[{employee_number, email, temporary_password}]`, one
   entry per **new** account. This is the only time they exist in readable form (the answer is sent with
   `Cache-Control: no-store`): show them to HR once (a dialog to copy or print), never store them (no state cache, local
-  storage, logs or analytics), and never fetch them again; no other call returns them. Each account must change its
-  password at first sign-in.
+  storage, logs or analytics), and never fetch them again; no other call returns them. Accounts work at once with these passwords (V36); advise users to change them after
+  their first sign-in.
+- Once applied, the import keeps only its status and summary: `rows` is empty (the parsed values are deleted).
 - Audited as `hr_import.uploaded` and `hr_import.applied` with the kind, file name and row counts; never a cell value.
 
 After the employee import, operations runs `php artisan performance:open-cycle` once so last month's evaluation forms
@@ -1039,7 +1073,7 @@ manifest and service worker, iOS 16.4+), and the permission prompt must follow a
 - [ ] `Accept-Language` on every request; `Accept: application/json`; credentials on `auth/*`.
 - [ ] Access token in memory only; one refresh in flight; retry once after refresh.
 - [ ] 401 → refresh once, retry; refresh fails → sign-in.
-- [ ] 403 `password_change_required` → forced change-password screen; 403 `account_disabled` → sign out; 403
+- [ ] 403 `account_disabled` → sign out; 403
       `signed_link_unusable` → new link.
 - [ ] 404 → "not found", never "forbidden"; on a signed file link → ask for a new link.
 - [ ] 409 → reload and show the current state (imports, export links, trainings, conversions).
@@ -1052,3 +1086,74 @@ manifest and service worker, iOS 16.4+), and the permission prompt must follow a
 - [ ] Temporary passwords (new employee, candidate conversion, HR import) shown once and never stored.
 - [ ] Spreadsheet cells escaped against formula injection (7.1).
 - [ ] Same site as the API in production (the refresh cookie is `SameSite=Strict`).
+
+## Export and import endpoints (reference)
+
+Generated from `php artisan route:list` and the form requests. All paths are under `/api/v1`, need a signed-in user
+(`Authorization: Bearer …`) and accept `Accept-Language: ar|en`. A record the caller may not see answers `404`.
+
+### Imports
+
+| Method | Path | What it does | Who | Request | Response |
+|---|---|---|---|---|---|
+| GET | `store/imports/template?template=store` | Blank store workbook (sheets المواد + التسليم) | `store.import` | query `template` = `store` (default) \| `rooms` | `.xlsx` file (`Cache-Control: no-store`) |
+| GET | `store/imports/template?template=rooms` | Blank room inventory workbook (one sheet per room) | `store.import` **and** `inventory.manage` | | `.xlsx` file |
+| POST | `store/imports` | Upload a store or rooms workbook; builds the preview | as the template above | multipart `file` (.xlsx, ≤ `store_import_max_mb`), `template` = `store` \| `rooms` (default `store`), `update_details` (bool, optional) | `202 {data: import}` (`status`: `processing` → `preview_ready`) |
+| GET | `store/imports/{import}` | Preview: per-row status, errors, candidates | the uploader only | | `{data: import}` with `rows[]` (`status`: `ok` / `error` / `needs_choice` / `skipped`) |
+| PATCH | `store/imports/{import}/choices` | Resolve rows (pick an employee / department / room, accept a suggestion, skip) | the uploader | `{choices: [{sheet, row, employee_id?, department_id?, room_id?, accept_suggestion?, skip?}]}` (`sheet` = `items` \| `handovers` \| a room sheet number) | the rebuilt preview |
+| POST | `store/imports/{import}/confirm` | Apply all or nothing | the uploader | | `200 {data: import}` (large files: `202`, then the `store_import_applied` notification); any `error` / `needs_choice` row → `422` |
+| GET | `hr-imports/{kind}/template` | Blank HR template (`kind` = `employees` \| `opening-balances` \| `contracts`) | `hr_imports.manage` | | `.xlsx` file |
+| POST | `hr-imports/{kind}` | Upload; builds the preview | `hr_imports.manage` | multipart `file` (.xlsx); `as_of` (`Y-m-d`) **required** for `opening-balances`, not allowed otherwise | `202 {data: import}` |
+| GET | `hr-imports/{import}` | Preview | the uploader | | `{data: {id, kind, status, file_name, as_of, summary, preview_ready_at, expires_at, applied_at, rows[], abilities}}`; `rows` is empty once applied |
+| PATCH | `hr-imports/{import}/choices` | Resolve rows | the uploader | `{choices: [{row, action: skip \| update}]}` (`update` only for an existing employee number) | the rebuilt preview |
+| POST | `hr-imports/{import}/confirm` | Apply all or nothing | the uploader | | `200 {data: {id, kind, status: "applied", accounts: [{employee_number, email, temporary_password}]}}` (passwords shown once); `422` for any `error` / `needs_choice` row; `409` `import_expired` / `import_not_ready` / `import_already_applied` |
+| POST | `custody/import-disputes` | An employee disputes custody lines an import put in their name | the recipient | `{import_id, custody_record_ids: [uuid…], reason}` | `201 {data: dispute}` |
+| GET | `custody/import-disputes`, `custody/import-disputes/{id}` | List / show disputes | the disputer; `custody.import_disputes.decide` | | page / `{data: dispute}` |
+| POST | `custody/import-disputes/{id}/uphold` | Uphold a dispute (correct the custody) | `custody.import_disputes.decide` | `{note, action: close \| transfer, holder_type, holder_id}` (holder fields only for `transfer`) | `{data: dispute}` |
+| POST | `custody/import-disputes/{id}/reject` | Reject a dispute | `custody.import_disputes.decide` | `{note}` | `{data: dispute}` |
+| POST | `attendance/imports` | Import a fingerprint log file | `attendance.manage` | multipart `file` | `201 {data: batch}` (counts: imported / duplicate / unmatched / invalid) |
+| GET | `attendance/imports`, `attendance/imports/{batch}` | Import history | `attendance.manage` | | page / `{data: batch}` |
+
+### Exports
+
+| Method | Path | What it does | Who | Request | Response |
+|---|---|---|---|---|---|
+| GET | `exports/catalog` | The lists **this user** may export, with formats and required filters | any employee account | | `{data: [{key, kind: list \| report, name, formats[], required_filters[]}]}` |
+| POST | `exports` | **JSON** list export: rows at once | as the list (below) | `{list, format: "json", filters: {…}}` | `200 {data: [[cell…]…], columns: [{key, label}]}`; > 10,000 rows → `422` on `filters`; 5 exports / 10 min / user (all formats) → `429` |
+| POST | `exports` | **xlsx / pdf** file export (queued) | as the list | `{list, format: "xlsx" \| "pdf", filters}` | `202 {data: {id, status: "queued"}}`; then poll |
+| GET | `exports`, `exports/{export}` | Your exports and their status (`queued` / `processing` / `ready` / `failed` / `expired`) | the requester | | page / `{data: export}` |
+| GET | `exports/{export}/download-link` | 5-minute signed link to a `ready` file | the requester | | `{data: {url, expires_at}}`; open `url` at once |
+
+**Lists** (`list` values). A user may export a list when they may open it in the app (same scope and masking) and
+have an employee record; `GET exports/catalog` returns exactly the ones available to the caller.
+
+| `list` | Formats | Required filters | Source |
+|---|---|---|---|
+| `employees` | json, xlsx, pdf | – | `GET employees` |
+| `attendance_daily`, `attendance_monthly` | json, xlsx, pdf | – (`employee_id` optional) | attendance views |
+| `leave_requests` | json, xlsx, pdf | – | `GET leave-requests` |
+| `leave_balances`, `contracts` | json, xlsx, pdf | – (`employee_id` optional) | balances / contracts |
+| `requests` | json, xlsx, pdf | – | `GET requests/feed` |
+| `item_requests` | json, xlsx, pdf | – | `GET item-requests` |
+| `custody_employee` | json, xlsx, pdf | `employee_id` | `GET employees/{id}/custody` |
+| `custody_department` | json, xlsx, pdf | `department_id` | `GET departments/{id}/custody` |
+| `evaluation_summaries` | json, xlsx, pdf | `employee_id` | `GET employees/{id}/evaluations/summary` |
+| `department_reports` | json, xlsx, pdf | – | `GET department-reports` |
+| `circular_acknowledgments` | json, xlsx, pdf | `circular_id` | `GET circulars/{id}/recipients` |
+| `correspondence` | json, xlsx, pdf | – | register; HR, the CEO and the Deputy only |
+| `report_attendance_monthly`, `report_lateness`, `report_leave_balances`, `report_contracts_ending`, `report_custody`, `report_headcount`, `report_requests`, `report_evaluation_completion`, `report_complaint_counts` | json, xlsx, pdf | report filters (e.g. `year`, `month`, `days`) | reports built from the lists above |
+| `store_workbook` | **xlsx only** (json → `422`) | – | the whole store in the import layout; `store.import` |
+| `room_inventory` | **xlsx only** (json → `422`) | – | one sheet per room in the paper form's layout; users with a room in scope |
+
+### Other files
+
+| Method | Path | File | Who |
+|---|---|---|---|
+| GET | `inventory-counts/{count}/pdf-link`, `…/docx-link` | Room count form (PDF / Word, Arabic) | the room's viewers |
+| GET | `handovers/{handover}/print`, `…/print-link` | Printable handover (HTML) | parties of the handover |
+| GET | `thank-you-letters/{letter}/pdf-link`, `warnings/{warning}/pdf-link` | Letter PDFs (Arabic) | as the letter |
+| GET | `contracts/{contract}/file` | Contract file | as the contract |
+| GET | `documents/{document}/download`, `attachments/{attachment}/download`, `complaints/{c}/attachments/{a}/download`, `candidates/{candidate}/cv-file` | Documents and attachments | as the record |
+
+Every `…-link` / `…/download` answers `{data: {url, expires_at}}` with a 5-minute signed URL bound to the caller; open it
+immediately (`Cache-Control: no-store`), never store it.

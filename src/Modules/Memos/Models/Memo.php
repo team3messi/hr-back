@@ -24,6 +24,7 @@ use Modules\Requests\Contracts\HasAttachments;
 use Modules\Requests\Models\RequestAttachment;
 use Modules\Shared\Concerns\Auditable;
 use Modules\Workflow\Contracts\Approvable;
+use Modules\Workflow\Contracts\SummarizesForInbox;
 use Modules\Workflow\Enums\RequestType;
 use Modules\Workflow\Enums\StepStatus;
 use Modules\Workflow\Models\ApprovalInstance;
@@ -58,7 +59,7 @@ use Modules\Workflow\Services\StepAuthority;
  * @property-read Issue|null $issue
  */
 #[Fillable(['number', 'employee_id', 'submitted_by_user_id', 'type', 'subject', 'body', 'leave_type_id', 'starts_on', 'ends_on', 'starts_at', 'ends_at', 'status', 'converted_leave_request_id', 'converted_issue_id'])]
-final class Memo extends Model implements Approvable, HasAttachments
+final class Memo extends Model implements Approvable, HasAttachments, SummarizesForInbox
 {
     use Auditable;
     use HasUuids;
@@ -198,5 +199,22 @@ final class Memo extends Model implements Approvable, HasAttachments
             'starts_on' => 'date',
             'ends_on' => 'date',
         ];
+    }
+
+    /** @return list<string> */
+    public static function inboxRelations(): array
+    {
+        return [];
+    }
+
+    public function inboxReference(): string
+    {
+        return $this->number;
+    }
+
+    /** Its subject. */
+    public function inboxTitle(?User $viewer): string
+    {
+        return $this->subject;
     }
 }

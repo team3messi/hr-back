@@ -135,7 +135,7 @@ final readonly class AttachmentStore
         ];
     }
 
-    /** Streams the file (nosniff) and audits the download. */
+    /** Streams the file (nosniff, no-store) and audits the download. */
     public function stream(RequestAttachment $attachment, ?string $actorUserId): StreamedResponse
     {
         $disk = Storage::disk(self::DISK);
@@ -158,6 +158,7 @@ final readonly class AttachmentStore
         return $disk->download($attachment->file_path, $attachment->original_name, [
             'Content-Type' => $attachment->mime_type,
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private', // RC-02: never kept on a shared PC's disk (restricted medical files too)
         ]);
     }
 

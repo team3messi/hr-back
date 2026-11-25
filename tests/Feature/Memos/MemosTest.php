@@ -102,7 +102,7 @@ it('moves an issue through its status flow (issues.manage only), notifying the r
     actingAsUser($this->w->manager);
     $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertForbidden();
     actingAsUser($this->w->deputy);
-    $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertForbidden();
+    $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertNotFound(); // A.18: hidden from the Deputy
 
     actingAsUser($this->w->admin);
     $this->postJson("/api/v1/issues/{$issueId}/status", ['status' => 'in_progress'])->assertOk();
@@ -124,7 +124,7 @@ it('marks a rejected memo rejected and a withdrawn memo cancelled', function ():
     actingAsUser($this->w->manager);
     $this->postJson('/api/v1/approval-steps/'.pendingMemoStep($rejected)->id.'/reject', ['reason' => 'غير واضح'])->assertOk();
     actingAsUser($this->w->colleague);
-    $this->postJson("/api/v1/memos/{$withdrawn}/withdraw")->assertForbidden();
+    $this->postJson("/api/v1/memos/{$withdrawn}/withdraw")->assertNotFound(); // A.18 / RA-2: hidden from the colleague
     actingAsUser($this->w->employee);
     $this->postJson("/api/v1/memos/{$withdrawn}/withdraw")->assertOk()->assertJsonPath('data.status', 'cancelled');
     $this->postJson("/api/v1/memos/{$rejected}/withdraw")->assertUnprocessable();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Actions\ResetPassword;
 use Modules\Identity\Actions\SendPasswordResetLink;
 use Modules\Identity\Http\Requests\ForgotPasswordRequest;
@@ -21,10 +22,13 @@ final class PasswordResetController
      *
      * Emails a reset link to an active account with this email. Always returns the same 200 response,
      * whether or not such an account exists. Users without an email ask HR for a temporary password.
+     * When email is switched off (MAIL_ENABLED=false): 422 on `email` for every address ("contact HR"), still
+     * throttled; HR resets the password in the app instead.
      *
      * @unauthenticated
      *
      * @throws TooManyRequestsHttpException more than 6 attempts a minute
+     * @throws ValidationException email is switched off
      */
     public function forgot(ForgotPasswordRequest $request, SendPasswordResetLink $sendLink): JsonResponse
     {
@@ -43,7 +47,7 @@ final class PasswordResetController
     /**
      * Reset the password.
      *
-     * Sets a new password using the token from the emailed link. Clears `must_change_password` and logs out
+     * Sets a new password using the token from the emailed link and logs out
      * every device. Invalid or expired token → 422 on `email`.
      *
      * @unauthenticated

@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * SECURITY EXPLOIT SPEC: H-32 (owner, DECIDED): "ANY schedule override that covers a past date (company-wide,
+ * Security spec: H-32 (owner, DECIDED): "ANY schedule override that covers a past date (company-wide,
  * departments or specific employees) waits for a second person (another HR member, the CEO or the Deputy; never the
- * requester), exactly like H-31; future-only overrides apply at once." Written from docs/security/audit-2026-11.md only.
+ * requester), exactly like H-31; future-only overrides apply at once."
  * Scenario: one HR member creates a lenient override for a department they are not in (or for named colleagues) for last
  * week: the colleagues' lateness and absences disappear with no second person.
  * CONTRACT (H-31's): 202 {data: {id, approval_status: "pending"}}; not applied while pending (GET employees/{id}/schedule
@@ -86,7 +86,7 @@ it('H-32 guard: a future-only departmental override applies at once', function (
 });
 
 /*
- * Owner decision (2026-11-22): DELETING a schedule override that covers a past date, or today after any target's
+ * Decision (2026-11-22): DELETING a schedule override that covers a past date, or today after any target's
  * workday started, needs a second person (202 pending) like creating one; deleting a future-only override stays
  * immediate. While the deletion is pending the override keeps applying; another HR member / CEO / Deputy approves it
  * (POST schedule-overrides/{id}/approve), never the requester.

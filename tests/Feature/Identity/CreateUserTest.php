@@ -45,7 +45,7 @@ it('lets the CEO create a system admin account: 201, no password in the body, a 
     $user = User::query()->where('email', 'admin2@x.test')->sole();
     Notification::assertSentTo($user, ResetPassword::class);
     expect($user->employee_id)->toBeNull()
-        ->and($user->must_change_password)->toBeTrue()
+        ->and($user->must_change_password)->toBeFalse() // V36
         ->and(AuditLog::query()->where('action', AuditAction::TemporaryPasswordIssued)->sole()->meta)->toBe(['reason' => 'account_created_reset_link_sent'])
         ->and(AuditLog::query()->where('action', AuditAction::RolesChanged)->sole()->new_values)->toBe(['roles' => ['system_admin']]);
     Notification::assertSentTo($deputy, InAppNotification::class); // V9

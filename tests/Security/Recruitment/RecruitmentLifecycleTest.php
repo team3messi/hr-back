@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC (the decisions REC-R5, REC-R6, REC-R7, REC-R8 + §6 tests, FULL tier, security review, 2026-11-23). Target: tests/Security/Recruitment/.
- * Written from the plan only (not from the implementation). Picks: RecruitmentSupport.php.
+ * Picks: RecruitmentSupport.php.
  * - REC-R5: no national id or birth date is ever stored for a candidate;
  * - REC-R6: only HR converts, only an ACCEPTED candidate, only ONCE (a second / racing convert creates no second employee);
  * the candidate links to the employee and becomes read-only; nothing onboarding-related starts;
