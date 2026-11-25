@@ -39,7 +39,8 @@ final class CustodyRecordController
      */
     public function show(CustodyRecord $custody, ShowCustodyRecord $action): CustodyRecordResource
     {
-        Gate::authorize(CustodyPolicy::VIEW_RECORD, [$custody]);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows(CustodyPolicy::VIEW_RECORD, [$custody]), 404);
 
         return new CustodyRecordResource($action->handle($custody));
     }

@@ -53,7 +53,7 @@ final class CircularController
             $request->string('title')->toString(),
             $request->string('body')->toString(),
             $request->files(),
-        )->load(['author', 'department']));
+        )->load(['author.employee', 'department']));
     }
 
     /** Show a circular (records my first read). Recipients, the author, `circulars.view_all`. */
@@ -83,7 +83,7 @@ final class CircularController
         Gate::authorize('withdraw', $circular);
         $request->validate(['reason' => ['required', 'string', 'max:2000']]);
 
-        return new CircularResource($action->handle($circular, $this->user($request), $request->string('reason')->toString())->load(['author', 'department']));
+        return new CircularResource($action->handle($circular, $this->user($request), $request->string('reason')->toString())->load(['author.employee', 'department']));
     }
 
     /** Recipients with read / acknowledgment state (the author, `circulars.view_all`); `acknowledged=0|1` filter. */

@@ -4,7 +4,7 @@ services:
     image: docker.io/library/postgres:18
     container_name: hr-postgres
     # Parallel test runs create many tables per process: the default lock table (64) runs out of shared memory.
-    command: ["postgres", "-c", "max_locks_per_transaction=256"]
+    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: hr
       POSTGRES_PASSWORD: secret

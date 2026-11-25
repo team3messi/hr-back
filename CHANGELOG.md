@@ -3,6 +3,19 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
 `/docs/swagger` (not in production).
 
+## 2026-11-25: End-to-end check fixes (⚠ 403 → 404 on hidden records)
+
+- ⚠ **Hidden records answer 404:** `GET` of a record the viewer may not see now answers 404 (was 403) on
+  `leave-requests/{id}`, `administrative-needs/{id}`, `attendance/corrections/{id}`, `memos/{id}`, `issues/{id}`,
+  `fault-reports/{id}`, `custody/{id}`, `handovers/{id}`, `item-requests/{id}`, `clearances/{id}`, as everywhere else.
+  403 stays for a visible record whose action the viewer may not take.
+- **Names in the request language:** circular authors, clearance / warning / thank-you letter employees, inventory-count
+  signers, recruitment note authors and training employees were always Arabic; they now follow `Accept-Language`.
+- **Evaluations:** the CEO and the Deputy CEO receive no monthly evaluation form (decision M11). A cycle opened before the
+  go-live employee import is filled once employees exist.
+- **Validation:** a very large number sent where a date is compared (before / after today or another field) answers 422
+  instead of 500.
+
 ## 2026-11-24: HR go-live imports (additive)
 
 - **New:** `hr-imports` for loading existing employees, opening leave balances and current contracts from a workbook

@@ -146,7 +146,7 @@ describe('GET fault-reports', function () {
         $this->reporter->employee->update(['department_id' => Department::factory()->create()->id]);
 
         w3ActingAs($oldManager);
-        $this->getJson("/api/v1/fault-reports/{$report->id}")->assertForbidden();
+        $this->getJson("/api/v1/fault-reports/{$report->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
 
         w3ActingAs($newManager);
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertOk()->assertJsonPath('data.department.id', $this->child->id);
@@ -207,7 +207,7 @@ describe('GET fault-reports/{id}', function () {
             'other manager' => w3ManagerOf(Department::factory()->create()),
         });
 
-        $this->getJson("/api/v1/fault-reports/{$report->id}")->assertForbidden();
+        $this->getJson("/api/v1/fault-reports/{$report->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     })->with(['colleague', 'other manager']);
 
     it('hides everything but "attached" from a viewer who may not open a restricted attachment (E5)', function () {

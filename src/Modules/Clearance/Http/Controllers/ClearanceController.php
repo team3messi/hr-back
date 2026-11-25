@@ -50,7 +50,8 @@ final class ClearanceController
      */
     public function show(Request $request, Clearance $clearance): ClearanceResource
     {
-        $this->access->authorizeAct($this->viewer($request), $clearance);
+        // M-1 / A.18: a clearance the viewer may not open answers 404 (a 403 would confirm it exists).
+        abort_unless($this->access->mayAct($this->viewer($request), $clearance), 404);
 
         return new ClearanceResource($clearance->load(['employee', 'items', 'certificates']));
     }

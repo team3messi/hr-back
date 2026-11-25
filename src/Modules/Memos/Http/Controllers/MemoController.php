@@ -79,7 +79,7 @@ final class MemoController
     /** Show a memo with its approval steps and timeline. */
     public function show(Request $request, Memo $memo, ShowMemo $action): MemoResource
     {
-        abort_unless($this->policy->view($this->user($request), $memo), 403);
+        abort_unless($this->policy->view($this->user($request), $memo), 404); // M-1 / A.18: hidden → 404
 
         return new MemoResource($action->handle($memo));
     }
@@ -104,7 +104,7 @@ final class MemoController
     /** Show an issue with its history. */
     public function showIssue(Request $request, Issue $issue): IssueResource
     {
-        abort_unless($this->policy->viewIssue($this->user($request), $issue), 403);
+        abort_unless($this->policy->viewIssue($this->user($request), $issue), 404); // M-1 / A.18: hidden → 404
 
         return new IssueResource($issue->load(['reporter', 'statusChanges']));
     }

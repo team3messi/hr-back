@@ -76,7 +76,8 @@ final class ItemRequestController
      */
     public function show(ItemRequest $itemRequest, ShowItemRequest $action): ItemRequestResource
     {
-        Gate::authorize('view', $itemRequest);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows('view', $itemRequest), 404);
 
         return new ItemRequestResource($action->handle($itemRequest));
     }

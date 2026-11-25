@@ -84,7 +84,7 @@ existed are unknown, so its first run re-adds them: review its output once.
 - an alert on `failed_jobs > 0`, on disk usage of storage and the DB, and on the daily log for ERROR;
 - after one month, review `pg_stat_statements` for slow queries (M4).
 
-**13. Go-live data:** HR enters opening leave balances (D9), links unmatched fingerprint IDs, the system admin changes the first password, the first CEO is created on the server (`php artisan identity:grant-role <email> ceo`); the CEO then grants the other sensitive roles, and the I2 maternity check is done with HR/legal.
+**13. Go-live data:** HR enters opening leave balances (D9), links unmatched fingerprint IDs, the system admin changes the first password, the first CEO is created on the server (`php artisan identity:grant-role <email> ceo`); the CEO then grants the other sensitive roles, and the I2 maternity check is done with HR/legal. After the go-live employee import, run `php artisan performance:open-cycle` once so last month's evaluation forms exist at once (M1: month M is evaluated from the 1st of M+1); otherwise the 00:30 run does it, and a cycle opened before the import (with no forms) is filled on the next run.
 
 **14. After go-live:** remove `HR_ADMIN_PASSWORD` from .env. Rotate nothing (APP_KEY, VAPID) without the documented procedure (APP_PREVIOUS_KEYS; re-subscription for VAPID).
 

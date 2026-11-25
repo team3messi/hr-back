@@ -88,7 +88,8 @@ final class LeaveRequestController
      */
     public function show(LeaveRequest $leaveRequest, ShowLeaveRequest $action): LeaveRequestResource
     {
-        Gate::authorize('view', $leaveRequest);
+        // M-1 / A.18: a request the viewer may not see answers 404 (a 403 would confirm it exists).
+        abort_unless(Gate::allows('view', $leaveRequest), 404);
 
         return new LeaveRequestResource($action->handle($leaveRequest));
     }

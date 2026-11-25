@@ -211,7 +211,7 @@ describe('direct handovers, acknowledgment, scan, print', function () {
 
         Sanctum::actingAs($this->s['user']);
         expect($ids())->toBe([$mine->id]);
-        $this->getJson("/api/v1/handovers/{$other->id}")->assertForbidden();
+        $this->getJson("/api/v1/handovers/{$other->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
 
         Sanctum::actingAs($this->s['managerUser']);
         expect($ids())->toBe([$mine->id]);

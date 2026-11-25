@@ -70,7 +70,8 @@ final class AdministrativeNeedController
      */
     public function show(AdministrativeNeed $administrativeNeed, ShowAdministrativeNeed $action): AdministrativeNeedResource
     {
-        Gate::authorize('view', $administrativeNeed);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows('view', $administrativeNeed), 404);
 
         return new AdministrativeNeedResource($action->handle($administrativeNeed));
     }

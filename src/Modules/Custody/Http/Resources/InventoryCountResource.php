@@ -35,7 +35,7 @@ final class InventoryCountResource extends JsonResource
             /** R7: the room counted; null = the department's room-less shared custody. */
             'room' => $this->whenLoaded('room', fn (): ?array => $this->room === null ? null : ['id' => $this->room->id, 'name' => $this->room->name]),
             /** R6: a room count's electronic signature (the room's responsible, at submit); null until signed. */
-            'signed_by' => $this->whenLoaded('signedBy', fn (): ?array => $this->signedBy === null ? null : ['id' => $this->signedBy->id, 'name' => $this->signedBy->full_name_ar]),
+            'signed_by' => $this->whenLoaded('signedBy', fn (): ?array => $this->signedBy === null ? null : ['id' => $this->signedBy->id, 'name' => $this->signedBy->translatedName()]),
             'signed_at' => $this->signed_at?->toIso8601String(),
             /** Y-m-d */
             'due_on' => $this->due_on->toDateString(),

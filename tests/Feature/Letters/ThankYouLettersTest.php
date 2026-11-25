@@ -209,3 +209,12 @@ it('keeps the Deputy CEO out of letters to anyone but the CEO', function () {
     $this->postJson("/api/v1/thank-you-letters/{$id}/approve")->assertNotFound();
     $this->getJson('/api/v1/thank-you-letters')->assertJsonCount(0, 'data');
 });
+
+it('names the employee in the request language', function () {
+    $this->u['E']->employee->update(['full_name_ar' => 'سارة علي', 'full_name_en' => 'Sara Ali']);
+    ltrAs($this->u['H']);
+    $id = $this->postJson('/api/v1/thank-you-letters', ['employee_id' => $this->u['E']->employee_id, 'subject' => 'Thanks', 'reason' => 'the audit'])->assertCreated()->json('data.id');
+
+    $this->withHeader('Accept-Language', 'en')->getJson("/api/v1/thank-you-letters/{$id}")->assertOk()->assertJsonPath('data.employee_name', 'Sara Ali');
+    $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/thank-you-letters')->assertOk()->assertJsonPath('data.0.employee_name', 'سارة علي');
+});

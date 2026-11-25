@@ -311,7 +311,7 @@ describe('GET administrative-needs and GET administrative-needs/{id}', function 
 
         foreach ([$this->w->colleague, w3ManagerOf(Department::factory()->create())] as $outsider) {
             w3ActingAs($outsider);
-            $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertForbidden();
+            $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
         }
     });
 

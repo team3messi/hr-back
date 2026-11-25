@@ -290,6 +290,7 @@ Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, 
 - **M8** — The "Late" flag stays after a late submission (2026-11-20).
 - **M9** — Deadline and alert time editable settings (2026-11-20).
 - **M10** — Web Push to browsers / PWA (2026-11-20).
+- **M11** — The CEO and the Deputy CEO receive no monthly evaluation form (2026-11-24).
 
 ## Letters, contracts, circulars, memos
 

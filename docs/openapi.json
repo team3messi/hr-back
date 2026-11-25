@@ -4435,9 +4435,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -9062,11 +9059,11 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -14101,9 +14098,6 @@
                                 }
                             }
                         }
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
@@ -25214,9 +25208,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -27922,28 +27913,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "An error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview.",
-                                            "examples": [
-                                                ""
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -28283,28 +28252,6 @@
                                     },
                                     "required": [
                                         "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "An error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview.",
-                                            "examples": [
-                                                ""
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
                                     ]
                                 }
                             }
@@ -31052,9 +30999,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -31501,9 +31445,6 @@
                                 }
                             }
                         }
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
@@ -34462,9 +34403,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -35122,9 +35060,6 @@
                                 }
                             }
                         }
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
@@ -39107,6 +39042,7 @@
                     },
                     "author": {
                         "type": "object",
+                        "description": "The author's name in the request language (their employee record's name; the account name without one).",
                         "properties": {
                             "id": {
                                 "type": "string"
@@ -39295,7 +39231,8 @@
                         "type": "string"
                     },
                     "employee_number": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "in the request language"
                     },
                     "terminated_at": {
                         "type": "string"
@@ -53550,7 +53487,8 @@
                                 "type": "string"
                             },
                             "subject": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "in the request language"
                             },
                             "issued_at": {
                                 "type": [
@@ -53760,7 +53698,8 @@
                                 "type": "string"
                             },
                             "subject": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "in the request language"
                             },
                             "issued_at": {
                                 "type": [

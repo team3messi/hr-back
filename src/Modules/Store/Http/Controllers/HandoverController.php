@@ -79,7 +79,8 @@ final class HandoverController
      */
     public function show(Handover $handover): HandoverResource
     {
-        Gate::authorize('view', $handover);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows('view', $handover), 404);
 
         return new HandoverResource($handover->load(self::RELATIONS));
     }

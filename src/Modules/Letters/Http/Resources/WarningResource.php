@@ -68,7 +68,7 @@ final class WarningResource extends JsonResource
         // Each view returns a literal `view` (the OpenAPI discriminator): full | employee | recommender.
         $base = [
             'employee_id' => $this->employee_id,
-            'employee_name' => $this->employee->full_name_ar,
+            'employee_name' => $this->employee->translatedName(), // in the request language
             /** recommended | recorded | awaiting_proposal | proposed | approved | rejected | informed | dismissed; outside the full view, proposed / approved / rejected show as `under_review` until the employee is informed. */
             'status' => $status,
             /** The approved level (note | warning | final_warning); outside the full view only once informed. */

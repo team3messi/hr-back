@@ -7,6 +7,8 @@ namespace Modules\Performance\Actions;
 use Illuminate\Support\Facades\DB;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Role;
+use Modules\Identity\Models\User;
 use Modules\Performance\Enums\EvaluationStatus;
 use Modules\Performance\Models\EmployeeEvaluation;
 use Modules\Performance\Models\EvaluationCriterion;
@@ -17,7 +19,8 @@ use Modules\Performance\Services\EvaluatorResolver;
  * Opens month M's evaluation forms (M1/M2), called by the open-cycle job on the 1st of M+1. Idempotent.
  *  - freezes the active criteria into the cycle (M4) if not done yet;
  *  - one draft form per employee active on M's last day (not terminated on or before it) and hired by the 15th of M,
- *    in the department they're in, with the evaluator from EvaluatorResolver (null = Administration).
+ *    in the department they're in, with the evaluator from EvaluatorResolver (null = Administration);
+ *  - never for the CEO or the Deputy CEO (owner, 2026-11-24): holders of those roles receive no monthly form.
  *
  * @see EvaluatorResolver
  */
@@ -42,11 +45,13 @@ final readonly class OpenEvaluationForms
             $lastDay = $cycle->lastDay();
             $hiredBy = $lastDay->copy()->day(15)->toDateString();
             $existing = EmployeeEvaluation::query()->where('cycle_id', $cycle->id)->pluck('employee_id')->flip();
+            $executives = User::query()->role([Role::Ceo->value, Role::DeputyCeo->value])->whereNotNull('employee_id')->pluck('employee_id');
             $counts = ['created' => 0, 'skipped' => 0];
 
             $employees = Employee::query()
                 ->with(['department.manager', 'department.parent'])
                 ->whereDate('hire_date', '<=', $hiredBy)
+                ->whereNotIn('id', $executives)
                 ->where(fn ($query) => $query
                     ->where('status', EmployeeStatus::Active->value)
                     ->orWhereDate('terminated_at', '>', $lastDay->toDateString()))

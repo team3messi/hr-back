@@ -126,3 +126,11 @@ it('the CV file route checks the signature before looking the candidate up: unkn
     expect($unknown->status())->toBe(403)->and($real->status())->toBe(403)
         ->and((string) $unknown->getContent())->not->toContain('Candidate');
 });
+
+it('names a note\'s author in the request language', function () {
+    $this->w->hr->employee->update(['full_name_ar' => 'منى الحسيني', 'full_name_en' => 'Muna Al-Husseini']);
+    rcAs($this->w->hr);
+    $this->withHeader('Accept-Language', 'en')->postJson("/api/v1/candidates/{$this->cand}/notes", ['kind' => 'general', 'body' => 'Strong portfolio.'])
+        ->assertSuccessful()->assertJsonPath('data.author.name', 'Muna Al-Husseini');
+    $this->withHeader('Accept-Language', 'ar')->getJson("/api/v1/candidates/{$this->cand}/notes")->assertOk()->assertJsonPath('data.0.author.name', 'منى الحسيني');
+});

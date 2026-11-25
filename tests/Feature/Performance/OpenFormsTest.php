@@ -18,11 +18,29 @@ it('opens one draft form per eligible employee, freezes the criteria and is idem
     $first = app(OpenEvaluationForms::class)->handle($cycle);
     $second = app(OpenEvaluationForms::class)->handle($cycle);
 
-    expect($first['created'])->toBe(7)->and($first['skipped'])->toBe(0) // 7 employees in the fixture
-        ->and($second)->toBe(['created' => 0, 'skipped' => 7])
+    expect($first['created'])->toBe(6)->and($first['skipped'])->toBe(0) // 7 employees in the fixture, minus the CEO
+        ->and($second)->toBe(['created' => 0, 'skipped' => 6])
         ->and($cycle->refresh()->criteria_snapshot)->toHaveCount(5)
         ->and($cycle->opened_at)->not->toBeNull()
-        ->and(EmployeeEvaluation::query()->where('status', EvaluationStatus::Draft)->count())->toBe(7);
+        ->and(EmployeeEvaluation::query()->where('status', EvaluationStatus::Draft)->count())->toBe(6);
+});
+
+it('gives the CEO and the Deputy CEO no monthly form (owner, 2026-11-24); a form opened before stays', function () {
+    $deputy = $this->w->auditor; // the fixture's Deputy CEO, now hired in time
+    PerfWorld::employee($deputy)->update(['hire_date' => '2025-01-01']);
+    $cycle = PerfWorld::cycle();
+    $earlier = EmployeeEvaluation::query()->create([
+        'cycle_id' => $cycle->id, 'employee_id' => $this->w->ceo->employee_id, 'department_id' => $this->w->gm->id,
+        'evaluator_employee_id' => null, 'evaluated_by_administration' => true, 'status' => EvaluationStatus::Draft,
+    ]);
+
+    app(OpenEvaluationForms::class)->handle($cycle);
+    $ids = EmployeeEvaluation::query()->where('cycle_id', $cycle->id)->pluck('employee_id')->all();
+
+    expect($ids)->not->toContain($deputy->employee_id)
+        ->toContain($this->w->alice->employee_id)
+        ->and(EmployeeEvaluation::query()->whereKey($earlier->id)->exists())->toBeTrue() // existing forms untouched
+        ->and(array_count_values($ids)[$this->w->ceo->employee_id])->toBe(1);
 });
 
 it('applies the hire-date and termination rules (M2)', function () {

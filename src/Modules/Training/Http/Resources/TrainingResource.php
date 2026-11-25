@@ -27,7 +27,7 @@ final class TrainingResource extends JsonResource
             'employee' => [
                 'id' => $training->employee->id,
                 'employee_number' => $training->employee->employee_number,
-                'name' => $training->employee->full_name_ar,
+                'name' => $training->employee->translatedName(), // in the request language
             ],
             'course_name' => $training->course_name,
             'provider' => $training->provider,

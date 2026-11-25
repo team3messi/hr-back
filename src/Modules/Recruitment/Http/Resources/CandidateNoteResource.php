@@ -19,7 +19,7 @@ final class CandidateNoteResource extends JsonResource
             /** @var 'interview'|'general' */
             'kind' => $this->kind->value,
             'body' => $this->body,
-            'author' => $this->whenLoaded('author', fn (): array => ['id' => $this->author->id, 'name' => $this->author->employee->full_name_ar ?? $this->author->name]),
+            'author' => $this->whenLoaded('author', fn (): array => ['id' => $this->author->id, 'name' => $this->author->employee?->translatedName() ?? $this->author->name]),
             'created_at' => $this->created_at->toIso8601String(),
         ];
     }

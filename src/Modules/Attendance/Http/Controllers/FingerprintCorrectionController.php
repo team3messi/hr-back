@@ -73,7 +73,8 @@ final class FingerprintCorrectionController
      */
     public function show(FingerprintCorrection $correction, ShowFingerprintCorrection $action): FingerprintCorrectionResource
     {
-        Gate::authorize('view', $correction);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows('view', $correction), 404);
 
         return new FingerprintCorrectionResource($action->handle($correction));
     }

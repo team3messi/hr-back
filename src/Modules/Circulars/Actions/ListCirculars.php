@@ -20,7 +20,7 @@ final class ListCirculars
     public function handle(User $user, string $box, bool $pendingAckOnly, int $perPage): LengthAwarePaginator
     {
         // The viewer's own recipient row on every box: `my_receipt` and the F3 `acknowledge` flag without a query per row.
-        $query = Circular::query()->with(['author', 'department', 'recipients' => fn ($r) => $r->where('employee_id', $user->employee_id)]);
+        $query = Circular::query()->with(['author.employee', 'department', 'recipients' => fn ($r) => $r->where('employee_id', $user->employee_id)]);
 
         if ($box === 'sent') {
             $query->where('author_user_id', $user->id);

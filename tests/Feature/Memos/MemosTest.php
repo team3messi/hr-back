@@ -89,7 +89,7 @@ it('converts a problem memo into an open issue the reporter and manager can foll
     }
 
     w3ActingAs($this->w->colleague);
-    $this->getJson("/api/v1/issues/{$issue->id}")->assertForbidden();
+    $this->getJson("/api/v1/issues/{$issue->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     $this->getJson('/api/v1/issues')->assertOk()->assertJsonCount(0, 'data');
 });
 
@@ -147,7 +147,7 @@ it('validates leave memos and scopes the memo list', function (): void {
     $id = w3SubmitMemo(['type' => 'problem'])->assertCreated()->json('data.id');
 
     w3ActingAs($this->w->colleague);
-    $this->getJson("/api/v1/memos/{$id}")->assertForbidden();
+    $this->getJson("/api/v1/memos/{$id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     $this->getJson('/api/v1/memos')->assertOk()->assertJsonCount(0, 'data');
     foreach ([$this->w->manager, $this->w->topManager, $this->w->hr, $this->w->admin] as $viewer) {
         w3ActingAs($viewer);

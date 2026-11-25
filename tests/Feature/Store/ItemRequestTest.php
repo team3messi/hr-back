@@ -168,7 +168,7 @@ it('shows requests by visibility, and the ready list to the storekeeper only', f
 
     Sanctum::actingAs($this->s['managerUser']);
     expect($ids())->toBe([$mine->id]);
-    $this->getJson("/api/v1/item-requests/{$other->id}")->assertForbidden();
+    $this->getJson("/api/v1/item-requests/{$other->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     $this->getJson('/api/v1/item-requests?ready=1')->assertForbidden();
 
     Sanctum::actingAs($this->s['keeper']);

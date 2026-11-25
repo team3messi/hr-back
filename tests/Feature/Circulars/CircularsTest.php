@@ -197,3 +197,14 @@ describe('reading and acknowledging', function (): void {
             ->and(app(AcknowledgmentStats::class)->forDepartment($this->w->it, 2026, 11)->sent)->toBe(0);
     });
 });
+
+it('names the author in the request language (their employee name), on create, show and list', function (): void {
+    $this->w->manager->employee->update(['full_name_ar' => 'حيدر الزبيدي', 'full_name_en' => 'Haidar Al-Zubaidi']);
+    w3ActingAs($this->w->manager);
+    $id = $this->withHeader('Accept-Language', 'en')->postJson('/api/v1/circulars', ['scope' => 'department', 'department_id' => $this->w->it->id, 'title' => 'Hours', 'body' => 'From 8.'])
+        ->assertCreated()->assertJsonPath('data.author.name', 'Haidar Al-Zubaidi')->json('data.id');
+
+    w3ActingAs($this->w->employee);
+    $this->withHeader('Accept-Language', 'en')->getJson("/api/v1/circulars/{$id}")->assertOk()->assertJsonPath('data.author.name', 'Haidar Al-Zubaidi');
+    $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/circulars')->assertOk()->assertJsonPath('data.0.author.name', 'حيدر الزبيدي');
+});

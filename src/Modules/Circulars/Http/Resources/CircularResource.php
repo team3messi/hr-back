@@ -33,7 +33,8 @@ final class CircularResource extends JsonResource
             'requires_acknowledgment' => $this->requires_acknowledgment,
             'title' => $this->title,
             'body' => $this->body,
-            'author' => $this->whenLoaded('author', fn (): array => ['id' => $this->author->id, 'name' => $this->author->name]),
+            /** The author's name in the request language (their employee record's name; the account name without one). */
+            'author' => $this->whenLoaded('author', fn (): array => ['id' => $this->author->id, 'name' => $this->author->employee?->translatedName() ?? $this->author->name]),
             'published_at' => $this->published_at->toIso8601String(),
             'withdrawn_at' => $this->withdrawn_at?->toIso8601String(),
             'withdraw_reason' => $this->withdraw_reason,

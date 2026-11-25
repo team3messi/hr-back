@@ -34,7 +34,7 @@ final readonly class AddCandidateNote
                 DB::afterCommit(fn () => InterviewNotesAdded::dispatch($locked->id, $author->id));
             }
 
-            return $note->load('author');
+            return $note->load('author.employee');
         });
     }
 }

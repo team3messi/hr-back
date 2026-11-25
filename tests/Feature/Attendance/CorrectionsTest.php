@@ -294,7 +294,7 @@ describe('GET attendance/corrections and GET attendance/corrections/{id}', funct
         }
 
         w3ActingAs($this->w->colleague);
-        $this->getJson("/api/v1/attendance/corrections/{$id}")->assertForbidden();
+        $this->getJson("/api/v1/attendance/corrections/{$id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     });
 
     it('requires authentication', function () {

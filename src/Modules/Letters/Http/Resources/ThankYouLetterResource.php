@@ -49,7 +49,7 @@ final class ThankYouLetterResource extends JsonResource
         ];
         $summary = [
             'employee_id' => $this->employee_id,
-            'employee_name' => $this->employee->full_name_ar,
+            'employee_name' => $this->employee->translatedName(), // in the request language
             'subject' => $this->subject,
             'issued_at' => $this->issued_at?->toIso8601String(),
             /** false: title + date only (the employee's manager). */

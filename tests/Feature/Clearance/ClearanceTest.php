@@ -237,3 +237,13 @@ it('clearance:remind: every N working days while incomplete, once per due day, n
     $this->artisan('clearance:remind')->assertSuccessful();
     expect($count())->toBe(1);
 });
+
+it('names the former employee in the request language', function () {
+    $this->subject->update(['full_name_ar' => 'سيف كاظم', 'full_name_en' => 'Saif Kadhim']);
+    clrtTerminate($this->w->hr, $this->subject->fresh());
+    $clearance = clrtOf($this->subject->fresh());
+
+    Sanctum::actingAs($this->w->hr->fresh());
+    $this->withHeader('Accept-Language', 'en')->getJson("/api/v1/clearances/{$clearance->id}")->assertOk()->assertJsonPath('data.employee_name', 'Saif Kadhim');
+    $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/clearances')->assertOk()->assertJsonPath('data.0.employee_name', 'سيف كاظم');
+});

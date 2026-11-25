@@ -61,7 +61,8 @@ final class FaultReportController
      */
     public function show(FaultReport $faultReport): FaultReportResource
     {
-        Gate::authorize('view', $faultReport);
+        // M-1 / A.18: hidden → 404, never a 403 that confirms it exists.
+        abort_unless(Gate::allows('view', $faultReport), 404);
 
         return new FaultReportResource($faultReport->load(['reporter', 'department', 'handledBy', 'attachments', 'statusChanges.changedBy']));
     }

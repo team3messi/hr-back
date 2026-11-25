@@ -95,9 +95,10 @@ describe('GET custody/{custody}', function (): void {
 
         $cases = [
             [$this->personal, $this->w->employee, 200], [$this->personal, $this->w->manager, 200], [$this->personal, $this->w->topManager, 200],
-            [$this->personal, $this->w->hr, 200], [$this->personal, $this->w->colleague, 403], [$this->personal, $follower, 403],
+            // M-1 / A.18: a record the viewer may not see answers 404 (a 403 would confirm it exists).
+            [$this->personal, $this->w->hr, 200], [$this->personal, $this->w->colleague, 404], [$this->personal, $follower, 404],
             [$this->shared, $this->w->manager, 200], [$this->shared, $follower, 200], [$this->shared, $this->w->storekeeper, 200],
-            [$this->shared, $this->w->employee, 403], [$this->other, $this->w->manager, 403],
+            [$this->shared, $this->w->employee, 404], [$this->other, $this->w->manager, 404],
         ];
 
         foreach ($cases as [$record, $viewer, $status]) {

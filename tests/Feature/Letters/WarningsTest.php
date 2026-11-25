@@ -454,3 +454,12 @@ describe('archive into the employee file (PDF §6)', function () {
             ->and(Warning::query()->findOrFail($id)->employee_document_id)->not->toBeNull();
     });
 });
+
+it('names the employee in the request language', function () {
+    $this->u['E']->employee->update(['full_name_ar' => 'سارة علي', 'full_name_en' => 'Sara Ali']);
+    $id = ltrRecommend($this->u);
+
+    ltrAs($this->u['H']);
+    $this->withHeader('Accept-Language', 'en')->getJson("/api/v1/warnings/{$id}")->assertOk()->assertJsonPath('data.employee_name', 'Sara Ali');
+    $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/warnings')->assertOk()->assertJsonPath('data.0.employee_name', 'سارة علي');
+});

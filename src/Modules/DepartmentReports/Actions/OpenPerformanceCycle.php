@@ -23,6 +23,8 @@ use Modules\Performance\Models\PerformanceCycle;
  * performance:open-cycle (daily 00:30): opens LAST month's cycle once (M1): the evaluation forms (Performance's
  * OpenEvaluationForms), one department_cycle per department with an active manager that has forms to evaluate or
  * direct staff, and its compiled draft report. Idempotent; a missed night is caught up the next day.
+ * A cycle opened WITHOUT any form (a fresh install whose employees were imported after the night run) is opened again
+ * the next run, so the go-live month still gets its forms; once it has forms it is never reopened.
  */
 final readonly class OpenPerformanceCycle
 {
@@ -43,13 +45,13 @@ final readonly class OpenPerformanceCycle
         return DB::transaction(function () use ($month): ?PerformanceCycle {
             $cycle = $this->cycles->forMonth($month->year, $month->month);
 
-            if ($cycle->opened_at !== null) {
+            if ($cycle->opened_at !== null && $this->progress->departmentsWithForms($cycle->id) !== []) {
                 return null;
             }
 
             // Dates set at the month-end alert are recomputed: holidays or the deadline setting may have changed since.
             $cycle->forceFill([
-                'opened_at' => now(),
+                'opened_at' => $cycle->opened_at ?? now(),
                 'deadline_on' => $this->calendar->deadline($month->year, $month->month)->toDateString(),
                 'escalation_on' => $this->calendar->escalationDay($month->year, $month->month)->toDateString(),
             ])->save();

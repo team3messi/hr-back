@@ -288,7 +288,7 @@ describe('reading requests', function () {
         }
 
         Sanctum::actingAs(w2User());
-        $this->getJson("/api/v1/leave-requests/{$id}")->assertForbidden();
+        $this->getJson("/api/v1/leave-requests/{$id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     });
 
     it('lists by visibility with filters', function () {

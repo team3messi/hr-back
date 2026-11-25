@@ -42,7 +42,7 @@ final class ClearanceResource extends JsonResource
                 'issue_certificate' => $mayAct && ! $pending && $this->status !== ClearanceStatus::Complete,
             ],
             'employee_id' => $this->employee_id,
-            'employee_name' => $this->employee->full_name_ar,
+            'employee_name' => $this->employee->translatedName(), // in the request language
             'employee_number' => $this->employee->employee_number,
             'terminated_at' => $this->terminated_at->toDateString(),
             /** open | complete | reopened (a new item after a certificate, Q-CL3) */

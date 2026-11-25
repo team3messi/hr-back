@@ -21,6 +21,6 @@ final class ShowCircular
                 ->update(['read_at' => now(), 'updated_at' => now()]);
         }
 
-        return $circular->load(['author', 'department', 'attachments', 'recipients' => fn ($r) => $r->where('employee_id', $viewer->employee_id)]);
+        return $circular->load(['author.employee', 'department', 'attachments', 'recipients' => fn ($r) => $r->where('employee_id', $viewer->employee_id)]);
     }
 }

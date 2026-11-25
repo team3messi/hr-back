@@ -17,6 +17,7 @@ use Modules\Shared\OpenApi\ModuleTags;
 use Modules\Shared\OpenApi\SharedNotFoundResponse;
 use Modules\Shared\OpenApi\UnionDiscriminators;
 use Modules\Shared\Services\Settings;
+use Modules\Shared\Validation\DateSafeValidator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final class SharedServiceProvider extends ModuleServiceProvider
@@ -29,6 +30,9 @@ final class SharedServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        // A float is never a date: the date comparison rules no longer crash on a huge JSON number (E2E sweep).
+        Validator::resolver(fn ($translator, array $data, array $rules, array $messages, array $attributes): DateSafeValidator => new DateSafeValidator($translator, $data, $rules, $messages, $attributes));
 
         // BE-03 / V28: before:today / after:tomorrow … show the relative date in the request language (Laravel only
         // translates such a value per attribute). Other parameters keep Laravel's behaviour: a date stays as written,
