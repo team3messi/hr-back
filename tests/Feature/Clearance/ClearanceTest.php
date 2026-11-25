@@ -50,9 +50,9 @@ beforeEach(function () {
 });
 
 it('opens one clearance per termination, with a pending item per open personal custody only', function () {
-    $mine = w3Custody($this->subject);
-    w3Custody($this->w->it->refresh()); // department custody: not the employee's
-    w3Custody($this->w->colleague->employee);
+    $mine = makeCustody($this->subject);
+    makeCustody($this->w->it->refresh()); // department custody: not the employee's
+    makeCustody($this->w->colleague->employee);
 
     clrtTerminate($this->w->hr, $this->subject);
 
@@ -82,7 +82,7 @@ it('recordDone: opens the clearance when needed, is idempotent, and is a no-op f
 });
 
 it('a custody transferred away from the former employee completes its item', function () {
-    $record = w3Custody($this->subject, '1');
+    $record = makeCustody($this->subject, '1');
     clrtTerminate($this->w->hr, $this->subject);
 
     $storekeeper = CoreWorld::user($this->w->ops, ['storekeeper']);
@@ -96,7 +96,7 @@ it('a new custody of a terminated employee WITHOUT a clearance never opens one',
     $other = $this->w->colleague->employee;
     $other->forceFill(['status' => 'terminated', 'terminated_at' => '2026-11-01'])->save();
 
-    w3Custody($other->fresh(), '1');
+    makeCustody($other->fresh(), '1');
 
     expect(Clearance::query()->where('employee_id', $other->id)->exists())->toBeFalse();
 });
@@ -173,7 +173,7 @@ it('the certificate is archived as a hidden-from-managers document with the esca
 });
 
 it('the custody item of a returned record cannot be closed by hand; abilities say so', function () {
-    w3Custody($this->subject, '1');
+    makeCustody($this->subject, '1');
     clrtTerminate($this->w->hr, $this->subject);
     $clearance = clrtOf($this->subject);
     $custody = $clearance->items->first();

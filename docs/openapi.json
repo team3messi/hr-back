@@ -22531,7 +22531,7 @@
                         }
                     },
                     "200": {
-                        "description": "`json` (V31): every matching row at once.",
+                        "description": "`json` (V31): every matching row at once; `columns` names each cell position (same order as every row),\nlabelled in the request's language.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -22550,10 +22550,29 @@
                                                     ]
                                                 }
                                             }
+                                        },
+                                        "columns": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "key": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "key",
+                                                    "label"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
-                                        "data"
+                                        "data",
+                                        "columns"
                                     ]
                                 }
                             }

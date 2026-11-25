@@ -9,13 +9,13 @@ use Modules\Shared\Enums\AuditAction;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__).'/Requests/w3_needs_helpers.php';
+require_once dirname(__DIR__).'/Requests/needs_helpers.php';
 
 /* M-6 on renewal cases: proposed_salary for HR / the waiting decider; notes never carry a salary figure. */
 
 beforeEach(function () {
     $this->travelTo('2026-12-01 06:00:00');
-    $this->w = w3NeedsWorld();
+    $this->w = needsWorld();
     Sanctum::actingAs($this->w->admin);
     $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/contracts", [
         'type' => 'fixed_term', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'salary' => '1500000.00',

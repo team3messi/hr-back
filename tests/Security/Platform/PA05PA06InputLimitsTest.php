@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 use Modules\Calendar\Models\WorkSchedule;
 use Modules\Identity\Enums\Role;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
@@ -37,7 +37,7 @@ function pa05Ids(int $count): array
 }
 
 it('P-A05: a schedule override with 1001 employee ids is refused on the array size', function () {
-    w3ActingAs(w3User(Role::Hr));
+    actingAsUser(userWithRoleList(Role::Hr));
     $schedule = WorkSchedule::factory()->withHours('12:00', '13:00')->create();
 
     $r = $this->postJson('/api/v1/schedule-overrides', [
@@ -50,7 +50,7 @@ it('P-A05: a schedule override with 1001 employee ids is refused on the array si
 });
 
 it('P-A05: a circular to 1001 departments is refused on the array size', function () {
-    w3ActingAs(w3User(Role::Hr));
+    actingAsUser(userWithRoleList(Role::Hr));
 
     $r = $this->postJson('/api/v1/circulars', [
         'scope' => 'departments', 'department_ids' => pa05Ids(1001), 'title' => 'Notice', 'body' => 'Body',
@@ -61,7 +61,7 @@ it('P-A05: a circular to 1001 departments is refused on the array size', functio
 });
 
 it('P-A06: a malformed request-history cursor is a 422, not a 500', function () {
-    $user = w3ActingAs(w3User());
+    $user = actingAsUser(userWithRoleList());
     $cursor = rtrim(strtr(base64_encode((string) json_encode(['submitted_at' => 'not-a-date', 'id' => 'not-a-uuid', '_pointsToNextItems' => true])), '+/', '-_'), '=');
 
     $status = $this->getJson("/api/v1/employees/{$user->employee_id}/request-history?cursor={$cursor}")->status();
@@ -70,7 +70,7 @@ it('P-A06: a malformed request-history cursor is a 422, not a 500', function () 
 });
 
 it('P-A06 guard: the request history without a cursor still answers 200', function () {
-    $user = w3ActingAs(w3User());
+    $user = actingAsUser(userWithRoleList());
 
     $this->getJson("/api/v1/employees/{$user->employee_id}/request-history")->assertOk();
 });

@@ -21,7 +21,7 @@ beforeEach(function () {
     $this->travelTo('2026-11-22 09:00:00'); // Sunday (a working day)
     $this->device = AttendanceDevice::factory()->create(['serial_number' => 'SNQ1', 'allowed_ips' => ['203.0.113.10'], 'last_seen_at' => '2026-11-10 08:00:00']);
     $this->employee = Employee::factory()->create(['fingerprint_id' => '101']);
-    $this->hr = w2User([Role::Hr]);
+    $this->hr = userWithRoles([Role::Hr]);
 });
 
 function qPush(string $body)
@@ -88,7 +88,7 @@ it('quarantines an HR member\'s own fresh punch through a device they registered
     $deviceId = $this->postJson('/api/v1/attendance/devices', ['serial_number' => 'HOME1', 'name' => 'Home', 'allowed_ips' => ['198.51.100.7']])
         ->assertCreated()->assertJsonPath('data.approval_status', 'pending')->json('data.id');
     // G-46: a second person (here the CEO) approves the new device first.
-    $ceo = w2User([Role::Ceo]);
+    $ceo = userWithRoles([Role::Ceo]);
     Sanctum::actingAs($ceo);
     $this->postJson("/api/v1/attendance/devices/{$deviceId}/approve")->assertOk()->assertJsonPath('data.approval_status', 'approved');
     app('auth')->forgetGuards();
@@ -100,7 +100,7 @@ it('quarantines an HR member\'s own fresh punch through a device they registered
         ->and(AttendancePunch::query()->where('fingerprint_id', '101')->value('quarantined_at'))->toBeNull(); // someone else's: applied
 
     // Another HR member re-points the allow-list: from then on THEIR own punches through it are quarantined, not the first one's.
-    $other = w2User([Role::Hr]);
+    $other = userWithRoles([Role::Hr]);
     Employee::query()->findOrFail($other->employee_id)->update(['fingerprint_id' => '901']);
     Sanctum::actingAs($other);
     $this->patchJson("/api/v1/attendance/devices/{$deviceId}", ['allowed_ips' => ['198.51.100.8']])->assertOk()->assertJsonPath('data.approval_status', 'pending');
@@ -122,9 +122,9 @@ it('quarantines EVERY punch from a device waiting for approval, and lets no regi
     $this->call('POST', '/iclock/cdata?SN=NEW9&table=ATTLOG', [], [], [], ['CONTENT_TYPE' => 'text/plain', 'REMOTE_ADDR' => '198.51.100.9'], "101\t2026-11-22 08:30:00\t0\t1\n")->assertOk();
     expect(AttendancePunch::query()->where('device_id', $deviceId)->value('quarantine_reason'))->toBe('device_pending');
 
-    Sanctum::actingAs(w2User()); // a plain employee
+    Sanctum::actingAs(userWithRoles()); // a plain employee
     $this->postJson("/api/v1/attendance/devices/{$deviceId}/approve")->assertForbidden();
-    Sanctum::actingAs(w2User([Role::Hr])); // another HR member
+    Sanctum::actingAs(userWithRoles([Role::Hr])); // another HR member
     $this->postJson("/api/v1/attendance/devices/{$deviceId}/approve")->assertOk()->assertJsonPath('data.approval_status', 'approved');
 });
 
@@ -135,7 +135,7 @@ it('releases on device approval only the held punches inside the H-16 window; th
     $this->call('POST', '/iclock/cdata?SN=BUF1&table=ATTLOG', [], [], [], ['CONTENT_TYPE' => 'text/plain', 'REMOTE_ADDR' => '198.51.100.10'],
         "101\t2026-11-22 08:15:00\t0\t1\n101\t2026-09-23 08:00:00\t0\t1\n101\t2026-11-22 11:00:00\t0\t1\n")->assertOk();
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->postJson("/api/v1/attendance/devices/{$deviceId}/approve")->assertOk();
 
     $reasons = AttendancePunch::query()->where('device_id', $deviceId)->orderBy('punched_at')->get()

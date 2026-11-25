@@ -56,11 +56,11 @@ if (! function_exists('siWorld')) {
     function siWorld(): array
     {
         $s = stSetup();
-        $s['ceo'] = w2User([Role::Ceo]);
-        $s['deputy'] = w2User([Role::DeputyCeo]);
-        $s['sysadmin'] = w2User([Role::SystemAdmin], withEmployee: false);
-        $s['outsider'] = w2User();
-        $s['keeper2'] = w2User([Role::Storekeeper]);
+        $s['ceo'] = userWithRoles([Role::Ceo]);
+        $s['deputy'] = userWithRoles([Role::DeputyCeo]);
+        $s['sysadmin'] = userWithRoles([Role::SystemAdmin], withEmployee: false);
+        $s['outsider'] = userWithRoles();
+        $s['keeper2'] = userWithRoles([Role::Storekeeper]);
 
         // Setup (flake fix, 2026-11-24): faker's ar_SA names can collide between the ~15 world employees, and D7
         // matching then (correctly) answers ambiguous_name. Every world employee gets a unique random Arabic name,

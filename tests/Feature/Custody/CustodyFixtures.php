@@ -20,20 +20,20 @@ use Modules\Store\Models\HandoverLine;
 use Modules\Store\Models\StoreItem;
 use Modules\Store\Models\StoreItemUnit;
 
-require_once __DIR__.'/../Requests/w3_needs_helpers.php';
+require_once __DIR__.'/../Requests/needs_helpers.php';
 
-if (! function_exists('w3CustodyWorld')) {
-    function w3CustodyWorld(): stdClass
+if (! function_exists('custodyWorld')) {
+    function custodyWorld(): stdClass
     {
         test()->travelTo('2026-11-24 10:00:00'); // Tuesday
-        $w = w3NeedsWorld();
-        $w->storekeeper = w3InDepartment(w3User(Role::Storekeeper), $w->ops);
+        $w = needsWorld();
+        $w->storekeeper = moveUserToDepartment(userWithRoleList(Role::Storekeeper), $w->ops);
 
         return $w;
     }
 
     /** Opens custody of $quantity of a returnable item (stock $stock) for an employee or a department. */
-    function w3Custody(Employee|Department $holder, string $quantity = '3', ?StoreItem $item = null, ?StoreItemUnit $unit = null): CustodyRecord
+    function makeCustody(Employee|Department $holder, string $quantity = '3', ?StoreItem $item = null, ?StoreItemUnit $unit = null): CustodyRecord
     {
         $item ??= StoreItem::factory()->returnable()->withStock('10')->create();
         $isDepartment = $holder instanceof Department;
@@ -51,7 +51,7 @@ if (! function_exists('w3CustodyWorld')) {
         return app(CustodyRegistry::class)->open($line->load('handover'));
     }
 
-    function w3Serial(): array
+    function serialStoreItem(): array
     {
         $item = StoreItem::factory()->serialized()->withStock('0')->create();
         $unit = StoreItemUnit::factory()->inCustody()->create(['item_id' => $item->id]);

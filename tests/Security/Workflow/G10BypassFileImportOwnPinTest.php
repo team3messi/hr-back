@@ -28,7 +28,7 @@ it('G-10 bypass: HR cannot import a punch for its own fingerprint PIN', function
     lvSetup();
     $this->travelTo('2026-11-25 12:00:00');
     $self = lvEmployee(['fingerprint_id' => '900']);
-    Sanctum::actingAs(w2User([Role::Hr], employee: $self));
+    Sanctum::actingAs(userWithRoles([Role::Hr], employee: $self));
 
     $file = UploadedFile::fake()->createWithContent('attlog.dat', "      900\t2026-11-10 07:55:00\t1\t0\t1\t0\r\n");
     $this->post('/api/v1/attendance/imports', ['file' => $file], ['Accept' => 'application/json']);

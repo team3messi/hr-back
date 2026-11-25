@@ -15,7 +15,7 @@ use Modules\Notifications\Notifications\EmailNotification;
 use Modules\Notifications\Push\PushSender;
 use Modules\Store\Models\StoreItem;
 
-require_once __DIR__.'/../Requests/w3_needs_helpers.php';
+require_once __DIR__.'/../Requests/needs_helpers.php';
 
 /*
 | PDF §7-6 "submit on behalf … and notify the employee", for every request type on the approval
@@ -23,14 +23,14 @@ require_once __DIR__.'/../Requests/w3_needs_helpers.php';
 */
 beforeEach(function (): void {
     $this->travelTo('2026-12-01 09:00:00'); // Tuesday
-    $this->w = w3NeedsWorld();
+    $this->w = needsWorld();
     // A company-wide 08:00–16:00 schedule (fingerprint corrections need a scheduled day).
     ScheduleAssignment::factory()->create(['work_schedule_id' => WorkSchedule::factory()->withHours('08:00', '16:00')->create()->id]);
 });
 
-function w3OnBehalf(string $type, stdClass $w): string
+function onBehalfNotificationKind(string $type, stdClass $w): string
 {
-    w3ActingAs($w->manager);
+    actingAsUser($w->manager);
     $employeeId = $w->employee->employee_id;
 
     $response = match ($type) {
@@ -46,7 +46,7 @@ function w3OnBehalf(string $type, stdClass $w): string
 
 it('tells the employee once, with the real submitter, when a manager submits on their behalf', function (string $type): void {
     $this->w->employee->update(['locale' => 'en']);
-    $id = w3OnBehalf($type, $this->w);
+    $id = onBehalfNotificationKind($type, $this->w);
 
     $told = DatabaseNotification::query()->where('notifiable_id', $this->w->employee->id)->where('type', 'approval.submitted_on_behalf')->get();
     expect($told)->toHaveCount(1)
@@ -57,12 +57,12 @@ it('tells the employee once, with the real submitter, when a manager submits on 
 })->with(['administrative_need', 'leave_request', 'fingerprint_correction', 'item_request', 'memo']);
 
 it('does not tell an employee about their own request, nor twice when the next step activates', function (): void {
-    w3SubmitNeed($this->w->employee);
+    submitNeed($this->w->employee);
     expect(DatabaseNotification::query()->where('type', 'approval.submitted_on_behalf')->exists())->toBeFalse();
 
-    $need = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
-    w3ActingAs($this->w->admin);
-    $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve')->assertOk(); // completes; no new activation
+    $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+    actingAsUser($this->w->admin);
+    $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve')->assertOk(); // completes; no new activation
 
     expect(DatabaseNotification::query()->where('type', 'approval.submitted_on_behalf')->where('notifiable_id', $this->w->employee->id)->count())->toBe(1);
 });
@@ -95,7 +95,7 @@ it('skips a queued mail or push when the account was disabled in the meantime', 
 it('sends nothing at all to an inactive account', function (): void {
     Notification::fake();
     $this->w->employee->forceFill(['is_active' => false])->save();
-    w3OnBehalf('administrative_need', $this->w);
+    onBehalfNotificationKind('administrative_need', $this->w);
 
     Notification::assertNothingSentTo($this->w->employee);
 });

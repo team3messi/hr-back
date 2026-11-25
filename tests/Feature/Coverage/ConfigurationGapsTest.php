@@ -36,7 +36,7 @@ it('lets only schedules.manage delete holidays, schedules, assignments and overr
         'schedule-overrides' => ScheduleOverride::factory()->create(),
     ];
 
-    foreach ([w2User(), w2User([Role::DeputyCeo]), w2User([Role::SystemAdmin], withEmployee: false)] as $refused) {
+    foreach ([userWithRoles(), userWithRoles([Role::DeputyCeo]), userWithRoles([Role::SystemAdmin], withEmployee: false)] as $refused) {
         Sanctum::actingAs($refused);
 
         foreach ($targets as $path => $model) {
@@ -48,7 +48,7 @@ it('lets only schedules.manage delete holidays, schedules, assignments and overr
         expect($model->fresh())->not->toBeNull();
     }
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     foreach (array_keys($targets) as $path) {
         $this->deleteJson("/api/v1/{$path}/".CG_MISSING)->assertNotFound();
@@ -61,12 +61,12 @@ it('guards the leave-type entitlement defaults: 403 without leave_types.manage, 
     $url = "/api/v1/leave-types/{$type->id}/entitlements";
     $valid = ['entitlements' => ['permanent' => ['is_eligible' => true, 'amount' => 20]]];
 
-    foreach ([w2User(), w2User([Role::DeputyCeo])] as $refused) {
+    foreach ([userWithRoles(), userWithRoles([Role::DeputyCeo])] as $refused) {
         Sanctum::actingAs($refused);
         $this->putJson($url, $valid)->assertForbidden();
     }
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->putJson('/api/v1/leave-types/'.CG_MISSING.'/entitlements', $valid)->assertNotFound();
     $this->putJson($url, [])->assertUnprocessable()->assertJsonValidationErrors('entitlements');
     $this->putJson($url, ['entitlements' => ['contractor' => ['amount' => 1]]])->assertUnprocessable()->assertJsonValidationErrors('entitlements');
@@ -80,12 +80,12 @@ it('guards evaluation-criteria updates: 403 without performance.manage, 404, 422
     $criteria = EvaluationCriterion::query()->orderBy('position')->get();
     $url = "/api/v1/evaluation-criteria/{$criteria[0]->id}";
 
-    foreach ([w2User(), w2User([Role::DeputyCeo])] as $refused) {
+    foreach ([userWithRoles(), userWithRoles([Role::DeputyCeo])] as $refused) {
         Sanctum::actingAs($refused);
         $this->patchJson($url, ['name_en' => 'x'])->assertForbidden();
     }
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->patchJson('/api/v1/evaluation-criteria/'.CG_MISSING, ['name_en' => 'x'])->assertNotFound();
     $this->patchJson($url, ['code' => 'Bad Code!', 'name_ar' => '', 'position' => 1001, 'is_active' => 'sure'])
         ->assertUnprocessable()->assertJsonValidationErrors(['code', 'name_ar', 'position', 'is_active']);

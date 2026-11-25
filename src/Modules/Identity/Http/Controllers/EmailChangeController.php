@@ -9,6 +9,7 @@ use LogicException;
 use Modules\Identity\Http\Requests\ConfirmEmailChangeRequest;
 use Modules\Identity\Services\EmailChange;
 use Modules\Identity\Services\EmailMask;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 final class EmailChangeController
 {
@@ -23,6 +24,8 @@ final class EmailChangeController
      * `message`.
      *
      * @unauthenticated
+     *
+     * @throws TooManyRequestsHttpException more than 6 attempts a minute
      */
     public function confirm(ConfirmEmailChangeRequest $request, EmailChange $emailChange): JsonResponse
     {

@@ -1,51 +1,55 @@
 # System Study: HR Management System
 
 > Source: the company's functional requirements document (Arabic, 6 pages): *"تصور متطلبات النظام الإلكتروني للإدارة
-> والموارد البشرية"*. This study translates and structures it for implementation. Where the source marks an item as a
-> **proposed operating procedure** (إجراء تشغيلي مقترح), it is the v1 default and must stay editable from the admin panel.
+> والموارد البشرية"*. This study translates and structures it. Each section states the rule the system follows today;
+> where a later business decision changed or completed the source, the decision id is given in brackets and explained
+> in [`DECISIONS.md`](DECISIONS.md). Items the source marks as a **proposed operating procedure** (إجراء تشغيلي مقترح)
+> are defaults that stay editable from the settings.
 
 ## 1. Purpose
 
 A unified internal portal that:
 
 - lets every **employee** follow their own file and requests;
-- lets **department managers**, **administration/HR** and **executive management** handle approvals and reports;
+- lets **department heads**, **HR** and **executive management** handle approvals and reports;
 - links **attendance to the fingerprint device**;
 - enforces **permissions and privacy**, especially for complaints.
 
-**Organization today:** about 40 employees in 2 departments, expected to grow.
+**Organization today:** about 40 employees in 2 departments, expected to grow; departments may nest to any depth.
+
+The system works in Arabic and English: the interface and API answer in the user's language, emails and notifications
+follow each user's saved language, and printed documents (PDF, Word) are always Arabic (V28). Every status, type or
+level the system shows has a plain phrase in both languages, never a code (V32).
 
 ---
 
 ## 2. Roles
 
-Hierarchy (owner decision V1, 2026-11-21): **CEO → Deputy CEO → Administration & HR → department head (automatic) →
-employee**, plus the technical **system administrator** and the optional **storekeeper**.
+Hierarchy: **CEO → Deputy CEO → HR → department head (automatic) → employee**, plus the technical **system
+administrator** and the optional **storekeeper** (V1, V5). Administration is part of HR. The source document's
+**company owner** and **auditor / assistant director** are not roles in the system: their duties belong to the Deputy
+CEO (V1, V4; complaints against the CEO: see §13).
 
 | Role | Arabic | Main permissions |
 |---|---|---|
 | **Employee** | الموظف | Own file, contract and documents; own attendance, leave and hourly leave; requests, memos and complaints. |
-| **Department head** (automatic, not a role) | مدير القسم | Employees of **own department subtree only**, never financial data; first-level approvals; department circulars; monthly evaluations and the monthly report; recommends warnings. |
-| **Administration & HR** (`hr`) | الإدارة والموارد البشرية | Files, contracts, balances, requests, memos, reports, the store and stock, settings; final approvals within their authority; handles normal (after the department head) and confidential complaints; proposes warnings and renewals; drafts thank-you letters. |
-| **CEO** | المدير التنفيذي | Issues thank-you letters; handles **very confidential** complaints (and those against the Deputy CEO); grants the protected roles; decides cases about the Deputy CEO. |
-| **Deputy CEO** | معاون المدير التنفيذي | Final decision on warnings and contract renewals; handles complaints **against the CEO**; monthly complaint counts (no names) and the complaint access-log oversight (metadata, masked); evaluation consistency report; approves thank-you letters to the CEO; decides cases about the CEO. |
-| **System administrator** | مسؤول النظام | Operates the system: devices, settings, ordinary permissions, reads the audit log with private values hidden; never complaint content. |
-| **Storekeeper** (optional) | أمين المخزن | Catalog, receipts, handovers and custody; granted by HR. |
+| **Department head** (automatic, not a role) | مدير القسم | Employees of their **own department and its sub-departments** (S4), never financial data; first-level approvals; department circulars; monthly evaluations and the monthly report; recommends warnings. |
+| **HR** (`hr`, Administration & HR) | الإدارة والموارد البشرية | Files, contracts, balances, requests, memos, reports, the store and stock, settings; the HR approval step of every request (V29); handles normal (after the department head) and confidential complaints; proposes warnings and renewals; drafts thank-you letters. |
+| **CEO** | المدير التنفيذي | Issues thank-you letters (V10); handles **very confidential** complaints and complaints against the Deputy CEO (V17); grants the protected roles (V6); decides cases about the Deputy CEO (V18). |
+| **Deputy CEO** | معاون المدير التنفيذي | Decides warnings and contract renewals (V3); monthly complaint counts without names and the complaint access-log oversight, masked (V4, V15); evaluation monitoring and consistency report (V4); approves thank-you letters addressed to the CEO (V10); decides cases about the CEO (V18); the fallback approver for an HR member's own request when no other HR member is available (V29). |
+| **System administrator** | مسؤول النظام | Operates the system: devices, settings, ordinary permissions (V8); reads the audit log with personal and financial values hidden (V11); never sees complaints. |
+| **Storekeeper** (optional) | أمين المخزن | Catalog, stock-in, handovers, returns, transfers and custody; granted and removed by HR (V5, K11). |
 
-**Separation rules (Phase 9):** one CEO and one Deputy CEO at a time, never the same person, and never together with
-HR; nobody decides, approves or administers their own case or account; a vacant seat leaves its cases pending.
+**Separation rules:**
+- One active CEO and one active Deputy CEO at a time, never the same person (V20); a vacant seat leaves its cases
+  waiting (V20a).
+- Nobody decides, approves or administers their own case, record or account (H-04, V18, WF-D3); an HR member's record
+  is handled by another HR member.
+- The CEO, Deputy CEO, HR and system-administrator roles are granted only by the CEO, never to oneself (V6). Every
+  change to a sensitive role, account or permission notifies the CEO and the Deputy CEO (V9).
 
-**PDF vs owner decisions:**
-- The PDF names the **company owner** for complaints against the CEO and an **auditor / assistant director** for
-  counts. Neither is a system role: the owner decided (V2, V4) that both duties belong to the **Deputy CEO**.
-- The PDF's single "الإدارة والموارد البشرية" role replaces the earlier split into Administration and HR (V1).
-- Warnings and renewals: the PDF says Administration decides; the owner split it: HR proposes, the Deputy CEO decides
-  (V3), and the decider is never the subject (V18).
-- Open business decisions are listed in `security/audit-2026-11.md` (e.g. refusing a complaint naming both executives; the
-  Deputy CEO deciding cases about the CEO).
-
-**Visibility rules:** unchanged (a department head sees only their own subtree and never financial data; their own
-file and financial records only to the authorized roles).
+**Visibility rules:** a department head sees only their own subtree and never financial data; financial data is
+visible to HR only, and an employee always sees their own (S5, S15, F6).
 
 ---
 
@@ -55,169 +59,166 @@ Each employee file contains:
 
 1. Personal data, department, job title, start date; employment contract and all job documents.
 2. Attendance log from the fingerprint device, with lateness, absence and working hours per company settings.
-3. Leave and hourly-leave log (زمنيات), with used and remaining balance and the status of each request.
-4. Log of memos, complaints and requests, including rejected, completed and pending ones, with decisions, notes and dates.
+3. Leave and hourly-leave log (زمنيات), with the balance (entitled, carried over, used, pending, remaining) and the
+   status of each request.
+4. Log of memos and requests, including rejected, completed and pending ones, with decisions, notes and dates.
+   Complaints are never shown on the employee file (F8).
 5. Evaluations, thank-you letters, warnings and other recorded employment actions.
 
-**Department manager's file** = a full employee file **plus** an administrative-tasks log: evaluations of their staff,
+**Department head's file** = a full employee file **plus** an administrative-tasks log: evaluations of their staff,
 monthly reports, approvals and decisions on requests, circulars, and the department custody inventory.
+
+**Go-live data:** HR imports existing employees, opening leave balances and current contracts from downloadable Excel
+templates; each import is previewed with row errors, then confirmed all-or-nothing (V35).
 
 ---
 
 ## 4. Work-time settings
 
-- Working days, working hours, **weekend days** and **official holidays** are set from the admin panel.
+- Working days, working hours, **weekend days** and **official holidays** are set in the settings.
 - They drive attendance calculation, **deadlines** (counted in working days) and reminders.
-- **Defaults:** timezone `Asia/Baghdad`; weekend = **Friday only**. Both are fully configurable.
-- The actual fingerprint integration depends on the device's capabilities and data-exchange method (open question C2).
+- **Defaults:** timezone `Asia/Baghdad`; weekend = **Friday only**; company schedule Saturday–Thursday 08:00–16:00.
+  An employee's schedule overrides the department's, which overrides the company's; date-range overrides are possible
+  (P1-Q).
+- **Fingerprint device:** ZKTeco, sending punches to the system over the network, with file import as a fallback
+  (CQ-C2, A1–A3).
+- **Attendance rules:** a 10-minute grace period; no punch = absent; one punch = incomplete; first punch in, last punch
+  out (A4). Absence is marked and notified, nothing is deducted (AT-T2); lateness above 60 minutes in a month triggers
+  a warning to the head and HR (AT-T3); overtime is recorded only (A6).
 
 ---
 
 ## 5. Requests and approval workflow
 
 ### 5.1 Employee requests
-- Submitted from the employee's account → **Department Manager** (approve/reject with a note) → **Administration**
-  (complete the action or give final approval).
-- **Request types:** leave, hourly leave, an item from the store (e.g. mouse, cable), fingerprint correction,
-  administrative need.
-- An employee can **report a fault or damage** to equipment or material; the report is tracked.
-- **Statuses visible to the employee:** awaiting department head, awaiting administration, approved, rejected, completed.
+- **Approval path (V29):** an employee's request goes to their **department head**, then **HR**. The CEO and the Deputy
+  CEO are never in these paths.
+- **Request types:** leave (including hourly leave), an item from the store (e.g. mouse, cable), fingerprint
+  correction, administrative need, memo, and a **fault or damage report** on equipment or material, which is tracked
+  (LV-R21, V14).
+- **Statuses visible to the employee:** awaiting department head, awaiting HR, approved, rejected, completed. A
+  rejection needs a reason (WF-D2).
 
-### 5.2 Department manager's own requests
-- Go to **their own superior**; a manager can never approve their own request.
+### 5.2 Department head's own requests
+- A department head's own request, or a request from a department without a head, goes **straight to HR** (V29).
+- An HR member's own request goes to **another HR member**; only when no other HR member is available does the Deputy
+  CEO decide (V29). Nobody approves their own request (WF-D3).
 
 ### 5.3 Delegation and remote action
-- A manager can follow and decide on their team's requests through the system even when out of the office.
-- **Delegation** is optional and is **always logged** when used.
+- A head can follow and decide on their team's requests through the system even when out of the office; a head on
+  leave keeps their approvals (V12).
+- **Delegation:** a head may hand their approvals to one person for a date range; decisions record that they were taken
+  on the head's behalf (LV-R18).
 
 ### 5.4 Configurable chain
-- Today there is no level below department manager. The approval chain must be **editable from the admin panel
-  without code changes** (e.g. adding a section head or unit level later).
+- Today there is no level below department head. Approval chains are **edited by HR without code changes**; changes
+  apply to new requests only (WF-D1). A chain cannot include a CEO or Deputy CEO step (V29).
 
-### 5.5 Manager tools (v1)
-- A **"Pending my action"** inbox, team leave balances and a **department leave calendar**.
-- A manager may **submit a request on behalf of an employee**: the actual submitter is recorded and the employee is notified.
+### 5.5 Manager tools
+- A **"Pending my action"** inbox, team leave balances and a **department leave calendar** (WF-D4, E8).
+- A head may **submit a request on behalf of an employee**: the actual submitter is recorded and the employee is
+  notified.
 
 ---
 
 ## 6. Store (inventory) and issuing materials
 
-- Store, stock balances and stock movements are under **Administration**.
-- Item request path: Employee → Department Manager → Administration.
-- The storekeeper (or the employee designated by Administration) records the **actual handover**.
-- **Stock is deducted only when delivery is confirmed**, never on submission or approval. The record holds
-  item, quantity, recipient, date and request number.
-
-> **Settled** (see `DECISIONS.md`):
-> - A `storekeeper` role (granted by Administration) records handovers.
-> - Shared (department) requests may be filed only by the department's manager or its follow-up person.
-> - Administration may lower, never raise, requested quantities. Partial handovers are allowed. Direct handovers
->   without a request need a reason.
-> - Employees see availability, never quantities.
-> - Low-stock alerts go to the storekeeper and Administration.
+- Store, stock balances and stock movements are under **HR**; the optional storekeeper runs them day to day (K11).
+- Item request path: employee → department head → HR (K1, V29). A department (shared) request may be filed only by the
+  department's head or its custody follower.
+- The storekeeper records the **actual handover**; the recipient acknowledges receipt in the app (K2).
+- **Stock is deducted only at handover**, never on submission or approval, and never below zero (ST1–ST4, K6). The
+  record holds item, quantity, recipient, date and request number.
+- The final approver may lower, never raise, requested quantities; partial handovers are allowed; a direct handover
+  without a request is allowed with a reason (K5).
+- Employees see availability ("available / out of stock"), never quantities (K4). Low-stock alerts go to the
+  storekeeper and HR (K6).
+- Existing stock and custody can be imported from the store workbook (SI-D1–SI-D9).
 
 ---
 
 ## 7. Electronic memos (المطالعات)
 
-- Submitted electronically with a type: **leave** or **problem**; handled by Administration.
-- A **leave memo becomes a leave request**; a **problem memo becomes a tracked issue report**.
-- A department manager receives their staff's memos according to the memo routing.
-
-> **Settled** (G6, see `DECISIONS.md`):
-> - Memos follow the approval engine (manager → Administration); on-behalf submission is allowed.
-> - A leave memo becomes an **approved** leave at final approval: balance and overlap rules apply, and a failure
->   blocks the approval.
-> - A problem memo becomes an issue (open → in progress → resolved / closed) handled by Administration, visible to the
->   reporter and their managers.
+- Submitted electronically with a type: **leave** or **problem**; they follow the approval path of §5 (G6, V29), and a
+  head may submit one on behalf of their staff.
+- A **leave memo becomes an approved leave** at final approval: balance and overlap rules apply, and a failure blocks
+  the approval.
+- A **problem memo becomes a tracked issue** (open → in progress → resolved / closed), handled by HR and visible to the
+  reporter and their heads.
 
 ---
 
 ## 8. Circulars (التعاميم)
 
-- A department manager sends circulars **to their own department only**.
-- Administration circulars addressed to department heads require **electronic acknowledgment of receipt**.
-
-> **Settled in Phase 7** (G5):
-> - The manager's "own department" includes its sub-departments.
-> - Administration may also address all employees or chosen departments, with optional acknowledgment.
-> - Recipients are frozen at publishing.
-> - Reminders every 2 working days while an acknowledgment is pending.
-> - No editing: withdraw with a reason (recipients notified).
+- A department head sends circulars **to their own department** (including its sub-departments).
+- HR circulars may address department heads, chosen departments or all employees, with optional **electronic
+  acknowledgment of receipt**.
+- Recipients are fixed at publishing; reminders every 2 working days while an acknowledgment is pending; no editing
+  after publishing (withdrawal with a reason) (G5).
 
 ---
 
-## 9. Department manager duties
+## 9. Department head duties
 
-- No management level below the department manager today (chain configurable, see 5.4).
+- No management level below the department head today (chain configurable, see 5.4).
 - Sees only their department's files, **no financial data**.
-- First-level approval of requests before Administration.
+- First-level approval of requests before HR.
 - **Not involved in contract renewal.**
-- **Shared custody:** recorded under the department; the manager follows periodic inventory counts. Personal
-  responsibility is established only by a **signed handover record** in the receiving employee's name. Shared custody
-  is **not** automatically charged to the manager.
+- **Shared custody:** recorded under the department; the head (or the custody follower they appoint) follows periodic
+  inventory counts. Personal responsibility is established only by a **signed handover record** in the receiving
+  employee's name. Shared custody is **not** automatically charged to the head.
 
 ---
 
 ## 10. Monthly employee evaluation
 
-- At the start of each month the system opens a **monthly form for every employee** in the department.
-- The department head evaluates on **five criteria, without percentages**:
+- At the start of each month the system opens a **monthly form** for every employee active on the month's last day and
+  hired by the 15th (M2). The CEO and the Deputy CEO receive no form (M11).
+- The department head evaluates their direct staff on **five criteria, on a word scale without percentages** (EV1, M4):
   1. Attendance commitment
   2. Quality of work
   3. Task completion
   4. Cooperation and communication
   5. Responsibility and initiative
+- Who evaluates when there is no direct head: the next head up (M2). Forms may be excluded (e.g. a full-month leave)
+  with a reason.
 - The form shows the employee's **attendance and lateness for the month** next to it.
-- After submission, the employee **views and acknowledges** it, and may add a **written comment or objection**,
-  which is saved with the evaluation.
-- Stored in the employee file; visible **only** to the employee, their manager, and Administration/HR.
-- **Consistency report:** completion rate of evaluations, and managers who give **the same grade to all employees**,
-  to detect evaluations becoming a formality.
-- **Annual evaluation (v1):** no separate annual form; an **automatic year-end summary** of the monthly evaluations.
+- After submission the form is locked; the employee **views and acknowledges** it and may add a **written comment or
+  objection** within 5 working days. An objection notifies HR, which may respond; grades never change automatically.
+  HR may reopen a form with a reason until the employee acknowledges it (M3, EV2).
+- Stored in the employee file; visible **only** to the employee, their head and HR.
+- **Monitoring (Deputy CEO, V4):** completion rate, heads who give **identical grades to all their employees** (3 or
+  more employees, every criterion), and the grade spread (M5).
+- **Annual evaluation:** no separate annual form; an **automatic year-end summary** of the monthly evaluations, frozen
+  after December (M6).
 
-> **Settled** (M2–M6, see `DECISIONS.md`):
-> - Who gets a form: active on the month's last day and hired by the 15th.
-> - Who evaluates: no manager → the next one up; a manager → the parent manager; a top-level manager →
->   Administration.
-> - Forms may be excluded (e.g. a full-month leave) with a reason.
-> - Administration may reopen a form until the employee acknowledges it.
-> - The comment window is 5 working days; an objection notifies HR, which may respond. Grades never change
->   automatically.
-> - Consistency flag: all of a manager's evaluations in a month (3+ employees) identical on every criterion.
-> - The year-end summary averages each criterion (rounded half up) and is frozen after December.
-> - The CEO has no access.
-
+---
 
 ## 11. Monthly department report
 
-- The system **auto-compiles** department data; the manager adds notes and submits it to Administration.
+- The system **auto-compiles** the department's data for the head's direct staff; the head adds notes until submitting
+  it to HR (M7). A parent head sees the reports of sub-departments.
 - **Contents:** attendance, lateness and absence; leave; pending requests; completed evaluations; department custody;
   circular acknowledgments.
 
-> **Settled in Phase 6** (M7): the report covers the manager's direct staff. The manager can refresh it until
-> submitting; a parent manager sees the reports of sub-departments.
-
+---
 
 ## 12. Evaluation and report schedule
 
 | When | System action |
 |---|---|
-| **Last working day of the month**, 10:00 during working hours | **One combined** alert to each department manager about the evaluation and the report, with the number of remaining evaluations and a direct link to the form. |
-| **1st day of the next month** | The monthly cycle opens: evaluation forms are ready and the compiled report is generated from system data. |
-| **Working days 1–3** | Deadline for submitting evaluations and report. **Daily reminder** while either is incomplete. |
-| **Day 4** | **Automatic escalation** to Administration listing late departments; the department is flagged **"Late"** in the audit report. |
+| **Last working day of the month**, 10:00 | **One combined** alert to each department head about the evaluation and the report, with the number of remaining evaluations and a direct link to the form. |
+| **1st day of the next month** | The monthly cycle opens: evaluation forms are ready and the compiled report is generated. |
+| **Working days 1–3** | Deadline for submitting evaluations and the report. **Daily reminder** while either is incomplete. |
+| **Working day 4** | **One escalation** to HR listing late departments; the department is flagged **"Late"**, and the flag stays even after a late submission (M1, M8). |
 
 **Completion rules:**
 - A department counts as complete only when **both** the evaluations and the report are submitted.
-- The deadline is **3 working days**; weekends and official holidays are **not** counted. The duration is configurable.
+- The deadline is **3 working days**; weekends and official holidays are **not** counted. The deadline and the alert
+  time are settings (M9).
 
-**Notification channels:** in-app, email, and phone notification (app/browser push in v1; SMS once a provider exists).
-The end-of-month message combines evaluation + report into **one** notification. Reminders repeat while work is
-outstanding, then escalate on day 4.
-
-> **Settled in Phase 6** (M8–M10): one escalation on day 4; the Late flag stays even if submitted later; the deadline
-> and alert time are settings; push = Web Push (browser / PWA).
+**Notification channels:** in the app, by email, and as browser / installed-app push notifications (LV-R20, M10); SMS
+once a provider exists. Each user receives them in their saved language (V28).
 
 ---
 
@@ -225,124 +226,104 @@ outstanding, then escalate on day 4.
 
 ### 13.1 Levels
 
-The employee chooses a level and the person or party complained against. The system routes automatically by level
-and by the identity of the accused. The employee may **raise** the level but **cannot lower** it below what the
-accused's identity requires.
+The employee names 1 to 5 accused people or departments and chooses a level. The system routes automatically by level
+and by the identity of the accused; the strictest level required by any accused applies. The employee may **raise**
+the level but **cannot lower** it below what the accused's identity requires. Complaints are never anonymous and never
+filed on someone else's behalf (CP1).
 
 | Level | When used | Handler and visibility |
 |---|---|---|
-| **Normal** (عادية) | General complaint or against a colleague | Department Manager, then Administration. **Does not reach the CEO** and does not appear in the CEO's notifications, reports, or even counts. |
-| **Confidential** (سرية) | Chosen by the employee, or **forced** when the **department manager** is the accused | Goes **directly to Administration & HR**, bypassing the department manager. The manager and the department never see it in any notification, dashboard, counter or report, and only learn of it after closure by Administration's decision. |
-| **Very confidential** (سرية جداً) | Chosen by the employee for any complaint, or **forced** when the accused is in **Administration or HR** | Goes to the **CEO alone**, who handles it. Never passes through or is visible to Administration or HR. |
+| **Normal** (عادية) | General complaint or against a colleague | Department head first, then HR after forwarding or escalation. **Never reaches the CEO**, not even in counts. |
+| **Confidential** (سرية) | Chosen by the employee, or **forced** when the **department head** is the accused | Goes **directly to HR**, bypassing the head. The head and the department never see it anywhere, and learn the outcome only if the handler discloses it after closing. |
+| **Very confidential** (سرية جداً) | Chosen by the employee, or **forced** when the accused is in **HR** | Goes to the **CEO alone**. Never visible to HR. |
 
-### 13.2 Additional controls
+### 13.2 Additional rules
 
-1. Accused is Administration, HR or any of their staff → forced to **very confidential**.
-2. Accused is the department manager → forced to **confidential**, sent directly to Administration & HR; the manager
-   is not informed before or after closure except by Administration's decision. The employee cannot lower the level.
-3. Escalation of overdue **normal** and **confidential** complaints stays inside administration (to the Administration
-   & HR director or whoever Administration designates). It **never** escalates to the CEO.
-4. The CEO's office cannot see very confidential complaints except through a **recorded delegation**. If the
-   assistant director is the accused, they cannot see the complaint.
-5. The **auditor** sees a monthly report of **counts only** (confidential and overdue complaints), with no names or details,
-   and is excluded when they are party to a complaint.
-6. The **system administrator** cannot see confidential complaint content.
-7. **Every authorized access is logged.** Confidential complaints **can never be deleted** and are kept with an audit trail.
-8. A complaint **against the CEO** goes directly to the **company owner**, outside the admin/HR path. If a board is
-   formed, the owner/board sets an independent channel, and access and action rights are recorded in the system.
+1. Accused in HR → forced to **very confidential**.
+2. Accused is the department head → forced to **confidential**, sent directly to HR; the employee cannot lower it.
+3. **Complaints against the CEO are not accepted** (V30): the CEO cannot be named as the accused, directly or through a
+   department the CEO manages directly, and is not offered in the accused list. The CEO's own complaint against HR
+   staff goes to the **Deputy CEO alone** (V30).
+4. Complaints against the Deputy CEO are handled by the CEO; a complaint naming both the CEO and the Deputy CEO is
+   refused (V17).
+5. A complaint is **overdue after 10 working days**; escalation stays inside HR and **never** reaches the CEO (CP2).
+6. The CEO never sees normal or confidential complaints; HR never sees very confidential ones; the system administrator
+   sees none; an accused person never sees the complaint anywhere (CM-A10–CM-A27).
+7. The **Deputy CEO** sees a monthly report of **counts only** (values 1–2 shown as "<3"), excluding complaints they are
+   party to, and oversees the **access log** with metadata only (V4, V15, V16).
+8. **Every authorized access is logged.** Complaint content is encrypted; complaints **can never be deleted**; a closed
+   complaint is never reopened, though a new one may reference it (CP3).
+9. The outcome may be disclosed to the accused (or their head) only after closing, by the handler's choice.
 
-> **Implementation note:** this is the highest-risk area of the system. Visibility rules are enforced by Policies and
-> query scopes, and covered by feature tests for every role × level × accused combination.
-
-> **Settled** (see `DECISIONS.md`):
-> - Four levels (adds the owner channel for complaints against the CEO); 1–5 accused, the strictest level wins.
-> - Normal complaints go to the complainant's manager first, Admin & HR only after forwarding or escalation.
-> - Overdue = 10 working days.
-> - An accused person never sees the complaint anywhere.
-> - Content is encrypted; there is a separate access log, and complaints are excluded from the general audit log.
-> - The auditor's counts show "<3" for 1–2.
-> - Outcome disclosure to the accused only after closing, by the handler's choice.
+> **Note:** this is the highest-risk area of the system. Visibility rules are enforced on every screen, list, count and
+> notification, and are covered by automated tests for every role, level and accused combination.
 
 ---
 
 ## 14. Contracts
 
-- The system alerts HR and Administration **30 days before a contract expires**.
-- HR prepares the contract; Administration approves it. **The department manager is not part of renewal.**
-- On the 30-day alert: HR submits the contract status and its recommendation → Administration decides renew / not renew
-  **within 5 working days** → HR informs the employee immediately after the decision, within the notice period required
-  by the contract and applicable law.
-
-> **Settled in Phase 7** (G2):
-> - The alert covers every contract with an end date (one alert at 30 days).
-> - HR is reminded after 2 working days; Administration daily once the 5-working-day decision is late.
-> - "Renew" doesn't create the new contract automatically (HR records it and links it); "not renew" doesn't
->   terminate.
-> - Optional numbered renewal / non-renewal letter archived into the file.
-> - Nobody acts on their own renewal case.
-
-
-## 15. Thank-you letters
-
-- Issued **only by the CEO in coordination with Administration**. A department manager can neither propose nor issue one.
-- The employee receives a notification and **acknowledges receipt**; the letter is stored in their file and record.
-
-> **Settled in Phase 7** (G3): drafted by Administration or the CEO, issued on the CEO's approval (numbered TL-); the
-> manager sees only that a letter was issued.
-
-
-## 16. Warnings
-
-1. The department manager submits a **documented recommendation**: incident date, description, available documents.
-2. HR records the incident and notifies the employee, who has **3 working days to respond**.
-3. HR reviews the facts and the response and proposes an action.
-4. Administration **approves or rejects** the decision.
-5. HR informs the employee and stores the decision and response in the file.
-
-A warning is **never** issued on the department manager's proposal alone.
-
-> **Settled in Phase 7** (G4):
-> - HR may also start a case itself.
-> - Levels: note (لفت نظر) / warning / final warning.
-> - The response may include a file.
-> - The manager sees status + final level only; the archived warning is hidden from managers.
-> - No expiry in v1.
-
-
-## 17. Custody (العهد)
-
-- **Personal custody:** recorded in the employee's name.
-- **Shared custody:** recorded in the department's name; the manager appoints a follow-up person for inventory counts,
-  which follow a periodic schedule set by Administration.
-- Every individual handover is confirmed by a **handover record** in the recipient's name.
-- Shared custody is **not** a personal financial liability of the department manager unless they received it in their
-  own name with a separate record.
-
-> **Settled in Phase 4** (K2, K3, K7–K9):
-> - Personal responsibility starts when the recipient acknowledges the handover in the app.
-> - Damaged returns are decided by Administration; lost items are written off with a reason; no financial charge in
->   v1.
-> - Counts: the follow-up person counts within 3 working days; Administration reviews.
-> - Transfers need a new handover record.
-> - Termination with open custody is a warning, not a block.
-
-§20: no change.
+- A renewal case opens **30 days before a contract ends** (every contract with an end date) and HR is alerted (G2).
+- HR submits the contract status and its recommendation → the **Deputy CEO** decides renew / not renew **within 5
+  working days** (V3) → HR informs the employee and records it within 2 working days of the decision (V13).
+  **The department head is not part of renewal.**
+- Reminders: HR after 2 working days; the Deputy CEO daily once the decision is late.
+- "Renew" does not create the new contract automatically (HR records it); "not renew" does not terminate.
+- An optional numbered renewal / non-renewal letter is archived into the file. Nobody acts on their own renewal case
+  (V18).
 
 ---
 
-## 18. Admin panel settings
+## 15. Thank-you letters
+
+- Drafted by HR or the CEO and **issued on the CEO's approval** (numbered `TL-`); a letter addressed to the CEO is
+  approved by the Deputy CEO (G3, V10). A department head can neither propose nor issue one and sees only that a letter
+  was issued.
+- The employee receives a notification and **acknowledges receipt**; the letter is stored in their file (G1).
+
+---
+
+## 16. Warnings
+
+1. The department head submits a **documented recommendation** (incident date, description, documents), or HR starts
+   the case itself (G4).
+2. HR records the incident and notifies the employee, who has **3 working days to respond** (with an optional file).
+3. HR reviews the facts and the response and proposes an action: note (لفت نظر), warning or final warning (L2).
+4. The **Deputy CEO** approves or rejects the decision (V3); the decider is never the subject (V18).
+5. HR informs the employee and stores the decision and response in the file (numbered `WR-`).
+
+A warning is **never** issued on the department head's proposal alone. The head sees the status and final level only.
+
+---
+
+## 17. Custody (العهد)
+
+- **Personal custody:** recorded in the employee's name; personal responsibility starts when the recipient
+  acknowledges the handover (K2).
+- **Department custody:** the contents of the department's rooms (RM-R1–RM-R11); the head appoints one custody follower
+  (otherwise the head) for inventory counts, which follow a schedule set by HR (K7, RM-R7).
+- Counts follow the company's paper form, are signed electronically within 3 working days and reviewed by HR (K7,
+  RM-R6).
+- Every individual handover is confirmed by a **handover record** in the recipient's name; transfers need a new
+  acknowledged handover (K8).
+- Damaged returns are decided by HR (repair or write-off); lost items are written off with a reason; **no financial
+  charge** (K3).
+- Shared custody is **not** a personal financial liability of the department head unless they received it in their own
+  name with a separate record. Termination with open custody is a warning, not a block (K9).
+
+---
+
+## 18. Settings
 
 Configurable without code changes:
 
-- Permissions and roles
-- Organizational hierarchy and approval chains
+- Permissions (ordinary permissions by the system administrator; sensitive ones by the CEO, V8)
+- Organizational hierarchy and approval chains (WF-D1)
 - Working days, working hours, weekend days, official holidays
 - Reminder and escalation timing (e.g. the 3-working-day deadline)
-- Request types
-- Form templates
-- Evaluation criteria
+- Letter templates (G1)
+- Evaluation criteria (changes apply to future months, M4)
 
-The defaults above configure v1; all remain editable from the panel.
+The six request types themselves are fixed; their timings are settings (V14).
 
 ---
 
@@ -350,15 +331,28 @@ The defaults above configure v1; all remain editable from the panel.
 
 | Requirement | Source |
 |---|---|
-| Audit log of approvals, delegations, confidential access and settings changes | §2, §5.3, §13 |
+| Audit log of approvals, delegations, confidential access and settings changes; personal and financial values shown to HR only (V11) | §2, §5.3, §13 |
 | Working-day arithmetic (deadlines exclude weekends and official holidays) | §4, §12, §14, §16 |
-| Notifications: in-app, email, push; SMS later | §12 |
-| Strict data scoping by role and department; financial data hidden from managers | §2, §9 |
-| No deletion of complaints; soft deletes elsewhere | §13 |
+| Notifications in the app, by email and as push; SMS later; each in the user's language (V28) | §12 |
+| Strict data scoping by role and department; financial data hidden from heads | §2, §9 |
+| No deletion of complaints; leavers' data is kept | §13 |
+| Files downloaded through short-lived signed links (S17) | §3 |
+| Exports: lists as Excel built from the same scoped data the screen shows (V31); official documents (PDF, Word) generated by the system, always in Arabic (V28) | — |
 
-## 20. Out of scope / not yet specified
+## 20. Additions beyond the source document
 
-- **Payroll** is **out of scope** (owner decision, 2026-11-20): the requirements document doesn't include it. Its only
-  financial rules (managers never see financial data; shared custody is not a manager's personal liability) are built.
-- Fingerprint device integration details (open question C2).
-- Leave types, entitlements and accrual rules (open question C3).
+Built on the same rules (scoping, approvals, audit), each detailed in [`DECISIONS.md`](DECISIONS.md):
+
+- **Clearance** at termination: a checklist of open items and a clearance certificate (CLR-C1–CLR-C9).
+- **Correspondence register**: incoming and outgoing letters, assignment and due dates (CO1–CO7).
+- **Recruitment**: candidates, interview notes and conversion to an employee (REC-R1–REC-R9).
+- **Training records** with certificates verified by HR (TR-T1–TR-T8).
+- **Rooms** for department custody (RM-R1–RM-R11).
+- **Dashboard** per account type (DASH-D1–DASH-D6).
+- **Go-live imports**: store workbook and HR data (SI-D1–SI-D9, V35).
+
+## 21. Out of scope
+
+- **Payroll** (PAY-2): lateness, absence and overtime are recorded for reference only.
+- **Onboarding** and **re-hire** (S13).
+- **Dashboard trends**: planned after go-live (W-9b).

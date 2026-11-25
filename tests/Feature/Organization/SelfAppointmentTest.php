@@ -17,7 +17,7 @@ require_once __DIR__.'/../Employees/Support/helpers.php';
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->it = Department::factory()->create();
-    $this->hr = w2User([Role::Hr]);
+    $this->hr = userWithRoles([Role::Hr]);
 });
 
 it('refuses (403) to make the caller the manager of an existing department, and changes nothing', function () {
@@ -41,7 +41,7 @@ it('refuses (403) to create a department managed by the caller', function () {
 it('lets another HR member appoint them, and lets them appoint someone else or keep themselves while editing', function () {
     $other = Employee::factory()->create();
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->patchJson("/api/v1/departments/{$this->it->id}", ['manager_employee_id' => $this->hr->employee_id])->assertOk();
 
     Sanctum::actingAs($this->hr);
@@ -54,7 +54,7 @@ it('lets another HR member appoint them, and lets them appoint someone else or k
 
 it('refuses (403) to move a department under one the caller manages, at any depth', function () {
     $sub = Department::factory()->childOf($this->it)->create();
-    w2MakeManager($this->hr->employee()->firstOrFail(), $this->it);
+    makeDepartmentManager($this->hr->employee()->firstOrFail(), $this->it);
     $sales = Department::factory()->create();
     Sanctum::actingAs($this->hr);
 
@@ -64,14 +64,14 @@ it('refuses (403) to move a department under one the caller manages, at any dept
 
     expect($sales->fresh()?->parent_id)->toBeNull();
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->patchJson("/api/v1/departments/{$sales->id}", ['parent_id' => $sub->id])->assertOk();
 });
 
 it('allows a move inside a subtree the caller already manages, and a move out of it', function () {
     $a = Department::factory()->childOf($this->it)->create();
     $b = Department::factory()->childOf($this->it)->create();
-    w2MakeManager($this->hr->employee()->firstOrFail(), $this->it);
+    makeDepartmentManager($this->hr->employee()->firstOrFail(), $this->it);
     Sanctum::actingAs($this->hr);
 
     $this->patchJson("/api/v1/departments/{$b->id}", ['parent_id' => $a->id])->assertOk();
@@ -79,7 +79,7 @@ it('allows a move inside a subtree the caller already manages, and a move out of
 });
 
 it('still refuses callers without organization.manage before anything else', function () {
-    $employee = w2User();
+    $employee = userWithRoles();
     Sanctum::actingAs($employee);
 
     $this->patchJson("/api/v1/departments/{$this->it->id}", ['manager_employee_id' => $employee->employee_id])->assertForbidden();
@@ -98,7 +98,7 @@ it('compares ids case-insensitively: an upper-case own id or a cycle through an 
 
 describe('H-26: moving an employee into a department the caller heads', function () {
     beforeEach(function () {
-        w2MakeManager($this->hr->employee()->firstOrFail(), $this->it);
+        makeDepartmentManager($this->hr->employee()->firstOrFail(), $this->it);
         $this->sub = Department::factory()->childOf($this->it)->create();
         $this->other = Department::factory()->create();
         $this->victim = Employee::factory()->inDepartment($this->other)->create();
@@ -120,7 +120,7 @@ describe('H-26: moving an employee into a department the caller heads', function
         $this->patchJson("/api/v1/employees/{$inside->id}", ['department_id' => $this->sub->id])->assertOk();
         $this->patchJson("/api/v1/employees/{$inside->id}", ['department_id' => $this->other->id])->assertOk();
 
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $this->patchJson("/api/v1/employees/{$this->victim->id}", ['department_id' => $this->it->id])->assertOk();
     });
 });

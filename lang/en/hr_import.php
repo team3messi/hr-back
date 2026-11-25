@@ -19,7 +19,6 @@ return [
         'no_sheet' => 'The workbook has no sheet named ":sheet".',
     ],
     'rows' => [
-        'kind_unavailable' => 'This kind of import is not available yet.',
         'not_allowed' => 'You may not do this for this row.',
         'required' => 'The column ":column" is required.',
         'formula_without_value' => 'The cell ":column" is a formula without a computed value.',
@@ -45,7 +44,7 @@ return [
         'unchanged_employee' => 'This employee is already stored with these values: nothing to do.',
         'conflict_existing_employee' => 'An employee with this number already exists: skip the row or update that employee.',
         'conflict_department_head' => 'This department already has a head: skip the row to keep them.',
-        // Contracts (slave3).
+        // Contracts
         'employee_unknown' => 'No employee has the number ":number".',
         'employee_terminated' => 'The employee ":number" is terminated: only current contracts can be imported.',
         'own_contract' => 'You cannot add your own contract.',

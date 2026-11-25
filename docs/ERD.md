@@ -48,6 +48,7 @@ flowchart LR
     Identity --> Complaints
     Identity --> Correspondence
     Identity --> Exports
+    Identity --> HrImports
     Identity --> Notifications
     Leave --> Memos
     Organization --> Calendar
@@ -101,7 +102,8 @@ erDiagram
 
 ### 2.2 Identity
 
-Login accounts, tokens, two-person password resets and the executive seats.
+Login accounts, tokens, two-person password resets, the executive seats and the default permissions removed from a
+role (V26).
 
 ```mermaid
 erDiagram
@@ -122,6 +124,12 @@ erDiagram
         uuid id PK
         uuid user_id FK
         string token_hash UK
+    }
+    role_permission_removals {
+        uuid id PK
+        string role_name
+        string permission_name
+        uuid removed_by_user_id FK
     }
     users {
         uuid id PK
@@ -1431,6 +1439,35 @@ erDiagram
     }
 ```
 
+### 2.26 HrImports
+
+Go-live HR imports (V35): an uploaded workbook (employees, opening balances or contracts), its parsed rows with their
+preview status, error messages, conflict and the uploader's choice. One row per sheet row (unique `hr_import_id` +
+`row`).
+
+```mermaid
+erDiagram
+    hr_imports {
+        uuid id PK
+        uuid uploaded_by_user_id FK
+        string kind
+        string status
+        date as_of
+    }
+    hr_import_rows {
+        uuid id PK
+        uuid hr_import_id FK
+        int row
+        string status
+        string choice
+    }
+    users {
+        uuid id PK
+    }
+    users ||--o{ hr_imports : "uploaded_by_user_id"
+    hr_imports ||--o{ hr_import_rows : "hr_import_id"
+```
+
 ### System
 
 Framework and package tables (Laravel cache, queue, sessions, migrations, Sanctum tokens; spatie/laravel-permission
@@ -1530,6 +1567,8 @@ roles and permissions): `migrations`, `cache`, `cache_locks`, `jobs`, `job_batch
 | `handover_lines` | Store | Lines of a handover (an item quantity or one serial unit) |
 | `handovers` | Store | Numbered handover records (store or registration), to an employee or a department / room |
 | `holidays` | Calendar | Official full-day holidays (single day or range) |
+| `hr_import_rows` | HrImports | Parsed rows of an HR import with their preview status, messages, conflict and choice |
+| `hr_imports` | HrImports | Uploaded go-live HR workbooks (employees, opening balances, contracts) and their preview status |
 | `inventory_count_lines` | Custody | Expected vs counted quantity per custody record |
 | `inventory_count_schedules` | Custody | Periodic count schedules (department or room) |
 | `inventory_counts` | Custody | Count sessions of department / room custody (signed by the responsible) |
@@ -1560,6 +1599,7 @@ roles and permissions): `migrations`, `cache`, `cache_locks`, `jobs`, `job_batch
 | `refresh_tokens` | Identity | Rotating refresh tokens (hash only), one family per login |
 | `request_attachments` | Requests | Files attached to requests (private disk) |
 | `role_has_permissions` | System | Spatie permissions of a role |
+| `role_permission_removals` | Identity | Default permissions removed from a role, so the defaults sync never re-adds them (V26) |
 | `roles` | System | Spatie roles |
 | `rooms` | Custody | Rooms of a department (place for department custody) |
 | `schedule_assignments` | Calendar | A schedule assigned to the company, a department or an employee for a date range |

@@ -26,13 +26,13 @@ function cnKinds(User $user): array
 }
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld();
+    $this->w = custodyWorld();
 });
 
 it('tells the write-off deciders about a damaged return, then the holder about the decision, never the actors', function () {
-    $record = w3Custody($this->w->employee->employee, '2');
+    $record = makeCustody($this->w->employee->employee, '2');
 
-    w3ActingAs($this->w->storekeeper);
+    actingAsUser($this->w->storekeeper);
     $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged'])->assertSuccessful();
     $return = CustodyReturn::query()->where('custody_record_id', $record->id)->sole();
 
@@ -42,7 +42,7 @@ it('tells the write-off deciders about a damaged return, then the holder about t
         ->and(cnKinds($this->w->employee))->not->toContain('custody_return.awaiting_decision')
         ->and(cnKinds($this->w->manager))->not->toContain('custody_return.awaiting_decision');
 
-    w3ActingAs($this->w->hr);
+    actingAsUser($this->w->hr);
     $this->postJson("/api/v1/custody-returns/{$return->id}/decision", ['decision' => 'written_off', 'reason' => 'Broken screen'])->assertSuccessful();
 
     $note = DB::table('notifications')->where('notifiable_id', $this->w->employee->id)->where('type', 'custody_return.decided')->sole();
@@ -52,13 +52,13 @@ it('tells the write-off deciders about a damaged return, then the holder about t
 
 it('sends a decision on department custody to the follow-up person and the department head', function () {
     DepartmentCustodyFollower::query()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id, 'appointed_at' => now()]);
-    $record = w3Custody($this->w->it, '1');
+    $record = makeCustody($this->w->it, '1');
 
-    w3ActingAs($this->w->storekeeper);
+    actingAsUser($this->w->storekeeper);
     $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged'])->assertSuccessful();
     $return = CustodyReturn::query()->where('custody_record_id', $record->id)->sole();
 
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$return->id}/decision", ['decision' => 'repaired', 'reason' => 'Fixed'])->assertSuccessful();
 
     expect(cnKinds($this->w->colleague))->toContain('custody_return.decided')
@@ -67,9 +67,9 @@ it('sends a decision on department custody to the follow-up person and the depar
 });
 
 it('sends no damaged-return notice for a good return', function () {
-    $record = w3Custody($this->w->employee->employee, '1');
+    $record = makeCustody($this->w->employee->employee, '1');
 
-    w3ActingAs($this->w->storekeeper);
+    actingAsUser($this->w->storekeeper);
     $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'good'])->assertSuccessful();
 
     expect(cnKinds($this->w->hr))->not->toContain('custody_return.awaiting_decision');

@@ -23,9 +23,9 @@ require_once dirname(__DIR__, 2).'/Feature/Custody/CustodyFixtures.php';
 
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
-    $this->w = w3CustodyWorld();
-    w3Custody($this->w->it, '4');
-    w3Custody($this->w->ops, '2');
+    $this->w = custodyWorld();
+    makeCustody($this->w->it, '4');
+    makeCustody($this->w->ops, '2');
     DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
@@ -35,7 +35,7 @@ beforeEach(function () {
 });
 
 it('A2: a real line id of ANOTHER count is refused (422) and that line is never updated', function () {
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $before = $this->opsLine->fresh()->counted_quantity;
 
     $this->putJson("/api/v1/inventory-counts/{$this->itCount->id}/lines", ['lines' => [['id' => $this->opsLine->id, 'counted_quantity' => '0', 'condition' => 'good']]])
@@ -44,7 +44,7 @@ it('A2: a real line id of ANOTHER count is refused (422) and that line is never 
 });
 
 it('A2: a negative or non-decimal counted quantity is refused (422)', function (mixed $quantity) {
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $line = InventoryCountLine::query()->where('inventory_count_id', $this->itCount->id)->firstOrFail();
 
     $this->putJson("/api/v1/inventory-counts/{$this->itCount->id}/lines", ['lines' => [['id' => $line->id, 'counted_quantity' => $quantity, 'condition' => 'good']]])
@@ -52,7 +52,7 @@ it('A2: a negative or non-decimal counted quantity is refused (422)', function (
 })->with(['-1', 'abc', '1e3', '1.2.3']);
 
 it('A2: lines must be a non-empty array, and condition must be a known value', function () {
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $line = InventoryCountLine::query()->where('inventory_count_id', $this->itCount->id)->firstOrFail();
     $url = "/api/v1/inventory-counts/{$this->itCount->id}/lines";
 
@@ -64,7 +64,7 @@ it('A2: lines must be a non-empty array, and condition must be a known value', f
 });
 
 it('A2 guard: a valid line of this count is saved', function () {
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $line = InventoryCountLine::query()->where('inventory_count_id', $this->itCount->id)->firstOrFail();
 
     $this->putJson("/api/v1/inventory-counts/{$this->itCount->id}/lines", ['lines' => [['id' => $line->id, 'counted_quantity' => '3', 'condition' => 'good']]])->assertOk();

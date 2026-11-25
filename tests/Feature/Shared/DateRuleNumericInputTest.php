@@ -37,7 +37,7 @@ it('keeps valid date comparisons working', function () {
 it('answers 422 (not 500) when a batch release gets a huge number as a date', function (string $field) {
     $this->seed(RolesAndPermissionsSeeder::class);
     $device = AttendanceDevice::factory()->create();
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     $body = ['device_id' => $device->id, 'reason' => 'outage', 'from' => '2026-11-01', 'to' => '2026-11-05'];
     $raw = str_replace('"'.$body[$field].'"', '99999999999999999999', (string) json_encode($body));

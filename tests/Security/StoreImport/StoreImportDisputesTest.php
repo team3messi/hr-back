@@ -150,7 +150,7 @@ it('STORE-IMPORT (SI-D4, H-04): an HR member\'s own dispute goes to another HR m
     expect(sdDecide($this->s['ceo'], $dispute, 'reject')->status())->toBe(200, 'H-04: the CEO cannot decide although no HR member may');
 
     // with a third HR member, that member decides and the CEO may not
-    $third = w2User([Role::Hr]);
+    $third = userWithRoles([Role::Hr]);
     $this->travelBack();
     $this->travelTo('2026-11-21 10:00:00');
     $again = siImport($this->s['hr'], siXlsx(null, [siHo('شاشة عرض', 1, (string) $this->s['admin']->employee->full_name_ar, '', '2026-11-12')]));

@@ -17,7 +17,7 @@ use Modules\Calendar\Models\ScheduleOverride;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
@@ -26,17 +26,17 @@ beforeEach(function () {
 });
 
 it('P-A01 bypass (a): an HR member cannot add themselves with an upper-cased employee id', function () {
-    $hr = w3ActingAs(w3User(Role::Hr));
+    $hr = actingAsUser(userWithRoleList(Role::Hr));
 
     $status = $this->patchJson("/api/v1/schedule-overrides/{$this->override->id}", ['employee_ids' => [strtoupper((string) $hr->employee_id)]])->status();
     expect($status)->toBeIn([403, 422]);
 });
 
 it('P-A01 bypass (b): an HR member cannot target their own department', function () {
-    $hr = w3User(Role::Hr);
+    $hr = userWithRoleList(Role::Hr);
     $department = Department::factory()->create();
     $hr->employee->update(['department_id' => $department->id]);
-    w3ActingAs($hr->refresh());
+    actingAsUser($hr->refresh());
 
     $status = $this->patchJson("/api/v1/schedule-overrides/{$this->override->id}", ['department_ids' => [$department->id]])->status();
     expect($status)->toBeIn([403, 422]);

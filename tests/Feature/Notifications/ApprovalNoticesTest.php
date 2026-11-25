@@ -15,7 +15,7 @@ use Modules\Workflow\Actions\RevokeDelegation;
 use Modules\Workflow\Models\Delegation;
 use Tests\Feature\Workflow\Support\World;
 
-require_once dirname(__DIR__).'/Calendar/w3_helpers.php';
+require_once dirname(__DIR__).'/Calendar/helpers.php';
 require_once dirname(__DIR__).'/Letters/LetterHelpers.php';
 
 /*
@@ -53,11 +53,11 @@ describe('schedule overrides', function () {
         $this->lenient = WorkSchedule::factory()->withHours('12:00', '13:00')->create();
         $this->department = Department::factory()->create();
         Employee::factory()->inDepartment($this->department)->create();
-        $this->hr1 = w3User(Role::Hr);
-        $this->hr2 = w3User(Role::Hr);
-        $this->ceo = w3User(Role::Ceo);
-        $this->deputy = w3User(Role::DeputyCeo);
-        $this->employee = w3User();
+        $this->hr1 = userWithRoleList(Role::Hr);
+        $this->hr2 = userWithRoleList(Role::Hr);
+        $this->ceo = userWithRoleList(Role::Ceo);
+        $this->deputy = userWithRoleList(Role::DeputyCeo);
+        $this->employee = userWithRoleList();
         $this->payload = [
             'work_schedule_id' => $this->lenient->id, 'name_ar' => 'دوام رمضان', 'name_en' => 'Ramadan', 'starts_on' => '2026-11-15', 'ends_on' => '2026-11-30',
             'applies_to_everyone' => false, 'department_ids' => [$this->department->id],
@@ -65,7 +65,7 @@ describe('schedule overrides', function () {
     });
 
     it('tells every possible approver about a pending override, never the requester or anyone else', function () {
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $this->postJson('/api/v1/schedule-overrides', $this->payload)->assertStatus(202);
 
         foreach ([$this->hr2, $this->ceo, $this->deputy] as $approver) {
@@ -76,9 +76,9 @@ describe('schedule overrides', function () {
     });
 
     it('tells the requester when it is approved, and never the approver', function () {
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $id = $this->postJson('/api/v1/schedule-overrides', $this->payload)->assertStatus(202)->json('data.id');
-        w3ActingAs($this->hr2);
+        actingAsUser($this->hr2);
         $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
 
         expect(anKinds($this->hr1))->toBe(['schedule_override.approved'])
@@ -86,30 +86,30 @@ describe('schedule overrides', function () {
     });
 
     it('asks approvers about a proposed edit and a deletion, then tells the requester of a rejection with its note', function () {
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $id = $this->postJson('/api/v1/schedule-overrides', $this->payload)->assertStatus(202)->json('data.id');
-        w3ActingAs($this->hr2);
+        actingAsUser($this->hr2);
         $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
 
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $this->patchJson("/api/v1/schedule-overrides/{$id}", ['ends_on' => '2026-11-25'])->assertStatus(202);
         expect(anKinds($this->ceo))->toContain('schedule_override.pending_changes')
             ->and(anKinds($this->hr1))->not->toContain('schedule_override.pending_changes');
 
-        w3ActingAs($this->deputy);
+        actingAsUser($this->deputy);
         $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => 'التاريخ غير صحيح'])->assertOk();
         expect(anKinds($this->hr1))->toContain('schedule_override.rejected')
             ->and(anBody($this->hr1, 'schedule_override.rejected'))->toContain('التاريخ غير صحيح')
             ->and(anKinds($this->deputy))->not->toContain('schedule_override.rejected');
 
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $this->deleteJson("/api/v1/schedule-overrides/{$id}")->assertStatus(202);
         expect(anKinds($this->hr2))->toContain('schedule_override.pending_deletion')
             ->and(anKinds($this->hr1))->not->toContain('schedule_override.pending_deletion');
     });
 
     it('tells nobody when the requester withdraws their own request', function () {
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $id = $this->postJson('/api/v1/schedule-overrides', $this->payload)->assertStatus(202)->json('data.id');
         $this->postJson("/api/v1/schedule-overrides/{$id}/withdraw")->assertOk();
 
@@ -118,7 +118,7 @@ describe('schedule overrides', function () {
     });
 
     it('sends nothing for an override that applies at once (future only)', function () {
-        w3ActingAs($this->hr1);
+        actingAsUser($this->hr1);
         $this->postJson('/api/v1/schedule-overrides', [...$this->payload, 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-05'])->assertCreated();
 
         expect(anKinds($this->hr2))->toBe([])->and(anKinds($this->ceo))->toBe([]);

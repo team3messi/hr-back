@@ -13,7 +13,7 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
-        <!-- Lightweight architecture conventions from CLAUDE.md. -->
+        <!-- Lightweight architecture conventions from CONTRIBUTING.md. -->
         <testsuite name="Security">
             <directory>tests/Security</directory>
         </testsuite>

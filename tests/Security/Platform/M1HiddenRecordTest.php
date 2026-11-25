@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->travelTo('2026-11-19 10:00:00');
     $this->t = lvTeam();
     $this->second = lvEmployee(['department_id' => $this->t['department']->id]);
-    $this->secondUser = w2User(employee: $this->second);
+    $this->secondUser = userWithRoles(employee: $this->second);
 });
 
 it('M-1 (1): a head\'s flags on a subordinate\'s record never depend on a record the head can\'t see', function () {

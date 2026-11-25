@@ -1,7 +1,19 @@
 # Changelog
 
-Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The live, complete reference is the Swagger UI at
-`/docs/swagger` (not in production).
+Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
+reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
+
+## 2026-11-25: Repository cleanup for delivery
+
+- **JSON exports:** the `200` answer of `POST exports {format: "json"}` also carries `columns: [{key, label}]`, one entry
+  per cell position in row order, `label` in the request language (additive).
+- **Errors:** the default `401` and `429` messages follow `Accept-Language` (Arabic with `ar`).
+- **Demo data removed:** the demo organization, the demo accounts and `php artisan hr:demo-reset` are no longer part of
+  the project (the last version that has them is tagged `demo-data-final`). `php artisan hr:production-check` now fails
+  when any active account uses a known default password.
+- **Documentation:** `docs/API.md` replaces the frontend guide (errors with examples, exports, imports);
+  `docs/DEPLOYMENT.md`, `README.md` and `.env.example` rewritten; CI runs Pint, PHPStan and the tests on every push and
+  pull request.
 
 ## 2026-11-25: End-to-end check fixes (⚠ 403 → 404 on hidden records)
 
@@ -19,7 +31,7 @@ Changes to the `/api/v1` contract that the frontend must follow, newest first. B
 ## 2026-11-24: HR go-live imports (additive)
 
 - **New:** `hr-imports` for loading existing employees, opening leave balances and current contracts from a workbook
-  (FRONTEND_GUIDE §3.23): `GET hr-imports/{kind}/template`, `POST hr-imports/{kind}`, `GET hr-imports/{id}`,
+  (docs/API.md §3.23): `GET hr-imports/{kind}/template`, `POST hr-imports/{kind}`, `GET hr-imports/{id}`,
   `PATCH hr-imports/{id}/choices`, `POST hr-imports/{id}/confirm`. Preview with per-row errors and choices (skip, or
   update an existing employee); all or nothing on confirm; values only, never formulas; the store import's file limits.
 - **Permission:** `hr_imports.manage`, held by HR by default; sensitive (only the CEO may grant or remove it).
@@ -92,8 +104,8 @@ Changes to the `/api/v1` contract that the frontend must follow, newest first. B
   field names, the "(and N more errors)" line and words such as "today". The default 403 message in English is now
   "You are not allowed to do this.".
 - **Production check:** `php artisan hr:production-check` also fails unless `APP_ENV` is exactly `production`.
-- **Demo seed:** a test pins English `full_name_en` for every employee and that every `*.manager` account heads its own
-  department (run `php artisan hr:demo-reset` to get the current demo data).
+- **Demo seed:** every demo employee has an English `full_name_en`, and every `*.manager` account heads its own
+  department (run `php artisan hr:demo-reset` to get the current demo data; the command and the demo data were removed later, see the 2026-11-25 cleanup entry).
 
 ## 2026-11-24: English default, HR-owned approvals, no complaints against the CEO (⚠ breaking for clients without Accept-Language)
 
@@ -134,7 +146,7 @@ Changes to the `/api/v1` contract that the frontend must follow, newest first. B
 
 ## 2026-11-23: Store workbook import, rooms, correspondence, recruitment, training (additive)
 
-Details and screens: `FRONTEND_GUIDE.md` §3.18–§3.22. Every new endpoint is in `docs/openapi.json`.
+Details and screens: `docs/API.md` §3.18–§3.22. Every new endpoint is in `docs/openapi.json`.
 
 - **Store workbook (§3.18):** `POST store/imports` (+ `GET …/{id}`, `PATCH …/{id}/choices`, `POST …/{id}/confirm`),
   `GET store/imports/template?template=store|rooms`; disputes `custody/import-disputes` (+ reject / uphold); export key
@@ -395,7 +407,7 @@ new "pending" answers (**202**) where a second person must approve, and a few ne
 
 ## 2026-11-21: Endpoint gaps closed (PDF §1 files, accounts, custody, warnings)
 
-New endpoints only (nothing changed or removed). Details in `docs/FRONTEND_GUIDE.md` and Swagger.
+New endpoints only (nothing changed or removed). Details in `docs/API.md` and `docs/openapi.json`.
 
 | Endpoint | Who | Notes |
 |---|---|---|
@@ -408,7 +420,7 @@ New endpoints only (nothing changed or removed). Details in `docs/FRONTEND_GUIDE
 
 ## 2026-11-20: Contracts, letters, warnings, circulars, memos (new endpoints)
 
-All under `/api/v1`, Bearer token. Full shapes in Swagger. Numbers are per year: `TL-` thank-you, `WR-` warnings,
+All under `/api/v1`, Bearer token. Full shapes in `docs/openapi.json`. Numbers are per year: `TL-` thank-you, `WR-` warnings,
 `CR-` circulars, `MM-` memos, `IS-` issues, `CL-` contract letters.
 
 | Area | Endpoints | Who | Notes |
@@ -471,7 +483,7 @@ Permissions: `store.manage_catalog` (storekeeper, administration), `store.receiv
 
 ## 2026-11-19: Workflow, leave and requests (new endpoints)
 
-All under `/api/v1`, Bearer token. Full request/response shapes in Swagger (`/docs/swagger`).
+All under `/api/v1`, Bearer token. Full request/response shapes in `docs/openapi.json`.
 
 | Area | Endpoints |
 |---|---|
@@ -516,4 +528,4 @@ axios `withCredentials: true`). JavaScript never sees the refresh token. Fronten
 
 ## 2026-11-19: Documentation
 
-- Swagger UI: `/docs/swagger`. Raw OpenAPI: `/docs/api.json`.
+- OpenAPI document: `docs/openapi.json` (browsable under `/docs`, not in production).

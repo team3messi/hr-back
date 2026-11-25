@@ -8,7 +8,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /*
 |--------------------------------------------------------------------------
-| Lightweight architecture rules (CLAUDE.md, section C, convention 6)
+| Lightweight architecture rules (CONTRIBUTING.md, Architecture)
 |--------------------------------------------------------------------------
 |
 | Modules are discovered from src/Modules, so every new module is checked

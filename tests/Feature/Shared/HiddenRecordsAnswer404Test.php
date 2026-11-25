@@ -19,7 +19,7 @@ require_once dirname(__DIR__).'/Store/StoreHelpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $this->outsider = w2User(employee: Employee::factory()->inDepartment(Department::factory()->create())->create());
+    $this->outsider = userWithRoles(employee: Employee::factory()->inDepartment(Department::factory()->create())->create());
 });
 
 function h404As(User $user): void

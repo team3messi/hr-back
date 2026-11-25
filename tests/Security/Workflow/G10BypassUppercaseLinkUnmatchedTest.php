@@ -30,7 +30,7 @@ it('G-10 bypass: HR cannot link unmatched punches to itself by upper-casing its 
     $self = lvEmployee();
     $self->update(['fingerprint_id' => null]);
     $punch = AttendancePunch::factory()->unmatched('555')->at('2026-11-22 07:55:00')->create();
-    Sanctum::actingAs(w2User([Role::Hr], employee: $self));
+    Sanctum::actingAs(userWithRoles([Role::Hr], employee: $self));
 
     $status = $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '555', 'employee_id' => strtoupper($self->id)])->status();
 

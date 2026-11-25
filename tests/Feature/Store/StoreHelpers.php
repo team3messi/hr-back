@@ -30,18 +30,18 @@ if (! function_exists('stSetup')) {
         test()->seed([RolesAndPermissionsSeeder::class, LeaveSetupSeeder::class]);
         $department = Department::factory()->create();
         $manager = Employee::factory()->inDepartment($department)->create();
-        w2MakeManager($manager, $department);
+        makeDepartmentManager($manager, $department);
         $employee = Employee::factory()->inDepartment($department)->create();
 
         return [
             'department' => $department,
             'manager' => $manager,
-            'managerUser' => w2User(employee: $manager),
+            'managerUser' => userWithRoles(employee: $manager),
             'employee' => $employee,
-            'user' => w2User(employee: $employee),
-            'admin' => w2User([Role::Hr]),
-            'keeper' => w2User([Role::Storekeeper]),
-            'hr' => w2User([Role::Hr]),
+            'user' => userWithRoles(employee: $employee),
+            'admin' => userWithRoles([Role::Hr]),
+            'keeper' => userWithRoles([Role::Storekeeper]),
+            'hr' => userWithRoles([Role::Hr]),
         ];
     }
 

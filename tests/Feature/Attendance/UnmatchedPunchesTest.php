@@ -15,16 +15,16 @@ use Modules\Identity\Enums\Role;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
 /** Roles without attendance.manage. @return array<string, array{Role}> */
-function w4UnmatchedNonManagers(): array
+function unmatchedPunchNonManagerRoles(): array
 {
-    return [...w3PlainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
+    return [...plainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
 }
 
 describe('GET attendance/unmatched-punches', function () {
@@ -34,7 +34,7 @@ describe('GET attendance/unmatched-punches', function () {
         AttendancePunch::factory()->unmatched('77')->at('2026-11-23 08:00:00')->voided()->create(); // voided: excluded
         AttendancePunch::factory()->unmatched('88')->at('2026-11-21 08:00:00')->create();
         AttendancePunch::factory()->at('2026-11-24 08:00:00')->create(['employee_id' => Employee::factory()->create(['fingerprint_id' => '99'])->id]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/attendance/unmatched-punches')
             ->assertOk()
@@ -50,10 +50,10 @@ describe('GET attendance/unmatched-punches', function () {
     });
 
     it('is forbidden without attendance.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/attendance/unmatched-punches')->assertForbidden();
-    })->with(w4UnmatchedNonManagers());
+    })->with(unmatchedPunchNonManagerRoles());
 
     it('requires authentication', function () {
         $this->getJson('/api/v1/attendance/unmatched-punches')->assertUnauthorized();
@@ -116,7 +116,7 @@ describe('POST attendance/unmatched-punches/link', function () {
         $c = AttendancePunch::factory()->unmatched('77')->at('2026-11-22 00:30:00')->create(); // UTC: 2026-11-21 21:30
         $voided = AttendancePunch::factory()->unmatched('77')->at('2026-11-23 08:00:00')->voided()->create();
         $other = AttendancePunch::factory()->unmatched('88')->at('2026-11-20 08:00:00')->create();
-        $hr = w3ActingAs(w3User(Role::Hr));
+        $hr = actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertOk()
@@ -146,7 +146,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('links when the employee already has the same fingerprint ID', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '77']);
         AttendancePunch::factory()->unmatched('77')->at('2026-11-20 08:00:00')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertOk()
@@ -158,7 +158,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('compares fingerprint IDs without leading zeros on both sides', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '7']);
         $punch = AttendancePunch::factory()->unmatched('7')->at('2026-11-20 08:00:00')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '0007', 'employee_id' => $employee->id])
             ->assertOk()
@@ -171,7 +171,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('stores the normalized fingerprint ID on an employee without one', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('42')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => ' 0042 ', 'employee_id' => $employee->id])->assertOk();
 
@@ -183,7 +183,7 @@ describe('POST attendance/unmatched-punches/link', function () {
         DB::table('employees')->where('id', $holder->id)->update(['fingerprint_id' => '0077']); // legacy value
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('77')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertUnprocessable()
@@ -197,7 +197,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('links IDs typed with Arabic-Indic or Persian digits and invisible spaces', function (string $typed) {
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         $punch = AttendancePunch::factory()->unmatched('77')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => $typed, 'employee_id' => $employee->id])
             ->assertOk()
@@ -220,7 +220,7 @@ describe('POST attendance/unmatched-punches/link', function () {
         DB::table('attendance_punches')->where('id', $punch->id)->update(['fingerprint_id' => "\u{FEFF}٠٨٨\u{00A0}"]);
         DB::table('employees')->where('id', $holder->id)->update(['fingerprint_id' => "۰۰۹۹\u{200F}"]);
         AttendancePunch::factory()->unmatched('99')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '88', 'employee_id' => $employee->id])
             ->assertOk()
@@ -238,7 +238,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('does not mix non-numeric IDs that only differ by zeros', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('A7')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => 'A07', 'employee_id' => $employee->id])
             ->assertUnprocessable()
@@ -248,7 +248,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('refuses when the employee has a different fingerprint ID', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '12']);
         $punch = AttendancePunch::factory()->unmatched('77')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertUnprocessable()
@@ -264,7 +264,7 @@ describe('POST attendance/unmatched-punches/link', function () {
         }
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('77')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertUnprocessable()
@@ -281,7 +281,7 @@ describe('POST attendance/unmatched-punches/link', function () {
         $this->travelTo('2026-11-20 17:00:00');
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('77')->at('2026-11-20 08:00:00')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])->assertOk();
 
@@ -298,7 +298,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('refuses when there are no unmatched punches for the fingerprint ID', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => null]);
         AttendancePunch::factory()->unmatched('77')->voided()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '77', 'employee_id' => $employee->id])
             ->assertUnprocessable()
@@ -310,7 +310,7 @@ describe('POST attendance/unmatched-punches/link', function () {
     it('validates the input', function () {
         $deleted = Employee::factory()->create();
         $deleted->delete();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', [])->assertUnprocessable()->assertJsonValidationErrors(['fingerprint_id', 'employee_id']);
         $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => str_repeat('1', 33), 'employee_id' => $deleted->id])
@@ -318,10 +318,10 @@ describe('POST attendance/unmatched-punches/link', function () {
     });
 
     it('is forbidden without attendance.manage, before validation', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->postJson('/api/v1/attendance/unmatched-punches/link', [])->assertForbidden();
-    })->with(w4UnmatchedNonManagers());
+    })->with(unmatchedPunchNonManagerRoles());
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/attendance/unmatched-punches/link', [])->assertUnauthorized();

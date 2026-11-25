@@ -30,7 +30,7 @@ beforeEach(function () {
 it('G-07 bypass: HR cannot gain manager reach over an employee by moving them into the department HR heads', function () {
     $hr = $this->team['hr'];
     $own = Department::factory()->create();
-    w2MakeManager($hr->employee()->firstOrFail(), $own); // appointed earlier by another holder (allowed)
+    makeDepartmentManager($hr->employee()->firstOrFail(), $own); // appointed earlier by another holder (allowed)
     $victim = $this->team['employee'];
     $original = $victim->department_id;
 

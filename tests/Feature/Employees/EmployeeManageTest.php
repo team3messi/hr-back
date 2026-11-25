@@ -28,7 +28,7 @@ beforeEach(function () {
 });
 
 /** @return array<string, mixed> */
-function w2NewEmployeePayload(array $overrides = []): array
+function newEmployeePayload(array $overrides = []): array
 {
     return [
         'employee_number' => 'E-9001',
@@ -44,7 +44,7 @@ function w2NewEmployeePayload(array $overrides = []): array
 }
 
 /** An active employee with an account and a current job-history period starting on the hire date. */
-function w2EmployeeWithHistory(string $hireDate = '2024-01-01', EmploymentType $type = EmploymentType::Permanent): Employee
+function employeeWithJobHistory(string $hireDate = '2024-01-01', EmploymentType $type = EmploymentType::Permanent): Employee
 {
     $employee = Employee::factory()->create(['hire_date' => $hireDate, 'employment_type' => $type]);
     EmployeeJobHistory::factory()->create([
@@ -61,9 +61,9 @@ function w2EmployeeWithHistory(string $hireDate = '2024-01-01', EmploymentType $
 
 describe('POST employees', function () {
     it('creates the employee, the first job-history period and the account, returning the temporary password once', function () {
-        $hr = w2User([Role::Hr]);
+        $hr = userWithRoles([Role::Hr]);
         Sanctum::actingAs($hr);
-        $payload = w2NewEmployeePayload(['email' => 'new@example.com']);
+        $payload = newEmployeePayload(['email' => 'new@example.com']);
 
         $response = $this->postJson('/api/v1/employees', $payload)
             ->assertCreated()
@@ -92,9 +92,9 @@ describe('POST employees', function () {
     });
 
     it('accepts all optional fields', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload([
+        $this->postJson('/api/v1/employees', newEmployeePayload([
             'fingerprint_id' => '777', 'full_name_en' => 'New One', 'date_of_birth' => '1990-05-05',
             'national_id_number' => '199012345678', 'phone' => '07700000000', 'address' => 'Baghdad',
         ]))
@@ -104,7 +104,7 @@ describe('POST employees', function () {
     });
 
     it('requires the S1 fields', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/employees', [])
             ->assertUnprocessable()
@@ -114,44 +114,44 @@ describe('POST employees', function () {
     it('rejects duplicate employee number, fingerprint ID, national ID and email (also an account email)', function () {
         $existing = Employee::factory()->create();
         User::factory()->create(['email' => 'admin@example.com']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload([
+        $this->postJson('/api/v1/employees', newEmployeePayload([
             'employee_number' => $existing->employee_number,
             'fingerprint_id' => $existing->fingerprint_id,
             'national_id_number' => $existing->national_id_number,
             'email' => $existing->email,
         ]))->assertUnprocessable()->assertJsonValidationErrors(['employee_number', 'fingerprint_id', 'national_id_number', 'email']);
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['email' => 'admin@example.com']))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['email' => 'admin@example.com']))
             ->assertUnprocessable()->assertJsonValidationErrors('email');
     });
 
     it('rejects an inactive department or job title and creates nothing', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['department_id' => Department::factory()->inactive()->create()->id]))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['department_id' => Department::factory()->inactive()->create()->id]))
             ->assertUnprocessable()->assertJsonValidationErrors(['department_id' => __('employees.department_inactive')]);
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['job_title_id' => JobTitle::factory()->create(['is_active' => false])->id]))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['job_title_id' => JobTitle::factory()->create(['is_active' => false])->id]))
             ->assertUnprocessable()->assertJsonValidationErrors(['job_title_id' => __('employees.job_title_inactive')]);
 
         expect(Employee::query()->where('employee_number', 'E-9001')->exists())->toBeFalse();
     });
 
     it('rejects bad enum, date and id values', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload([
+        $this->postJson('/api/v1/employees', newEmployeePayload([
             'gender' => 'x', 'employment_type' => 'x', 'hire_date' => '19-11-2026', 'department_id' => 'x',
             'job_title_id' => '0195f0d2-0000-7000-8000-000000000000', 'email' => 'not-an-email', 'date_of_birth' => '2030-01-01',
         ]))->assertUnprocessable()->assertJsonValidationErrors(['gender', 'employment_type', 'hire_date', 'department_id', 'job_title_id', 'email', 'date_of_birth']);
     });
 
     it('forbids every role without employees.manage, and department managers', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload())->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+        $this->postJson('/api/v1/employees', newEmployeePayload())->assertForbidden();
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/employees', [])->assertUnauthorized();
@@ -160,21 +160,21 @@ describe('POST employees', function () {
 
 describe('fingerprint IDs ignore leading zeros (owner decision)', function () {
     it('stores the normalized ID and refuses one that only differs by leading zeros, on create', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         Employee::factory()->create(['fingerprint_id' => '7']);
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['fingerprint_id' => '0007']))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['fingerprint_id' => '0007']))
             ->assertUnprocessable()->assertJsonValidationErrors('fingerprint_id');
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['fingerprint_id' => '00420']))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['fingerprint_id' => '00420']))
             ->assertCreated()->assertJsonPath('data.fingerprint_id', '420');
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['employee_number' => 'E-9002', 'fingerprint_id' => 'AB-01', 'email' => 'other@example.com']))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['employee_number' => 'E-9002', 'fingerprint_id' => 'AB-01', 'email' => 'other@example.com']))
             ->assertCreated()->assertJsonPath('data.fingerprint_id', 'AB-01');
     });
 
     it('refuses a clash on update and keeps its own ID valid with leading zeros', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         Employee::factory()->create(['fingerprint_id' => '7']);
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $employee->update(['fingerprint_id' => '15']);
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['fingerprint_id' => '007'])
@@ -188,8 +188,8 @@ describe('fingerprint IDs ignore leading zeros (owner decision)', function () {
 
 describe('PATCH employees/{id}', function () {
     it('updates the sent fields only', function () {
-        $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '07811111111', 'full_name_en' => null])
             ->assertOk()
@@ -202,9 +202,9 @@ describe('PATCH employees/{id}', function () {
 
     it('copies name changes to the linked account; an email change waits for the new address (G-41)', function () {
         Notification::fake();
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $old = $employee->email;
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['email' => 'changed@example.com', 'full_name_ar' => 'اسم جديد'])->assertOk();
 
@@ -235,10 +235,10 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('keeps its own unique values valid, rejects someone else\'s or another account\'s email', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $other = Employee::factory()->create();
         User::factory()->create(['email' => 'admin@example.com']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", [
             'employee_number' => $employee->employee_number, 'email' => $employee->email, 'fingerprint_id' => $employee->fingerprint_id,
@@ -250,9 +250,9 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('closes the current job-history period and opens a new one on a department change (default today)', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $newDepartment = Department::factory()->create();
-        $hr = w2User([Role::Hr]);
+        $hr = userWithRoles([Role::Hr]);
         Sanctum::actingAs($hr);
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['department_id' => $newDepartment->id])
@@ -267,9 +267,9 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('uses effective_date for a job-title change', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['job_title_id' => $newTitle->id, 'effective_date' => '2025-06-01'])->assertOk();
 
@@ -279,9 +279,9 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('corrects the current period in place when effective_date equals its start', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['job_title_id' => $newTitle->id, 'effective_date' => '2024-01-01'])->assertOk();
 
@@ -290,10 +290,10 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('rejects an effective_date in the future, before the current period, or before the hire date', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         EmployeeJobHistory::query()->where('employee_id', $employee->id)->update(['started_on' => '2025-01-01']);
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['job_title_id' => $newTitle->id, 'effective_date' => '2026-11-20'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
@@ -307,8 +307,8 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('rejects moving to an inactive department or job title', function () {
-        $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['department_id' => Department::factory()->inactive()->create()->id])
             ->assertUnprocessable()->assertJsonValidationErrors('department_id');
@@ -320,7 +320,7 @@ describe('PATCH employees/{id}', function () {
         $employee = Employee::factory()->terminated()->create();
         EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'started_on' => '2020-01-01', 'ended_on' => '2026-11-18']);
         $newDepartment = Department::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '07900000000', 'department_id' => $newDepartment->id, 'status' => 'active'])
             ->assertOk()
@@ -332,18 +332,18 @@ describe('PATCH employees/{id}', function () {
     });
 
     it('forbids every role without employees.manage, including the department manager', function (Role $role) {
-        $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        $employee = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '1'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('forbids a department manager and the employee themself', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $manager = Employee::factory()->inDepartment($employee->department)->create();
-        w2MakeManager($manager, $employee->department);
+        makeDepartmentManager($manager, $employee->department);
 
-        Sanctum::actingAs(w2User(employee: $manager));
+        Sanctum::actingAs(userWithRoles(employee: $manager));
         $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '1'])->assertForbidden();
 
         Sanctum::actingAs($employee->user()->firstOrFail());
@@ -359,10 +359,10 @@ describe('PATCH employees/{id}', function () {
 
 describe('POST employees/{id}/terminate', function () {
     it('terminates: status, dates, closed history, disabled account and revoked tokens', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $account = $employee->user()->firstOrFail();
         $account->createToken('phone');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'Resigned'])
             ->assertOk()
@@ -377,12 +377,12 @@ describe('POST employees/{id}/terminate', function () {
     });
 
     it('revokes every refresh session of the account: the refresh cookie no longer works', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $account = $employee->user()->firstOrFail();
         $tokens = app(AuthTokens::class);
         $phone = $tokens->issue($account, null, '10.0.0.1', 'phone');
         $laptop = $tokens->issue($account, null, '10.0.0.2', 'laptop');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'Resigned'])
             ->assertOk();
@@ -402,16 +402,16 @@ describe('POST employees/{id}/terminate', function () {
 
     it('works for an employee without an account', function () {
         $employee = Employee::factory()->create(['hire_date' => '2024-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'End'])->assertOk();
     });
 
     it('is blocked while the employee manages a department (P4), listing the departments', function () {
-        $employee = w2EmployeeWithHistory();
+        $employee = employeeWithJobHistory();
         $department = Department::factory()->create(['code' => 'OPS', 'name_ar' => 'العمليات', 'name_en' => null]);
-        w2MakeManager($employee, $department);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        makeDepartmentManager($employee, $department);
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-15', 'termination_reason' => 'x'])
             ->assertUnprocessable()
@@ -421,8 +421,8 @@ describe('POST employees/{id}/terminate', function () {
     });
 
     it('rejects a future date, a date before the hire date and an already terminated employee', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2024-01-01');
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-20', 'termination_reason' => 'x'])
             ->assertUnprocessable()->assertJsonValidationErrors('terminated_at');
@@ -437,17 +437,17 @@ describe('POST employees/{id}/terminate', function () {
     });
 
     it('rejects a date before the start of the current job-history period', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         EmployeeJobHistory::query()->where('employee_id', $employee->id)->update(['started_on' => '2025-03-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2025-02-01', 'termination_reason' => 'x'])
             ->assertUnprocessable()->assertJsonValidationErrors(['terminated_at' => __('employees.terminated_at_too_early', ['date' => '2025-03-01'])]);
     });
 
     it('locks the terminated user out of the API', function () {
-        $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'x'])->assertOk();
 
         Sanctum::actingAs($employee->user()->firstOrFail()->fresh() ?? throw new RuntimeException);
@@ -455,11 +455,11 @@ describe('POST employees/{id}/terminate', function () {
     });
 
     it('forbids every role without employees.manage', function (Role $role) {
-        $employee = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        $employee = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson("/api/v1/employees/{$employee->id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'x'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $employee = Employee::factory()->create();
@@ -470,8 +470,8 @@ describe('POST employees/{id}/terminate', function () {
 
 describe('PATCH employees/{id}: hire-date correction (decision b)', function () {
     it('moves the start of the first job-history period with the hire date', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2024-01-01');
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2024-02-15'])
             ->assertOk()
@@ -484,10 +484,10 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('moves only the first period when there are several', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         EmployeeJobHistory::query()->where('employee_id', $employee->id)->update(['ended_on' => '2024-12-31']);
         $second = EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'started_on' => '2025-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2024-03-01'])->assertOk();
 
@@ -498,10 +498,10 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('rejects a hire date after the end of the first period, and in the future', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         EmployeeJobHistory::query()->where('employee_id', $employee->id)->update(['ended_on' => '2024-12-31']);
         EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'started_on' => '2025-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2025-01-01'])
             ->assertUnprocessable()
@@ -514,8 +514,8 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('allows a future hire date while the employee has not started yet', function () {
-        $employee = w2EmployeeWithHistory('2026-12-01');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2026-12-01');
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2027-01-15'])
             ->assertOk()
@@ -527,8 +527,8 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('rejects a future hire date once the employee has started (current hire date today or past)', function (string $current) {
-        $employee = w2EmployeeWithHistory($current);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory($current);
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2026-11-20'])
             ->assertUnprocessable()->assertJsonValidationErrors('hire_date');
@@ -538,10 +538,10 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     })->with(['started today' => '2026-11-19', 'started earlier' => '2025-05-01']);
 
     it('corrects the first period in place on a department / job-title change before the employee has started', function () {
-        $employee = w2EmployeeWithHistory('2026-12-01');
+        $employee = employeeWithJobHistory('2026-12-01');
         $newDepartment = Department::factory()->create();
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['department_id' => $newDepartment->id])
             ->assertOk()
@@ -557,9 +557,9 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('accepts the corrected hire date as effective_date when both change before start', function () {
-        $employee = w2EmployeeWithHistory('2026-12-01');
+        $employee = employeeWithJobHistory('2026-12-01');
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2027-01-10', 'job_title_id' => $newTitle->id, 'effective_date' => '2027-01-10'])
             ->assertOk();
@@ -570,9 +570,9 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('rejects an effective_date other than the hire date before the employee has started', function (string $date) {
-        $employee = w2EmployeeWithHistory('2026-12-01');
+        $employee = employeeWithJobHistory('2026-12-01');
         $originalTitle = $employee->job_title_id;
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['job_title_id' => JobTitle::factory()->create()->id, 'effective_date' => $date])
             ->assertUnprocessable()
@@ -583,9 +583,9 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     })->with(['today' => '2026-11-19', 'after hire date' => '2026-12-15']);
 
     it('keeps the normal move rules once the employee has started today', function () {
-        $employee = w2EmployeeWithHistory('2026-11-19');
+        $employee = employeeWithJobHistory('2026-11-19');
         $newDepartment = Department::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['department_id' => $newDepartment->id, 'effective_date' => '2026-11-20'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
@@ -596,17 +596,17 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     });
 
     it('still creates employees with a future hire date', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
-        $this->postJson('/api/v1/employees', w2NewEmployeePayload(['hire_date' => '2027-02-01']))
+        $this->postJson('/api/v1/employees', newEmployeePayload(['hire_date' => '2027-02-01']))
             ->assertCreated()
             ->assertJsonPath('data.hire_date', '2027-02-01');
     });
 
     it('applies the corrected hire date to a job change in the same request', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
+        $employee = employeeWithJobHistory('2024-01-01');
         $newTitle = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2024-05-01', 'job_title_id' => $newTitle->id, 'effective_date' => '2024-04-01'])
             ->assertUnprocessable()
@@ -618,7 +618,7 @@ describe('PATCH employees/{id}: hire-date correction (decision b)', function () 
     it('rejects a hire date after the termination date of a terminated employee', function () {
         $employee = Employee::factory()->terminated()->create(['hire_date' => '2024-01-01', 'terminated_at' => '2025-06-30']);
         EmployeeJobHistory::factory()->create(['employee_id' => $employee->id, 'started_on' => '2024-01-01', 'ended_on' => '2025-06-30']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['hire_date' => '2025-07-01'])
             ->assertUnprocessable()
@@ -641,7 +641,7 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('corrects terminated_at and termination_reason; the last period\'s end follows; still terminated; audited', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['terminated_at' => '2026-09-30', 'termination_reason' => 'Contract ended'])
             ->assertOk()
@@ -658,7 +658,7 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('corrects only the reason without touching dates', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['termination_reason' => 'Retired'])->assertOk();
 
@@ -666,7 +666,7 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('applies the terminate date rules: not in the future, not before the hire date nor the last period', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->terminated->id}";
 
         $this->patchJson($url, ['terminated_at' => '2026-11-20'])->assertUnprocessable()->assertJsonValidationErrors('terminated_at');
@@ -685,7 +685,7 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     it('allows correcting hire date and termination date together', function () {
         $single = Employee::factory()->terminated()->create(['hire_date' => '2024-01-01', 'terminated_at' => '2024-06-30']);
         EmployeeJobHistory::factory()->create(['employee_id' => $single->id, 'started_on' => '2024-01-01', 'ended_on' => '2024-06-30']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$single->id}", ['hire_date' => '2024-08-01', 'terminated_at' => '2025-01-31'])->assertOk();
 
@@ -695,8 +695,8 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('refuses termination fields for an active employee (use terminate instead)', function () {
-        $active = w2EmployeeWithHistory();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $active = employeeWithJobHistory();
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$active->id}", ['terminated_at' => '2026-11-01'])
             ->assertUnprocessable()
@@ -708,16 +708,16 @@ describe('PATCH employees/{id}: termination correction (decision c)', function (
     });
 
     it('forbids every role without employees.manage', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/employees/{$this->terminated->id}", ['termination_reason' => 'x'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 });
 
 describe('authorization before validation (review fix 1)', function () {
     it('answers 403, not 422, to an unauthorized user sending a duplicate national ID or email', function () {
         $existing = Employee::factory()->create();
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->postJson('/api/v1/employees', ['national_id_number' => $existing->national_id_number, 'email' => $existing->email, 'employee_number' => $existing->employee_number])
             ->assertForbidden()
@@ -738,8 +738,8 @@ describe('termination reason visibility (review fix 8)', function () {
 
     it('hides termination_reason from department managers but shows status and terminated_at', function () {
         $manager = Employee::factory()->inDepartment($this->department)->create();
-        w2MakeManager($manager, $this->department);
-        Sanctum::actingAs(w2User(employee: $manager));
+        makeDepartmentManager($manager, $this->department);
+        Sanctum::actingAs(userWithRoles(employee: $manager));
 
         $this->getJson("/api/v1/employees/{$this->left->id}")
             ->assertOk()
@@ -753,19 +753,19 @@ describe('termination reason visibility (review fix 8)', function () {
     });
 
     it('shows termination_reason to employees.view_all roles and to the employee themself', function () {
-        Sanctum::actingAs(w2User([Role::Ceo]));
+        Sanctum::actingAs(userWithRoles([Role::Ceo]));
         $this->getJson("/api/v1/employees/{$this->left->id}")->assertJsonPath('data.termination_reason', 'Misconduct');
 
         // An account that is still usable (e.g. before the account was disabled) sees its own reason.
-        Sanctum::actingAs(w2User(employee: $this->left));
+        Sanctum::actingAs(userWithRoles(employee: $this->left));
         $this->getJson('/api/v1/me/profile')->assertJsonPath('data.termination_reason', 'Misconduct');
     });
 });
 
 describe('PATCH employees/{id}: employment type history (I4)', function () {
     it('records a trainee converted to permanent as a new period from effective_date', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-07-01'])
             ->assertOk()
@@ -779,10 +779,10 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
     });
 
     it('opens ONE new period when the type, department and job title change together', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
         $department = Department::factory()->create();
         $title = JobTitle::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", [
             'employment_type' => 'fixed_term', 'department_id' => $department->id, 'job_title_id' => $title->id,
@@ -795,8 +795,8 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
     });
 
     it('applies the today-or-past rule to the effective date (S14)', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01', EmploymentType::Trainee);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-11-20'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
@@ -808,8 +808,8 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
     });
 
     it('corrects the first period in place before the employee has started (S23)', function () {
-        $employee = w2EmployeeWithHistory('2026-12-01', EmploymentType::Trainee);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2026-12-01', EmploymentType::Trainee);
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent'])->assertOk();
 
@@ -819,8 +819,8 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
     });
 
     it('does not open a period when the type is unchanged, nor for a terminated employee', function () {
-        $employee = w2EmployeeWithHistory('2024-01-01');
-        Sanctum::actingAs(w2User([Role::Hr]));
+        $employee = employeeWithJobHistory('2024-01-01');
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent'])->assertOk();
         expect($employee->jobHistory()->count())->toBe(1);

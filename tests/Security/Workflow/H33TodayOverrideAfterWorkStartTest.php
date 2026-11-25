@@ -25,7 +25,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
@@ -37,8 +37,8 @@ beforeEach(function () {
     $this->colleague = Employee::factory()->inDepartment($this->department)->create();
     $this->late = Employee::factory()->create();
     ScheduleAssignment::factory()->forEmployee($this->late)->create(['work_schedule_id' => WorkSchedule::factory()->withHours('11:00', '17:00')->create()->id]);
-    $this->hr1 = w3User(Role::Hr); // works elsewhere: not self-targeting
-    $this->hr2 = w3User(Role::Hr);
+    $this->hr1 = userWithRoleList(Role::Hr); // works elsewhere: not self-targeting
+    $this->hr2 = userWithRoleList(Role::Hr);
 });
 
 function h33Payload($test, array $targets, string $from, string $to, bool $everyone = false): array
@@ -48,41 +48,41 @@ function h33Payload($test, array $targets, string $from, string $to, bool $every
 
 function h33OverrideOn($test, Employee $employee, string $date): ?string
 {
-    w3ActingAs($test->hr2);
+    actingAsUser($test->hr2);
 
     return $test->getJson("/api/v1/employees/{$employee->id}/schedule?date={$date}")->assertOk()->json('data.override.id');
 }
 
 it('H-33: an override starting today, created after the workday started, waits for a second person, then applies', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $r = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, ['department_ids' => [$this->department->id]], '2026-11-22', '2026-11-24'));
     expect($r->status())->toBe(202, 'H-33: expected a pending approval (202) at 10:00 for a workday that started at 08:00, got '.$r->status())
         ->and($r->json('data.approval_status'))->toBe('pending');
     $id = $r->json('data.id');
     expect(h33OverrideOn($this, $this->colleague, '2026-11-22'))->toBeNull('H-33: the pending override was applied today');
 
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertForbidden();
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
     expect(h33OverrideOn($this, $this->colleague, '2026-11-22'))->toBe($id);
 });
 
 it('H-33: a company-wide override starting today, created after the workday started, waits for a second person', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $r = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, [], '2026-11-22', '2026-11-22', everyone: true));
     expect($r->status())->toBe(202, 'H-33: expected 202 for a company-wide override of today at 10:00, got '.$r->status());
     expect(h33OverrideOn($this, $this->colleague, '2026-11-22'))->toBeNull('H-33: the pending override was applied today');
 });
 
 it('H-33: ANY started target is enough (one target starts at 08:00, the other at 11:00)', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $r = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, ['employee_ids' => [$this->late->id, $this->colleague->id]], '2026-11-22', '2026-11-23'));
     expect($r->status())->toBe(202, 'H-33: expected 202 because the colleague\'s workday started at 08:00, got '.$r->status());
 });
 
 it('H-33: moving a future override to start today, after the workday started, waits for a second person', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $id = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, ['department_ids' => [$this->department->id]], '2026-11-25', '2026-11-26'))->assertCreated()->json('data.id');
 
     $r = $this->patchJson("/api/v1/schedule-overrides/{$id}", ['starts_on' => '2026-11-22']);
@@ -92,14 +92,14 @@ it('H-33: moving a future override to start today, after the workday started, wa
 
 it('H-33 guard: an override for today created before the start of work applies at once', function () {
     $this->travelTo('2026-11-22 07:00:00');
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $id = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, ['department_ids' => [$this->department->id]], '2026-11-22', '2026-11-24'))->assertCreated()->json('data.id');
 
     expect(h33OverrideOn($this, $this->colleague, '2026-11-22'))->toBe($id);
 });
 
 it('H-33 guard: at 10:00 an override for today whose only target starts at 11:00 applies at once', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $id = $this->postJson('/api/v1/schedule-overrides', h33Payload($this, ['employee_ids' => [$this->late->id]], '2026-11-22', '2026-11-22'))->assertCreated()->json('data.id');
 
     expect(h33OverrideOn($this, $this->late, '2026-11-22'))->toBe($id);
@@ -114,7 +114,7 @@ it('H-33 edge guard: an override for today whose targets are all off today appli
     $team = Department::factory()->create();
     $off = Employee::factory()->inDepartment($team)->create();
     ScheduleAssignment::factory()->forEmployee($off)->create(['work_schedule_id' => $offDay->id, 'effective_from' => '2000-01-01']);
-    w3ActingAs(w3User(Role::Hr));
+    actingAsUser(userWithRoleList(Role::Hr));
 
     $status = $this->postJson('/api/v1/schedule-overrides', [
         'work_schedule_id' => WorkSchedule::factory()->withHours('12:00', '13:00')->create()->id,

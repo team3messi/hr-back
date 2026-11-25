@@ -94,7 +94,7 @@ it('P2: a waiting ceo / deputy_ceo step of an in-flight instance never reaches t
 
 it('P3: the CEO or the Deputy as the manager of the requester\'s own department never gets the manager step', function (string $who) {
     $dept = Department::factory()->create(['manager_employee_id' => $this->w->{$who}->employee_id]);
-    $worker = w3InDepartment(w3User(), $dept);
+    $worker = moveUserToDepartment(userWithRoleList(), $dept);
     $id = v29Submit($worker, 'leave');
     $first = v29Pending($id);
     expect($first?->assigned_employee_id ?? null)->not->toBe($this->w->{$who}->employee_id, "P3 {$who}: the executive manager got the step")

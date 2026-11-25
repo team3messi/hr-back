@@ -176,7 +176,7 @@ it('shows requests by visibility, and the ready list to the storekeeper only', f
         ->and($ids())->toHaveCount(2);
     $this->getJson("/api/v1/item-requests/{$mine->id}")->assertOk()->assertJsonPath('data.approval.status', 'approved');
 
-    Sanctum::actingAs(w2User([Role::Ceo]));
+    Sanctum::actingAs(userWithRoles([Role::Ceo]));
     expect($ids())->toBe([]);
 });
 

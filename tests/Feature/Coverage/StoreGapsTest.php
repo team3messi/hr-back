@@ -92,13 +92,13 @@ it('lists, creates and updates categories with validation and rights', function 
 
     Sanctum::actingAs($this->s['user']);
     $this->patchJson("/api/v1/store/categories/{$category->id}", ['name_en' => 'x'])->assertForbidden();
-    Sanctum::actingAs(w2User([Role::DeputyCeo]));
+    Sanctum::actingAs(userWithRoles([Role::DeputyCeo]));
     $this->postJson('/api/v1/store/categories', ['name_ar' => 'y'])->assertForbidden();
 });
 
 it('never lets the storekeeper receive a handover for a department they receive for (G-11)', function () {
     $keeperEmployee = Employee::query()->findOrFail($this->s['keeper']->employee_id);
-    w2MakeManager($keeperEmployee, $this->s['department']);
+    makeDepartmentManager($keeperEmployee, $this->s['department']);
     stStock($this->paper, '5');
     Sanctum::actingAs($this->s['keeper']);
 

@@ -110,7 +110,7 @@ it('ROOMS (RM-R8/RM-R3): HR sets an employee\'s room; personal custody shows in 
     expect(rmCall($this->w->manager, 'PATCH', "/api/v1/employees/{$this->w->employee->employee_id}", ['room_id' => $this->room])->status())->toBeIn([403, 422]);
     expect(DB::table('employees')->where('id', $this->w->employee->employee_id)->value('room_id'))->toBeNull('R8: the head set an employee\'s room');
     expect(rmCall($this->w->hr, 'PATCH', "/api/v1/employees/{$this->w->employee->employee_id}", ['room_id' => $this->room])->status())->toBe(200);
-    $laptop = w3Custody($this->w->employee->employee, '1'); // personal custody
+    $laptop = makeCustody($this->w->employee->employee, '1'); // personal custody
     rmRegister($this->w->hr, $this->room, [['item_id' => $this->ac->id, 'quantity' => 1, 'condition' => 'used']])->assertCreated();
 
     $view = rmCall($this->w->hr, 'GET', "/api/v1/rooms/{$this->room}/custody")->assertOk()->json('data');

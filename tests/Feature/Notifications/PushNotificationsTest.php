@@ -65,7 +65,7 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->push = new FakePushSender;
     app()->instance(PushSender::class, $this->push);
-    $this->user = w2User();
+    $this->user = userWithRoles();
     config(['hr.push.allowed_endpoint_hosts' => [...config()->array('hr.push.allowed_endpoint_hosts'), 'push.example.test']]); // G-30 allowlist: the test push service
     $this->subscription = ['endpoint' => 'https://push.example.test/abc', 'keys' => ['p256dh' => 'BPk3x_-Q', 'auth' => 'aXr0=']];
 });
@@ -90,7 +90,7 @@ it('subscribes idempotently, moves an endpoint to the latest user, and unsubscri
         ->and($row->endpoint_hash)->toBe(hash('sha256', 'https://push.example.test/abc'))
         ->and($row->p256dh)->toBe('BPk3x_-Q');
 
-    $other = w2User();
+    $other = userWithRoles();
     $this->actingAs($other)->postJson('/api/v1/push-subscriptions', $this->subscription)->assertNoContent();
     expect(PushSubscription::query()->sole()->user_id)->toBe($other->id);
 

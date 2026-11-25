@@ -57,14 +57,17 @@ final class ExportController extends Controller
     public function store(StoreExportRequest $request, RequestExport $action, ExportRowsAsJson $json): JsonResponse
     {
         if ($request->exportFormat() === ExportFormat::Json) {
+            $result = $json->handle($this->user($request), $request->exportList(), $request->filters());
+
             /**
-             * `json` (V31): every matching row at once.
+             * `json` (V31): every matching row at once; `columns` names each cell position (same order as every row),
+             * labelled in the request's language.
              *
              * @status 200
              *
-             * @body array{data: list<list<string|int|float|bool|null>>}
+             * @body array{data: list<list<string|int|float|bool|null>>, columns: list<array{key: string, label: string}>}
              */
-            return response()->json(['data' => $json->handle($this->user($request), $request->exportList(), $request->filters())]);
+            return response()->json(['data' => $result['rows'], 'columns' => $result['columns']]);
         }
 
         $export = $action->handle($this->user($request), $request->exportList(), $request->exportFormat(), $request->filters());

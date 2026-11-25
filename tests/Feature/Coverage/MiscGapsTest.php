@@ -55,7 +55,7 @@ it('validates the handover scan upload', function () {
     Storage::fake('local');
     $this->seed(RolesAndPermissionsSeeder::class);
     $handover = Handover::factory()->create();
-    Sanctum::actingAs(w2User([Role::Storekeeper]));
+    Sanctum::actingAs(userWithRoles([Role::Storekeeper]));
 
     $url = "/api/v1/handovers/{$handover->id}/attachments";
     $this->post($url, [], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('file');
@@ -64,7 +64,7 @@ it('validates the handover scan upload', function () {
     $this->post($url, ['file' => UploadedFile::fake()->create('scan.pdf', 11 * 1024, 'application/pdf')], ['Accept' => 'application/json'])
         ->assertUnprocessable()->assertJsonValidationErrors('file');
 
-    Sanctum::actingAs(w2User());
+    Sanctum::actingAs(userWithRoles());
     $this->post($url, ['file' => UploadedFile::fake()->create('scan.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertForbidden();
 });
 
@@ -72,10 +72,10 @@ it('restoring a document that is not deleted changes nothing; only documents.man
     $this->seed(RolesAndPermissionsSeeder::class);
     $document = EmployeeDocument::factory()->create();
 
-    Sanctum::actingAs(w2User());
+    Sanctum::actingAs(userWithRoles());
     $this->postJson("/api/v1/documents/{$document->id}/restore")->assertForbidden();
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     $this->postJson("/api/v1/documents/{$document->id}/restore")->assertOk();
     expect($document->fresh()?->trashed())->toBeFalse();
 

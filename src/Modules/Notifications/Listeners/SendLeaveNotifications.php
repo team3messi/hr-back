@@ -20,7 +20,7 @@ use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Models\ApprovalInstanceStep;
 
 /**
- * Leave notifications (W2's Leave events, all dispatched after commit):
+ * Leave notifications (Leave events, all dispatched after commit):
  *  - LeaveRecorded (E13: HR recorded leave, approved at once) → the employee, and their current department
  *    manager (the nearest manager up the tree who is not the employee).
  *  - LeaveCancelled (R16: approved leave cancelled before it starts) → active hr users, except the canceller.

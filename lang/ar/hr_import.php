@@ -19,7 +19,6 @@ return [
         'no_sheet' => 'لا يحتوي المصنف على جدول باسم «:sheet».',
     ],
     'rows' => [
-        'kind_unavailable' => 'هذا النوع من الاستيراد غير متاح بعد.',
         'not_allowed' => 'لا تملك صلاحية تنفيذ هذا الصف.',
         'required' => 'العمود «:column» مطلوب.',
         'formula_without_value' => 'الخلية «:column» صيغة بلا قيمة محسوبة.',
@@ -45,7 +44,7 @@ return [
         'unchanged_employee' => 'هذا الموظف مسجل بهذه البيانات نفسها: لا شيء لتطبيقه.',
         'conflict_existing_employee' => 'يوجد موظف بهذا الرقم: تخطَّ الصف أو حدّث بيانات ذلك الموظف.',
         'conflict_department_head' => 'لهذا القسم رئيس حالياً: تخطَّ الصف للإبقاء عليه.',
-        // Contracts (slave3).
+        // Contracts
         'employee_unknown' => 'لا يوجد موظف بالرقم ":number".',
         'employee_terminated' => 'الموظف ":number" منتهية خدمته: يُستورد العقد الحالي فقط.',
         'own_contract' => 'لا يمكنك إضافة عقدك الخاص.',

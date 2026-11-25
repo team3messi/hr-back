@@ -9,6 +9,7 @@ use Modules\Identity\Actions\ResetPassword;
 use Modules\Identity\Actions\SendPasswordResetLink;
 use Modules\Identity\Http\Requests\ForgotPasswordRequest;
 use Modules\Identity\Http\Requests\ResetPasswordRequest;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
  * @tags Auth
@@ -22,6 +23,8 @@ final class PasswordResetController
      * whether or not such an account exists. Users without an email ask HR for a temporary password.
      *
      * @unauthenticated
+     *
+     * @throws TooManyRequestsHttpException more than 6 attempts a minute
      */
     public function forgot(ForgotPasswordRequest $request, SendPasswordResetLink $sendLink): JsonResponse
     {
@@ -44,6 +47,8 @@ final class PasswordResetController
      * every device. Invalid or expired token → 422 on `email`.
      *
      * @unauthenticated
+     *
+     * @throws TooManyRequestsHttpException more than 6 attempts a minute
      */
     public function reset(ResetPasswordRequest $request, ResetPassword $resetPassword): JsonResponse
     {

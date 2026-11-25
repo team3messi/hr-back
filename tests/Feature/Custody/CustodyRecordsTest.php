@@ -11,12 +11,12 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CustodyFixtures.php';
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld();
+    $this->w = custodyWorld();
 });
 
 describe('CustodyRegistry', function () {
     it('opens personal custody from a handover line, held by the recipient since the handover', function () {
-        $record = w3Custody($this->w->employee->employee, '2');
+        $record = makeCustody($this->w->employee->employee, '2');
 
         expect($record->status)->toBe(CustodyStatus::Open)
             ->and($record->holder_type->value)->toBe('employee')
@@ -27,7 +27,7 @@ describe('CustodyRegistry', function () {
     });
 
     it('opens shared custody for a department', function () {
-        $record = w3Custody($this->w->it);
+        $record = makeCustody($this->w->it);
 
         expect($record->holder_type->value)->toBe('department')
             ->and($record->holder_department_id)->toBe($this->w->it->id)
@@ -35,7 +35,7 @@ describe('CustodyRegistry', function () {
     });
 
     it('closes an open record once', function () {
-        $record = w3Custody($this->w->employee->employee);
+        $record = makeCustody($this->w->employee->employee);
         $registry = app(CustodyRegistry::class);
 
         $registry->close($record, CustodyStatus::Returned, $this->w->storekeeper, 'done');
@@ -48,10 +48,10 @@ describe('CustodyRegistry', function () {
 
 describe('GET employees/{id}/custody', function () {
     it('lists the open personal custody (history with status=all)', function () {
-        $open = w3Custody($this->w->employee->employee, '3');
-        $closed = w3Custody($this->w->employee->employee);
+        $open = makeCustody($this->w->employee->employee, '3');
+        $closed = makeCustody($this->w->employee->employee);
         app(CustodyRegistry::class)->close($closed, CustodyStatus::Returned, null, null);
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/custody")
             ->assertOk()
@@ -65,38 +65,38 @@ describe('GET employees/{id}/custody', function () {
     });
 
     it('is visible to the employee, their managers and custody.view_all; not to others', function () {
-        w3Custody($this->w->employee->employee);
+        makeCustody($this->w->employee->employee);
         $url = "/api/v1/employees/{$this->w->employee->employee_id}/custody";
 
         foreach ([$this->w->employee, $this->w->manager, $this->w->topManager, $this->w->admin, $this->w->hr, $this->w->storekeeper] as $allowed) {
-            w3ActingAs($allowed);
+            actingAsUser($allowed);
             $this->getJson($url)->assertOk();
         }
 
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
         $this->getJson($url)->assertForbidden();
     });
 });
 
 describe('GET departments/{id}/custody', function () {
     it('is visible to the department managers, its follow-up person and custody.view_all', function () {
-        w3Custody($this->w->it);
+        makeCustody($this->w->it);
         DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
         $url = "/api/v1/departments/{$this->w->it->id}/custody";
 
         foreach ([$this->w->manager, $this->w->topManager, $this->w->colleague, $this->w->storekeeper, $this->w->hr] as $allowed) {
-            w3ActingAs($allowed);
+            actingAsUser($allowed);
             $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
         }
 
-        foreach ([$this->w->employee, w3ManagerOf(Department::factory()->create())] as $refused) {
-            w3ActingAs($refused);
+        foreach ([$this->w->employee, managerUserOf(Department::factory()->create())] as $refused) {
+            actingAsUser($refused);
             $this->getJson($url)->assertForbidden();
         }
     });
 
     it('validates the status filter', function () {
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
 
         $this->getJson("/api/v1/departments/{$this->w->it->id}/custody?status=lost")->assertUnprocessable()->assertJsonValidationErrors('status');
     });

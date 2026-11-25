@@ -10,7 +10,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Models\AuditLog;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 /*
  * H-32 edit (agreed rule): an edit of an APPLIED override touching worked hours is stored as a proposal; the applied
@@ -25,27 +25,27 @@ beforeEach(function () {
     $this->other = Department::factory()->create();
     $this->colleague = Employee::factory()->inDepartment($this->department)->create();
     $this->moved = Employee::factory()->inDepartment($this->other)->create();
-    $this->hr1 = w3User(Role::Hr);
-    $this->hr2 = w3User(Role::Hr);
+    $this->hr1 = userWithRoleList(Role::Hr);
+    $this->hr2 = userWithRoleList(Role::Hr);
 
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->id = $this->postJson('/api/v1/schedule-overrides', [
         'work_schedule_id' => $this->lenient->id, 'name_ar' => 'دوام', 'starts_on' => '2026-11-15', 'ends_on' => '2026-11-30',
         'applies_to_everyone' => false, 'department_ids' => [$this->department->id],
     ])->assertStatus(202)->json('data.id');
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$this->id}/approve")->assertOk();
 });
 
 function pcOn($test, Employee $employee, string $date): ?string
 {
-    w3ActingAs($test->hr2);
+    actingAsUser($test->hr2);
 
     return $test->getJson("/api/v1/employees/{$employee->id}/schedule?date={$date}")->assertOk()->json('data.override.id');
 }
 
 it('stores the edit as a proposal and keeps the applied version until a second person approves it', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $r = $this->patchJson("/api/v1/schedule-overrides/{$this->id}", ['department_ids' => [$this->other->id]])->assertStatus(202)
         ->assertJsonPath('data.changes_pending', true)
         ->assertJsonPath('data.pending_changes.department_ids', [$this->other->id])
@@ -55,11 +55,11 @@ it('stores the edit as a proposal and keeps the applied version until a second p
     expect(pcOn($this, $this->colleague, '2026-11-16'))->toBe($this->id)
         ->and(pcOn($this, $this->moved, '2026-11-16'))->toBeNull();
 
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$this->id}/approve")->assertForbidden();
     $this->deleteJson("/api/v1/schedule-overrides/{$this->id}")->assertUnprocessable();
 
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$this->id}/approve")->assertOk()
         ->assertJsonPath('data.changes_pending', false)
         ->assertJsonPath('data.pending_changes', null);
@@ -71,7 +71,7 @@ it('stores the edit as a proposal and keeps the applied version until a second p
 });
 
 it('replaces the proposal with a newer edit', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->patchJson("/api/v1/schedule-overrides/{$this->id}", ['ends_on' => '2026-11-25'])->assertStatus(202);
     $this->patchJson("/api/v1/schedule-overrides/{$this->id}", ['ends_on' => '2026-11-27'])->assertStatus(202)
         ->assertJsonPath('data.pending_changes.ends_on', '2026-11-27')
@@ -79,7 +79,7 @@ it('replaces the proposal with a newer edit', function () {
 });
 
 it('edits a future-only applied override directly', function () {
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $future = $this->postJson('/api/v1/schedule-overrides', [
         'work_schedule_id' => $this->lenient->id, 'name_ar' => 'دوام', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-05',
         'applies_to_everyone' => false, 'department_ids' => [$this->department->id],

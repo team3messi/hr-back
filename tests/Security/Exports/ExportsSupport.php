@@ -111,9 +111,9 @@ if (! function_exists('expWorld')) {
         // Store / custody.
         ItemRequest::factory()->create(['employee_id' => $w->employee->employee_id, 'reason' => 'item for employee']);
         ItemRequest::factory()->create(['employee_id' => $w->opsWorker->employee_id, 'reason' => 'item for ops']);
-        w3Custody($w->employee->employee);
-        w3Custody($w->opsWorker->employee);
-        w3Custody($w->it->refresh());
+        makeCustody($w->employee->employee);
+        makeCustody($w->opsWorker->employee);
+        makeCustody($w->it->refresh());
 
         // A circular of IT (published by its manager through the API that exists today).
         Sanctum::actingAs($w->itManager);

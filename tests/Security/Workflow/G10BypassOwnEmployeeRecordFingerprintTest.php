@@ -28,7 +28,7 @@ it('G-10 bypass: HR cannot edit its own employee record to adopt a PIN with unma
     $self = lvEmployee();
     $self->update(['fingerprint_id' => null]);
     $punch = AttendancePunch::factory()->unmatched('777')->at('2026-11-22 07:55:00')->create();
-    Sanctum::actingAs(w2User([Role::Hr], employee: $self));
+    Sanctum::actingAs(userWithRoles([Role::Hr], employee: $self));
 
     $status = $this->patchJson("/api/v1/employees/{$self->id}", ['fingerprint_id' => '777'])->status();
 

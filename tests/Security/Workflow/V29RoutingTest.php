@@ -104,7 +104,7 @@ it('V29 pin (a): a skipped manager step records the reason no_department_manager
 })->with(['manager', 'no-manager department']);
 
 it('V29 pin (e): an HR member in a department with a manager: that manager first, then another HR member', function () {
-    $hrInIt = w3InDepartment(w3User(Role::Hr), $this->w->it);
+    $hrInIt = moveUserToDepartment(userWithRoleList(Role::Hr), $this->w->it);
     $id = v29Submit($hrInIt, 'administrative_need');
     $first = v29Pending($id);
     expect($first?->assigned_employee_id)->toBe($this->w->manager->employee_id, 'V29 pin (e): the HR member\'s own manager is not first');

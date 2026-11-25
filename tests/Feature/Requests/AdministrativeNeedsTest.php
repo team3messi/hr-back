@@ -14,17 +14,17 @@ use Modules\Workflow\Models\ApprovalInstance;
 use Modules\Workflow\Models\Delegation;
 use Modules\Workflow\Services\ApprovalEngine;
 
-require_once __DIR__.'/w3_needs_helpers.php';
+require_once __DIR__.'/needs_helpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
     $this->travelTo('2026-11-19 10:00:00'); // Thursday
-    $this->w = w3NeedsWorld();
+    $this->w = needsWorld();
 });
 
 describe('POST administrative-needs', function () {
     it('submits my own need into its chain: department manager first', function () {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $response = $this->postJson('/api/v1/administrative-needs', ['title' => 'طلب قرطاسية', 'description' => 'أقلام'], ['Accept-Language' => 'en'])
             ->assertCreated()
@@ -46,7 +46,7 @@ describe('POST administrative-needs', function () {
     });
 
     it('stores an optional, non-restricted attachment', function () {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $this->post('/api/v1/administrative-needs', [
             'title' => 'طلب', 'description' => 'وصف', 'attachment' => UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'),
@@ -59,7 +59,7 @@ describe('POST administrative-needs', function () {
 
     it('lets a manager submit on behalf of an employee in their subtree: the manager step is skipped', function (string $who) {
         $submitter = $who === 'direct manager' ? $this->w->manager : $this->w->topManager;
-        w3ActingAs($submitter);
+        actingAsUser($submitter);
 
         $this->postJson('/api/v1/administrative-needs', ['employee_id' => $this->w->employee->employee_id, 'title' => 'طلب', 'description' => 'وصف'], ['Accept-Language' => 'en'])
             ->assertCreated()
@@ -75,25 +75,25 @@ describe('POST administrative-needs', function () {
         [$user, $employeeId] = match ($case) {
             'colleague' => [$this->w->colleague, $this->w->employee->employee_id],
             'hr' => [$this->w->hr, $this->w->employee->employee_id],
-            'other manager' => [w3ManagerOf(Department::factory()->create()), $this->w->employee->employee_id],
+            'other manager' => [managerUserOf(Department::factory()->create()), $this->w->employee->employee_id],
             'sub-department manager for the parent staff' => [$this->w->manager, $this->w->topManager->employee_id],
             'unknown id' => [$this->w->manager, '0195f3b0-0000-7000-8000-000000000000'],
             'malformed id' => [$this->w->manager, 'abc'],
         };
-        w3ActingAs($user);
+        actingAsUser($user);
 
         $this->postJson('/api/v1/administrative-needs', ['employee_id' => $employeeId, 'title' => 'طلب', 'description' => 'وصف'])->assertForbidden();
         expect(AdministrativeNeed::query()->count())->toBe(0);
     })->with(['colleague', 'hr', 'other manager', 'sub-department manager for the parent staff', 'unknown id', 'malformed id']);
 
     it('refuses an account without an employee record', function () {
-        w3ActingAs(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
+        actingAsUser(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
 
         $this->postJson('/api/v1/administrative-needs', ['title' => 'طلب', 'description' => 'وصف'])->assertForbidden();
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $this->post('/api/v1/administrative-needs', ['title' => 'طلب', 'description' => 'وصف', ...$payload], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors($error);
@@ -106,7 +106,7 @@ describe('POST administrative-needs', function () {
     it('rolls everything back, including the file, when the engine finds no approver', function () {
         // V29: no HR user and no Deputy CEO left (the CEO is never an approver).
         User::role([Role::Hr->value, Role::Ceo->value, Role::DeputyCeo->value])->get()->each(fn (User $u) => $u->update(['is_active' => false]));
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $this->post('/api/v1/administrative-needs', [
             'title' => 'طلب', 'description' => 'وصف', 'attachment' => UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'),
@@ -118,7 +118,7 @@ describe('POST administrative-needs', function () {
 
     it('refuses (422) a submission for a terminated employee, also on behalf', function () {
         $this->w->employee->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-18']);
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
 
         $this->postJson('/api/v1/administrative-needs', ['employee_id' => $this->w->employee->employee_id, 'title' => 'طلب', 'description' => 'وصف'])
             ->assertUnprocessable()->assertJsonValidationErrors('request');
@@ -133,14 +133,14 @@ describe('POST administrative-needs', function () {
 
 describe('deciding through the approval steps', function () {
     it('is completed by Administration, with the approval note as completion note', function () {
-        $need = w3SubmitNeed($this->w->employee);
+        $need = submitNeed($this->w->employee);
 
-        w3ActingAs($this->w->manager);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve')->assertOk();
+        actingAsUser($this->w->manager);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve')->assertOk();
         expect($need->refresh()->status->value)->toBe('pending');
 
-        w3ActingAs($this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve', ['note' => 'سُلّمت المواد'])->assertOk();
+        actingAsUser($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve', ['note' => 'سُلّمت المواد'])->assertOk();
 
         $need->refresh();
         expect($need->status->value)->toBe('completed')
@@ -148,7 +148,7 @@ describe('deciding through the approval steps', function () {
             ->and($need->completed_by_user_id)->toBe($this->w->admin->id)
             ->and($need->completed_at?->toIso8601String())->toBe('2026-11-19T10:00:00+03:00');
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/administrative-needs/{$need->id}", ['Accept-Language' => 'en'])
             ->assertOk()
             ->assertJsonPath('data.status_label', 'Completed')
@@ -159,28 +159,28 @@ describe('deciding through the approval steps', function () {
     });
 
     it('can be completed without a note', function () {
-        $need = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
 
-        w3ActingAs($this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve')->assertOk();
+        actingAsUser($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve')->assertOk();
 
         expect($need->refresh()->status->value)->toBe('completed')->and($need->completion_note)->toBeNull();
     });
 
     it('is rejected (with the reason in the steps) by the manager or by Administration', function (string $by) {
-        $need = w3SubmitNeed($this->w->employee);
+        $need = submitNeed($this->w->employee);
 
         if ($by === 'administration') {
-            w3ActingAs($this->w->manager);
-            $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve')->assertOk();
+            actingAsUser($this->w->manager);
+            $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve')->assertOk();
         }
 
-        w3ActingAs($by === 'manager' ? $this->w->manager : $this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/reject', ['reason' => 'غير متوفر'])->assertOk();
+        actingAsUser($by === 'manager' ? $this->w->manager : $this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/reject', ['reason' => 'غير متوفر'])->assertOk();
 
         expect($need->refresh()->status->value)->toBe('rejected')->and($need->completed_at)->toBeNull();
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $steps = $this->getJson("/api/v1/administrative-needs/{$need->id}")->json('data.approval.steps');
         expect(collect($steps)->firstWhere('status', 'rejected')['note'])->toBe('غير متوفر');
     })->with(['manager', 'administration']);
@@ -188,7 +188,7 @@ describe('deciding through the approval steps', function () {
 
 describe('POST administrative-needs/{id}/withdraw', function () {
     it('lets the requester withdraw a pending need', function () {
-        $need = w3SubmitNeed($this->w->employee);
+        $need = submitNeed($this->w->employee);
 
         $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw", ['reason' => 'لم يعد مطلوباً'])
             ->assertOk()
@@ -196,18 +196,18 @@ describe('POST administrative-needs/{id}/withdraw', function () {
             ->assertJsonPath('data.approval.status', 'cancelled')
             ->assertJsonPath('data.approval.cancel_reason', 'لم يعد مطلوباً');
 
-        expect(w3InstanceOf($need)->steps()->where('status', 'pending')->exists())->toBeFalse();
+        expect(approvalInstanceOfNeed($need)->steps()->where('status', 'pending')->exists())->toBeFalse();
     });
 
     it('lets the manager who submitted on behalf withdraw it', function () {
-        $need = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
 
         $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertOk()->assertJsonPath('data.status', 'cancelled');
     });
 
     it('refuses anyone else, even a manager or Administration', function (string $who) {
-        $need = w3SubmitNeed($this->w->employee);
-        w3ActingAs(match ($who) {
+        $need = submitNeed($this->w->employee);
+        actingAsUser(match ($who) {
             'manager' => $this->w->manager,
             'administration' => $this->w->admin,
             'colleague' => $this->w->colleague,
@@ -218,44 +218,44 @@ describe('POST administrative-needs/{id}/withdraw', function () {
     })->with(['manager', 'administration', 'colleague']);
 
     it('never cancels a need completed meanwhile (stale withdraw racing the final approval)', function () {
-        $need = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
         $stale = AdministrativeNeed::query()->with('approvalInstance')->findOrFail($need->id); // loaded while pending
-        w3ActingAs($this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve', ['note' => 'تم'])->assertOk();
+        actingAsUser($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve', ['note' => 'تم'])->assertOk();
 
         expect(fn () => app(WithdrawAdministrativeNeed::class)->handle($stale, $this->w->manager, null))->toThrow(ValidationException::class);
 
         expect($need->refresh()->status->value)->toBe('completed')
-            ->and(w3InstanceOf($need)->status->value)->toBe('approved');
+            ->and(approvalInstanceOfNeed($need)->status->value)->toBe('approved');
     });
 
     it('rolls back an engine cancellation of a completed need (defence in depth in onCancelled)', function () {
-        $need = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
-        w3ActingAs($this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/approve')->assertOk();
+        $need = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        actingAsUser($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/approve')->assertOk();
 
-        expect(fn () => app(ApprovalEngine::class)->cancel(w3InstanceOf($need), $this->w->admin, 'x'))->toThrow(ValidationException::class);
+        expect(fn () => app(ApprovalEngine::class)->cancel(approvalInstanceOfNeed($need), $this->w->admin, 'x'))->toThrow(ValidationException::class);
 
         expect($need->refresh()->status->value)->toBe('completed')
-            ->and(w3InstanceOf($need)->status->value)->toBe('approved');
+            ->and(approvalInstanceOfNeed($need)->status->value)->toBe('approved');
     });
 
     it('cancels pending needs when the employee is terminated (E6), keeping completed ones', function () {
-        $completed = w3SubmitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
-        w3ActingAs($this->w->admin);
-        $this->postJson('/api/v1/approval-steps/'.w3PendingStep($completed)->id.'/approve')->assertOk();
-        $pending = w3SubmitNeed($this->w->employee);
+        $completed = submitNeed($this->w->manager, ['employee_id' => $this->w->employee->employee_id]);
+        actingAsUser($this->w->admin);
+        $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($completed)->id.'/approve')->assertOk();
+        $pending = submitNeed($this->w->employee);
 
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
         $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-11-19', 'termination_reason' => 'استقالة'])->assertOk();
 
         expect($pending->refresh()->status->value)->toBe('cancelled')
-            ->and(w3InstanceOf($pending)->cancel_reason)->toBe(__('requests.cancelled_terminated'))
+            ->and(approvalInstanceOfNeed($pending)->cancel_reason)->toBe(__('requests.cancelled_terminated'))
             ->and($completed->refresh()->status->value)->toBe('completed');
     });
 
     it('refuses (422) a need that is no longer pending', function () {
-        $need = w3SubmitNeed($this->w->employee);
+        $need = submitNeed($this->w->employee);
         $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertOk();
 
         $this->postJson("/api/v1/administrative-needs/{$need->id}/withdraw")->assertUnprocessable()->assertJsonValidationErrors('request');
@@ -264,12 +264,12 @@ describe('POST administrative-needs/{id}/withdraw', function () {
 
 describe('GET administrative-needs and GET administrative-needs/{id}', function () {
     it('shows each user what they may see', function () {
-        $own = w3SubmitNeed($this->w->employee);
-        $colleagues = w3SubmitNeed($this->w->colleague);
-        w3SubmitNeed($this->w->hr); // OPS has no manager: straight to Administration
+        $own = submitNeed($this->w->employee);
+        $colleagues = submitNeed($this->w->colleague);
+        submitNeed($this->w->hr); // OPS has no manager: straight to Administration
 
         $ids = function (User $as): array {
-            w3ActingAs($as);
+            actingAsUser($as);
 
             return collect($this->getJson('/api/v1/administrative-needs')->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
         };
@@ -279,15 +279,15 @@ describe('GET administrative-needs and GET administrative-needs/{id}', function 
             ->and($ids($this->w->topManager))->toBe(collect([$own->id, $colleagues->id])->sort()->values()->all())
             ->and($ids($this->w->hr))->toHaveCount(3)
             ->and($ids($this->w->admin))->toHaveCount(3)
-            ->and($ids(w3ManagerOf(Department::factory()->create())))->toBe([]);
+            ->and($ids(managerUserOf(Department::factory()->create())))->toBe([]);
     });
 
     it('filters by status, employee and mine', function () {
-        $pending = w3SubmitNeed($this->w->employee);
-        $withdrawn = w3SubmitNeed($this->w->employee);
+        $pending = submitNeed($this->w->employee);
+        $withdrawn = submitNeed($this->w->employee);
         $this->postJson("/api/v1/administrative-needs/{$withdrawn->id}/withdraw")->assertOk();
-        w3SubmitNeed($this->w->colleague);
-        w3ActingAs($this->w->hr);
+        submitNeed($this->w->colleague);
+        actingAsUser($this->w->hr);
 
         $this->getJson('/api/v1/administrative-needs?status=cancelled')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $withdrawn->id);
         $this->getJson("/api/v1/administrative-needs?employee_id={$this->w->employee->employee_id}")->assertJsonCount(2, 'data');
@@ -297,45 +297,45 @@ describe('GET administrative-needs and GET administrative-needs/{id}', function 
     });
 
     it('shows the detail to the requester, managers, request viewers, the approver and their delegate', function () {
-        $need = w3SubmitNeed($this->w->employee);
-        $delegate = w3InDepartment(w3User(), $this->w->ops);
+        $need = submitNeed($this->w->employee);
+        $delegate = moveUserToDepartment(userWithRoleList(), $this->w->ops);
         Delegation::query()->create([
             'delegator_employee_id' => $this->w->manager->employee_id, 'delegate_employee_id' => $delegate->employee_id,
             'starts_on' => '2026-11-19', 'ends_on' => '2026-11-20',
         ]);
 
         foreach ([$this->w->employee, $this->w->manager, $this->w->topManager, $this->w->hr, $this->w->admin, $delegate] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertOk()->assertJsonStructure(['data' => ['approval' => ['steps', 'timeline']]]);
         }
 
-        foreach ([$this->w->colleague, w3ManagerOf(Department::factory()->create())] as $outsider) {
-            w3ActingAs($outsider);
+        foreach ([$this->w->colleague, managerUserOf(Department::factory()->create())] as $outsider) {
+            actingAsUser($outsider);
             $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
         }
     });
 
     it('lets whoever sees the need open its attachment', function () {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $id = $this->post('/api/v1/administrative-needs', [
             'title' => 'طلب', 'description' => 'وصف', 'attachment' => UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertCreated()->json('data.attachments.0.id');
 
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $this->getJson("/api/v1/attachments/{$id}/download")->assertOk();
 
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
         $this->getJson("/api/v1/attachments/{$id}/download")->assertNotFound();
     });
 
     it('is refused for an account without an employee record and without requests.view_all', function () {
-        w3ActingAs(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
+        actingAsUser(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
 
         $this->getJson('/api/v1/administrative-needs')->assertForbidden();
     });
 
     it('returns 404 for an unknown need and requires authentication', function () {
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
         $this->getJson('/api/v1/administrative-needs/0195f3b0-0000-7000-8000-000000000000')->assertNotFound();
 
         app('auth')->forgetGuards();
@@ -348,13 +348,13 @@ describe('GET administrative-needs filters (B3-5)', function () {
         $this->w->employee->employee->update(['full_name_ar' => 'سارة الفلاني', 'employee_number' => 'E90001']);
         $this->w->hr->employee->update(['full_name_ar' => 'منى العلاني', 'employee_number' => 'E90002']);
         $this->travelTo('2026-11-17 09:00:00');
-        $ink = w3SubmitNeed($this->w->employee, ['title' => 'Printer ink', 'description' => 'Black']);
+        $ink = submitNeed($this->w->employee, ['title' => 'Printer ink', 'description' => 'Black']);
         $this->travelTo('2026-11-19 23:30:00'); // late evening (Asia/Baghdad) still counts as the 19th
-        $chair = w3SubmitNeed($this->w->colleague, ['title' => 'Chair', 'description' => 'For the printer room']);
-        $paper = w3SubmitNeed($this->w->hr, ['title' => 'Printer paper']); // outside the IT head's scope
+        $chair = submitNeed($this->w->colleague, ['title' => 'Chair', 'description' => 'For the printer room']);
+        $paper = submitNeed($this->w->hr, ['title' => 'Printer paper']); // outside the IT head's scope
 
         $ids = function (User $as, array $query): array {
-            w3ActingAs($as);
+            actingAsUser($as);
 
             return collect($this->getJson('/api/v1/administrative-needs?'.http_build_query($query))->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
         };
@@ -371,7 +371,7 @@ describe('GET administrative-needs filters (B3-5)', function () {
             ->and($ids($this->w->hr, ['search' => 'printer']))->toBe($sorted($ink, $chair, $paper))
             ->and($ids($this->w->employee, ['search' => 'printer']))->toBe($sorted($ink));
 
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $this->getJson('/api/v1/administrative-needs?from=2026-11-19&to=2026-11-18')->assertUnprocessable()->assertJsonValidationErrors('to');
         $this->getJson('/api/v1/administrative-needs?from=19-11-2026')->assertUnprocessable()->assertJsonValidationErrors('from');
     });

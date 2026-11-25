@@ -33,6 +33,23 @@ it('answers in Arabic with Accept-Language: ar, as UTF-8 text (no \\u escapes)',
         ->and($response->getContent())->not->toContain('\u06');
 });
 
+it('translates the default 401 and the throttle 429 (Accept-Language: ar → Arabic; English unchanged)', function () {
+    $this->getJson('/api/v1/auth/me')->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
+    $arabic = $this->getJson('/api/v1/auth/me', ['Accept-Language' => 'ar'])->assertUnauthorized(); // per request: withHeaders() would stick
+    expect($arabic->json('message'))->toBe(__('http.unauthenticated', [], 'ar'))->toMatch('/\p{Arabic}/u');
+
+    foreach (range(1, 6) as $_) {
+        $this->postJson('/api/v1/auth/confirm-email', ['token' => 'not-a-token'])->assertUnprocessable();
+    }
+    $english = $this->postJson('/api/v1/auth/confirm-email', ['token' => 'not-a-token'])->assertTooManyRequests();
+    expect($english->json('message'))->toBe('Too Many Attempts.')
+        ->and($english->headers->get('Retry-After'))->not->toBeNull();
+
+    $limited = $this->postJson('/api/v1/auth/confirm-email', ['token' => 'not-a-token'], ['Accept-Language' => 'ar'])->assertTooManyRequests();
+    expect($limited->json('message'))->toBe(__('http.too_many_attempts', [], 'ar'))
+        ->and($limited->headers->get('Retry-After'))->not->toBeNull('the Retry-After header is kept');
+});
+
 it('falls back to English for an unsupported language, and ignores the user\'s saved language', function () {
     $user = User::factory()->create(['locale' => 'ar']);
     Sanctum::actingAs($user);

@@ -23,7 +23,7 @@ function rtAs(User $u): void
 }
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld();
+    $this->w = custodyWorld();
     $this->hrd = Department::factory()->create();
     $this->hrd->forceFill(['is_admin_hr' => true])->save();
     rtAs($this->w->hr);
@@ -49,7 +49,7 @@ it('validates rooms on their final state: department, code, responsible of the d
         ->assertJsonPath('data.responsible.id', $this->w->employee->employee_id);
 
     // A room holding custody keeps its department.
-    $record = w3Custody($this->hrd);
+    $record = makeCustody($this->hrd);
     DB::table('custody_records')->where('id', $record->id)->update(['room_id' => $this->room]);
     $this->patchJson("/api/v1/rooms/{$this->room}", ['department_id' => $this->w->it->id, 'general' => false, 'responsible_employee_id' => null])
         ->assertUnprocessable()->assertJsonValidationErrors('department_id');
@@ -91,10 +91,10 @@ it('lists with filters inside the scope only', function () {
 });
 
 it('shows the room lines and, apart and read-only, the personal custody of its employees', function () {
-    $line = w3Custody($this->w->it, '4');
+    $line = makeCustody($this->w->it, '4');
     DB::table('custody_records')->where('id', $line->id)->update(['room_id' => $this->room, 'condition' => 'used', 'serial' => 'SN-1', 'notes' => 'by the window']);
-    $elsewhere = w3Custody($this->w->it, '1'); // department custody with no room yet
-    $laptop = w3Custody($this->w->employee->employee, '1');
+    $elsewhere = makeCustody($this->w->it, '1'); // department custody with no room yet
+    $laptop = makeCustody($this->w->employee->employee, '1');
     DB::table('employees')->where('id', $this->w->employee->employee_id)->update(['room_id' => $this->room]);
 
     rtAs($this->w->storekeeper);

@@ -25,7 +25,7 @@ function lvCustomType(array $overrides = []): array
 
 describe('GET leave-types', function () {
     it('is readable by every logged-in role, system types first, with the name in the request language', function (Role $role) {
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
 
         $this->getJson('/api/v1/leave-types', ['Accept-Language' => 'en'])
             ->assertOk()
@@ -36,7 +36,7 @@ describe('GET leave-types', function () {
 
     it('filters by is_active and requires authentication', function () {
         lvType('unpaid')->update(['is_active' => false]);
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->getJson('/api/v1/leave-types?is_active=0')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 'unpaid');
 
@@ -47,7 +47,7 @@ describe('GET leave-types', function () {
 
 describe('POST / PATCH leave-types', function () {
     it('lets hr create a type without a code', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/leave-types', lvCustomType(['code' => 'hack', 'is_system' => true]))
             ->assertCreated()
@@ -58,7 +58,7 @@ describe('POST / PATCH leave-types', function () {
     });
 
     it('rejects inconsistent rule combinations', function (array $payload, string $field) {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/leave-types', lvCustomType($payload))->assertUnprocessable()->assertJsonValidationErrors($field);
     })->with([
@@ -74,7 +74,7 @@ describe('POST / PATCH leave-types', function () {
     ]);
 
     it('locks the unit and balance mode of system types but lets hr edit their rules', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $annual = lvType('annual');
 
         $this->patchJson("/api/v1/leave-types/{$annual->id}", ['balance_mode' => 'none'])
@@ -88,7 +88,7 @@ describe('POST / PATCH leave-types', function () {
     });
 
     it('refuses a manager-visible document type for restricted (medical) attachments (D5, E5)', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $visible = DocumentType::factory()->visibleToManager()->create();
         $hidden = DocumentType::factory()->create();
         $sick = lvType('sick');
@@ -104,16 +104,16 @@ describe('POST / PATCH leave-types', function () {
     });
 
     it('is forbidden without leave_types.manage', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson('/api/v1/leave-types', lvCustomType())->assertForbidden();
         $this->patchJson('/api/v1/leave-types/'.lvType('annual')->id, ['name_en' => 'x'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 });
 
 describe('leave-types/{id}/entitlements (I2)', function () {
     it('lists eligibility and amounts per employment type for anyone logged in', function () {
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->getJson('/api/v1/leave-types/'.lvType('annual')->id.'/entitlements')
             ->assertOk()
@@ -123,7 +123,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('lets hr change only the sent employment types and fields', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $annual = lvType('annual');
 
         $this->putJson("/api/v1/leave-types/{$annual->id}/entitlements", ['entitlements' => [
@@ -137,7 +137,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('creates the rows of a new type (missing = eligible without amount)', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $type = LeaveType::query()->create(lvCustomType(['fixed_per_request' => null]));
 
         $this->getJson("/api/v1/leave-types/{$type->id}/entitlements")->assertJsonFragment(['employment_type' => 'trainee', 'is_eligible' => true, 'amount' => null]);
@@ -146,7 +146,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('rejects amounts on types without a balance, off-step minutes and unknown keys', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->putJson('/api/v1/leave-types/'.lvType('unpaid')->id.'/entitlements', ['entitlements' => ['permanent' => ['amount' => 5]]])
             ->assertUnprocessable()->assertJsonValidationErrors('entitlements.permanent.amount');
@@ -157,7 +157,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('is forbidden without leave_types.manage', function () {
-        Sanctum::actingAs(w2User([Role::DeputyCeo]));
+        Sanctum::actingAs(userWithRoles([Role::DeputyCeo]));
 
         $this->putJson('/api/v1/leave-types/'.lvType('annual')->id.'/entitlements', ['entitlements' => ['trainee' => ['is_eligible' => true]]])
             ->assertForbidden();

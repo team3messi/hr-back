@@ -12,14 +12,14 @@ use Modules\Organization\Models\Department;
 | clashing with other test files' global functions.
 */
 
-if (! function_exists('w2User')) {
+if (! function_exists('userWithRoles')) {
     /**
      * A logged-in-ready account with the given roles. With an employee record (and the `employee` role)
      * unless $withEmployee is false (e.g. system_admin / owner accounts).
      *
      * @param  list<Role>  $roles
      */
-    function w2User(array $roles = [], ?Employee $employee = null, bool $withEmployee = true): User
+    function userWithRoles(array $roles = [], ?Employee $employee = null, bool $withEmployee = true): User
     {
         if ($withEmployee) {
             $employee ??= Employee::factory()->create();
@@ -37,7 +37,7 @@ if (! function_exists('w2User')) {
     }
 
     /** Makes the employee the manager of the department; returns the department. */
-    function w2MakeManager(Employee $employee, Department $department): Department
+    function makeDepartmentManager(Employee $employee, Department $department): Department
     {
         $department->update(['manager_employee_id' => $employee->id]);
 
@@ -50,7 +50,7 @@ if (! function_exists('w2User')) {
      * @param  list<Role>  $allowed
      * @return array<string, Role>
      */
-    function w2RolesExcept(array $allowed): array
+    function rolesExcept(array $allowed): array
     {
         $roles = [];
         foreach (Role::cases() as $role) {

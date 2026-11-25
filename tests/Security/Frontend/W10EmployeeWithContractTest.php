@@ -22,13 +22,13 @@ use Modules\Identity\Models\User;
 use Modules\Organization\Models\JobTitle;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
-function w10As(User $u): void
+function employeeWithContractActingAs(User $u): void
 {
     app('auth')->forgetGuards();
     Sanctum::actingAs($u->fresh());
 }
 
-function w10Payload(stdClass|CoreWorld $w, string $n, ?array $contract): array
+function employeeWithContractPayload(stdClass|CoreWorld $w, string $n, ?array $contract): array
 {
     return array_filter([
         'employee_number' => "W10-{$n}", 'full_name_ar' => "موظف {$n}", 'full_name_en' => "Hire {$n}", 'gender' => 'male',
@@ -37,19 +37,19 @@ function w10Payload(stdClass|CoreWorld $w, string $n, ?array $contract): array
     ], fn ($v) => $v !== null);
 }
 
-function w10Contract(array $override = []): array
+function employeeContractFields(array $override = []): array
 {
     return [...['type' => 'fixed_term', 'starts_on' => '2026-11-01', 'ends_on' => '2027-10-31', 'salary' => '1500000.00'], ...$override];
 }
 
-function w10Created(string $n): bool
+function employeeWithContractCreated(string $n): bool
 {
     return DB::table('employees')->where('employee_number', "W10-{$n}")->exists();
 }
 
-function w10Post(User $actor, array $payload): TestResponse
+function postEmployeeWithContract(User $actor, array $payload): TestResponse
 {
-    w10As($actor);
+    employeeWithContractActingAs($actor);
     DB::beginTransaction();
     try {
         return test()->postJson('/api/v1/employees', $payload);
@@ -65,7 +65,7 @@ beforeEach(function () {
 });
 
 it('W-10: HR creates an employee with its contract in one call (contract stored with its salary)', function () {
-    $r = w10Post($this->w->hr, w10Payload($this->w, 'ok', w10Contract()));
+    $r = postEmployeeWithContract($this->w->hr, employeeWithContractPayload($this->w, 'ok', employeeContractFields()));
     expect($r->status())->toBe(201, 'W-10: answered '.$r->status().' '.mb_substr((string) $r->getContent(), 0, 300));
     $employee = DB::table('employees')->where('employee_number', 'W10-ok')->value('id');
     $contract = DB::table('contracts')->where('employee_id', $employee)->first();
@@ -81,12 +81,12 @@ it('W-10: an invalid contract block is a 422 under contract.* and NO employee is
     $fail = [];
     foreach ($bad as $what => $override) {
         $n = str_replace(' ', '-', $what);
-        $r = w10Post($this->w->hr, w10Payload($this->w, $n, array_filter(w10Contract($override), fn ($v) => $v !== null)));
+        $r = postEmployeeWithContract($this->w->hr, employeeWithContractPayload($this->w, $n, array_filter(employeeContractFields($override), fn ($v) => $v !== null)));
         $keys = array_keys((array) $r->json('errors'));
         if ($r->status() !== 422 || ! collect($keys)->contains(fn (string $k): bool => str_starts_with($k, 'contract.'))) {
             $fail[] = "{$what}: {$r->status()} errors[".implode(',', $keys).']';
         }
-        if (w10Created($n)) {
+        if (employeeWithContractCreated($n)) {
             $fail[] = "{$what}: a half-created employee exists";
         }
     }
@@ -101,9 +101,9 @@ it('W-10 (rights by equivalence): the block succeeds exactly when POST employees
     $noFinancial->givePermissionTo(['employees.manage', 'employees.view_all', 'contracts.manage', 'contracts.view_all']); // no view_financial
     $fail = [];
     foreach (['HR' => $this->w->hr, 'employees.manage only' => $managerOnly, 'no view_financial' => $noFinancial] as $who => $actor) {
-        foreach (['with salary' => w10Contract(), 'without salary' => w10Contract(['salary' => null])] as $variant => $contract) {
+        foreach (['with salary' => employeeContractFields(), 'without salary' => employeeContractFields(['salary' => null])] as $variant => $contract) {
             $contract = array_filter($contract, fn ($v) => $v !== null);
-            w10As($actor);
+            employeeWithContractActingAs($actor);
             DB::beginTransaction();
             try {
                 $standalone = $this->postJson("/api/v1/employees/{$existing->id}/contracts", $contract)->status();
@@ -111,28 +111,28 @@ it('W-10 (rights by equivalence): the block succeeds exactly when POST employees
                 DB::rollBack();
             }
             $n = substr(md5($who.$variant), 0, 8);
-            $combined = w10Post($actor, w10Payload($this->w, $n, $contract))->status();
+            $combined = postEmployeeWithContract($actor, employeeWithContractPayload($this->w, $n, $contract))->status();
             $okStandalone = $standalone >= 200 && $standalone < 300;
             if ($okStandalone !== ($combined === 201)) {
                 $fail[] = "{$who} / {$variant}: standalone {$standalone}, combined {$combined}";
             }
-            if ($combined !== 201 && w10Created($n)) {
+            if ($combined !== 201 && employeeWithContractCreated($n)) {
                 $fail[] = "{$who} / {$variant}: refused ({$combined}) but the employee was created";
             }
         }
     }
     expect($fail)->toBe([], "W-10:\n".implode("\n", $fail));
-    expect(w10Post($managerOnly, w10Payload($this->w, 'plain', null))->status())->toBe(201, 'setup: the employees.manage-only actor cannot hire at all');
+    expect(postEmployeeWithContract($managerOnly, employeeWithContractPayload($this->w, 'plain', null))->status())->toBe(201, 'setup: the employees.manage-only actor cannot hire at all');
 });
 
 it('W-10 bypass: a block that fails inside CreateContract (fixed term without an end) rolls back the employee AND sends nothing', function () {
     Notification::fake();
     Mail::fake();
     $jobs = DB::table('jobs')->count();
-    $r = w10Post($this->w->hr, w10Payload($this->w, 'late', ['type' => 'fixed_term', 'starts_on' => '2026-11-01', 'salary' => '1000.00']));
+    $r = postEmployeeWithContract($this->w->hr, employeeWithContractPayload($this->w, 'late', ['type' => 'fixed_term', 'starts_on' => '2026-11-01', 'salary' => '1000.00']));
     expect($r->status())->toBe(422, 'W-10: answered '.$r->status())
         ->and(collect(array_keys((array) $r->json('errors')))->contains(fn (string $k): bool => str_starts_with($k, 'contract.')))->toBeTrue('W-10: the late refusal is not under contract.*')
-        ->and(w10Created('late'))->toBeFalse('W-10: a half-created employee exists')
+        ->and(employeeWithContractCreated('late'))->toBeFalse('W-10: a half-created employee exists')
         ->and(DB::table('users')->where('email', 'w10-late@example.test')->exists())->toBeFalse('W-10: the account survived the rollback');
     Notification::assertNothingSent();
     Mail::assertNothingOutgoing();

@@ -14,13 +14,13 @@ use Modules\Store\Models\StockMovement;
 require_once __DIR__.'/CustodyFixtures.php';
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld();
+    $this->w = custodyWorld();
 });
 
 describe('POST custody/{id}/return', function () {
     it('returns good items to stock (a return movement) and closes the record when nothing is held', function () {
-        $record = w3Custody($this->w->employee->employee, '3');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '3');
+        actingAsUser($this->w->storekeeper);
 
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated()->assertJsonPath('data.condition', 'good');
         expect($record->refresh()->status)->toBe(CustodyStatus::Open)
@@ -36,8 +36,8 @@ describe('POST custody/{id}/return', function () {
     });
 
     it('refuses more than the quantity still held, and a closed record', function () {
-        $record = w3Custody($this->w->employee->employee, '2');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '2');
+        actingAsUser($this->w->storekeeper);
 
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2.5', 'condition' => 'good'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good'])->assertCreated();
@@ -45,9 +45,9 @@ describe('POST custody/{id}/return', function () {
     });
 
     it('puts a returned serial unit back in stock', function () {
-        [$item, $unit] = w3Serial();
-        $record = w3Custody($this->w->employee->employee, '1', $item, $unit);
-        w3ActingAs($this->w->storekeeper);
+        [$item, $unit] = serialStoreItem();
+        $record = makeCustody($this->w->employee->employee, '1', $item, $unit);
+        actingAsUser($this->w->storekeeper);
 
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated();
 
@@ -55,15 +55,15 @@ describe('POST custody/{id}/return', function () {
     });
 
     it('keeps a damaged item out of stock until Administration decides (repaired → stock)', function () {
-        $record = w3Custody($this->w->employee->employee, '1');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '1');
+        actingAsUser($this->w->storekeeper);
         $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'notes' => 'شاشة مكسورة'])
             ->assertCreated()->assertJsonPath('data.decision', null)->json('data.id');
 
         expect((float) $record->item->refresh()->current_stock)->toBe(10.0)
             ->and($record->refresh()->status)->toBe(CustodyStatus::Returned);
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'repaired', 'reason' => 'أُصلحت'])
             ->assertOk()->assertJsonPath('data.decision', 'repaired');
         expect((float) $record->item->refresh()->current_stock)->toBe(11.0);
@@ -73,12 +73,12 @@ describe('POST custody/{id}/return', function () {
     });
 
     it('writes off a damaged serial unit on Administration\'s decision', function () {
-        [$item, $unit] = w3Serial();
-        $record = w3Custody($this->w->employee->employee, '1', $item, $unit);
-        w3ActingAs($this->w->storekeeper);
+        [$item, $unit] = serialStoreItem();
+        $record = makeCustody($this->w->employee->employee, '1', $item, $unit);
+        actingAsUser($this->w->storekeeper);
         $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'غير قابل للإصلاح'])->assertOk();
 
         expect(CustodyWriteOff::query()->where('custody_record_id', $record->id)->sole()->reason)->toBe('غير قابل للإصلاح')
@@ -87,32 +87,32 @@ describe('POST custody/{id}/return', function () {
     });
 
     it('refuses a decision on a good return', function () {
-        $record = w3Custody($this->w->employee->employee, '1');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '1');
+        actingAsUser($this->w->storekeeper);
         $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->json('data.id');
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'repaired', 'reason' => 'x'])->assertUnprocessable();
     });
 
     it('is only for custody.manage (storekeeper); decisions only for custody.write_off (Administration)', function () {
-        $record = w3Custody($this->w->employee->employee, '1');
+        $record = makeCustody($this->w->employee->employee, '1');
 
         foreach ([$this->w->employee, $this->w->admin, $this->w->hr, $this->w->manager] as $refused) {
-            w3ActingAs($refused);
+            actingAsUser($refused);
             $this->postJson("/api/v1/custody/{$record->id}/return", [])->assertForbidden();
         }
 
         $return = CustodyReturn::factory()->damaged()->create(['custody_record_id' => $record->id]);
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
         $this->postJson("/api/v1/custody-returns/{$return->id}/decision", [])->assertForbidden();
     });
 });
 
 describe('POST custody/{id}/write-off', function () {
     it('lets Administration write off (part of) a custody with a reason; no stock movement', function () {
-        $record = w3Custody($this->w->employee->employee, '3');
-        w3ActingAs($this->w->admin);
+        $record = makeCustody($this->w->employee->employee, '3');
+        actingAsUser($this->w->admin);
 
         $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1', 'reason' => 'مفقود'])->assertCreated()->assertJsonPath('data.reason', 'مفقود');
         expect($record->refresh()->status)->toBe(CustodyStatus::Open);
@@ -121,14 +121,14 @@ describe('POST custody/{id}/write-off', function () {
         expect($record->refresh()->status)->toBe(CustodyStatus::WrittenOff)
             ->and((float) $record->item->refresh()->current_stock)->toBe(10.0);
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/custody")->assertJsonCount(0, 'data');
     });
 
     it('marks a lost serial unit as written off', function () {
-        [$item, $unit] = w3Serial();
-        $record = w3Custody($this->w->employee->employee, '1', $item, $unit);
-        w3ActingAs($this->w->admin);
+        [$item, $unit] = serialStoreItem();
+        $record = makeCustody($this->w->employee->employee, '1', $item, $unit);
+        actingAsUser($this->w->admin);
 
         $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1', 'reason' => 'مفقود'])->assertCreated();
 
@@ -136,20 +136,20 @@ describe('POST custody/{id}/write-off', function () {
     });
 
     it('requires a reason and custody.write_off', function () {
-        $record = w3Custody($this->w->employee->employee, '1');
+        $record = makeCustody($this->w->employee->employee, '1');
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1'])->assertUnprocessable()->assertJsonValidationErrors('reason');
 
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
         $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1', 'reason' => 'x'])->assertForbidden();
     });
 });
 
 describe('POST custody/{id}/transfer', function () {
     it('transfers to another employee with a new handover record; no stock movement', function () {
-        $record = w3Custody($this->w->employee->employee, '2');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '2');
+        actingAsUser($this->w->storekeeper);
 
         $handoverId = $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'employee', 'to_id' => $this->w->colleague->employee_id, 'notes' => 'نقل'])
             ->assertCreated()->json('data.handover_id');
@@ -166,23 +166,23 @@ describe('POST custody/{id}/transfer', function () {
 
     it('transfers to a department, received by its follow-up person (default) or manager', function () {
         DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
 
-        $first = w3Custody($this->w->employee->employee);
+        $first = makeCustody($this->w->employee->employee);
         $handover = Handover::query()->findOrFail($this->postJson("/api/v1/custody/{$first->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id])->assertCreated()->json('data.handover_id'));
         expect($handover->received_by_employee_id)->toBe($this->w->colleague->employee_id);
 
-        $second = w3Custody($this->w->employee->employee);
+        $second = makeCustody($this->w->employee->employee);
         $this->postJson("/api/v1/custody/{$second->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id, 'received_by_employee_id' => $this->w->manager->employee_id])->assertCreated();
 
-        $third = w3Custody($this->w->employee->employee);
+        $third = makeCustody($this->w->employee->employee);
         $this->postJson("/api/v1/custody/{$third->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id, 'received_by_employee_id' => $this->w->employee->employee_id])
             ->assertUnprocessable()->assertJsonValidationErrors('received_by_employee_id');
     });
 
     it('refuses a partly returned record, the same holder and an inactive holder', function () {
-        $record = w3Custody($this->w->employee->employee, '2');
-        w3ActingAs($this->w->storekeeper);
+        $record = makeCustody($this->w->employee->employee, '2');
+        actingAsUser($this->w->storekeeper);
 
         $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'employee', 'to_id' => $this->w->employee->employee_id])->assertUnprocessable()->assertJsonValidationErrors('to_id');
 
@@ -195,8 +195,8 @@ describe('POST custody/{id}/transfer', function () {
     });
 
     it('is only for custody.manage', function () {
-        $record = w3Custody($this->w->employee->employee);
-        w3ActingAs($this->w->admin);
+        $record = makeCustody($this->w->employee->employee);
+        actingAsUser($this->w->admin);
 
         $this->postJson("/api/v1/custody/{$record->id}/transfer", [])->assertForbidden();
     });

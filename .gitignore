@@ -29,7 +29,6 @@ Thumbs.db
 # Local environment files (only the two examples are committed)
 .env.*
 !.env.example
-!.env.production.example
 
 # Secrets and keys
 *.key
@@ -44,9 +43,12 @@ Thumbs.db
 *.bak
 !docker/postgres/*.sql
 
-# Logs, scratch and draft files (never committed: CLAUDE.md A.17)
+# Logs, scratch and draft files (never committed)
 /storage/logs/*.log
 /scratchpad/
 /tmp/
 *.draft.md
 *.tmp
+
+# Personal assistant instructions (never committed)
+CLAUDE.local.md

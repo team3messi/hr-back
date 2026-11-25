@@ -19,10 +19,5 @@ class DatabaseSeeder extends Seeder
             HrContentSeeder::class,
             InitialAdminSeeder::class,
         ]);
-
-        if (app()->environment('local')) {
-            // Realistic local demo (5 departments, data in every module), driven by the real actions; never in production.
-            $this->call(DemoScenarioSeeder::class);
-        }
     }
 }

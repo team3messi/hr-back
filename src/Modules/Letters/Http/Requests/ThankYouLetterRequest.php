@@ -65,11 +65,6 @@ final class ThankYouLetterRequest extends FormRequest
         return $this->resolvedLetter();
     }
 
-    public function isFullView(): bool
-    {
-        return app(LetterAccess::class)->thankYouFull($this->viewer(), $this->letter());
-    }
-
     public function documentTypeId(): string
     {
         return app(LetterDocuments::class)->typeId(LetterDocuments::THANK_YOU);

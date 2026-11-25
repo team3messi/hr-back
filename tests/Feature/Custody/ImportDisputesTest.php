@@ -73,10 +73,10 @@ function idDecide(User $u, string $dispute, string $verb, array $body = []): Tes
 beforeEach(function () {
     $this->travelTo('2026-11-20 10:00:00');
     $this->s = stSetup();
-    $this->s['ceo'] = w2User([Role::Ceo]);
-    $this->s['deputy'] = w2User([Role::DeputyCeo]);
-    $this->s['sysadmin'] = w2User([Role::SystemAdmin], withEmployee: false);
-    $this->s['outsider'] = w2User();
+    $this->s['ceo'] = userWithRoles([Role::Ceo]);
+    $this->s['deputy'] = userWithRoles([Role::DeputyCeo]);
+    $this->s['sysadmin'] = userWithRoles([Role::SystemAdmin], withEmployee: false);
+    $this->s['outsider'] = userWithRoles();
     $this->chair = StoreItem::factory()->returnable()->create();
     $this->desk = StoreItem::factory()->returnable()->create();
     stStock($this->chair, '10');
@@ -154,7 +154,7 @@ it('sends an HR member\'s own dispute to another HR member, else to the CEO / De
     $this->getJson('/api/v1/custody/import-disputes')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.abilities.reject', true);
 
     // A third HR member appears: the executives step back (404, no longer theirs to see).
-    $third = w2User([Role::Hr]);
+    $third = userWithRoles([Role::Hr]);
     idDecide($this->s['ceo'], $dispute, 'reject')->assertNotFound();
     idDecide($third, $dispute, 'reject')->assertOk();
     idAs($this->s['ceo']);

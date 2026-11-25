@@ -12,13 +12,13 @@ use Modules\Shared\Models\AuditLog;
 require_once __DIR__.'/CorrectionHelpers.php';
 
 beforeEach(function () {
-    $this->w = w3AttendanceWorld(); // today: Tue 2026-11-24 18:00
+    $this->w = attendanceCorrectionWorld(); // today: Tue 2026-11-24 18:00
 });
 
 describe('POST attendance/punches', function () {
     it('lets HR add a manual punch with a reason (audited, recalculated)', function () {
         Event::fake([PunchesRecorded::class]);
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $response = $this->postJson('/api/v1/attendance/punches', [
             'employee_id' => $this->w->employee->employee_id, 'punched_at' => '2026-11-23 08:05', 'reason' => 'عطل الجهاز',
@@ -36,13 +36,13 @@ describe('POST attendance/punches', function () {
 
     it('works for a terminated employee too', function () {
         $this->w->employee->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-23']);
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $this->postJson('/api/v1/attendance/punches', ['employee_id' => $this->w->employee->employee_id, 'punched_at' => '2026-11-22 08:00', 'reason' => 'سجل قديم'])->assertCreated();
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $this->postJson('/api/v1/attendance/punches', ['employee_id' => $this->w->employee->employee_id, 'punched_at' => '2026-11-23 08:00', 'reason' => 'x', ...$payload])
             ->assertUnprocessable()->assertJsonValidationErrors($error);
@@ -54,11 +54,11 @@ describe('POST attendance/punches', function () {
     ]);
 
     it('is forbidden (before validation) without attendance.manage', function (string $who) {
-        w3ActingAs(match ($who) {
+        actingAsUser(match ($who) {
             'employee' => $this->w->employee,
             'manager' => $this->w->manager,
-            'storekeeper' => w3User(Role::Storekeeper),
-            'ceo' => w3User(Role::Ceo),
+            'storekeeper' => userWithRoleList(Role::Storekeeper),
+            'ceo' => userWithRoleList(Role::Ceo),
         });
 
         $this->postJson('/api/v1/attendance/punches', [])->assertForbidden();
@@ -71,8 +71,8 @@ describe('POST attendance/punches', function () {
 
 describe('PATCH attendance/punches/{id}', function () {
     it('voids the old punch and adds a new manual one (history kept)', function () {
-        $original = w3Punch($this->w->employee, '2026-11-23 09:40:00');
-        w3ActingAs($this->w->hr);
+        $original = makePunch($this->w->employee, '2026-11-23 09:40:00');
+        actingAsUser($this->w->hr);
 
         $newId = $this->patchJson("/api/v1/attendance/punches/{$original->id}", ['punched_at' => '2026-11-23 08:40', 'reason' => 'خطأ في ساعة الجهاز'])
             ->assertCreated()
@@ -88,8 +88,8 @@ describe('PATCH attendance/punches/{id}', function () {
     });
 
     it('refuses a voided punch', function () {
-        $punch = w3Punch($this->w->employee, '2026-11-23 08:00:00', ['voided_at' => now(), 'void_reason' => 'x']);
-        w3ActingAs($this->w->hr);
+        $punch = makePunch($this->w->employee, '2026-11-23 08:00:00', ['voided_at' => now(), 'void_reason' => 'x']);
+        actingAsUser($this->w->hr);
 
         $this->patchJson("/api/v1/attendance/punches/{$punch->id}", ['punched_at' => '2026-11-23 08:10', 'reason' => 'y'])
             ->assertUnprocessable()->assertJsonValidationErrors('punch');
@@ -97,8 +97,8 @@ describe('PATCH attendance/punches/{id}', function () {
     });
 
     it('is forbidden without attendance.manage', function () {
-        $punch = w3Punch($this->w->employee, '2026-11-23 08:00:00');
-        w3ActingAs($this->w->manager);
+        $punch = makePunch($this->w->employee, '2026-11-23 08:00:00');
+        actingAsUser($this->w->manager);
 
         $this->patchJson("/api/v1/attendance/punches/{$punch->id}", [])->assertForbidden();
     });
@@ -106,8 +106,8 @@ describe('PATCH attendance/punches/{id}', function () {
 
 describe('POST attendance/punches/{id}/void', function () {
     it('voids a punch with a reason; it stays visible', function () {
-        $punch = w3Punch($this->w->employee, '2026-11-23 08:00:00');
-        w3ActingAs($this->w->hr);
+        $punch = makePunch($this->w->employee, '2026-11-23 08:00:00');
+        actingAsUser($this->w->hr);
 
         $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", ['reason' => 'بصمة مكررة'])
             ->assertOk()
@@ -122,18 +122,18 @@ describe('POST attendance/punches/{id}/void', function () {
 
     it('refuses an unmatched punch (it belongs to the linking flow)', function () {
         $punch = AttendancePunch::factory()->unmatched('999')->create();
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", ['reason' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('punch');
     });
 
     it('requires a reason and attendance.manage', function () {
-        $punch = w3Punch($this->w->employee, '2026-11-23 08:00:00');
+        $punch = makePunch($this->w->employee, '2026-11-23 08:00:00');
 
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
         $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", ['reason' => 'x'])->assertForbidden();
     });
 });

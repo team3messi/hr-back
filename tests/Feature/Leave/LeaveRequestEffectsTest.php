@@ -141,7 +141,7 @@ describe('leave calendar (D4, E8)', function () {
             ->and($rows[1]['leave_type'])->toBe(['id' => null, 'code' => null, 'name' => 'Leave', 'unit' => 'days']) // B3-2: one masked shape
             ->and($rows[1]['status'])->toBe('pending');
 
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $rows = $this->getJson('/api/v1/leave-calendar?from=2026-11-01&to=2026-11-30')->assertOk()->json('data');
         expect($rows)->toHaveCount(4)
             ->and(collect($rows)->pluck('leave_type.code')->filter()->values()->all())->toContain('sick');

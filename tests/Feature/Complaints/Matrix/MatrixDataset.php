@@ -169,26 +169,4 @@ if (! function_exists('cmxViewers')) {
             ],
         ];
     }
-
-    /**
-     * Pest dataset: one case per (level, state, viewer) with its expected access. Rows marked '-' are skipped.
-     *
-     * @return array<string, array{string, string, string, string}>
-     */
-    function cmxCases(): array
-    {
-        $cases = [];
-
-        foreach (cmxExpectations() as $level => $viewers) {
-            foreach ($viewers as $viewer => $states) {
-                foreach ($states as $state => $access) {
-                    if ($access !== '-') {
-                        $cases["{$level} {$state} {$viewer} → {$access}"] = [$level, $state, $viewer, $access];
-                    }
-                }
-            }
-        }
-
-        return $cases;
-    }
 }

@@ -64,7 +64,7 @@ describe('V29 pin (c): escalation of an overdue manager step', function () {
     })->with(fn () => v29Types());
 
     it('an HR member\'s escalated request with no other HR member available goes to the Deputy, never the CEO', function () {
-        $hrInIt = w3InDepartment(w3User(Role::Hr), $this->w->it);
+        $hrInIt = moveUserToDepartment(userWithRoleList(Role::Hr), $this->w->it);
         foreach ([$this->w->admin, $this->w->hr] as $member) {
             lvRequest($member->employee, lvType('annual'), ['2026-12-01']);
         }
@@ -117,7 +117,7 @@ describe('V29 pin (d) and (6): delegations', function () {
     })->with(fn () => v29Types());
 
     it('V29 (6): an HR member never approves its own request, also when delegated by its manager', function () {
-        $hrInIt = w3InDepartment(w3User(Role::Hr), $this->w->it);
+        $hrInIt = moveUserToDepartment(userWithRoleList(Role::Hr), $this->w->it);
         Delegation::factory()->create(['delegator_employee_id' => $this->w->manager->employee_id, 'delegate_employee_id' => $hrInIt->employee_id]);
         $id = v29Submit($hrInIt, 'leave');
         expect(v29NeverDecides($hrInIt, v29Pending($id)))->toBeTrue('V29 (6): the HR requester decides its manager step as delegate');

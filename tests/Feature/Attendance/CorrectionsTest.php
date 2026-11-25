@@ -17,19 +17,19 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CorrectionHelpers.php';
 
 beforeEach(function () {
-    $this->w = w3AttendanceWorld(); // today: Tue 2026-11-24 18:00
+    $this->w = attendanceCorrectionWorld(); // today: Tue 2026-11-24 18:00
 });
 
-function w3Approve(User $as, FingerprintCorrection $correction, string $action = 'approve', array $body = []): void
+function decideCorrection(User $as, FingerprintCorrection $correction, string $action = 'approve', array $body = []): void
 {
-    w3ActingAs($as);
+    actingAsUser($as);
     $step = $correction->approvalInstance()->firstOrFail()->steps()->where('status', 'pending')->firstOrFail();
     test()->postJson("/api/v1/approval-steps/{$step->id}/{$action}", $body)->assertOk();
 }
 
 describe('POST attendance/corrections', function () {
     it('submits my correction into its chain: department manager, then HR', function () {
-        w3Correct($this->w->employee, [])->assertCreated()
+        submitCorrection($this->w->employee, [])->assertCreated()
             ->assertJsonPath('data.date', '2026-11-23')
             ->assertJsonPath('data.requested_in', '08:00')
             ->assertJsonPath('data.requested_out', '16:00')
@@ -42,12 +42,12 @@ describe('POST attendance/corrections', function () {
     });
 
     it('accepts only a check-in or only a check-out, and the date itself', function () {
-        w3Correct($this->w->employee, ['requested_out' => null])->assertCreated();
-        w3Correct($this->w->employee, ['date' => '2026-11-24', 'requested_in' => null, 'requested_out' => '16:00'])->assertCreated();
+        submitCorrection($this->w->employee, ['requested_out' => null])->assertCreated();
+        submitCorrection($this->w->employee, ['date' => '2026-11-24', 'requested_in' => null, 'requested_out' => '16:00'])->assertCreated();
     });
 
     it('lets a manager submit on behalf of an employee in the subtree: the manager step is skipped', function () {
-        w3Correct($this->w->topManager, ['employee_id' => $this->w->employee->employee_id])->assertCreated()
+        submitCorrection($this->w->topManager, ['employee_id' => $this->w->employee->employee_id])->assertCreated()
             ->assertJsonPath('data.submitted_by.id', $this->w->topManager->id)
             ->assertJsonPath('data.approval.steps.0.status', 'skipped')
             ->assertJsonPath('data.approval.steps.1.status', 'pending');
@@ -57,21 +57,21 @@ describe('POST attendance/corrections', function () {
         [$as, $employeeId] = match ($case) {
             'colleague' => [$this->w->colleague, $this->w->employee->employee_id],
             'hr' => [$this->w->hr, $this->w->employee->employee_id],
-            'other manager' => [w3ManagerOf(Department::factory()->create()), $this->w->employee->employee_id],
+            'other manager' => [managerUserOf(Department::factory()->create()), $this->w->employee->employee_id],
             'unknown id' => [$this->w->manager, '0195f3b0-0000-7000-8000-000000000000'],
             'malformed id' => [$this->w->manager, 'abc'],
         };
 
-        w3Correct($as, ['employee_id' => $employeeId, 'reason' => ''])->assertForbidden();
+        submitCorrection($as, ['employee_id' => $employeeId, 'reason' => ''])->assertForbidden();
         expect(FingerprintCorrection::query()->count())->toBe(0);
     })->with(['colleague', 'hr', 'other manager', 'unknown id', 'malformed id']);
 
     it('refuses an account without an employee record', function () {
-        w3Correct(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value))->assertForbidden();
+        submitCorrection(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value))->assertForbidden();
     });
 
     it('validates the business rules (T7, A5)', function (array $payload, string $error) {
-        w3Correct($this->w->employee, $payload)->assertUnprocessable()->assertJsonValidationErrors($error);
+        submitCorrection($this->w->employee, $payload)->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
         'missing reason' => [['reason' => ''], 'reason'],
         'neither in nor out' => [['requested_in' => null, 'requested_out' => null], 'requested_in'],
@@ -86,36 +86,36 @@ describe('POST attendance/corrections', function () {
     ]);
 
     it('accepts the last day of the window (Sat 21 → deadline Tue 24)', function () {
-        w3Correct($this->w->employee, ['date' => '2026-11-21'])->assertCreated();
+        submitCorrection($this->w->employee, ['date' => '2026-11-21'])->assertCreated();
     });
 
     it('allows one pending or approved correction per day; a withdrawn one frees the day', function () {
-        $id = w3Correct($this->w->employee)->assertCreated()->json('data.id');
-        w3Correct($this->w->employee, ['requested_in' => '08:05'])->assertUnprocessable()->assertJsonValidationErrors('date');
+        $id = submitCorrection($this->w->employee)->assertCreated()->json('data.id');
+        submitCorrection($this->w->employee, ['requested_in' => '08:05'])->assertUnprocessable()->assertJsonValidationErrors('date');
 
         test()->postJson("/api/v1/attendance/corrections/{$id}/withdraw")->assertOk();
-        w3Correct($this->w->employee, ['requested_in' => '08:05'])->assertCreated();
+        submitCorrection($this->w->employee, ['requested_in' => '08:05'])->assertCreated();
     });
 
     it('refuses a time covered by approved leave (full day, hours)', function () {
-        w3ApprovedLeave($this->w->employee, '2026-11-23');
-        w3Correct($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
+        approvedLeaveOn($this->w->employee, '2026-11-23');
+        submitCorrection($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
 
-        w3ApprovedLeave($this->w->manager, '2026-11-22', DayPart::Hours, '14:00', '16:00');
-        w3Correct($this->w->manager, ['date' => '2026-11-22', 'requested_in' => null, 'requested_out' => '15:00'])->assertUnprocessable()->assertJsonValidationErrors('date');
-        w3Correct($this->w->manager, ['date' => '2026-11-22', 'requested_in' => '08:00', 'requested_out' => null])->assertCreated();
+        approvedLeaveOn($this->w->manager, '2026-11-22', DayPart::Hours, '14:00', '16:00');
+        submitCorrection($this->w->manager, ['date' => '2026-11-22', 'requested_in' => null, 'requested_out' => '15:00'])->assertUnprocessable()->assertJsonValidationErrors('date');
+        submitCorrection($this->w->manager, ['date' => '2026-11-22', 'requested_in' => '08:00', 'requested_out' => null])->assertCreated();
     });
 
     it('treats a window it cannot compute (no working day for years) as closed', function () {
         Holiday::factory()->create(['starts_on' => '2026-11-24', 'ends_on' => '2037-01-01']);
 
-        w3Correct($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
+        submitCorrection($this->w->employee)->assertUnprocessable()->assertJsonValidationErrors('date');
     });
 
     it('refuses (422) a terminated employee, even on behalf', function () {
         $this->w->employee->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-24']);
 
-        w3Correct($this->w->manager, ['employee_id' => $this->w->employee->employee_id])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
+        submitCorrection($this->w->manager, ['employee_id' => $this->w->employee->employee_id])->assertUnprocessable()->assertJsonValidationErrors('employee_id');
     });
 
     it('accepts a next-day check-out for a night shift', function () {
@@ -123,7 +123,7 @@ describe('POST attendance/corrections', function () {
             'work_schedule_id' => WorkSchedule::factory()->withHours('22:00', '06:00', [6, 0, 1, 2, 3, 4], crossesMidnight: true)->create()->id,
         ]);
 
-        w3Correct($this->w->employee, ['date' => '2026-11-22', 'requested_in' => '22:00', 'requested_out' => '06:00', 'requested_out_next_day' => true])
+        submitCorrection($this->w->employee, ['date' => '2026-11-22', 'requested_in' => '22:00', 'requested_out' => '06:00', 'requested_out_next_day' => true])
             ->assertCreated()->assertJsonPath('data.requested_out_next_day', true);
     });
 
@@ -134,16 +134,16 @@ describe('POST attendance/corrections', function () {
 
 describe('approval', function () {
     it('on final approval adds the corrected punches, voids the ones they supersede and recalculates the day', function () {
-        $wrongIn = w3Punch($this->w->employee, '2026-11-23 06:30:00');   // before the requested check-in: superseded
-        $kept = w3Punch($this->w->employee, '2026-11-23 12:00:00');      // between: kept
-        $wrongOut = w3Punch($this->w->employee, '2026-11-23 20:00:00');  // after the requested check-out: superseded
-        $otherDay = w3Punch($this->w->employee, '2026-11-22 06:00:00');  // another day: untouched
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        $wrongIn = makePunch($this->w->employee, '2026-11-23 06:30:00');   // before the requested check-in: superseded
+        $kept = makePunch($this->w->employee, '2026-11-23 12:00:00');      // between: kept
+        $wrongOut = makePunch($this->w->employee, '2026-11-23 20:00:00');  // after the requested check-out: superseded
+        $otherDay = makePunch($this->w->employee, '2026-11-22 06:00:00');  // another day: untouched
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
         Event::fake([PunchesRecorded::class]);
 
-        w3Approve($this->w->manager, $correction);
+        decideCorrection($this->w->manager, $correction);
         expect(AttendancePunch::query()->where('source', 'correction')->count())->toBe(0);
-        w3Approve($this->w->hr, $correction);
+        decideCorrection($this->w->hr, $correction);
 
         $added = AttendancePunch::query()->where('fingerprint_correction_id', $correction->id)->orderBy('punched_at')->get();
         expect($correction->refresh()->status->value)->toBe('approved')
@@ -158,7 +158,7 @@ describe('approval', function () {
 
         Event::assertDispatched(PunchesRecorded::class, fn (PunchesRecorded $e) => $e->employeeId === $this->w->employee->employee_id && in_array('2026-11-23', $e->dates, true));
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/attendance/corrections/{$correction->id}")->assertOk()->assertJsonCount(2, 'data.punches')->assertJsonPath('data.punches.0.source', 'correction');
     });
 
@@ -166,14 +166,14 @@ describe('approval', function () {
         ScheduleAssignment::factory()->forEmployee($this->w->employee->employee)->create([
             'work_schedule_id' => WorkSchedule::factory()->withHours('22:00', '06:00', [6, 0, 1, 2, 3, 4], crossesMidnight: true)->create()->id,
         ]);
-        $lastNightOut = w3Punch($this->w->employee, '2026-11-23 05:55:00'); // Sunday's night shift
-        $wrongIn = w3Punch($this->w->employee, '2026-11-23 20:30:00');      // Monday's shift, before the corrected check-in
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee, [
+        $lastNightOut = makePunch($this->w->employee, '2026-11-23 05:55:00'); // Sunday's night shift
+        $wrongIn = makePunch($this->w->employee, '2026-11-23 20:30:00');      // Monday's shift, before the corrected check-in
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee, [
             'date' => '2026-11-23', 'requested_in' => '22:00', 'requested_out' => null,
         ])->assertCreated()->json('data.id'));
 
-        w3Approve($this->w->manager, $correction);
-        w3Approve($this->w->hr, $correction);
+        decideCorrection($this->w->manager, $correction);
+        decideCorrection($this->w->hr, $correction);
 
         expect($lastNightOut->refresh()->voided_at)->toBeNull()
             ->and($wrongIn->refresh()->voided_at)->not->toBeNull()
@@ -181,11 +181,11 @@ describe('approval', function () {
     });
 
     it('re-checks approved leave at the final approval (rolled back, still pending)', function () {
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
-        w3Approve($this->w->manager, $correction);
-        w3ApprovedLeave($this->w->employee, '2026-11-23'); // approved after the submission
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
+        decideCorrection($this->w->manager, $correction);
+        approvedLeaveOn($this->w->employee, '2026-11-23'); // approved after the submission
 
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
         $step = $correction->approvalInstance()->firstOrFail()->steps()->where('status', 'pending')->firstOrFail();
         $this->postJson("/api/v1/approval-steps/{$step->id}/approve")->assertUnprocessable()->assertJsonValidationErrors('date');
 
@@ -194,25 +194,25 @@ describe('approval', function () {
     });
 
     it('skips a punch HR voided before the approval and keeps HR\'s reason', function () {
-        $punch = w3Punch($this->w->employee, '2026-11-23 06:30:00');
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
-        w3Approve($this->w->manager, $correction);
-        w3ActingAs($this->w->hr);
+        $punch = makePunch($this->w->employee, '2026-11-23 06:30:00');
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
+        decideCorrection($this->w->manager, $correction);
+        actingAsUser($this->w->hr);
         $this->postJson("/api/v1/attendance/punches/{$punch->id}/void", ['reason' => 'خطأ'])->assertOk();
 
-        w3Approve($this->w->hr, $correction);
+        decideCorrection($this->w->hr, $correction);
 
         expect($correction->refresh()->status->value)->toBe('approved')
             ->and($punch->refresh()->void_reason)->toBe('خطأ');
     });
 
     it('cancels pending corrections when the employee is terminated (E6), keeping approved ones', function () {
-        $approved = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee, ['date' => '2026-11-22'])->json('data.id'));
-        w3Approve($this->w->manager, $approved);
-        w3Approve($this->w->hr, $approved);
-        $pending = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        $approved = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee, ['date' => '2026-11-22'])->json('data.id'));
+        decideCorrection($this->w->manager, $approved);
+        decideCorrection($this->w->hr, $approved);
+        $pending = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
 
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
         $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/terminate", ['terminated_at' => '2026-11-24', 'termination_reason' => 'استقالة'])->assertOk();
 
         expect($pending->refresh()->status->value)->toBe('cancelled')
@@ -221,9 +221,9 @@ describe('approval', function () {
     });
 
     it('adds nothing when rejected', function () {
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
 
-        w3Approve($this->w->manager, $correction, 'reject', ['reason' => 'لم تحضر']);
+        decideCorrection($this->w->manager, $correction, 'reject', ['reason' => 'لم تحضر']);
 
         expect($correction->refresh()->status->value)->toBe('rejected')
             ->and(AttendancePunch::query()->count())->toBe(0);
@@ -232,36 +232,36 @@ describe('approval', function () {
 
 describe('POST attendance/corrections/{id}/withdraw', function () {
     it('lets the employee or the submitter withdraw while pending', function () {
-        $own = w3Correct($this->w->employee)->json('data.id');
+        $own = submitCorrection($this->w->employee)->json('data.id');
         $this->postJson("/api/v1/attendance/corrections/{$own}/withdraw")->assertOk()->assertJsonPath('data.status', 'cancelled');
 
-        $onBehalf = w3Correct($this->w->manager, ['employee_id' => $this->w->colleague->employee_id])->json('data.id');
+        $onBehalf = submitCorrection($this->w->manager, ['employee_id' => $this->w->colleague->employee_id])->json('data.id');
         $this->postJson("/api/v1/attendance/corrections/{$onBehalf}/withdraw")->assertOk()->assertJsonPath('data.status', 'cancelled');
     });
 
     it('refuses others (403) and a decided correction (422)', function () {
-        $correction = FingerprintCorrection::query()->findOrFail(w3Correct($this->w->employee)->json('data.id'));
+        $correction = FingerprintCorrection::query()->findOrFail(submitCorrection($this->w->employee)->json('data.id'));
 
         foreach ([$this->w->manager, $this->w->hr, $this->w->colleague] as $other) {
-            w3ActingAs($other);
+            actingAsUser($other);
             $this->postJson("/api/v1/attendance/corrections/{$correction->id}/withdraw")->assertForbidden();
         }
 
-        w3Approve($this->w->manager, $correction);
-        w3Approve($this->w->hr, $correction);
-        w3ActingAs($this->w->employee);
+        decideCorrection($this->w->manager, $correction);
+        decideCorrection($this->w->hr, $correction);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/attendance/corrections/{$correction->id}/withdraw")->assertUnprocessable()->assertJsonValidationErrors('request');
     });
 });
 
 describe('GET attendance/corrections and GET attendance/corrections/{id}', function () {
     it('shows each user what they may see', function () {
-        $own = w3Correct($this->w->employee)->json('data.id');
-        $colleagues = w3Correct($this->w->colleague)->json('data.id');
-        $hrs = w3Correct($this->w->hr)->json('data.id');
+        $own = submitCorrection($this->w->employee)->json('data.id');
+        $colleagues = submitCorrection($this->w->colleague)->json('data.id');
+        $hrs = submitCorrection($this->w->hr)->json('data.id');
 
         $ids = function (User $as): array {
-            w3ActingAs($as);
+            actingAsUser($as);
 
             return collect($this->getJson('/api/v1/attendance/corrections')->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
         };
@@ -270,15 +270,15 @@ describe('GET attendance/corrections and GET attendance/corrections/{id}', funct
             ->and($ids($this->w->manager))->toBe(collect([$own, $colleagues])->sort()->values()->all())
             ->and($ids($this->w->hr))->toHaveCount(3)
             ->and($ids($this->w->admin))->toHaveCount(3) // attendance.view_all
-            ->and($ids(w3ManagerOf(Department::factory()->create())))->toBe([])
+            ->and($ids(managerUserOf(Department::factory()->create())))->toBe([])
             ->and($hrs)->toBeString();
     });
 
     it('filters by status and mine', function () {
-        w3Correct($this->w->employee);
-        $withdrawn = w3Correct($this->w->employee, ['date' => '2026-11-22'])->json('data.id');
+        submitCorrection($this->w->employee);
+        $withdrawn = submitCorrection($this->w->employee, ['date' => '2026-11-22'])->json('data.id');
         $this->postJson("/api/v1/attendance/corrections/{$withdrawn}/withdraw")->assertOk();
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $this->getJson('/api/v1/attendance/corrections?status=cancelled')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $withdrawn);
         $this->getJson('/api/v1/attendance/corrections?mine=1')->assertJsonCount(0, 'data');
@@ -286,14 +286,14 @@ describe('GET attendance/corrections and GET attendance/corrections/{id}', funct
     });
 
     it('shows the detail to the allowed users only', function () {
-        $id = w3Correct($this->w->employee)->json('data.id');
+        $id = submitCorrection($this->w->employee)->json('data.id');
 
         foreach ([$this->w->employee, $this->w->manager, $this->w->topManager, $this->w->hr, $this->w->admin] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson("/api/v1/attendance/corrections/{$id}")->assertOk()->assertJsonStructure(['data' => ['approval' => ['steps', 'timeline']]]);
         }
 
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
         $this->getJson("/api/v1/attendance/corrections/{$id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     });
 

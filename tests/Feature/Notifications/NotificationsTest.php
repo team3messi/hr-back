@@ -14,13 +14,13 @@ use Modules\Notifications\Notifier;
 use Modules\Organization\Models\Department;
 use Modules\Requests\Models\FaultReport;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-function w3Message(string $item = 'طابعة', string $id = '0195f3b0-0000-7000-8000-000000000001'): NotificationMessage
+function sampleNotificationMessage(string $item = 'طابعة', string $id = '0195f3b0-0000-7000-8000-000000000001'): NotificationMessage
 {
     return new NotificationMessage(
         kind: 'fault_report.status_changed',
@@ -34,19 +34,19 @@ function w3Message(string $item = 'طابعة', string $id = '0195f3b0-0000-7000
     );
 }
 
-function w3Notify(User $user, ?NotificationMessage $message = null): void
+function notifyUser(User $user, ?NotificationMessage $message = null): void
 {
-    app(Notifier::class)->send([$user], $message ?? w3Message());
+    app(Notifier::class)->send([$user], $message ?? sampleNotificationMessage());
 }
 
 describe('Notifier', function () {
     it('stores the in-app notification in the recipient language, whatever the request language', function () {
-        $arabic = w3User();
-        $english = w3User();
+        $arabic = userWithRoleList();
+        $english = userWithRoleList();
         $english->update(['locale' => 'en']);
         app()->setLocale('en');
 
-        app(Notifier::class)->send([$arabic, $english], w3Message());
+        app(Notifier::class)->send([$arabic, $english], sampleNotificationMessage());
 
         expect($arabic->notifications()->sole()->data)->toMatchArray([
             'kind' => 'fault_report.status_changed',
@@ -64,35 +64,35 @@ describe('Notifier', function () {
 
     it('queues an email only for active users with an email address, in their language', function () {
         Notification::fake();
-        $withEmail = w3User();
+        $withEmail = userWithRoleList();
         $withEmail->update(['locale' => 'en']);
-        $withoutEmail = tap(w3User())->update(['email' => null]);
-        $inactive = tap(w3User())->update(['is_active' => false]);
+        $withoutEmail = tap(userWithRoleList())->update(['email' => null]);
+        $inactive = tap(userWithRoleList())->update(['is_active' => false]);
 
-        app(Notifier::class)->send([$withEmail, $withoutEmail, $inactive], w3Message());
+        app(Notifier::class)->send([$withEmail, $withoutEmail, $inactive], sampleNotificationMessage());
 
         Notification::assertSentTo($withEmail, InAppNotification::class);
         Notification::assertSentTo($withEmail, EmailNotification::class, fn ($n, $channels, $notifiable, $locale) => $channels === ['mail'] && $locale === 'en');
         Notification::assertSentTo($withoutEmail, InAppNotification::class);
         Notification::assertNotSentTo($withoutEmail, EmailNotification::class);
         Notification::assertNothingSentTo($inactive);
-        expect(new EmailNotification(w3Message()))->toBeInstanceOf(ShouldQueue::class);
+        expect(new EmailNotification(sampleNotificationMessage()))->toBeInstanceOf(ShouldQueue::class);
     });
 
     it('sends one copy per user even if listed twice', function () {
-        $user = w3User();
+        $user = userWithRoleList();
 
-        app(Notifier::class)->send([$user, $user], w3Message());
+        app(Notifier::class)->send([$user, $user], sampleNotificationMessage());
 
         expect($user->notifications()->count())->toBe(1);
     });
 
     it('writes the email with the title, body and a link to hr-front', function () {
         config(['hr.frontend_url' => 'https://hr.example.test/']);
-        $user = tap(w3User())->update(['locale' => 'en']);
+        $user = tap(userWithRoleList())->update(['locale' => 'en']);
         app()->setLocale('en');
 
-        $mail = (new EmailNotification(w3Message()))->toMail($user);
+        $mail = (new EmailNotification(sampleNotificationMessage()))->toMail($user);
 
         expect($mail->subject)->toBe('Fault report updated')
             ->and($mail->introLines)->toBe(['Your fault report "طابعة" is now: In progress.'])
@@ -100,10 +100,10 @@ describe('Notifier', function () {
     });
 
     it('actually delivers the email (sync queue in tests) in the recipient language', function () {
-        $user = tap(w3User())->update(['locale' => 'en']);
+        $user = tap(userWithRoleList())->update(['locale' => 'en']);
         app()->setLocale('ar');
 
-        w3Notify($user);
+        notifyUser($user);
 
         $messages = app('mailer')->getSymfonyTransport()->messages();
         expect($messages)->toHaveCount(1)
@@ -114,13 +114,13 @@ describe('Notifier', function () {
 
 describe('GET notifications', function () {
     it('lists only my notifications, newest first, paginated', function () {
-        $me = w3User();
+        $me = userWithRoleList();
         $this->travelTo('2026-11-18 09:00:00');
-        w3Notify($me, w3Message('أول'));
+        notifyUser($me, sampleNotificationMessage('أول'));
         $this->travelTo('2026-11-19 09:00:00');
-        w3Notify($me, w3Message('ثاني'));
-        w3Notify(w3User());
-        w3ActingAs($me);
+        notifyUser($me, sampleNotificationMessage('ثاني'));
+        notifyUser(userWithRoleList());
+        actingAsUser($me);
 
         $this->getJson('/api/v1/notifications?per_page=1')
             ->assertOk()
@@ -132,11 +132,11 @@ describe('GET notifications', function () {
     });
 
     it('filters unread notifications', function () {
-        $me = w3User();
-        w3Notify($me);
-        w3Notify($me);
+        $me = userWithRoleList();
+        notifyUser($me);
+        notifyUser($me);
         $me->notifications()->first()->markAsRead();
-        w3ActingAs($me);
+        actingAsUser($me);
 
         $this->getJson('/api/v1/notifications?unread=1')->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/notifications')->assertJsonCount(2, 'data');
@@ -144,8 +144,8 @@ describe('GET notifications', function () {
 
     it('works for every role, including accounts without an employee record', function () {
         $admin = tap(User::factory()->create())->assignRole(Role::SystemAdmin->value);
-        w3Notify($admin);
-        w3ActingAs($admin);
+        notifyUser($admin);
+        actingAsUser($admin);
 
         $this->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(1, 'data');
     });
@@ -157,21 +157,21 @@ describe('GET notifications', function () {
 
 describe('unread count and marking as read', function () {
     it('counts my unread notifications', function () {
-        $me = w3User();
-        w3Notify($me);
-        w3Notify($me);
-        w3Notify(w3User());
-        w3ActingAs($me);
+        $me = userWithRoleList();
+        notifyUser($me);
+        notifyUser($me);
+        notifyUser(userWithRoleList());
+        actingAsUser($me);
 
         $this->getJson('/api/v1/notifications/unread-count')->assertOk()->assertExactJson(['data' => ['unread' => 2]]);
     });
 
     it('marks one notification as read, idempotently', function () {
         $this->travelTo('2026-11-19 10:00:00');
-        $me = w3User();
-        w3Notify($me);
+        $me = userWithRoleList();
+        notifyUser($me);
         $id = $me->notifications()->sole()->id;
-        w3ActingAs($me);
+        actingAsUser($me);
 
         $this->postJson("/api/v1/notifications/{$id}/read")->assertOk()->assertJsonPath('data.read_at', '2026-11-19T10:00:00+03:00');
         $this->travelTo('2026-11-19 11:00:00');
@@ -180,9 +180,9 @@ describe('unread count and marking as read', function () {
     });
 
     it('returns 404 for someone else\'s or an unknown notification', function () {
-        $other = w3User();
-        w3Notify($other);
-        w3ActingAs(w3User());
+        $other = userWithRoleList();
+        notifyUser($other);
+        actingAsUser(userWithRoleList());
 
         $this->postJson('/api/v1/notifications/'.$other->notifications()->sole()->id.'/read')->assertNotFound();
         $this->postJson('/api/v1/notifications/not-a-uuid/read')->assertNotFound();
@@ -191,12 +191,12 @@ describe('unread count and marking as read', function () {
     });
 
     it('marks all my notifications as read and leaves others untouched', function () {
-        $me = w3User();
-        $other = w3User();
-        w3Notify($me);
-        w3Notify($me);
-        w3Notify($other);
-        w3ActingAs($me);
+        $me = userWithRoleList();
+        $other = userWithRoleList();
+        notifyUser($me);
+        notifyUser($me);
+        notifyUser($other);
+        actingAsUser($me);
 
         $this->postJson('/api/v1/notifications/read-all')->assertOk()->assertExactJson(['data' => ['marked' => 2]]);
         $this->postJson('/api/v1/notifications/read-all')->assertExactJson(['data' => ['marked' => 0]]);
@@ -213,12 +213,12 @@ describe('unread count and marking as read', function () {
 describe('fault report notifications end to end', function () {
     it('tells Administration about a new report and the reporter about each status change, in their languages', function () {
         $department = Department::factory()->create();
-        $reporter = w3User();
+        $reporter = userWithRoleList();
         $reporter->employee->update(['department_id' => $department->id]);
         $reporter->update(['locale' => 'en']);
-        $admin = w3User(Role::Hr);
+        $admin = userWithRoleList(Role::Hr);
 
-        w3ActingAs($reporter);
+        actingAsUser($reporter);
         $id = $this->postJson('/api/v1/fault-reports', ['item_text' => 'مكيف', 'description' => 'لا يبرد'], ['Accept-Language' => 'ar'])
             ->assertCreated()->json('data.id');
 
@@ -230,7 +230,7 @@ describe('fault report notifications end to end', function () {
             'url_path' => "/fault-reports/{$id}",
         ]);
 
-        w3ActingAs($admin);
+        actingAsUser($admin);
         $this->postJson("/api/v1/fault-reports/{$id}/status", ['status' => 'closed_not_fault', 'note' => 'يعمل بشكل طبيعي'], ['Accept-Language' => 'ar'])->assertOk();
 
         expect($reporter->notifications()->sole()->data)->toMatchArray([

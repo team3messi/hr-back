@@ -15,13 +15,13 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 use Modules\Shared\Services\Settings;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-function w3SchedulePayload(array $overrides = []): array
+function schedulePayload(array $overrides = []): array
 {
     return array_merge([
         'name_ar' => 'الدوام الصباحي',
@@ -36,7 +36,7 @@ function w3SchedulePayload(array $overrides = []): array
 describe('GET schedules', function () {
     it('lists schedules with their days, paginated, for hr and administration', function (Role $role) {
         WorkSchedule::factory()->withHours()->count(3)->create();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedules?per_page=2')
             ->assertOk()
@@ -54,25 +54,25 @@ describe('GET schedules', function () {
     it('filters by is_active', function () {
         WorkSchedule::factory()->create(['is_active' => false]);
         WorkSchedule::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedules?is_active=0')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_active', false);
     });
 
     it('rejects per_page above 100', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedules?per_page=101')->assertUnprocessable()->assertJsonValidationErrors('per_page');
     });
 
     it('is forbidden for roles without schedules.view_all', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedules')->assertForbidden();
-    })->with(w3PlainRoles());
+    })->with(plainRoles());
 
     it('is forbidden for a department manager', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
 
         $this->getJson('/api/v1/schedules')->assertForbidden();
     });
@@ -85,7 +85,7 @@ describe('GET schedules', function () {
 describe('GET schedules/{id}', function () {
     it('shows a schedule', function () {
         $schedule = WorkSchedule::factory()->withHours('09:00', '17:00', [0])->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/schedules/{$schedule->id}")
             ->assertOk()
@@ -102,7 +102,7 @@ describe('GET schedules/{id}', function () {
             ->withHours('09:00', '14:00', [0], effectiveFrom: '2026-11-01')
             ->withHours('10:00', '12:00', [0], effectiveFrom: '2026-12-01')
             ->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/schedules/{$schedule->id}")
             ->assertOk()
@@ -116,19 +116,19 @@ describe('GET schedules/{id}', function () {
     it('has no current version when every version starts later', function () {
         $this->travelTo('2026-11-19 10:00:00');
         $schedule = WorkSchedule::factory()->withHours(effectiveFrom: '2026-12-01')->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/schedules/{$schedule->id}")->assertOk()->assertJsonPath('data.current_version', null)->assertJsonCount(1, 'data.versions');
     });
 
     it('is forbidden without schedules.view_all', function () {
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
 
         $this->getJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id)->assertForbidden();
     });
 
     it('returns 404 for an unknown schedule', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedules/0195f3b0-0000-7000-8000-000000000000')->assertNotFound();
     });
@@ -137,9 +137,9 @@ describe('GET schedules/{id}', function () {
 describe('POST schedules', function () {
     it('creates a schedule with its first hours version, effective today by default', function () {
         $this->travelTo('2026-11-19 10:00:00');
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $response = $this->postJson('/api/v1/schedules', w3SchedulePayload())
+        $response = $this->postJson('/api/v1/schedules', schedulePayload())
             ->assertCreated()
             ->assertJsonPath('data.name_ar', 'الدوام الصباحي')
             ->assertJsonPath('data.is_active', true)
@@ -152,9 +152,9 @@ describe('POST schedules', function () {
 
     it('creates the first version from a given date, past or future', function (string $date, bool $isCurrent) {
         $this->travelTo('2026-11-19 10:00:00');
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $response = $this->postJson('/api/v1/schedules', w3SchedulePayload(['effective_from' => $date]))
+        $response = $this->postJson('/api/v1/schedules', schedulePayload(['effective_from' => $date]))
             ->assertCreated()
             ->assertJsonPath('data.versions.0.effective_from', $date);
 
@@ -165,7 +165,7 @@ describe('POST schedules', function () {
     ]);
 
     it('creates a schedule without hours as an empty first version', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedules', ['name_ar' => 'بلا ساعات'])
             ->assertCreated()
@@ -174,17 +174,17 @@ describe('POST schedules', function () {
     });
 
     it('accepts a night shift that ends the next day', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload([
+        $this->postJson('/api/v1/schedules', schedulePayload([
             'days' => [['weekday' => 4, 'starts_at' => '22:00', 'ends_at' => '06:00', 'crosses_midnight' => true]],
         ]))->assertCreated()->assertJsonPath('data.current_version.days.0.crosses_midnight', true);
     });
 
     it('accepts a night shift that ends exactly when the next day starts', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload([
+        $this->postJson('/api/v1/schedules', schedulePayload([
             'days' => [
                 ['weekday' => 0, 'starts_at' => '22:00', 'ends_at' => '08:00', 'crosses_midnight' => true],
                 ['weekday' => 1, 'starts_at' => '08:00', 'ends_at' => '16:00'],
@@ -193,9 +193,9 @@ describe('POST schedules', function () {
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload($payload))->assertUnprocessable()->assertJsonValidationErrors($error);
+        $this->postJson('/api/v1/schedules', schedulePayload($payload))->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
         'missing name' => [['name_ar' => null], 'name_ar'],
         'weekday out of range' => [['days' => [['weekday' => 7, 'starts_at' => '08:00', 'ends_at' => '16:00']]], 'days.0.weekday'],
@@ -217,18 +217,18 @@ describe('POST schedules', function () {
 
     it('follows the weekend setting when rejecting weekend hours', function () {
         app(Settings::class)->set('weekend_days', [6]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertUnprocessable()->assertJsonValidationErrors('days.0.weekday');
-        $this->postJson('/api/v1/schedules', w3SchedulePayload([
+        $this->postJson('/api/v1/schedules', schedulePayload())->assertUnprocessable()->assertJsonValidationErrors('days.0.weekday');
+        $this->postJson('/api/v1/schedules', schedulePayload([
             'name_ar' => 'جمعة',
             'days' => [['weekday' => 5, 'starts_at' => '08:00', 'ends_at' => '16:00']],
         ]))->assertCreated();
     });
 
     it('returns the business message in the request language', function () {
-        w3ActingAs(w3User(Role::Hr));
-        $payload = w3SchedulePayload(['days' => [['weekday' => 5, 'starts_at' => '08:00', 'ends_at' => '16:00']]]);
+        actingAsUser(userWithRoleList(Role::Hr));
+        $payload = schedulePayload(['days' => [['weekday' => 5, 'starts_at' => '08:00', 'ends_at' => '16:00']]]);
 
         expect($this->postJson('/api/v1/schedules', $payload, ['Accept-Language' => 'en'])->json('errors')['days.0.weekday'][0])
             ->toBe('Working hours cannot be placed on a weekend day.')
@@ -238,19 +238,19 @@ describe('POST schedules', function () {
 
     it('rejects a duplicate Arabic name', function () {
         WorkSchedule::factory()->create(['name_ar' => 'الدوام الصباحي']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertUnprocessable()->assertJsonValidationErrors('name_ar');
+        $this->postJson('/api/v1/schedules', schedulePayload())->assertUnprocessable()->assertJsonValidationErrors('name_ar');
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
-        $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertForbidden();
-    })->with([...w3PlainRoles()]);
+        $this->postJson('/api/v1/schedules', schedulePayload())->assertForbidden();
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
-        $this->postJson('/api/v1/schedules', w3SchedulePayload())->assertUnauthorized();
+        $this->postJson('/api/v1/schedules', schedulePayload())->assertUnauthorized();
     });
 });
 
@@ -258,7 +258,7 @@ describe('PATCH schedules/{id}', function () {
     it('creates a new version from effective_from and keeps the old one', function () {
         $this->travelTo('2026-11-19 10:00:00');
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['effective_from' => '2026-11-19', 'days' => [['weekday' => 1, 'starts_at' => '07:30', 'ends_at' => '15:30']]])
             ->assertOk()
@@ -272,7 +272,7 @@ describe('PATCH schedules/{id}', function () {
     it('replaces the version that starts on the same date', function () {
         $this->travelTo('2026-11-19 10:00:00');
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = "/api/v1/schedules/{$schedule->id}";
 
         $this->patchJson($url, ['effective_from' => '2026-12-01', 'days' => [['weekday' => 1, 'starts_at' => '07:30', 'ends_at' => '15:30']]])->assertOk();
@@ -290,8 +290,8 @@ describe('PATCH schedules/{id}', function () {
     it('audit-logs the new version and its days, and each day removed when a version is replaced', function () {
         $this->travelTo('2026-11-19 10:00:00');
         $schedule = WorkSchedule::factory()->withHours()->create();
-        $hr = w3User(Role::Hr);
-        w3ActingAs($hr);
+        $hr = userWithRoleList(Role::Hr);
+        actingAsUser($hr);
         $url = "/api/v1/schedules/{$schedule->id}";
         $entries = fn (AuditAction $action, string $model) => AuditLog::query()
             ->where('action', $action)
@@ -321,7 +321,7 @@ describe('PATCH schedules/{id}', function () {
 
     it('requires effective_from with days, and refuses it without days', function () {
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = "/api/v1/schedules/{$schedule->id}";
 
         $this->patchJson($url, ['days' => [['weekday' => 1, 'starts_at' => '07:30', 'ends_at' => '15:30']]])
@@ -333,7 +333,7 @@ describe('PATCH schedules/{id}', function () {
     it('allows a past effective_from while the schedule is unused', function () {
         $this->travelTo('2026-11-19 10:00:00');
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['effective_from' => '2026-01-01', 'days' => [['weekday' => 1, 'starts_at' => '07:30', 'ends_at' => '15:30']]])
             ->assertOk()
@@ -346,7 +346,7 @@ describe('PATCH schedules/{id}', function () {
         $usedBy === 'assignment'
             ? ScheduleAssignment::factory()->create(['work_schedule_id' => $schedule->id])
             : ScheduleOverride::factory()->create(['work_schedule_id' => $schedule->id]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = "/api/v1/schedules/{$schedule->id}";
         $days = [['weekday' => 1, 'starts_at' => '07:30', 'ends_at' => '15:30']];
 
@@ -360,7 +360,7 @@ describe('PATCH schedules/{id}', function () {
         $schedule = WorkSchedule::factory()->withHours('08:00', '16:00')->create();
         ScheduleAssignment::factory()->create(['work_schedule_id' => $schedule->id]);
         $employee = Employee::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['effective_from' => '2026-11-22', 'days' => [
             ['weekday' => 0, 'starts_at' => '09:00', 'ends_at' => '14:00'],
@@ -381,7 +381,7 @@ describe('PATCH schedules/{id}', function () {
 
     it('keeps the days when days are omitted', function () {
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['name_en' => 'Renamed', 'is_active' => false])
             ->assertOk()
@@ -393,21 +393,21 @@ describe('PATCH schedules/{id}', function () {
 
     it('allows keeping its own name', function () {
         $schedule = WorkSchedule::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['name_ar' => $schedule->name_ar])->assertOk();
     });
 
     it('rejects weekend hours', function () {
         $schedule = WorkSchedule::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedules/{$schedule->id}", ['effective_from' => '2030-01-01', 'days' => [['weekday' => 5, 'starts_at' => '08:00', 'ends_at' => '12:00']]])
             ->assertUnprocessable()->assertJsonValidationErrors('days.0.weekday');
     });
 
     it('is forbidden for a role without calendar rights (storekeeper)', function () {
-        w3ActingAs(w3User(Role::Storekeeper));
+        actingAsUser(userWithRoleList(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -416,7 +416,7 @@ describe('PATCH schedules/{id}', function () {
 describe('DELETE schedules/{id}', function () {
     it('deletes an unused schedule', function () {
         $schedule = WorkSchedule::factory()->withHours()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/schedules/{$schedule->id}")->assertNoContent();
 
@@ -425,23 +425,23 @@ describe('DELETE schedules/{id}', function () {
 
     it('is blocked while an assignment uses the schedule', function () {
         $assignment = ScheduleAssignment::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/schedules/{$assignment->work_schedule_id}")->assertUnprocessable()->assertJsonValidationErrors('schedule');
     });
 
     it('is blocked while an override uses the schedule', function () {
         $override = ScheduleOverride::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/schedules/{$override->work_schedule_id}")->assertUnprocessable()->assertJsonValidationErrors('schedule');
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->deleteJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedules/'.WorkSchedule::factory()->create()->id)->assertUnauthorized();

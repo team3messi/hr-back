@@ -10,14 +10,14 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->schedule = WorkSchedule::factory()->withHours('09:00', '14:00')->create();
 });
 
-function w3OverridePayload(WorkSchedule $schedule, array $overrides = []): array
+function scheduleOverridePayload(WorkSchedule $schedule, array $overrides = []): array
 {
     return array_merge([
         'work_schedule_id' => $schedule->id,
@@ -35,7 +35,7 @@ describe('GET schedule-overrides', function () {
         $department = Department::factory()->create();
         ScheduleOverrideTarget::query()->create(['schedule_override_id' => $override->id, 'department_id' => $department->id]);
         ScheduleOverride::factory()->create();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedule-overrides')
             ->assertOk()
@@ -47,20 +47,20 @@ describe('GET schedule-overrides', function () {
     it('filters by active_on', function () {
         ScheduleOverride::factory()->create(['starts_on' => '2026-01-01', 'ends_on' => '2026-01-31']);
         $current = ScheduleOverride::factory()->create(['starts_on' => '2026-11-01', 'ends_on' => '2026-11-30']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedule-overrides?active_on=2026-11-19')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $current->id);
     });
 
     it('is forbidden without schedules.view_all', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedule-overrides')->assertForbidden();
     })->with(['employee' => [Role::Employee], 'system_admin' => [Role::SystemAdmin]]);
 
     it('shows the CEO only the overrides waiting for their approval (owner, 2026-11-22)', function () {
         ScheduleOverride::factory()->create(); // applied: not in the CEO's queue
-        w3ActingAs(w3User(Role::Ceo));
+        actingAsUser(userWithRoleList(Role::Ceo));
 
         $this->getJson('/api/v1/schedule-overrides')->assertOk()->assertJsonCount(0, 'data');
     });
@@ -72,9 +72,9 @@ describe('GET schedule-overrides', function () {
 
 describe('POST schedule-overrides', function () {
     it('creates an override for everyone', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule))
+        $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($this->schedule))
             ->assertCreated()
             ->assertJsonPath('data.applies_to_everyone', true)
             ->assertJsonPath('data.starts_on', '2027-02-08')
@@ -85,9 +85,9 @@ describe('POST schedule-overrides', function () {
     it('creates an override for chosen departments and employees', function () {
         $department = Department::factory()->create();
         $employee = Employee::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $id = $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule, [
+        $id = $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($this->schedule, [
             'applies_to_everyone' => false,
             'department_ids' => [$department->id],
             'employee_ids' => [$employee->id],
@@ -101,9 +101,9 @@ describe('POST schedule-overrides', function () {
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule, $payload))
+        $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($this->schedule, $payload))
             ->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
         'missing name' => [['name_ar' => null], 'name_ar'],
@@ -115,25 +115,25 @@ describe('POST schedule-overrides', function () {
     ]);
 
     it('rejects targets on an override for everyone', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule, ['employee_ids' => [Employee::factory()->create()->id]]))
+        $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($this->schedule, ['employee_ids' => [Employee::factory()->create()->id]]))
             ->assertUnprocessable()->assertJsonValidationErrors('applies_to_everyone');
     });
 
     it('rejects an inactive schedule', function () {
         $inactive = WorkSchedule::factory()->create(['is_active' => false]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($inactive))
+        $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($inactive))
             ->assertUnprocessable()->assertJsonValidationErrors('work_schedule_id');
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
-        $this->postJson('/api/v1/schedule-overrides', w3OverridePayload($this->schedule))->assertForbidden();
-    })->with([...w3PlainRoles()]);
+        $this->postJson('/api/v1/schedule-overrides', scheduleOverridePayload($this->schedule))->assertForbidden();
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/schedule-overrides', [])->assertUnauthorized();
@@ -147,7 +147,7 @@ describe('PATCH schedule-overrides/{id}', function () {
         ScheduleOverrideTarget::query()->create(['schedule_override_id' => $override->id, 'employee_id' => $keptEmployee->id]);
         ScheduleOverrideTarget::query()->create(['schedule_override_id' => $override->id, 'department_id' => Department::factory()->create()->id]);
         $newDepartment = Department::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['department_ids' => [$newDepartment->id]])
             ->assertOk()
@@ -159,7 +159,7 @@ describe('PATCH schedule-overrides/{id}', function () {
     it('clears targets when switched to everyone', function () {
         $override = ScheduleOverride::factory()->create(['applies_to_everyone' => false]);
         ScheduleOverrideTarget::query()->create(['schedule_override_id' => $override->id, 'department_id' => Department::factory()->create()->id]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['applies_to_everyone' => true])
             ->assertOk()->assertJsonPath('data.departments', []);
@@ -169,7 +169,7 @@ describe('PATCH schedule-overrides/{id}', function () {
 
     it('requires targets when switched away from everyone', function () {
         $override = ScheduleOverride::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['applies_to_everyone' => false])
             ->assertUnprocessable()->assertJsonValidationErrors('department_ids');
@@ -177,14 +177,14 @@ describe('PATCH schedule-overrides/{id}', function () {
 
     it('validates the resulting dates', function () {
         $override = ScheduleOverride::factory()->create(['starts_on' => '2027-02-08', 'ends_on' => '2027-03-09']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['starts_on' => '2027-03-10'])
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
     });
 
     it('is forbidden for a role without calendar rights (storekeeper)', function () {
-        w3ActingAs(w3User(Role::Storekeeper));
+        actingAsUser(userWithRoleList(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -194,7 +194,7 @@ describe('DELETE schedule-overrides/{id}', function () {
     it('deletes an override and its targets', function () {
         $override = ScheduleOverride::factory()->create(['applies_to_everyone' => false]);
         ScheduleOverrideTarget::query()->create(['schedule_override_id' => $override->id, 'employee_id' => Employee::factory()->create()->id]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/schedule-overrides/{$override->id}")->assertNoContent();
 
@@ -203,10 +203,10 @@ describe('DELETE schedule-overrides/{id}', function () {
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->deleteJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedule-overrides/'.ScheduleOverride::factory()->create()->id)->assertUnauthorized();

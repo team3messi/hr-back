@@ -47,7 +47,7 @@ it('counts whole minutes: seconds never make anyone late, early or in overtime (
     '16:16:00 is overtime' => ['08:00:00', '16:16:00', 0, 0, 16],
 ]);
 
-it('merges identical waiting jobs but never drops one queued while another runs (W4 #2)', function () {
+it('merges identical waiting jobs but never drops one queued while another runs', function () {
     Queue::fake();
 
     RecalculateAttendanceJob::dispatch(null, '2026-11-01', '2026-11-18');
@@ -63,7 +63,7 @@ it('merges identical waiting jobs but never drops one queued while another runs 
     expect(new RecalculateAttendanceJob(null, 'a', 'b'))->toBeInstanceOf(ShouldBeUniqueUntilProcessing::class);
 });
 
-it('deletes today\'s row once today has no valid punch any more, e.g. after a void (W4 #4)', function () {
+it('deletes today\'s row once today has no valid punch any more, e.g. after a void', function () {
     $punch = atcPunch($this->employee, '2026-11-19 08:00');
     event(new PunchesRecorded($this->employee->id, ['2026-11-19']));
     expect(atcRow($this->employee, '2026-11-19')?->status)->toBe(DayStatus::Incomplete);
@@ -74,7 +74,7 @@ it('deletes today\'s row once today has no valid punch any more, e.g. after a vo
     expect(atcRow($this->employee, '2026-11-19'))->toBeNull();
 });
 
-describe('employee and department changes (W4 #3)', function () {
+describe('employee and department changes', function () {
     it('follows a corrected hire date and a termination, from the earliest affected date', function () {
         app(RecalculateAttendance::class)->handle([$this->employee->id], CarbonImmutable::parse('2026-11-01'), CarbonImmutable::parse('2026-11-18'));
         expect(atcRow($this->employee, '2026-11-02'))->not->toBeNull();

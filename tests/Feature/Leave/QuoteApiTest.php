@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->travelTo('2026-11-19 10:00:00');
     $this->department = Department::factory()->create();
     $this->employee = lvEmployee(['department_id' => $this->department->id, 'gender' => Gender::Male]);
-    $this->user = w2User(employee: $this->employee);
+    $this->user = userWithRoles(employee: $this->employee);
 });
 
 function lvQuote(array $payload, string $code = 'annual', array $headers = []): TestResponse
@@ -81,13 +81,13 @@ it('applies the notice rule (D7), skipped for leave.record_any_date', function (
     lvQuote(['starts_on' => '2026-11-19'])->assertUnprocessable()->assertJsonValidationErrors('starts_on');
     lvQuote(['starts_on' => '2026-11-21'])->assertOk(); // Saturday = next working day
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
     lvQuote(['employee_id' => $this->employee->id, 'starts_on' => '2026-11-10'])->assertOk();
 });
 
 it('refuses a type the employee is not eligible for (I2) or of the wrong gender', function () {
     $trainee = lvEmployee(type: EmploymentType::Trainee);
-    Sanctum::actingAs(w2User(employee: $trainee));
+    Sanctum::actingAs(userWithRoles(employee: $trainee));
 
     lvQuote(['starts_on' => '2026-11-22'], 'annual', ['Accept-Language' => 'en'])
         ->assertUnprocessable()
@@ -99,7 +99,7 @@ it('refuses a type the employee is not eligible for (I2) or of the wrong gender'
 
 it('computes the 98 calendar days of maternity leave and requires the document (no balance)', function () {
     $woman = lvEmployee(['gender' => Gender::Female]);
-    Sanctum::actingAs(w2User(employee: $woman));
+    Sanctum::actingAs(userWithRoles(employee: $woman));
 
     lvQuote(['starts_on' => '2026-11-25'], 'maternity')
         ->assertOk()
@@ -163,7 +163,7 @@ it('refuses hourly leave on a day with day leave and overlapping hourly leave', 
 
     $other = lvEmployee();
     lvRequest($other, lvType('hourly'), ['2026-11-19'], LeaveRequestStatus::Pending, DayPart::Hours, 60, '09:00:00', '10:00:00');
-    Sanctum::actingAs(w2User(employee: $other));
+    Sanctum::actingAs(userWithRoles(employee: $other));
 
     lvQuote(['starts_on' => '2026-11-19', 'starts_at' => '09:30', 'ends_at' => '10:30'], 'hourly')->assertUnprocessable()->assertJsonValidationErrors('starts_on');
     lvQuote(['starts_on' => '2026-11-19', 'starts_at' => '10:00', 'ends_at' => '11:00'], 'hourly')->assertOk();
@@ -171,13 +171,13 @@ it('refuses hourly leave on a day with day leave and overlapping hourly leave', 
 
 it('lets a department manager quote on behalf of their staff, not of others (D4)', function () {
     $manager = Employee::factory()->create();
-    w2MakeManager($manager, $this->department);
-    Sanctum::actingAs(w2User(employee: $manager));
+    makeDepartmentManager($manager, $this->department);
+    Sanctum::actingAs(userWithRoles(employee: $manager));
 
     lvQuote(['employee_id' => $this->employee->id, 'starts_on' => '2026-11-22'])->assertOk();
     lvQuote(['employee_id' => lvEmployee()->id, 'starts_on' => '2026-11-22'])->assertForbidden();
 
-    Sanctum::actingAs(w2User([Role::DeputyCeo]));
+    Sanctum::actingAs(userWithRoles([Role::DeputyCeo]));
     lvQuote(['employee_id' => $this->employee->id, 'starts_on' => '2026-11-22'])->assertForbidden();
 });
 
@@ -193,7 +193,7 @@ it('validates the payload', function () {
 
 it('refuses an inactive type, a terminated employee, and dates before the hire date', function () {
     $newHire = lvEmployee(hire: '2026-12-01');
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     lvQuote(['employee_id' => $newHire->id, 'starts_on' => '2026-11-22'])->assertUnprocessable()->assertJsonValidationErrors('starts_on');
 
@@ -205,7 +205,7 @@ it('refuses an inactive type, a terminated employee, and dates before the hire d
 });
 
 it('needs an employee record to quote for oneself, and authentication', function () {
-    Sanctum::actingAs(w2User([Role::SystemAdmin], withEmployee: false));
+    Sanctum::actingAs(userWithRoles([Role::SystemAdmin], withEmployee: false));
     lvQuote(['starts_on' => '2026-11-22'])->assertForbidden();
 
     $this->app['auth']->forgetGuards();

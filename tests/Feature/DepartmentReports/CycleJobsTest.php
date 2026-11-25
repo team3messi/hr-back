@@ -185,7 +185,7 @@ it('catches up a missed month-end alert once, up to the next working day', funct
 
 it('sends ONE combined daily reminder to a manager of two incomplete departments', function () {
     $second = Department::factory()->create();
-    w2MakeManager($this->s['manager'], $second);
+    makeDepartmentManager($this->s['manager'], $second);
     Employee::factory()->inDepartment($second)->create(['hire_date' => '2020-01-01']);
     $cycle = drOpen();
 
@@ -259,7 +259,7 @@ it('uses the acknowledgment-reminder setting (working days)', function () {
 it('counts the month-end forms like Performance will: sub-department managers in, hired after the 15th out', function () {
     $sub = Department::factory()->create(['parent_id' => $this->s['department']->id]);
     $subManager = Employee::factory()->inDepartment($sub)->create(['hire_date' => '2020-01-01']);
-    w2MakeManager($subManager, $sub);
+    makeDepartmentManager($subManager, $sub);
     Employee::factory()->inDepartment($sub)->create(['hire_date' => '2020-01-01']);          // the sub-manager's
     Employee::factory()->inDepartment($this->s['department'])->create(['hire_date' => '2026-11-16']); // too late
     Employee::factory()->inDepartment($this->s['department'])->create(['hire_date' => '2026-11-15']); // in

@@ -17,7 +17,7 @@ beforeEach(function () {
 
 it('lists job titles for every role, paginated, with an is_active filter', function (Role $role) {
     JobTitle::factory()->create(['name_ar' => 'أ', 'is_active' => false]);
-    Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+    Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
     $this->getJson('/api/v1/job-titles')->assertOk()->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'is_active']], 'meta', 'links']);
     expect($this->getJson('/api/v1/job-titles?is_active=0')->json('data.*.name_ar'))->toBe(['أ']);
@@ -33,7 +33,7 @@ it('requires authentication', function () {
 });
 
 it('lets hr and administration create, update and delete job titles', function (Role $role) {
-    Sanctum::actingAs(w2User([$role]));
+    Sanctum::actingAs(userWithRoles([$role]));
 
     $id = $this->postJson('/api/v1/job-titles', ['name_ar' => 'محاسب', 'name_en' => 'Accountant'])
         ->assertCreated()
@@ -52,7 +52,7 @@ it('lets hr and administration create, update and delete job titles', function (
 it('validates required and unique Arabic name', function () {
     $existing = JobTitle::factory()->create(['name_ar' => 'مكرر']);
     $other = JobTitle::factory()->create();
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     $this->postJson('/api/v1/job-titles', [])->assertUnprocessable()->assertJsonValidationErrors('name_ar');
     $this->postJson('/api/v1/job-titles', ['name_ar' => 'مكرر'])->assertUnprocessable()->assertJsonValidationErrors('name_ar');
@@ -72,7 +72,7 @@ it('refuses to delete a job title that is in use and says to deactivate it', fun
     $inHistory = JobTitle::factory()->create();
     EmployeeJobHistory::factory()->create(['job_title_id' => $inHistory->id]);
 
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     foreach ([$current, $formerlyUsed, $inHistory] as $jobTitle) {
         $this->deleteJson("/api/v1/job-titles/{$jobTitle->id}")
@@ -84,9 +84,9 @@ it('refuses to delete a job title that is in use and says to deactivate it', fun
 
 it('forbids writing for every other role and for a department manager', function (Role $role) {
     $jobTitle = JobTitle::factory()->create();
-    Sanctum::actingAs(w2User([$role]));
+    Sanctum::actingAs(userWithRoles([$role]));
 
     $this->postJson('/api/v1/job-titles', ['name_ar' => 'س'])->assertForbidden();
     $this->patchJson("/api/v1/job-titles/{$jobTitle->id}", ['name_ar' => 'س'])->assertForbidden();
     $this->deleteJson("/api/v1/job-titles/{$jobTitle->id}")->assertForbidden();
-})->with(w2RolesExcept([Role::Hr]));
+})->with(rolesExcept([Role::Hr]));

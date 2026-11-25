@@ -22,7 +22,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 
 it('G-46 bypass (c): approving a device never applies a back-dated punch it delivered while pending', function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
@@ -52,7 +52,7 @@ it('H-31 bypass (c): switching a past departmental override to company-wide need
     $other = Department::factory()->create();
     $override = ScheduleOverride::factory()->create(['work_schedule_id' => WorkSchedule::factory()->withHours('12:00', '13:00')->create()->id,
         'applies_to_everyone' => false, 'starts_on' => '2026-11-10', 'ends_on' => '2026-11-20']);
-    w3ActingAs(w3User(Role::Hr));
+    actingAsUser(userWithRoleList(Role::Hr));
     $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['department_ids' => [$other->id]]); // allowed: not self
 
     $status = $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['applies_to_everyone' => true])->status();
@@ -68,24 +68,24 @@ it('H-32 bypass (d): changing the schedule of an approved past override needs a 
     $this->travelTo('2026-11-22 10:00:00');
     $this->seed(RolesAndPermissionsSeeder::class);
     $department = Department::factory()->create();
-    $hr1 = w3User(Role::Hr);
-    $hr2 = w3User(Role::Hr);
+    $hr1 = userWithRoleList(Role::Hr);
+    $hr2 = userWithRoleList(Role::Hr);
     $lenient = WorkSchedule::factory()->withHours('12:00', '13:00')->create();
     $evenMore = WorkSchedule::factory()->withHours('12:30', '12:45')->create();
 
-    w3ActingAs($hr1);
+    actingAsUser($hr1);
     $id = $this->postJson('/api/v1/schedule-overrides', ['work_schedule_id' => $lenient->id, 'name_ar' => 'دوام', 'starts_on' => '2026-11-15', 'ends_on' => '2026-11-20',
         'applies_to_everyone' => false, 'department_ids' => [$department->id]])->assertStatus(202)->json('data.id');
-    w3ActingAs($hr2);
+    actingAsUser($hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
 
-    w3ActingAs($hr1);
+    actingAsUser($hr1);
     expect($this->patchJson("/api/v1/schedule-overrides/{$id}", ['work_schedule_id' => $evenMore->id])->status())->toBe(202);
     $row = DB::table('schedule_overrides')->where('id', $id)->first();
     expect($row->work_schedule_id === $evenMore->id && (string) $row->approval_status === 'approved')
         ->toBeFalse('H-32: the new schedule is live without a second approval');
     // And the employee's schedule on a covered date is not the new one while pending.
     $employee = Employee::factory()->inDepartment($department)->create();
-    w3ActingAs($hr2);
+    actingAsUser($hr2);
     expect($this->getJson("/api/v1/employees/{$employee->id}/schedule?date=2026-11-16")->assertOk()->json('data.schedule.id'))->not->toBe($evenMore->id);
 });

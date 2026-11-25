@@ -13,29 +13,29 @@ use Modules\Attendance\Models\AttendancePunch;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->travelTo('2026-11-25 12:00:00');
 });
 
-function w4File(string $contents, string $name = 'attlog.dat'): UploadedFile
+function attendanceLogUpload(string $contents, string $name = 'attlog.dat'): UploadedFile
 {
     return UploadedFile::fake()->createWithContent($name, $contents);
 }
 
 /** Roles without attendance.manage. @return array<string, array{Role}> */
-function w4NonManagers(): array
+function nonManagerRoles(): array
 {
-    return [...w3PlainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
+    return [...plainRoles(), 'deputy_ceo' => [Role::DeputyCeo]];
 }
 
 describe('POST attendance/imports', function () {
     it('imports a ZKTeco attlog file: matches, duplicates, unmatched and invalid lines', function () {
         Event::fake([PunchesRecorded::class]);
         $employee = Employee::factory()->create(['fingerprint_id' => '1']);
-        $hr = w3ActingAs(w3User(Role::Hr));
+        $hr = actingAsUser(userWithRoleList(Role::Hr));
 
         $attlog = implode("\r\n", [
             "        1\t2026-11-22 08:03:00\t1\t0\t1\t0",
@@ -48,7 +48,7 @@ describe('POST attendance/imports', function () {
             "\t2026-11-22 09:00:00",                        // empty fingerprint
         ])."\r\n";
 
-        $response = $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog)], ['Accept' => 'application/json'])
+        $response = $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog)], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.format', 'attlog')
             ->assertJsonPath('data.file_name', 'attlog.dat')
@@ -80,11 +80,11 @@ describe('POST attendance/imports', function () {
 
     it('imports a CSV (auto-detected, BOM, any column order, extra columns ignored)', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '1001']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $csv = "\u{FEFF}Punched_At,note,fingerprint_id\n2026-11-22 07:58:00,x,1001\n\"2026-11-22 15:00:00\",,\"1001\"\n2026-11-22 15:00,y,1001\n2026-11-22 16:00:00\n";
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($csv, 'export.csv')], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($csv, 'export.csv')], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.format', 'csv')
             ->assertJsonPath('data.rows_total', 4)
@@ -98,11 +98,11 @@ describe('POST attendance/imports', function () {
 
     it('re-importing the same file stores nothing new', function () {
         Employee::factory()->create(['fingerprint_id' => '5']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $attlog = "5\t2026-11-22 08:00:00\t1\t0\n5\t2026-11-22 16:00:00\t1\t0\n";
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog)], ['Accept' => 'application/json'])->assertJsonPath('data.rows_imported', 2);
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog)], ['Accept' => 'application/json'])->assertJsonPath('data.rows_imported', 2);
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog)], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_imported', 0)
             ->assertJsonPath('data.rows_duplicate', 2);
@@ -112,10 +112,10 @@ describe('POST attendance/imports', function () {
     });
 
     it('reports only the first 20 invalid lines but counts all of them', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $attlog = implode("\n", array_fill(0, 25, "1\tnot-a-time"));
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog), 'format' => 'attlog'], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog), 'format' => 'attlog'], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_total', 25)
             ->assertJsonPath('data.rows_invalid', 25)
@@ -125,7 +125,7 @@ describe('POST attendance/imports', function () {
 
     it('accepts Y-m-d H:i, rejects other time formats, future punches and punches older than 2 years', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '7']);
-        w3ActingAs(w3User(Role::Hr)); // now = 2026-11-25 12:00:00 Asia/Baghdad
+        actingAsUser(userWithRoleList(Role::Hr)); // now = 2026-11-25 12:00:00 Asia/Baghdad
 
         $attlog = implode("\n", [
             "0007\t2026-11-25 08:00",        // seconds = 0; leading zeros match employee '7'
@@ -138,7 +138,7 @@ describe('POST attendance/imports', function () {
             "7\t2026-11-25 8:00:00",
         ]);
 
-        $response = $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog)], ['Accept' => 'application/json'])
+        $response = $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog)], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_imported', 3)
             ->assertJsonPath('data.rows_invalid', 5)
@@ -159,7 +159,7 @@ describe('POST attendance/imports', function () {
 
     it('checks encoding only on the fingerprint ID and time; other columns may be in any encoding', function () {
         $employee = Employee::factory()->create(['fingerprint_id' => '1']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $attlog = implode("\n", [
             "1\t2026-11-22 08:00:00",
@@ -169,7 +169,7 @@ describe('POST attendance/imports', function () {
             "\xC3\x28\t2026-11-22 12:00:00",          // invalid UTF-8 fingerprint ID
         ]);
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($attlog)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($attlog)], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_imported', 2)
             ->assertJsonPath('data.rows_invalid', 3)
@@ -183,10 +183,10 @@ describe('POST attendance/imports', function () {
     });
 
     it('refuses a UTF-16 file and asks for UTF-8', function (string $bom) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $content = $bom.mb_convert_encoding("1\t2026-11-22 08:00:00\n", $bom === "\xFF\xFE" ? 'UTF-16LE' : 'UTF-16BE', 'UTF-8');
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($content)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($content)], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.file.0', __('attendance_import.utf16'));
 
@@ -196,7 +196,7 @@ describe('POST attendance/imports', function () {
     it('streams a large file of distinct punches in chunks with flat memory', function () {
         Event::fake([PunchesRecorded::class]);
         $employees = Employee::factory()->count(5)->sequence(fn ($s) => ['fingerprint_id' => (string) ($s->index + 1)])->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         // 150,000 distinct punches (500 fingerprint IDs x 300 minutes), about 4.3 MB.
         $path = tempnam(sys_get_temp_dir(), 'w4attlog');
@@ -242,7 +242,7 @@ describe('POST attendance/imports', function () {
     it('dispatches one recalculation per employee with the dates merged across chunks', function () {
         Event::fake([PunchesRecorded::class]);
         $employee = Employee::factory()->create(['fingerprint_id' => '1']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         // Employee 1 punches in the 1st, 2nd and 3rd chunk (lines 1, 1500, 2500), on two dates; filler is unmatched.
         $lines = [];
@@ -255,7 +255,7 @@ describe('POST attendance/imports', function () {
             };
         }
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File(implode("\n", $lines))], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload(implode("\n", $lines))], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_imported', 3)
             ->assertJsonPath('data.rows_unmatched', 2_497);
@@ -266,23 +266,23 @@ describe('POST attendance/imports', function () {
     });
 
     it('honours an explicit format', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         // Forced to attlog, the CSV header line is just an invalid line.
-        $this->post('/api/v1/attendance/imports', ['file' => w4File("fingerprint_id,punched_at\n"), 'format' => 'attlog'], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload("fingerprint_id,punched_at\n"), 'format' => 'attlog'], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.format', 'attlog')
             ->assertJsonPath('data.rows_invalid', 1);
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File("1\t2026-11-22 08:00:00\n"), 'format' => 'csv'], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload("1\t2026-11-22 08:00:00\n"), 'format' => 'csv'], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.file.0', __('attendance_import.csv_header_missing'));
     });
 
     it('rejects files that cannot be read at all, storing nothing', function (string $contents, string $key) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($contents)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($contents)], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.file.0', __('attendance_import.'.$key));
 
@@ -293,30 +293,30 @@ describe('POST attendance/imports', function () {
     ]);
 
     it('validates the upload', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/attendance/imports', [])->assertUnprocessable()->assertJsonValidationErrors(['file']);
         $this->post('/api/v1/attendance/imports', ['file' => UploadedFile::fake()->create('big.dat', 5_121)], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors(['file']);
-        $this->post('/api/v1/attendance/imports', ['file' => w4File("1\t2026-11-22 08:00:00\n"), 'format' => 'xlsx'], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload("1\t2026-11-22 08:00:00\n"), 'format' => 'xlsx'], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors(['format']);
     });
 
     it('accepts a file of exactly 5 MB', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $line = "1\t2026-11-22 08:00:00\t1\t0\t1\t0\n";
         $contents = str_repeat($line, intdiv(5_120 * 1024, strlen($line)));
 
-        $this->post('/api/v1/attendance/imports', ['file' => w4File($contents)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/attendance/imports', ['file' => attendanceLogUpload($contents)], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.rows_unmatched', 1);
     });
 
     it('is forbidden without attendance.manage, before validation', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->postJson('/api/v1/attendance/imports', [])->assertForbidden();
-    })->with(w4NonManagers());
+    })->with(nonManagerRoles());
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/attendance/imports', [])->assertUnauthorized();
@@ -329,7 +329,7 @@ describe('GET attendance/imports', function () {
         $old = AttendanceImportBatch::factory()->create(['file_name' => 'old.dat']);
         $this->travelTo('2026-11-21 10:00:00');
         $new = AttendanceImportBatch::factory()->create(['file_name' => 'new.csv', 'format' => 'csv', 'rows_total' => 5, 'rows_imported' => 5]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/attendance/imports?per_page=1')
             ->assertOk()
@@ -344,7 +344,7 @@ describe('GET attendance/imports', function () {
 
     it('shows one batch with its stored invalid lines', function () {
         $batch = AttendanceImportBatch::factory()->create(['rows_invalid' => 1, 'invalid_lines' => [['line' => 4, 'reason' => 'columns']]]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/attendance/imports/{$batch->id}", ['Accept-Language' => 'en'])
             ->assertOk()
@@ -355,12 +355,12 @@ describe('GET attendance/imports', function () {
 
     it('is forbidden without attendance.manage', function (Role $role) {
         $batch = AttendanceImportBatch::factory()->create();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/attendance/imports')->assertForbidden();
         $this->getJson("/api/v1/attendance/imports/{$batch->id}")->assertForbidden();
         $this->getJson('/api/v1/attendance/imports/'.Str::uuid7())->assertForbidden(); // permission before existence
-    })->with(w4NonManagers());
+    })->with(nonManagerRoles());
 
     it('requires authentication', function () {
         $this->getJson('/api/v1/attendance/imports')->assertUnauthorized();

@@ -7,7 +7,7 @@ use Modules\Calendar\Models\Holiday;
 use Modules\Identity\Enums\Role;
 use Modules\Shared\Services\Settings;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -15,7 +15,7 @@ beforeEach(function () {
 
 it('returns every date with its weekend, holiday and working-day status', function () {
     Holiday::factory()->create(['name_ar' => 'عطلة رسمية', 'name_en' => 'Official holiday', 'starts_on' => '2026-11-17', 'ends_on' => '2026-11-17']);
-    w3ActingAs(w3User());
+    actingAsUser(userWithRoleList());
 
     $response = $this->getJson('/api/v1/calendar/working-days?from=2026-11-15&to=2026-11-21', ['Accept-Language' => 'en'])
         ->assertOk()
@@ -36,7 +36,7 @@ it('returns every date with its weekend, holiday and working-day status', functi
 it('lists every holiday covering a date and shows yearly holidays in later years', function () {
     Holiday::factory()->create(['name_ar' => 'أ', 'starts_on' => '2025-11-16', 'ends_on' => '2025-11-16', 'repeats_yearly' => true]);
     Holiday::factory()->create(['name_ar' => 'ب', 'starts_on' => '2026-11-16', 'ends_on' => '2026-11-18']);
-    w3ActingAs(w3User());
+    actingAsUser(userWithRoleList());
 
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-16&to=2026-11-16', ['Accept-Language' => 'ar'])
         ->assertJsonPath('data.0.holiday_name', 'أ')
@@ -45,20 +45,20 @@ it('lists every holiday covering a date and shows yearly holidays in later years
 
 it('follows the weekend setting', function () {
     app(Settings::class)->set('weekend_days', [5, 6]);
-    w3ActingAs(w3User());
+    actingAsUser(userWithRoleList());
 
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-21&to=2026-11-21')->assertJsonPath('data.0.is_weekend', true);
 });
 
 it('accepts a 366-day range and rejects a longer one', function () {
-    w3ActingAs(w3User());
+    actingAsUser(userWithRoleList());
 
     $this->getJson('/api/v1/calendar/working-days?from=2028-01-01&to=2028-12-31')->assertOk()->assertJsonCount(366, 'data');
     $this->getJson('/api/v1/calendar/working-days?from=2027-01-01&to=2028-01-02')->assertUnprocessable()->assertJsonValidationErrors('to');
 });
 
 it('validates the parameters', function (string $query, array $errors) {
-    w3ActingAs(w3User());
+    actingAsUser(userWithRoleList());
 
     $this->getJson('/api/v1/calendar/working-days'.$query)->assertUnprocessable()->assertJsonValidationErrors($errors);
 })->with([
@@ -68,10 +68,10 @@ it('validates the parameters', function (string $query, array $errors) {
 ]);
 
 it('is available to every logged-in role', function (Role $role) {
-    w3ActingAs(w3User($role));
+    actingAsUser(userWithRoleList($role));
 
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-15&to=2026-11-21')->assertOk();
-})->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
+})->with([...plainRoles(), 'hr' => [Role::Hr]]);
 
 it('requires authentication', function () {
     $this->getJson('/api/v1/calendar/working-days?from=2026-11-15&to=2026-11-21')->assertUnauthorized();

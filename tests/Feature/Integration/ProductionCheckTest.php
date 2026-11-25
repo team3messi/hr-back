@@ -28,7 +28,7 @@ afterEach(function () {
     }
 });
 
-function w3KeyFile(string $dir, string $contents): string
+function writeKeyFile(string $dir, string $contents): string
 {
     $path = $dir.'/hr-complaints-key-'.bin2hex(random_bytes(4));
     file_put_contents($path, $contents);
@@ -55,16 +55,16 @@ it('refuses a complaints key that is not "base64:" + a 32-byte key, and never pr
 it('accepts a key file outside the app directory and refuses one inside it, unreadable, or holding APP_KEY', function () {
     config(['hr.complaints.key' => null]);
 
-    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), $this->key."\n")]);
+    config(['hr.complaints.key_file' => $this->files[] = writeKeyFile(sys_get_temp_dir(), $this->key."\n")]);
     $this->artisan('hr:production-check')->assertSuccessful();
 
-    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(storage_path('framework'), $this->key)]);
+    config(['hr.complaints.key_file' => $this->files[] = writeKeyFile(storage_path('framework'), $this->key)]);
     $this->artisan('hr:production-check')->expectsOutputToContain('outside the application directory')->assertFailed();
 
     config(['hr.complaints.key_file' => sys_get_temp_dir().'/does-not-exist-'.bin2hex(random_bytes(4))]);
     $this->artisan('hr:production-check')->expectsOutputToContain('HR_COMPLAINTS_KEY')->assertFailed();
 
-    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), (string) config('app.key'))]);
+    config(['hr.complaints.key_file' => $this->files[] = writeKeyFile(sys_get_temp_dir(), (string) config('app.key'))]);
     $this->artisan('hr:production-check')->expectsOutputToContain('differ from APP_KEY')->assertFailed();
 });
 
@@ -84,7 +84,7 @@ it('refuses the public test complaints key from phpunit.xml, in any spelling, an
 
 it('refuses the public test complaints key in HR_COMPLAINTS_KEY_FILE too', function () {
     config(['hr.complaints.key' => null]);
-    config(['hr.complaints.key_file' => $this->files[] = w3KeyFile(sys_get_temp_dir(), "base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=\n")]);
+    config(['hr.complaints.key_file' => $this->files[] = writeKeyFile(sys_get_temp_dir(), "base64:Zf+xne50uv88uLDy87ndRHZ/+K9ZSCO7QvcLUdpzUjQ=\n")]);
 
     $this->artisan('hr:production-check')->expectsOutputToContain('public test key')->assertFailed();
 });

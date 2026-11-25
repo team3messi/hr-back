@@ -15,7 +15,7 @@ use Modules\Organization\Models\Department;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -29,12 +29,12 @@ beforeEach(function () {
     $this->hiddenType = DocumentType::factory()->create();
     $this->financialType = DocumentType::factory()->visibleToManager()->financial()->create();
 
-    $this->visibleDoc = w3Document($this->employee, $this->visibleType);
-    $this->hiddenDoc = w3Document($this->employee, $this->hiddenType);
-    $this->financialDoc = w3Document($this->employee, $this->financialType);
+    $this->visibleDoc = makeEmployeeDocument($this->employee, $this->visibleType);
+    $this->hiddenDoc = makeEmployeeDocument($this->employee, $this->hiddenType);
+    $this->financialDoc = makeEmployeeDocument($this->employee, $this->financialType);
 });
 
-function w3Document(Employee $employee, DocumentType $type): EmployeeDocument
+function makeEmployeeDocument(Employee $employee, DocumentType $type): EmployeeDocument
 {
     $path = "employee-documents/{$employee->id}/".fake()->uuid().'.pdf';
     Storage::disk('local')->put($path, '%PDF-1.4 test');
@@ -47,34 +47,34 @@ function w3Document(Employee $employee, DocumentType $type): EmployeeDocument
     ]);
 }
 
-function w3OwnUser(Employee $employee): User
+function userForEmployee(Employee $employee): User
 {
     return User::factory()->forEmployee($employee)->create()->assignRole(Role::Employee->value);
 }
 
 /** @return list<string> */
-function w3DocumentIds(TestResponse $response): array
+function documentIdsOf(TestResponse $response): array
 {
     return collect($response->json('data'))->pluck('id')->sort()->values()->all();
 }
 
 /** @param  list<EmployeeDocument>  $documents @return list<string> */
-function w3Ids(array $documents): array
+function idsOfDocuments(array $documents): array
 {
     return collect($documents)->pluck('id')->sort()->values()->all();
 }
 
 describe('GET employees/{id}/documents', function () {
     it('shows the employee all their own documents, financial included', function () {
-        w3ActingAs(w3OwnUser($this->employee));
+        actingAsUser(userForEmployee($this->employee));
 
         $response = $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertOk();
 
-        expect(w3DocumentIds($response))->toBe(w3Ids([$this->visibleDoc, $this->hiddenDoc, $this->financialDoc]));
+        expect(documentIdsOf($response))->toBe(idsOfDocuments([$this->visibleDoc, $this->hiddenDoc, $this->financialDoc]));
     });
 
     it('shows every document to documents.view_all', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $response = $this->getJson("/api/v1/employees/{$this->employee->id}/documents")
             ->assertOk()
@@ -85,60 +85,60 @@ describe('GET employees/{id}/documents', function () {
     })->with([[Role::Hr]]);
 
     it('shows a department manager (whole subtree) only types visible to managers, never financial', function () {
-        w3ActingAs(w3ManagerOf($this->parent));
+        actingAsUser(managerUserOf($this->parent));
 
         $response = $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertOk();
 
-        expect(w3DocumentIds($response))->toBe([$this->visibleDoc->id]);
+        expect(documentIdsOf($response))->toBe([$this->visibleDoc->id]);
     });
 
     it('refuses the manager of another department and of a sub-department for parent staff', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertForbidden();
 
         $parentEmployee = Employee::factory()->inDepartment($this->parent)->create();
-        w3ActingAs(w3ManagerOf($this->child));
+        actingAsUser(managerUserOf($this->child));
         $this->getJson("/api/v1/employees/{$parentEmployee->id}/documents")->assertForbidden();
     });
 
     it('refuses other roles and other employees', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents")->assertForbidden();
-    })->with(w3PlainRoles());
+    })->with(plainRoles());
 
     it('filters by document type', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $response = $this->getJson("/api/v1/employees/{$this->employee->id}/documents?document_type_id={$this->hiddenType->id}");
 
-        expect(w3DocumentIds($response))->toBe([$this->hiddenDoc->id]);
+        expect(documentIdsOf($response))->toBe([$this->hiddenDoc->id]);
     });
 
     it('lets documents.manage list deleted documents with the trashed filter', function () {
         $this->hiddenDoc->delete();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
-        expect(w3DocumentIds($this->getJson("/api/v1/employees/{$this->employee->id}/documents")))
-            ->toBe(w3Ids([$this->visibleDoc, $this->financialDoc]))
-            ->and(w3DocumentIds($this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=only")))
+        expect(documentIdsOf($this->getJson("/api/v1/employees/{$this->employee->id}/documents")))
+            ->toBe(idsOfDocuments([$this->visibleDoc, $this->financialDoc]))
+            ->and(documentIdsOf($this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=only")))
             ->toBe([$this->hiddenDoc->id])
-            ->and(w3DocumentIds($this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=with")))
+            ->and(documentIdsOf($this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=with")))
             ->toHaveCount(3);
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=only")->assertJsonPath('data.0.deleted_at', fn ($value) => is_string($value));
     });
 
     it('refuses the trashed filter without documents.manage', function () {
-        w3ActingAs(w3ManagerOf($this->employee->department)); // may list, may not see deleted documents
+        actingAsUser(managerUserOf($this->employee->department)); // may list, may not see deleted documents
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=only")->assertForbidden();
 
-        w3ActingAs(w3OwnUser($this->employee));
+        actingAsUser(userForEmployee($this->employee));
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=with")->assertForbidden();
     });
 
     it('validates filters', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/documents?trashed=all&per_page=0")
             ->assertUnprocessable()->assertJsonValidationErrors(['trashed', 'per_page']);
@@ -151,7 +151,7 @@ describe('GET employees/{id}/documents', function () {
 
 describe('POST employees/{id}/documents', function () {
     it('uploads a document to the private disk under the employee folder', function () {
-        $hr = w3ActingAs(w3User(Role::Hr));
+        $hr = actingAsUser(userWithRoleList(Role::Hr));
 
         $response = $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
@@ -173,7 +173,7 @@ describe('POST employees/{id}/documents', function () {
     });
 
     it('accepts JPG and PNG files and a 10 MB file', function (string $name, string $mime, int $kb) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
@@ -186,7 +186,7 @@ describe('POST employees/{id}/documents', function () {
     ]);
 
     it('stores the file with the extension detected from its content, not the client name', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $id = $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
@@ -201,7 +201,7 @@ describe('POST employees/{id}/documents', function () {
 
     it('accepts an expiry date only for types with an expiry', function () {
         $expiring = DocumentType::factory()->withExpiry()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $expiring->id,
@@ -217,7 +217,7 @@ describe('POST employees/{id}/documents', function () {
     });
 
     it('validates the upload', function (Closure $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $inactive = DocumentType::factory()->create(['is_active' => false]);
 
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
@@ -236,7 +236,7 @@ describe('POST employees/{id}/documents', function () {
     ]);
 
     it('stores nothing when validation fails', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
@@ -250,7 +250,7 @@ describe('POST employees/{id}/documents', function () {
 
     it('allows uploading for a terminated employee', function () {
         $terminated = Employee::factory()->terminated()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->post("/api/v1/employees/{$terminated->id}/documents", [
             'document_type_id' => $this->visibleType->id,
@@ -259,21 +259,21 @@ describe('POST employees/{id}/documents', function () {
     });
 
     it('is forbidden without documents.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->post("/api/v1/employees/{$this->employee->id}/documents", [
             'document_type_id' => $this->visibleType->id,
             'file' => UploadedFile::fake()->create('a.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('is forbidden for the employee and their manager', function () {
         $payload = fn () => ['document_type_id' => $this->visibleType->id, 'file' => UploadedFile::fake()->create('a.pdf', 100, 'application/pdf')];
 
-        w3ActingAs(w3OwnUser($this->employee));
+        actingAsUser(userForEmployee($this->employee));
         $this->post("/api/v1/employees/{$this->employee->id}/documents", $payload(), ['Accept' => 'application/json'])->assertForbidden();
 
-        w3ActingAs(w3ManagerOf($this->parent));
+        actingAsUser(managerUserOf($this->parent));
         $this->post("/api/v1/employees/{$this->employee->id}/documents", $payload(), ['Accept' => 'application/json'])->assertForbidden();
     });
 
@@ -285,7 +285,7 @@ describe('POST employees/{id}/documents', function () {
 describe('GET documents/{id}/download', function () {
     it('returns a signed URL valid for 5 minutes in a data wrapper', function () {
         $this->travelTo('2026-11-19 10:00:00');
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $response = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")
             ->assertOk()
@@ -298,37 +298,37 @@ describe('GET documents/{id}/download', function () {
     });
 
     it('follows the list visibility rules', function () {
-        w3ActingAs(w3OwnUser($this->employee));
+        actingAsUser(userForEmployee($this->employee));
         $this->getJson("/api/v1/documents/{$this->financialDoc->id}/download")->assertOk();
 
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $this->getJson("/api/v1/documents/{$this->hiddenDoc->id}/download")->assertOk();
 
-        w3ActingAs(w3ManagerOf($this->parent));
+        actingAsUser(managerUserOf($this->parent));
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertOk();
         $this->getJson("/api/v1/documents/{$this->hiddenDoc->id}/download")->assertNotFound();
         $this->getJson("/api/v1/documents/{$this->financialDoc->id}/download")->assertNotFound();
 
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     });
 
     it('refuses other roles', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
-    })->with(w3PlainRoles());
+    })->with(plainRoles());
 
     it('returns 404 for a deleted document', function () {
         $this->visibleDoc->delete();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     });
 
     it('refuses (403, not 500) a document whose employee is soft-deleted', function (string $who) {
         $this->employee->delete();
-        w3ActingAs($who === 'hr' ? w3User(Role::Hr) : w3ManagerOf($this->parent));
+        actingAsUser($who === 'hr' ? userWithRoleList(Role::Hr) : managerUserOf($this->parent));
 
         $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertNotFound();
     })->with(['hr', 'manager']);
@@ -340,7 +340,7 @@ describe('GET documents/{id}/download', function () {
 
 describe('GET documents/{id}/file (signed)', function () {
     it('streams the file without auth and audits the download against the requester', function () {
-        $manager = w3ActingAs(w3ManagerOf($this->parent));
+        $manager = actingAsUser(managerUserOf($this->parent));
         $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->json('data.url');
         $this->app['auth']->forgetGuards();
 
@@ -356,7 +356,7 @@ describe('GET documents/{id}/file (signed)', function () {
     });
 
     it('rejects an expired URL', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->json('data.url');
 
         $this->travel(6)->minutes();
@@ -366,7 +366,7 @@ describe('GET documents/{id}/file (signed)', function () {
     });
 
     it('rejects a tampered or missing signature', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->json('data.url');
 
         $this->get(str_replace($this->visibleDoc->id, $this->financialDoc->id, $url))->assertForbidden();
@@ -376,7 +376,7 @@ describe('GET documents/{id}/file (signed)', function () {
     });
 
     it('returns 404 once the document has been deleted', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->json('data.url');
         $this->visibleDoc->delete();
 
@@ -386,7 +386,7 @@ describe('GET documents/{id}/file (signed)', function () {
 
 describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
     it('soft-deletes and restores a document, keeping the file', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/documents/{$this->visibleDoc->id}")->assertNoContent();
 
@@ -405,17 +405,17 @@ describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
     });
 
     it('refuses delete and restore without documents.manage', function (Role $role) {
-        $deleted = w3Document($this->employee, $this->visibleType);
+        $deleted = makeEmployeeDocument($this->employee, $this->visibleType);
         $deleted->delete();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->deleteJson("/api/v1/documents/{$this->visibleDoc->id}")->assertForbidden();
         $this->postJson("/api/v1/documents/{$deleted->id}/restore")->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('refuses delete and restore for the employee and their manager', function () {
-        foreach ([w3OwnUser($this->employee), w3ManagerOf($this->parent)] as $user) {
-            w3ActingAs($user);
+        foreach ([userForEmployee($this->employee), managerUserOf($this->parent)] as $user) {
+            actingAsUser($user);
 
             $this->deleteJson("/api/v1/documents/{$this->visibleDoc->id}")->assertForbidden();
             $this->postJson("/api/v1/documents/{$this->visibleDoc->id}/restore")->assertForbidden();
@@ -430,8 +430,8 @@ describe('DELETE documents/{id} and POST documents/{id}/restore', function () {
 
 describe('document signed links re-check access at download', function () {
     it('refuses a valid signed URL once the signer was disabled', function () {
-        $hr = w3User(Role::Hr);
-        w3ActingAs($hr);
+        $hr = userWithRoleList(Role::Hr);
+        actingAsUser($hr);
         $url = $this->getJson("/api/v1/documents/{$this->visibleDoc->id}/download")->assertOk()->json('data.url');
         $this->get($url)->assertOk();
 

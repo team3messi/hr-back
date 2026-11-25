@@ -58,7 +58,7 @@ it('opens room lines pre-filled with the recorded quantity and condition', funct
 });
 
 it('a department schedule still counts the department\'s room-less custody, apart from its rooms', function () {
-    w3Custody($this->w->it, '2');
+    makeCustody($this->w->it, '2');
     rcfOpen($this->w, ['department_id' => $this->w->it->id]);
     expect(DB::table('inventory_counts')->where('department_id', $this->w->it->id)->whereNull('room_id')->count())->toBe(1);
 });
@@ -73,7 +73,7 @@ it('validates condition splits: sum, values, room counts only', function () {
     $put(['counted_quantity' => '4', 'condition' => 'damaged'])->assertOk();
     expect(DB::table('inventory_count_lines')->where('inventory_count_id', $this->count)->pluck('condition')->all())->toBe(['damaged']);
 
-    $record = w3Custody($this->w->ops, '1');
+    $record = makeCustody($this->w->ops, '1');
     rcfOpen($this->w, ['department_id' => $this->w->ops->id]);
     $plain = DB::table('inventory_counts')->where('department_id', $this->w->ops->id)->whereNull('room_id')->value('id');
     $plainLine = DB::table('inventory_count_lines')->where('inventory_count_id', $plain)->where('custody_record_id', $record->id)->value('id');
@@ -126,7 +126,7 @@ it('prints the unsigned form with items only, on A4, and a serial unit\'s serial
 });
 
 it('form links: 404 for a room-less count; the signed file is refused once the requester no longer sees the room', function () {
-    w3Custody($this->w->it, '2');
+    makeCustody($this->w->it, '2');
     rcfOpen($this->w, ['department_id' => $this->w->it->id]);
     $plain = (string) DB::table('inventory_counts')->where('department_id', $this->w->it->id)->whereNull('room_id')->value('id');
     expect(rmCall($this->w->hr, 'GET', "/api/v1/inventory-counts/{$plain}/pdf-link")->status())->toBe(404);
@@ -149,7 +149,7 @@ it('sends a room count\'s due notice and reminders to the room\'s responsible; a
     expect($notices($this->w->colleague, 'custody.count_reminder'))->toBe(1)
         ->and($notices($this->w->manager, 'custody.count_reminder'))->toBe(0);
 
-    w3Custody($this->w->ops, '1');
+    makeCustody($this->w->ops, '1');
     rcfOpen($this->w, ['department_id' => $this->w->ops->id]);
     $plain = (string) DB::table('inventory_counts')->where('department_id', $this->w->ops->id)->whereNull('room_id')->value('id');
     expect(DB::table('notifications')->where('notifiable_id', $this->w->opsHead->id)->where('type', 'custody.count_due')->where('data->subject_id', $plain)->count())->toBe(1);

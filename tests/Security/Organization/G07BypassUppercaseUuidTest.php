@@ -51,7 +51,7 @@ it('G-07 bypass: an upper-case own employee id never makes HR a department manag
 
 it('G-07 bypass: an upper-case parent id never moves a department under one HR heads', function () {
     $own = Department::factory()->create();
-    w2MakeManager($this->team['hr']->employee()->firstOrFail(), $own); // appointed earlier by someone else
+    makeDepartmentManager($this->team['hr']->employee()->firstOrFail(), $own); // appointed earlier by someone else
     $dept = $this->team['department'];
     $originalParent = $dept->parent_id;
     Sanctum::actingAs($this->team['hr']);

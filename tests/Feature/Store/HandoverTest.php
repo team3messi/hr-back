@@ -199,7 +199,7 @@ describe('direct handovers, acknowledgment, scan, print', function () {
         $html = $this->get("/api/v1/handovers/{$handover->id}/print")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->getContent();
         expect($html)->toContain('dir="rtl"')->toContain($handover->number)->toContain('&lt;b&gt;سارة&lt;/b&gt;')->not->toContain('<b>سارة</b>');
 
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
         $this->get("/api/v1/handovers/{$handover->id}/print")->assertForbidden();
     });
 
@@ -295,7 +295,7 @@ describe('inactive people and termination (review fixes)', function () {
 });
 
 it('lets HR read but not act (K11)', function () {
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 
     $this->getJson('/api/v1/handovers')->assertOk();
     $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'reason' => 'x', 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])->assertForbidden();

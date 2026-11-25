@@ -10,6 +10,7 @@ use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
 use Modules\Exports\Exceptions\JsonRowLimitExceeded;
 use Modules\Exports\Services\CellValue;
+use Modules\Exports\Services\ColumnLabels;
 use Modules\Exports\Services\ExportTable;
 use Modules\Exports\Services\ListSource;
 use Modules\Exports\Services\ReportSource;
@@ -26,6 +27,9 @@ use Modules\Shared\Services\AuditLogger;
  * `filters` (narrow them), nothing returned; that refusal still uses its rate-limit slot (V31 amendment). One `export.requested` audit row per success (list, format json,
  * filters, row_count; never a value); none for a refused request. No export row, no file. The store workbook and the
  * room inventory stay on the queued path (their formats exclude json → 422).
+ *
+ * `columns` names every cell position: `{key, label}` in the row order, the label in the request's language (the
+ * xlsx header row's titles, ColumnLabels). An empty result has no columns.
  */
 final readonly class ExportRowsAsJson
 {
@@ -34,12 +38,13 @@ final readonly class ExportRowsAsJson
         private ListSource $lists,
         private ReportSource $reports,
         private RowFlattener $flattener,
+        private ColumnLabels $labels,
         private AuditLogger $audit,
     ) {}
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return list<list<scalar|null>>
+     * @return array{columns: list<array{key: string, label: string}>, rows: list<list<string|int|float|bool|null>>}
      */
     public function handle(User $user, ExportList $list, array $filters): array
     {
@@ -56,7 +61,7 @@ final readonly class ExportRowsAsJson
             $this->requests->probe($user, $list, $filters);
 
             try {
-                $rows = $this->rows($user, $list, $filters, self::maxRows());
+                $table = $this->rows($user, $list, $filters, self::maxRows());
             } catch (JsonRowLimitExceeded $tooMany) {
                 return $tooMany; // nothing audited; the slot stays used
             }
@@ -65,10 +70,10 @@ final readonly class ExportRowsAsJson
                 'list' => $list->value,
                 'format' => ExportFormat::Json->value,
                 'filters' => $filters,
-                'row_count' => count($rows),
+                'row_count' => count($table['rows']),
             ], actorUserId: $user->id);
 
-            return $rows;
+            return $table;
         });
 
         if ($result instanceof JsonRowLimitExceeded) {
@@ -84,10 +89,10 @@ final readonly class ExportRowsAsJson
     }
 
     /**
-     * Every row, flattened like the xlsx export, as a list of cells in the export's column order.
+     * Every row, flattened like the xlsx export, as a list of cells in the export's column order, with those columns.
      *
      * @param  array<string, mixed>  $filters
-     * @return list<list<scalar|null>>
+     * @return array{columns: list<array{key: string, label: string}>, rows: list<list<string|int|float|bool|null>>}
      */
     private function rows(User $user, ExportList $list, array $filters, int $max): array
     {
@@ -126,7 +131,12 @@ final readonly class ExportRowsAsJson
                 $rows[] = array_map(fn (string $column): string|int|float|bool|null => self::scalar($row[$column] ?? null), $columns);
             }
 
-            return $rows;
+            $labels = $this->labels->for($columns, $locale);
+
+            return [
+                'columns' => array_map(fn (string $column): array => ['key' => $column, 'label' => $labels[$column] ?? $column], $columns),
+                'rows' => $rows,
+            ];
         } finally {
             $table->discard();
         }

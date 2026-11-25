@@ -54,7 +54,7 @@ it('A3: the signed print link opens without a token for 5 minutes, with no-store
 
 it('A3: a link edited for another user, or a tampered signature, is refused (403)', function () {
     $url = a3Link($this, $this->s['user']);
-    $other = w2User();
+    $other = userWithRoles();
 
     $this->get(preg_replace('/([?&]by=)[^&]+/', '${1}'.$other->id, $url))->assertForbidden();
     $this->get(preg_replace('/signature=[^&]+/', 'signature='.str_repeat('0', 64), $url))->assertForbidden();
@@ -71,13 +71,13 @@ it('A3: the link stops working when the requester is deactivated or may no longe
 });
 
 it('A3: someone who can\'t view the handover gets no print link', function () {
-    Sanctum::actingAs(w2User());
+    Sanctum::actingAs(userWithRoles());
     expect($this->getJson("/api/v1/handovers/{$this->handover->id}/print-link")->status())->toBeIn([403, 404]);
 });
 
 it('A3 guard: the Bearer print route keeps its policy', function () {
     Sanctum::actingAs($this->s['user']);
     $this->get("/api/v1/handovers/{$this->handover->id}/print")->assertOk();
-    Sanctum::actingAs(w2User());
+    Sanctum::actingAs(userWithRoles());
     $this->get("/api/v1/handovers/{$this->handover->id}/print")->assertForbidden();
 });

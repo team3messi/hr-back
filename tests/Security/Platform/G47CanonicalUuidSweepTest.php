@@ -38,7 +38,7 @@ it('G-47: an upper-case form of one\'s own id never changes the outcome of a sel
     $keeper = CoreWorld::user($w->ops, ['storekeeper']);
     $paper = StoreItem::factory()->create(['name_ar' => 'ورق']);
     stStock($paper, '10');
-    $custody = w3Custody($w->opsWorker->employee, '2');
+    $custody = makeCustody($w->opsWorker->employee, '2');
     $override = ScheduleOverride::factory()->create(['applies_to_everyone' => false]);
     AttendancePunch::factory()->create(['employee_id' => null, 'fingerprint_id' => '7777', 'source' => 'import']);
     $form = EmployeeEvaluation::factory()->create(['employee_id' => $w->employee->employee_id, 'department_id' => $w->it->id]);

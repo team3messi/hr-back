@@ -142,16 +142,16 @@ if (! function_exists('lvTeam')) {
     {
         $department = Department::factory()->create();
         $manager = lvEmployee(['department_id' => $department->id]);
-        w2MakeManager($manager, $department);
+        makeDepartmentManager($manager, $department);
         $employee = lvEmployee(['department_id' => $department->id, 'gender' => Gender::Male, ...$employeeAttributes]);
 
         return [
             'department' => $department,
             'manager' => $manager,
-            'managerUser' => w2User(employee: $manager),
+            'managerUser' => userWithRoles(employee: $manager),
             'employee' => $employee,
-            'user' => w2User(employee: $employee),
-            'hr' => w2User([Role::Hr]),
+            'user' => userWithRoles(employee: $employee),
+            'hr' => userWithRoles([Role::Hr]),
         ];
     }
 

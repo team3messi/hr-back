@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * SECURITY SPEC (decision B3-2 / B3-3, docs/DECISIONS.md; H-17; CLAUDE.md A.18;
+ * SECURITY SPEC (decision B3-2 / B3-3, docs/DECISIONS.md; H-17;
  * security review, 2026-11-23). Target: tests/Security/Frontend/. Written from the triage answer only (not from the implementation):
  * for a viewer who may not see a restricted (medical) type, EVERY endpoint shows
  * leave_type: {id: null, code: null, name: "Leave", unit} (exactly these keys; `unit` a string) — never `null`,

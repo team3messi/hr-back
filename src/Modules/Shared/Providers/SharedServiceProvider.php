@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Modules\Shared\Providers;
 
 use Dedoc\Scramble\Scramble;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Validator;
-use Modules\Shared\Console\DemoResetCommand;
 use Modules\Shared\Console\ProductionCheckCommand;
 use Modules\Shared\OpenApi\ConditionalResourceFields;
 use Modules\Shared\OpenApi\ModuleTags;
@@ -69,6 +70,15 @@ final class SharedServiceProvider extends ModuleServiceProvider
                 : null;
         });
 
+        // V28: Laravel's DEFAULT 401 ("Unauthenticated.") and throttle 429 ("Too Many Attempts.") follow the request
+        // language on the API too; a 429 keeps its Retry-After / X-RateLimit headers, custom 429 messages stay untouched.
+        $this->app->make(ExceptionHandler::class)->renderable(fn (AuthenticationException $e, Request $request): ?JsonResponse => $e->getMessage() === 'Unauthenticated.' && ($request->is('api/*') || $request->expectsJson())
+            ? response()->json(['message' => __('http.unauthenticated')], 401)
+            : null);
+        $this->app->make(ExceptionHandler::class)->renderable(fn (ThrottleRequestsException $e, Request $request): ?JsonResponse => $e->getMessage() === 'Too Many Attempts.' && ($request->is('api/*') || $request->expectsJson())
+            ? response()->json(['message' => __('http.too_many_attempts')], 429, $e->getHeaders())
+            : null);
+
         // A1: one OpenAPI tag per operation, the module's name.
         Scramble::resolveTagsUsing(ModuleTags::for(...));
         // A1: collapse early-return unions, add the `view` discriminator to multi-view resources.
@@ -84,7 +94,6 @@ final class SharedServiceProvider extends ModuleServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([ProductionCheckCommand::class]); // H-22: run by the deploy before switching traffic
-            $this->commands([DemoResetCommand::class]); // LOCAL ONLY: the demo organization and data from scratch
         }
     }
 

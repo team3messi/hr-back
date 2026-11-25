@@ -34,9 +34,4 @@ final class Quantity
 
         return $normalized;
     }
-
-    public static function isZero(string $quantity): bool
-    {
-        return Decimal::cmp($quantity, '0') === 0;
-    }
 }

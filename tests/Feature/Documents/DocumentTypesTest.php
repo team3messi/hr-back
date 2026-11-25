@@ -8,7 +8,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Leave\Models\LeaveType;
 use Modules\Organization\Models\Department;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -18,19 +18,19 @@ describe('GET document-types', function () {
     it('is readable by every logged-in role', function (Role $role) {
         $seeded = DocumentType::query()->count(); // system types seeded by migrations (e.g. clearance_certificate)
         DocumentType::factory()->count(3)->create();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/document-types?per_page=2')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', $seeded + 3)
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'visible_to_manager', 'is_financial', 'has_expiry', 'is_active']]]);
-    })->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
+    })->with([...plainRoles(), 'hr' => [Role::Hr]]);
 
     it('filters by is_active', function () {
         $inactive = DocumentType::factory()->create(['is_active' => false]);
         $active = DocumentType::factory()->create();
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
 
         $rows = collect($this->getJson('/api/v1/document-types?is_active=1&per_page=100')->assertOk()->json('data'));
         expect($rows->pluck('id')->all())->toContain($active->id)->not->toContain($inactive->id)
@@ -39,7 +39,7 @@ describe('GET document-types', function () {
 
     it('returns the name in the request language', function () {
         $type = DocumentType::factory()->create(['name_ar' => 'شهادة', 'name_en' => 'Certificate']);
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
         $name = fn (string $lang): mixed => collect($this->getJson('/api/v1/document-types?per_page=100', ['Accept-Language' => $lang])->json('data'))
             ->firstWhere('id', $type->id)['name'] ?? null;
 
@@ -53,7 +53,7 @@ describe('GET document-types', function () {
 
 describe('POST document-types', function () {
     it('creates a type with defaults', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/document-types', ['name_ar' => 'جواز سفر', 'name_en' => 'Passport', 'has_expiry' => true])
             ->assertCreated()
@@ -66,7 +66,7 @@ describe('POST document-types', function () {
 
     it('validates the payload', function (array $payload, string $error) {
         DocumentType::factory()->create(['name_ar' => 'مكرر']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/document-types', ['name_ar' => 'جديد', ...$payload])->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
@@ -76,13 +76,13 @@ describe('POST document-types', function () {
     ]);
 
     it('is forbidden without document_types.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->postJson('/api/v1/document-types', ['name_ar' => 'جديد'])->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('is forbidden for a department manager', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
 
         $this->postJson('/api/v1/document-types', ['name_ar' => 'جديد'])->assertForbidden();
     });
@@ -95,7 +95,7 @@ describe('POST document-types', function () {
 describe('PATCH document-types/{id}', function () {
     it('updates flags and deactivates a type', function () {
         $type = DocumentType::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/document-types/{$type->id}", ['is_active' => false, 'visible_to_manager' => true, 'name_ar' => $type->name_ar])
             ->assertOk()
@@ -106,19 +106,19 @@ describe('PATCH document-types/{id}', function () {
     it('rejects a name used by another type', function () {
         DocumentType::factory()->create(['name_ar' => 'مكرر']);
         $type = DocumentType::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/document-types/{$type->id}", ['name_ar' => 'مكرر'])->assertUnprocessable()->assertJsonValidationErrors('name_ar');
     });
 
     it('is forbidden without document_types.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->patchJson('/api/v1/document-types/'.DocumentType::factory()->create()->id, ['is_active' => false])->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('has no delete endpoint', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson('/api/v1/document-types/'.DocumentType::factory()->create()->id)->assertStatus(405);
     });
@@ -128,7 +128,7 @@ describe('system document types', function () {
     it('keeps the manager-visibility and financial flags of a coded type; names stay editable', function () {
         $warning = DocumentType::factory()->create(['visible_to_manager' => false, 'is_financial' => false]);
         $warning->forceFill(['code' => 'warning'])->save();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/document-types/{$warning->id}", ['visible_to_manager' => true])
             ->assertUnprocessable()->assertJsonPath('errors.visible_to_manager.0', __('documents.system_type_flags_locked'));
@@ -151,7 +151,7 @@ describe('medical document type (V21)', function () {
         $other = DocumentType::factory()->create(['visible_to_manager' => false]);
         LeaveType::factory()->create(['attachment_document_type_id' => $medical->id, 'attachment_restricted' => true]);
         LeaveType::factory()->create(['attachment_document_type_id' => $other->id, 'attachment_restricted' => false]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/document-types/{$medical->id}", ['visible_to_manager' => true])
             ->assertUnprocessable()->assertJsonPath('errors.visible_to_manager.0', __('documents.system_type_flags_locked'));

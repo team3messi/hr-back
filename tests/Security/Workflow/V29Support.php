@@ -26,18 +26,18 @@ use Modules\Leave\Models\LeaveType;
 use Modules\Organization\Models\Department;
 use Modules\Store\Models\StoreItem;
 
-require_once dirname(__DIR__, 2).'/Feature/Requests/w3_needs_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Requests/needs_helpers.php';
 require_once dirname(__DIR__, 2).'/Feature/Leave/Support/helpers.php';
 
 if (! function_exists('v29World')) {
-    /** w3NeedsWorld (gm [topManager] ⊃ it [manager]; ops without a manager; employee + colleague in IT; admin + hr (HR) in ops; deputy) + the CEO and a worker in a manager-less child of gm (bare). */
+    /** needsWorld (gm [topManager] ⊃ it [manager]; ops without a manager; employee + colleague in IT; admin + hr (HR) in ops; deputy) + the CEO and a worker in a manager-less child of gm (bare). */
     function v29World(): stdClass
     {
-        $w = w3NeedsWorld();
-        $w->ceo = w3InDepartment(w3User(Role::Ceo), $w->gm);
+        $w = needsWorld();
+        $w->ceo = moveUserToDepartment(userWithRoleList(Role::Ceo), $w->gm);
         // A manager-less department UNDER gm (whose manager must never be reached by climbing).
         $w->bare = Department::factory()->childOf($w->gm)->create();
-        $w->opsWorker = w3InDepartment(w3User(), $w->bare);
+        $w->opsWorker = moveUserToDepartment(userWithRoleList(), $w->bare);
         ScheduleAssignment::factory()->create(['work_schedule_id' => WorkSchedule::factory()->withHours('08:00', '16:00')->create()->id]);
 
         return $w;

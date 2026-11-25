@@ -24,7 +24,7 @@ beforeEach(function () {
 /** @return array<string, mixed> the employee's annual balance through the API */
 function be07Annual(Employee $employee): array
 {
-    Sanctum::actingAs($employee->user()->first() ?? w2User(employee: $employee));
+    Sanctum::actingAs($employee->user()->first() ?? userWithRoles(employee: $employee));
     $rows = test()->getJson("/api/v1/employees/{$employee->id}/leave-balances")->assertOk()->json('data');
 
     return collect($rows)->firstWhere('leave_type.code', 'annual');

@@ -20,7 +20,7 @@ beforeEach(function () {
 describe('POST employees/{id}/photo', function () {
     it('stores a JPG or PNG on the private disk and replaces the previous photo', function () {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
             ->assertOk()
@@ -41,7 +41,7 @@ describe('POST employees/{id}/photo', function () {
 
     it('rejects a file whose name does not match its content, and stores the content-detected extension', function () {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $jpeg = UploadedFile::fake()->image('x.jpg')->getContent();
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->createWithContent('evil.php', $jpeg)], ['Accept' => 'application/json'])
@@ -54,7 +54,7 @@ describe('POST employees/{id}/photo', function () {
 
     it('rejects other types, files over 2 MB and a missing file (P11)', function () {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('photo');
@@ -65,11 +65,11 @@ describe('POST employees/{id}/photo', function () {
 
     it('forbids every role without employees.manage', function (Role $role) {
         $employee = Employee::factory()->create();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->post("/api/v1/employees/{$employee->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
             ->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $employee = Employee::factory()->create();
@@ -86,7 +86,7 @@ describe('GET employees/{id}/photo', function () {
     });
 
     it('returns a 5-minute signed URL that streams the photo without a token', function () {
-        Sanctum::actingAs(w2User([Role::Ceo]));
+        Sanctum::actingAs(userWithRoles([Role::Ceo]));
 
         $response = $this->getJson("/api/v1/employees/{$this->employee->id}/photo")
             ->assertOk()
@@ -101,7 +101,7 @@ describe('GET employees/{id}/photo', function () {
     });
 
     it('rejects a tampered or expired signed URL', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->json('data.url');
         $other = Employee::factory()->create(['photo_path' => 'employees/x/photo/p.jpg']);
 
@@ -115,21 +115,21 @@ describe('GET employees/{id}/photo', function () {
         $department = Department::factory()->create();
         $this->employee->update(['department_id' => $department->id]);
         $manager = Employee::factory()->inDepartment($department)->create();
-        w2MakeManager($manager, $department);
+        makeDepartmentManager($manager, $department);
 
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
         $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertOk();
 
-        Sanctum::actingAs(w2User(employee: $manager));
+        Sanctum::actingAs(userWithRoles(employee: $manager));
         $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertOk();
 
-        Sanctum::actingAs(w2User([Role::Employee]));
+        Sanctum::actingAs(userWithRoles([Role::Employee]));
         $this->getJson("/api/v1/employees/{$this->employee->id}/photo")->assertNotFound();
     });
 
     it('returns 404 when there is no photo', function () {
         $noPhoto = Employee::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->getJson("/api/v1/employees/{$noPhoto->id}/photo")->assertNotFound();
     });

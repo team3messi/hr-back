@@ -23,10 +23,10 @@ beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
     $this->seed(RolesAndPermissionsSeeder::class);
-    $this->headHr = w2User([Role::Hr]);
+    $this->headHr = userWithRoles([Role::Hr]);
     $this->own = Department::factory()->create(['manager_employee_id' => $this->headHr->employee_id]);
     $this->child = Department::factory()->childOf($this->own)->create();
-    $this->otherHr = w2User([Role::Hr]);
+    $this->otherHr = userWithRoles([Role::Hr]);
 });
 
 function newHirePayload(string $departmentId, string $number): array

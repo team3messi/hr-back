@@ -38,7 +38,7 @@ beforeEach(function () {
 
 function adRequest(Employee $employee): ItemRequest
 {
-    $user = User::query()->where('employee_id', $employee->id)->first() ?? w2User(employee: $employee);
+    $user = User::query()->where('employee_id', $employee->id)->first() ?? userWithRoles(employee: $employee);
 
     return DB::transaction(fn () => app(SubmitItemRequest::class)->handle($user, $employee, null, [['item_id' => test()->item->id, 'quantity' => '1']], 'need'));
 }
@@ -76,7 +76,7 @@ it('lists my own decisions newest first, with the request, the employee and the 
 
 it('records a delegate\'s decision in the delegate\'s log, naming the manager they acted for', function () {
     $delegate = Employee::factory()->inDepartment($this->s['department'])->create();
-    $delegateUser = w2User(employee: $delegate);
+    $delegateUser = userWithRoles(employee: $delegate);
     Delegation::query()->create([
         'delegator_employee_id' => $this->s['manager']->id, 'delegate_employee_id' => $delegate->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-25',
@@ -115,8 +115,8 @@ it('shows another person\'s log only to requests.view_all holders and to manager
     // A sub-department whose manager decides; the parent manager may see that log, not the reverse.
     $sub = Department::factory()->create(['parent_id' => $this->s['department']->id]);
     $subManager = Employee::factory()->inDepartment($sub)->create();
-    w2MakeManager($subManager, $sub);
-    $subManagerUser = w2User(employee: $subManager);
+    makeDepartmentManager($subManager, $sub);
+    $subManagerUser = userWithRoles(employee: $subManager);
     adDecide(adRequest(Employee::factory()->inDepartment($sub)->create()), $subManagerUser, note: 'medical report missing');
 
     // The note (it may quote request details) only for the decider and requests.view_all holders.
@@ -148,7 +148,7 @@ it('shows another person\'s log only to requests.view_all holders and to manager
 
     $this->actingAs($subManagerUser)->getJson("/api/v1/approvals/decisions?user_id={$this->s['managerUser']->id}")->assertForbidden();
     $this->actingAs($this->s['user'])->getJson("/api/v1/approvals/decisions?user_id={$subManagerUser->id}")->assertForbidden();
-    $this->actingAs(w2User([Role::Storekeeper]))->getJson("/api/v1/approvals/decisions?employee_id={$subManager->id}")->assertForbidden();
+    $this->actingAs(userWithRoles([Role::Storekeeper]))->getJson("/api/v1/approvals/decisions?employee_id={$subManager->id}")->assertForbidden();
 
     // Unknown or malformed ids: 404, before any validation.
     $this->actingAs($this->s['hr'])->getJson('/api/v1/approvals/decisions?user_id=01a1f3cc-0000-7000-8000-000000000000')->assertNotFound();
@@ -169,7 +169,7 @@ it('keeps decisions about a soft-deleted employee in the log', function () {
 
 it('loads a page in a constant number of queries (no N+1)', function () {
     $delegate = Employee::factory()->inDepartment($this->s['department'])->create();
-    $delegateUser = w2User(employee: $delegate);
+    $delegateUser = userWithRoles(employee: $delegate);
     Delegation::query()->create([
         'delegator_employee_id' => $this->s['manager']->id, 'delegate_employee_id' => $delegate->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-25',

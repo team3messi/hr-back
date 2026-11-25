@@ -27,7 +27,7 @@ describe('GET employees/{id}/contracts', function () {
         $new = Contract::factory()->permanent()->create(['employee_id' => $this->employee->id, 'starts_on' => '2024-01-01']);
         Contract::factory()->create(['employee_id' => $this->employee->id, 'starts_on' => '2022-01-01', 'ends_on' => '2022-12-31'])->delete();
         Contract::factory()->create(); // someone else's
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")
             ->assertOk()
@@ -40,7 +40,7 @@ describe('GET employees/{id}/contracts', function () {
 
     it('lets the employee see their own contracts', function () {
         Contract::factory()->create(['employee_id' => $this->employee->id]);
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertOk()->assertJsonCount(1, 'data');
     });
@@ -49,17 +49,17 @@ describe('GET employees/{id}/contracts', function () {
         $department = Department::factory()->create();
         $this->employee->update(['department_id' => $department->id]);
         $manager = Employee::factory()->inDepartment($department)->create();
-        w2MakeManager($manager, $department);
-        Sanctum::actingAs(w2User(employee: $manager));
+        makeDepartmentManager($manager, $department);
+        Sanctum::actingAs(userWithRoles(employee: $manager));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertForbidden();
     });
 
     it('forbids every other role', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $this->getJson("/api/v1/employees/{$this->employee->id}/contracts")->assertUnauthorized();
@@ -68,7 +68,7 @@ describe('GET employees/{id}/contracts', function () {
 
 describe('POST employees/{id}/contracts', function () {
     it('creates a contract with a signed file on the private disk', function () {
-        $hr = w2User([Role::Hr]);
+        $hr = userWithRoles([Role::Hr]);
         Sanctum::actingAs($hr);
 
         $id = $this->post("/api/v1/employees/{$this->employee->id}/contracts", [
@@ -91,7 +91,7 @@ describe('POST employees/{id}/contracts', function () {
     });
 
     it('allows an open-ended permanent or part-time contract without a file', function (string $type) {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => $type, 'starts_on' => '2026-01-01'])
             ->assertCreated()
@@ -100,7 +100,7 @@ describe('POST employees/{id}/contracts', function () {
     })->with(['permanent', 'part_time']);
 
     it('requires an end date for fixed-term and trainee contracts (S3)', function (string $type) {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => $type, 'starts_on' => '2026-01-01'])
             ->assertUnprocessable()
@@ -108,7 +108,7 @@ describe('POST employees/{id}/contracts', function () {
     })->with(['fixed_term', 'trainee']);
 
     it('validates fields, end before start and the file', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", [])
             ->assertUnprocessable()->assertJsonValidationErrors(['type', 'starts_on']);
@@ -124,7 +124,7 @@ describe('POST employees/{id}/contracts', function () {
 
     it('rejects overlapping contracts for the same employee (P6), including open-ended ones', function (array $existing, array $new) {
         Contract::factory()->create(['employee_id' => $this->employee->id, ...$existing]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", $new)
             ->assertUnprocessable()
@@ -140,23 +140,23 @@ describe('POST employees/{id}/contracts', function () {
         Contract::factory()->create(['employee_id' => $this->employee->id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30']);
         Contract::factory()->create(['employee_id' => $this->employee->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31'])->delete();
         Contract::factory()->permanent()->create(['starts_on' => '2020-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => 'permanent', 'starts_on' => '2026-07-01'])->assertCreated();
     });
 
     it('allows contracts for terminated employees (corrections)', function () {
         $terminated = Employee::factory()->terminated()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/employees/{$terminated->id}/contracts", ['type' => 'permanent', 'starts_on' => '2020-01-01'])->assertCreated();
     });
 
     it('forbids every role without contracts.manage, and the employee themself', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", ['type' => 'permanent', 'starts_on' => '2026-01-01'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $this->postJson("/api/v1/employees/{$this->employee->id}/contracts", [])->assertUnauthorized();
@@ -166,7 +166,7 @@ describe('POST employees/{id}/contracts', function () {
 describe('PATCH and DELETE contracts/{id}', function () {
     it('updates the sent fields, checking the rules on the result', function () {
         $contract = Contract::factory()->permanent()->create(['employee_id' => $this->employee->id, 'starts_on' => '2026-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['notes' => 'Updated'])->assertOk()->assertJsonPath('data.notes', 'Updated');
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['type' => 'fixed_term'])
@@ -180,7 +180,7 @@ describe('PATCH and DELETE contracts/{id}', function () {
     it('does not count the contract itself as an overlap, but rejects overlapping another one', function () {
         $contract = Contract::factory()->create(['employee_id' => $this->employee->id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30']);
         Contract::factory()->create(['employee_id' => $this->employee->id, 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['starts_on' => '2025-12-01'])->assertOk();
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['ends_on' => '2026-07-15'])
@@ -188,7 +188,7 @@ describe('PATCH and DELETE contracts/{id}', function () {
     });
 
     it('rejects a file whose name does not match its content, and stores the content-detected extension', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $png = UploadedFile::fake()->image('x.png')->getContent();
         $url = "/api/v1/employees/{$this->employee->id}/contracts";
 
@@ -204,7 +204,7 @@ describe('PATCH and DELETE contracts/{id}', function () {
 
     it('replaces the file via POST with _method=PATCH', function () {
         $contract = Contract::factory()->permanent()->create(['employee_id' => $this->employee->id]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->post("/api/v1/contracts/{$contract->id}", ['_method' => 'PATCH', 'file' => UploadedFile::fake()->image('scan.png')], ['Accept' => 'application/json'])
             ->assertOk()
@@ -214,7 +214,7 @@ describe('PATCH and DELETE contracts/{id}', function () {
 
     it('soft-deletes a contract (logged) and then returns 404 for it', function () {
         $contract = Contract::factory()->create(['employee_id' => $this->employee->id]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->deleteJson("/api/v1/contracts/{$contract->id}")->assertNoContent();
 
@@ -225,11 +225,11 @@ describe('PATCH and DELETE contracts/{id}', function () {
 
     it('forbids every role without contracts.manage', function (Role $role) {
         $contract = Contract::factory()->create(['employee_id' => $this->employee->id]);
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->patchJson("/api/v1/contracts/{$contract->id}", ['notes' => 'x'])->assertForbidden();
         $this->deleteJson("/api/v1/contracts/{$contract->id}")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $contract = Contract::factory()->create(['employee_id' => $this->employee->id]);
@@ -250,7 +250,7 @@ describe('GET contracts/{id}/file', function () {
     });
 
     it('returns a 5-minute signed URL; the download streams the file and is audited against the requester', function () {
-        $viewer = w2User([Role::Hr]);
+        $viewer = userWithRoles([Role::Hr]);
         Sanctum::actingAs($viewer);
 
         $response = $this->getJson("/api/v1/contracts/{$this->contract->id}/file")
@@ -268,13 +268,13 @@ describe('GET contracts/{id}/file', function () {
     });
 
     it('lets the employee download their own contract file', function () {
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
 
         $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertOk();
     });
 
     it('rejects a tampered requester or expired URL', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->json('data.url');
 
         $this->get(preg_replace('/user=[^&]+/', 'user=someone-else', $url))->assertForbidden();
@@ -285,21 +285,21 @@ describe('GET contracts/{id}/file', function () {
 
     it('returns 404 when the contract has no file', function () {
         $noFile = Contract::factory()->permanent()->create(['employee_id' => $this->employee->id, 'starts_on' => '2030-01-01']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->getJson("/api/v1/contracts/{$noFile->id}/file")->assertNotFound();
     });
 
     it('forbids department managers and every role without contracts.view_all', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertNotFound();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('forbids the employee\'s department manager', function () {
         $manager = Employee::factory()->inDepartment($this->employee->department)->create();
-        w2MakeManager($manager, $this->employee->department);
-        Sanctum::actingAs(w2User(employee: $manager));
+        makeDepartmentManager($manager, $this->employee->department);
+        Sanctum::actingAs(userWithRoles(employee: $manager));
 
         $this->getJson("/api/v1/contracts/{$this->contract->id}/file")->assertNotFound();
     });

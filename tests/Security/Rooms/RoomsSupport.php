@@ -38,18 +38,18 @@ require_once dirname(__DIR__, 2).'/Feature/Store/StoreHelpers.php'; // stStock()
 
 if (! function_exists('rmWorld')) {
     /**
-     * w3CustodyWorld (gm ⊃ it [manager], ops; employee + colleague in IT; admin + hr (HR) in ops; deputy; storekeeper)
+     * custodyWorld (gm ⊃ it [manager], ops; employee + colleague in IT; admin + hr (HR) in ops; deputy; storekeeper)
      * + an HR department (is_admin_hr) for general rooms, an OPS head, the CEO, the system admin.
      */
     function rmWorld(): stdClass
     {
-        $w = w3CustodyWorld();
+        $w = custodyWorld();
         $w->hrd = Department::factory()->create(['name_ar' => 'الموارد البشرية']);
         $w->hrd->forceFill(['is_admin_hr' => true])->save();
-        $w->opsHead = w3ManagerOf($w->ops);
+        $w->opsHead = managerUserOf($w->ops);
         $w->opsHead->employee->update(['department_id' => $w->ops->id]);
-        $w->opsWorker = w3InDepartment(w3User(), $w->ops);
-        $w->ceo = w3InDepartment(w3User(Role::Ceo), $w->gm);
+        $w->opsWorker = moveUserToDepartment(userWithRoleList(), $w->ops);
+        $w->ceo = moveUserToDepartment(userWithRoleList(Role::Ceo), $w->gm);
         $w->sysadmin = tap(User::factory()->create())->assignRole(Role::SystemAdmin->value);
 
         return $w;

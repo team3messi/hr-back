@@ -12,17 +12,17 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CustodyFixtures.php';
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld(); // Tue 2026-11-24
+    $this->w = custodyWorld(); // Tue 2026-11-24
 });
 
-function w3Kinds3(User $user): array
+function custodyNotificationKindsOf(User $user): array
 {
     return $user->notifications()->reorder()->orderBy('created_at')->orderBy('id')->pluck('type')->all();
 }
 
 describe('PUT departments/{id}/custody-follower', function () {
     it('lets the department manager appoint (and replace) the follow-up person', function () {
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $url = "/api/v1/departments/{$this->w->it->id}/custody-follower";
 
         $this->putJson($url, ['employee_id' => $this->w->colleague->employee_id])->assertCreated()->assertJsonPath('data.employee.id', $this->w->colleague->employee_id);
@@ -32,12 +32,12 @@ describe('PUT departments/{id}/custody-follower', function () {
     });
 
     it('refuses an employee of another department, and users without rights (before validation)', function () {
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $this->putJson("/api/v1/departments/{$this->w->it->id}/custody-follower", ['employee_id' => $this->w->hr->employee_id])
             ->assertUnprocessable()->assertJsonValidationErrors('employee_id');
 
-        foreach ([$this->w->employee, w3ManagerOf(Department::factory()->create()), $this->w->storekeeper] as $refused) {
-            w3ActingAs($refused);
+        foreach ([$this->w->employee, managerUserOf(Department::factory()->create()), $this->w->storekeeper] as $refused) {
+            actingAsUser($refused);
             $this->putJson("/api/v1/departments/{$this->w->it->id}/custody-follower", [])->assertForbidden();
         }
     });
@@ -45,7 +45,7 @@ describe('PUT departments/{id}/custody-follower', function () {
 
 describe('inventory schedules', function () {
     it('are managed by HR (inventory.manage) only', function () {
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $id = $this->postJson('/api/v1/inventory-schedules', ['frequency' => 'monthly', 'next_due_on' => '2026-12-01'])
             ->assertCreated()->assertJsonPath('data.department_id', null)->json('data.id');
         $this->patchJson("/api/v1/inventory-schedules/{$id}", ['is_active' => false])->assertOk()->assertJsonPath('data.is_active', false);
@@ -53,7 +53,7 @@ describe('inventory schedules', function () {
         $this->postJson('/api/v1/inventory-schedules', ['frequency' => 'weekly', 'next_due_on' => '2026-12-01'])->assertUnprocessable()->assertJsonValidationErrors('frequency');
 
         foreach ([$this->w->storekeeper, $this->w->deputy, $this->w->manager] as $refused) {
-            w3ActingAs($refused);
+            actingAsUser($refused);
             $this->postJson('/api/v1/inventory-schedules', [])->assertForbidden();
             $this->getJson('/api/v1/inventory-schedules')->assertForbidden();
         }
@@ -62,9 +62,9 @@ describe('inventory schedules', function () {
 
 describe('the daily count job', function () {
     it('opens a count per department holding shared custody, with its lines, and advances the schedule', function () {
-        $itRecord = w3Custody($this->w->it, '4');
-        w3Custody($this->w->ops, '1');
-        w3Custody($this->w->employee->employee); // personal: never counted
+        $itRecord = makeCustody($this->w->it, '4');
+        makeCustody($this->w->ops, '1');
+        makeCustody($this->w->employee->employee); // personal: never counted
         $schedule = InventoryCountSchedule::factory()->create(['frequency' => 'monthly', 'next_due_on' => '2026-11-24']);
         DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
 
@@ -76,26 +76,26 @@ describe('the daily count job', function () {
             ->and($count->lines()->sole()->custody_record_id)->toBe($itRecord->id)
             ->and((float) $count->lines()->sole()->expected_quantity)->toBe(4.0)
             ->and($schedule->refresh()->next_due_on->toDateString())->toBe('2026-12-24')
-            ->and(w3Kinds3($this->w->colleague))->toBe(['custody.count_due'])   // the follow-up person
-            ->and(w3Kinds3($this->w->manager))->toBe([]);
+            ->and(custodyNotificationKindsOf($this->w->colleague))->toBe(['custody.count_due'])   // the follow-up person
+            ->and(custodyNotificationKindsOf($this->w->manager))->toBe([]);
 
         // Same day again: nothing new.
         expect(app(ProcessInventoryCounts::class)->handle())->toBe(['opened' => 0, 'reminded' => 0, 'overdue' => 0]);
     });
 
     it('notifies the manager when the department has no follow-up person; respects a department schedule', function () {
-        w3Custody($this->w->it);
-        w3Custody($this->w->ops);
+        makeCustody($this->w->it);
+        makeCustody($this->w->ops);
         InventoryCountSchedule::factory()->create(['department_id' => $this->w->it->id, 'next_due_on' => '2026-11-20']);
 
         app(ProcessInventoryCounts::class)->handle();
 
         expect(InventoryCount::query()->pluck('department_id')->all())->toBe([$this->w->it->id])
-            ->and(w3Kinds3($this->w->manager))->toBe(['custody.count_due']);
+            ->and(custodyNotificationKindsOf($this->w->manager))->toBe(['custody.count_due']);
     });
 
     it('reminds daily until the deadline (3 working days), then tells Administration once', function () {
-        w3Custody($this->w->it);
+        makeCustody($this->w->it);
         InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
         app(ProcessInventoryCounts::class)->handle();
 
@@ -104,16 +104,16 @@ describe('the daily count job', function () {
         // Deadline: Tue 24 + 3 working days (Fri is the weekend) = Sat 28.
         $this->travelTo('2026-11-28 07:00:00');
         app(ProcessInventoryCounts::class)->handle();
-        expect(w3Kinds3($this->w->manager))->toBe(['custody.count_due', 'custody.count_reminder', 'custody.count_reminder'])
-            ->and(w3Kinds3($this->w->admin))->toBe([]);
+        expect(custodyNotificationKindsOf($this->w->manager))->toBe(['custody.count_due', 'custody.count_reminder', 'custody.count_reminder'])
+            ->and(custodyNotificationKindsOf($this->w->admin))->toBe([]);
 
         $this->travelTo('2026-11-29 07:00:00');
         app(ProcessInventoryCounts::class)->handle();
         $this->travelTo('2026-11-30 07:00:00');
         app(ProcessInventoryCounts::class)->handle();
 
-        expect(w3Kinds3($this->w->admin))->toBe(['custody.count_overdue'])
-            ->and(w3Kinds3($this->w->manager))->toHaveCount(3);
+        expect(custodyNotificationKindsOf($this->w->admin))->toBe(['custody.count_overdue'])
+            ->and(custodyNotificationKindsOf($this->w->manager))->toHaveCount(3);
     });
 
     it('runs as the custody:process-counts command', function () {
@@ -123,7 +123,7 @@ describe('the daily count job', function () {
 
 describe('count sessions', function () {
     beforeEach(function () {
-        $this->record = w3Custody($this->w->it, '4');
+        $this->record = makeCustody($this->w->it, '4');
         DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
         InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
         app(ProcessInventoryCounts::class)->handle();
@@ -132,7 +132,7 @@ describe('count sessions', function () {
 
     it('is filled and submitted by the follow-up person, then reviewed by Administration', function () {
         $lineId = $this->count->lines()->sole()->id;
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
 
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertUnprocessable()->assertJsonValidationErrors('lines');
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", ['lines' => [['id' => $lineId, 'counted_quantity' => '3', 'condition' => 'good', 'note' => 'واحدة مفقودة']]])
@@ -144,13 +144,13 @@ describe('count sessions', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('count');
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review")->assertForbidden();
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => 'سيُشطب المفقود'])
             ->assertOk()->assertJsonPath('data.status', 'reviewed')->assertJsonPath('data.reviewed_by_user_id', $this->w->admin->id);
     });
 
     it('refuses a line of another count', function () {
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
 
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", ['lines' => [['id' => '0195f3b0-0000-7000-8000-000000000000', 'counted_quantity' => '1']]])
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.id');
@@ -158,16 +158,16 @@ describe('count sessions', function () {
 
     it('is visible and editable only for the department\'s counters; visible to Administration and custody.view_all', function () {
         foreach ([$this->w->colleague, $this->w->manager, $this->w->admin, $this->w->storekeeper] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson("/api/v1/inventory-counts/{$this->count->id}")->assertOk();
         }
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/inventory-counts/{$this->count->id}")->assertForbidden();
         $this->getJson('/api/v1/inventory-counts')->assertOk()->assertJsonCount(0, 'data');
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", [])->assertForbidden();
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", [])->assertForbidden(); // Administration reviews, does not count
         $this->getJson('/api/v1/inventory-counts?status=open')->assertJsonCount(1, 'data');
     });

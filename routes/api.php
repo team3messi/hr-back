@@ -6,6 +6,6 @@
 |--------------------------------------------------------------------------
 |
 | Module routes are registered by each module's service provider from
-| src/<Module>/Infrastructure/Http/routes.php, so this file stays empty.
+| src/Modules/<Module>/routes.php (or its routes/ folder), so this file stays empty.
 |
 */

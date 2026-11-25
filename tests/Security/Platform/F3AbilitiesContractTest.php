@@ -251,8 +251,8 @@ it('F3: item requests, handovers, custody, attendance devices, quarantined punch
         'actors' => $storeActors, 'ok' => $ok, 'no' => $no,
     ];
 
-    $cOpen = w3Custody(CoreWorld::employeeOf($w->employee), '3');
-    $cHr = w3Custody(CoreWorld::employeeOf($w->hr), '3');
+    $cOpen = makeCustody(CoreWorld::employeeOf($w->employee), '3');
+    $cHr = makeCustody(CoreWorld::employeeOf($w->hr), '3');
     $cClosed = CustodyRecord::factory()->heldBy(CoreWorld::employeeOf($w->employee))->closed(CustodyStatus::Returned)->create();
     $custodyScenario = fn (string $state, CustodyRecord $c, array $actors, array $ok, array $no) => [
         'family' => 'custody', 'state' => $state, 'base' => "/api/v1/custody/{$c->id}", 'show' => "/api/v1/custody/{$c->id}",

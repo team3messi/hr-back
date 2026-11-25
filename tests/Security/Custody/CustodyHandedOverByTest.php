@@ -68,7 +68,7 @@ it('CHB: every viewer who may open the record sees handed_over_by = the keeper a
             $fail[] = "{$who}: handed_over_at = ".json_encode($h['handed_over_at'] ?? 'absent');
         }
     }
-    $outsider = w2User(employee: Employee::factory()->create());
+    $outsider = userWithRoles(employee: Employee::factory()->create());
     chbAs($outsider);
     $r = $this->getJson("/api/v1/custody/{$this->recordId}");
     if ($r->status() === 200 || str_contains((string) $r->getContent(), $this->s['keeper']->id)) {
@@ -78,7 +78,7 @@ it('CHB: every viewer who may open the record sees handed_over_by = the keeper a
 });
 
 it('CHB: a handover with no recorded user gives handed_over_by null (never an error, never another user)', function () {
-    $legacy = w3Custody($this->s['employee'], '1'); // a factory handover: handed_over_by_user_id is null
+    $legacy = makeCustody($this->s['employee'], '1'); // a factory handover: handed_over_by_user_id is null
     chbAs($this->s['hr']);
     $r = $this->getJson("/api/v1/custody/{$legacy->id}");
     expect($r->status())->toBe(200, 'CHB: a legacy record answered '.$r->status())

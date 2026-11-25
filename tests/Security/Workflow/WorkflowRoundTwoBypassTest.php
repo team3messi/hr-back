@@ -19,7 +19,7 @@ use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 use Modules\Store\Models\StoreItem;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 require_once dirname(__DIR__, 2).'/Feature/Store/StoreHelpers.php';
 
 beforeEach(fn () => expect(DB::connection()->getDatabaseName())->toStartWith('hr_test'));
@@ -29,9 +29,9 @@ it('P-A01 bypass (c): an HR member cannot target a parent department that contai
     $override = ScheduleOverride::factory()->create(['applies_to_everyone' => false]);
     $parent = Department::factory()->create();
     $own = Department::factory()->childOf($parent)->create();
-    $hr = w3User(Role::Hr);
+    $hr = userWithRoleList(Role::Hr);
     $hr->employee->update(['department_id' => $own->id]);
-    w3ActingAs($hr->refresh());
+    actingAsUser($hr->refresh());
 
     $status = $this->patchJson("/api/v1/schedule-overrides/{$override->id}", ['department_ids' => [$parent->id]])->status();
     expect($status)->toBeIn([403, 422]);

@@ -14,19 +14,19 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CorrectionHelpers.php';
 
 beforeEach(function () {
-    $this->w = w3AttendanceWorld(); // today: Tue 2026-11-24 18:00
+    $this->w = attendanceCorrectionWorld(); // today: Tue 2026-11-24 18:00
     // The calculator may already have computed days from the fixture's schedule; these view tests
     // control the computed days themselves.
     AttendanceDay::query()->delete();
 });
 
-function w3Day(User $user, string $date, DayStatus $status = DayStatus::Present, array $attributes = []): AttendanceDay
+function makeAttendanceDay(User $user, string $date, DayStatus $status = DayStatus::Present, array $attributes = []): AttendanceDay
 {
     return AttendanceDay::factory()->create(['employee_id' => $user->employee_id, 'date' => $date, 'status' => $status, ...$attributes]);
 }
 
 /** A MonthlyTotals fake: every employee has 2 late days of 15 minutes and 1 unexcused absence. */
-function w3FakeTotals(): void
+function fakeAttendanceTotals(): void
 {
     app()->instance(MonthlyTotals::class, new class implements MonthlyTotals
     {
@@ -45,10 +45,10 @@ function w3FakeTotals(): void
 
 describe('GET employees/{id}/attendance', function () {
     it('returns the computed days of the range, oldest first', function () {
-        w3Day($this->w->employee, '2026-11-23', DayStatus::Present, ['late_minutes' => 12]);
-        w3Day($this->w->employee, '2026-11-22', DayStatus::Absent);
-        w3Day($this->w->employee, '2026-10-01');
-        w3ActingAs($this->w->employee);
+        makeAttendanceDay($this->w->employee, '2026-11-23', DayStatus::Present, ['late_minutes' => 12]);
+        makeAttendanceDay($this->w->employee, '2026-11-22', DayStatus::Absent);
+        makeAttendanceDay($this->w->employee, '2026-10-01');
+        actingAsUser($this->w->employee);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance?from=2026-11-01&to=2026-11-30")
             ->assertOk()
@@ -60,12 +60,12 @@ describe('GET employees/{id}/attendance', function () {
     });
 
     it('is visible to the employee, managers of the subtree and attendance.view_all', function (string $who) {
-        w3ActingAs(match ($who) {
+        actingAsUser(match ($who) {
             'employee' => $this->w->employee,
             'manager' => $this->w->manager,
             'top manager' => $this->w->topManager,
             'hr' => $this->w->hr,
-            'ceo' => w3User(Role::Ceo),
+            'ceo' => userWithRoleList(Role::Ceo),
             'deputy_ceo' => $this->w->deputy, // one holder per seat (V20)
         });
 
@@ -73,17 +73,17 @@ describe('GET employees/{id}/attendance', function () {
     })->with(['employee', 'manager', 'top manager', 'hr', 'ceo', 'deputy_ceo']);
 
     it('refuses others, before validating the query', function (string $who) {
-        w3ActingAs(match ($who) {
+        actingAsUser(match ($who) {
             'colleague' => $this->w->colleague,
-            'other manager' => w3ManagerOf(Department::factory()->create()),
-            'storekeeper' => w3User(Role::Storekeeper),
+            'other manager' => managerUserOf(Department::factory()->create()),
+            'storekeeper' => userWithRoleList(Role::Storekeeper),
         });
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance")->assertForbidden();
     })->with(['colleague', 'other manager', 'storekeeper']);
 
     it('validates the range (max 93 days)', function (string $query, string $error) {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance?{$query}")->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
@@ -93,7 +93,7 @@ describe('GET employees/{id}/attendance', function () {
     ]);
 
     it('accepts exactly 93 days and requires authentication', function () {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance?from=2026-01-01&to=2026-04-03")->assertOk();
 
         app('auth')->forgetGuards();
@@ -103,12 +103,12 @@ describe('GET employees/{id}/attendance', function () {
 
 describe('GET employees/{id}/attendance/punches', function () {
     it('lists the punches of the range, voided ones flagged, with the next morning for night shifts', function () {
-        w3Punch($this->w->employee, '2026-11-22 07:59:00');
-        w3Punch($this->w->employee, '2026-11-22 16:02:00', ['voided_at' => now(), 'void_reason' => 'مكررة']);
-        w3Punch($this->w->employee, '2026-11-23 06:00:00'); // next morning of the range end
-        w3Punch($this->w->employee, '2026-11-23 13:00:00'); // beyond it
-        w3Punch($this->w->colleague, '2026-11-22 08:00:00');
-        w3ActingAs($this->w->manager);
+        makePunch($this->w->employee, '2026-11-22 07:59:00');
+        makePunch($this->w->employee, '2026-11-22 16:02:00', ['voided_at' => now(), 'void_reason' => 'مكررة']);
+        makePunch($this->w->employee, '2026-11-23 06:00:00'); // next morning of the range end
+        makePunch($this->w->employee, '2026-11-23 13:00:00'); // beyond it
+        makePunch($this->w->colleague, '2026-11-22 08:00:00');
+        actingAsUser($this->w->manager);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/punches?from=2026-11-22&to=2026-11-22")
             ->assertOk()
@@ -121,7 +121,7 @@ describe('GET employees/{id}/attendance/punches', function () {
     });
 
     it('refuses a colleague', function () {
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/punches?from=2026-11-22&to=2026-11-22")->assertForbidden();
     });
@@ -129,8 +129,8 @@ describe('GET employees/{id}/attendance/punches', function () {
 
 describe('GET attendance/department', function () {
     it('shows one day for the department subtree, with null for days not computed yet', function () {
-        w3Day($this->w->employee, '2026-11-23', DayStatus::Absent);
-        w3ActingAs($this->w->topManager);
+        makeAttendanceDay($this->w->employee, '2026-11-23', DayStatus::Absent);
+        actingAsUser($this->w->topManager);
 
         $rows = collect($this->getJson("/api/v1/attendance/department?department_id={$this->w->gm->id}&date=2026-11-23")->assertOk()->json('data'))
             ->keyBy('employee.id');
@@ -144,8 +144,8 @@ describe('GET attendance/department', function () {
     it('lists terminated employees only when they have a day on that date', function () {
         $this->w->colleague->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-20']);
         $this->w->employee->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-24']);
-        w3Day($this->w->employee, '2026-11-23');
-        w3ActingAs($this->w->hr);
+        makeAttendanceDay($this->w->employee, '2026-11-23');
+        actingAsUser($this->w->hr);
 
         $ids = collect($this->getJson("/api/v1/attendance/department?department_id={$this->w->it->id}&date=2026-11-23")->json('data'))->pluck('employee.id')->all();
 
@@ -153,17 +153,17 @@ describe('GET attendance/department', function () {
     });
 
     it('refuses managers of other departments, a sub-department manager for the parent, and unknown ids (403)', function () {
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $this->getJson("/api/v1/attendance/department?department_id={$this->w->gm->id}")->assertForbidden();
         $this->getJson('/api/v1/attendance/department?department_id=0195f3b0-0000-7000-8000-000000000000')->assertForbidden();
         $this->getJson('/api/v1/attendance/department')->assertForbidden();
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/attendance/department?department_id={$this->w->it->id}")->assertForbidden();
     });
 
     it('validates the date', function () {
-        w3ActingAs($this->w->hr);
+        actingAsUser($this->w->hr);
 
         $this->getJson("/api/v1/attendance/department?department_id={$this->w->it->id}&date=23-11-2026")->assertUnprocessable()->assertJsonValidationErrors('date');
     });
@@ -171,8 +171,8 @@ describe('GET attendance/department', function () {
 
 describe('monthly totals', function () {
     it('returns an employee\'s month through the MonthlyTotals contract', function () {
-        w3FakeTotals();
-        w3ActingAs($this->w->manager);
+        fakeAttendanceTotals();
+        actingAsUser($this->w->manager);
 
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?year=2026&month=11")
             ->assertOk()
@@ -184,8 +184,8 @@ describe('monthly totals', function () {
     });
 
     it('returns a department\'s month per employee plus the total', function () {
-        w3FakeTotals();
-        w3ActingAs($this->w->hr);
+        fakeAttendanceTotals();
+        actingAsUser($this->w->hr);
 
         $data = $this->getJson("/api/v1/attendance/monthly?department_id={$this->w->it->id}&year=2026&month=11")->assertOk()->json('data');
 
@@ -197,13 +197,13 @@ describe('monthly totals', function () {
     });
 
     it('applies the same visibility and validates year/month', function () {
-        w3FakeTotals();
+        fakeAttendanceTotals();
 
-        w3ActingAs($this->w->colleague);
+        actingAsUser($this->w->colleague);
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?year=2026&month=11")->assertForbidden();
         $this->getJson("/api/v1/attendance/monthly?department_id={$this->w->it->id}&year=2026&month=11")->assertForbidden();
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?year=2026&month=13")->assertUnprocessable()->assertJsonValidationErrors('month');
         $this->getJson("/api/v1/employees/{$this->w->employee->employee_id}/attendance/monthly?month=11")->assertUnprocessable()->assertJsonValidationErrors('year');
     });

@@ -15,8 +15,8 @@ require_once __DIR__.'/../Custody/CustodyFixtures.php';
 */
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld(); // Tue 2026-11-24
-    w3Custody($this->w->it, '4');
+    $this->w = custodyWorld(); // Tue 2026-11-24
+    makeCustody($this->w->it, '4');
     DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     $this->schedule = InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
@@ -24,17 +24,17 @@ beforeEach(function () {
 });
 
 it('lets only the follow-up person (or the manager) submit a count: others 403, unknown 404', function () {
-    foreach ([$this->w->employee, $this->w->storekeeper, $this->w->hr, w3ManagerOf(Department::factory()->create())] as $refused) {
-        w3ActingAs($refused);
+    foreach ([$this->w->employee, $this->w->storekeeper, $this->w->hr, managerUserOf(Department::factory()->create())] as $refused) {
+        actingAsUser($refused);
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertForbidden();
     }
 
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $this->postJson('/api/v1/inventory-counts/01a1f3cc-0000-7000-8000-000000000000/submit')->assertNotFound();
 });
 
 it('refuses to review a count that is not submitted, and validates the notes', function () {
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review")->assertUnprocessable()->assertJsonValidationErrors('count');
     $this->postJson("/api/v1/inventory-counts/{$this->count->id}/review", ['notes' => str_repeat('x', 2001)])
         ->assertUnprocessable()->assertJsonValidationErrors('notes');
@@ -44,11 +44,11 @@ it('lets only inventory.manage holders (HR) update a schedule (403 / 404), and v
     $url = "/api/v1/inventory-schedules/{$this->schedule->id}";
 
     foreach ([$this->w->storekeeper, $this->w->manager, $this->w->employee] as $refused) {
-        w3ActingAs($refused);
+        actingAsUser($refused);
         $this->patchJson($url, ['is_active' => false])->assertForbidden();
     }
 
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->patchJson('/api/v1/inventory-schedules/01a1f3cc-0000-7000-8000-000000000000', ['is_active' => false])->assertNotFound();
     $this->patchJson($url, ['frequency' => 'weekly', 'next_due_on' => '24/11/2026', 'department_id' => '01a1f3cc-0000-7000-8000-000000000000', 'is_active' => 'maybe'])
         ->assertUnprocessable()->assertJsonValidationErrors(['frequency', 'next_due_on', 'department_id', 'is_active']);

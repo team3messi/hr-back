@@ -49,8 +49,8 @@ it('refuses a sub-department manager submitting for the parent department\'s sta
     [$url, $payload] = $endpoint;
     $sub = Department::factory()->create(['parent_id' => $this->s['department']->id]);
     $subManager = Employee::factory()->inDepartment($sub)->create();
-    w2MakeManager($subManager, $sub);
-    Sanctum::actingAs(w2User(employee: $subManager));
+    makeDepartmentManager($subManager, $sub);
+    Sanctum::actingAs(userWithRoles(employee: $subManager));
 
     $this->postJson($url, [...$payload, 'employee_id' => $this->s['employee']->id])->assertForbidden();
 })->with('on-behalf endpoints');

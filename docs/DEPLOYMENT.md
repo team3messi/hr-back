@@ -1,117 +1,331 @@
-# Deployment and Operations
+# Deployment and operations
 
-How to put hr-back on a cloud server and keep it healthy. Start from **`.env.production.example`** (never copy
-`.env.example`, which has development defaults: debug on, public API docs, emails written to the log).
+How to install hr-back on a server and keep it healthy. The configuration template is the root
+[`.env.example`](../.env.example); every production value is noted there inline. The mandatory pre-launch security
+checklist is §7 of [`security/audit-2026-11.md`](security/audit-2026-11.md).
 
-## Critical secrets
+## 1. Decisions before the server exists
 
-- **`APP_KEY`** encrypts complaint content and complaint files. **Losing or changing it makes every complaint
-  permanently unreadable.** Store it offline (password manager / sealed envelope) with the CEO and the system admin,
-  separately from the backups. To rotate it: put the old key in `APP_PREVIOUS_KEYS` (comma-separated) and **never remove
-  it**.
-- **VAPID keys** (Web Push): generate once per environment and never change them (it invalidates every browser
-  subscription).
-- `.env` is `chmod 600`, owned by the deploy user, never committed.
+- The API host (e.g. `hr-api.<domain>`) and the frontend host on the **same registrable domain** (e.g.
+  `hr.<domain>`): the refresh cookie is `SameSite=Strict`, so the browser sends it only within one site.
+- The TLS terminator (nginx itself or a load balancer in front of it).
+- The SMTP provider (password-reset links and every notification email depend on it).
+- The backup target (encrypted, off-site).
+- Who holds the offline copies of `APP_KEY` and the complaints key.
+- The fingerprint device connection (decided and tested last, before go-live; see section 11).
 
-## Step by step
+## 2. Critical secrets
 
-**0. Decisions before the server exists** (the fingerprint device connection is decided last, before go-live: no VPN, relay box or static IP; see `security/audit-2026-11.md` §7 #14): API host (`hr-api.<domain>`) and front host (same registrable domain, because the refresh cookie is SameSite=Strict), the TLS terminator, the SMTP provider, the backup target, and who holds the APP_KEY copy.
+| Secret | What depends on it | Rule |
+|---|---|---|
+| `HR_COMPLAINTS_KEY` (or the file in `HR_COMPLAINTS_KEY_FILE`) | Encrypts every complaint's content, messages, attachment names and attachment files | **Losing or changing it makes every complaint permanently unreadable.** It must differ from `APP_KEY`. Keep it outside `.env` and outside the application directory in production; back it up offline. There is no rotation mechanism: never change it. |
+| `APP_KEY` | Laravel encryption (cookies, encrypted columns), signed links, the opaque complaint references in the access-log oversight | Store offline. To rotate, move the old key into `APP_PREVIOUS_KEYS` (comma-separated) and never remove it from there. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push subscriptions | Generate once per environment; changing them invalidates every browser subscription. |
+| `DB_PASSWORD`, `MAIL_PASSWORD` | Database, mail | Strong, unique, rotated with the provider. |
 
-**1. Server**
-- Ubuntu LTS (or similar) with PHP 8.5 FPM (extensions: pgsql, mbstring, intl, gd, bcmath, gmp or bcmath for web-push, openssl, zip) and PostgreSQL 18 (managed, or local with a strong password).
-- nginx; Composer 2; systemd or supervisor.
-- Firewall: 443 open; 80 open only for ACME and, if the ZKTeco model is HTTP-only, `/iclock/*`; the DB port closed to the internet.
+`.env` is `chmod 600`, owned by the deploy user, never committed.
 
-**2. Database:** create role `hr` (strong password) and database `hr`, owned by `hr`; timezone Asia/Baghdad.
+Generate the keys:
 
-**3. Code:** `git clone` (main) → `composer install --no-dev --optimize-autoloader`.
+```bash
+php artisan key:generate --show                                                # APP_KEY
+php -r 'echo "base64:".base64_encode(random_bytes(32)), PHP_EOL;'             # complaints key
+php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'   # VAPID pair
+```
 
-**4. `.env` (production)**
-- `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://hr-api.<domain>`, `APP_TIMEZONE=Asia/Baghdad`, `APP_LOCALE=ar`.
-- `php artisan key:generate`, then **store APP_KEY offline immediately (H2)**.
-- `DB_*` (with `DB_TIMEZONE=Asia/Baghdad`); `QUEUE_CONNECTION=database`; `CACHE_STORE=database`; `SESSION_DRIVER=database`; `SESSION_SECURE_COOKIE=true`.
-- `LOG_CHANNEL=stack`, `LOG_STACK=daily`, `LOG_LEVEL=warning`, `LOG_DAILY_DAYS=30`.
-- `MAIL_MAILER=smtp` plus host, port, user, password, scheme and `MAIL_FROM_*` (never `log`).
-- `FRONTEND_URL=https://hr.<domain>`, `CORS_ALLOWED_ORIGINS=https://hr.<domain>`, `HR_REFRESH_COOKIE_SECURE=true`, `HR_REFRESH_COOKIE_DOMAIN=` (empty = the API host).
-- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (generate once, L6), `VAPID_SUBJECT=mailto:...`.
-- `HR_ADMIN_NAME` / `HR_ADMIN_EMAIL` / `HR_ADMIN_PASSWORD` (a temporary password, changed at first login, then removed from .env).
-- `TRUSTED_PROXIES=<proxy CIDR>` (never `*`) and `HEALTH_SCHEDULER_MAX_MINUTES=5`.
-- `chmod 600 .env`, owned by the deploy user.
+## 3. Server requirements
 
-**5. Migrate and seed:** `php artisan migrate --force` → `php artisan db:seed --force` (roles, permissions, schedule, criteria, document types, first system admin).
+- Ubuntu LTS (or similar), PHP 8.5 FPM and CLI, Composer 2, nginx, systemd (or supervisor).
+- PHP extensions: `pdo_pgsql`, `bcmath`, `mbstring`, `intl`, `gd`, `zip`, `xml` (`dom`, `xmlreader`, `libxml`),
+  `curl`, `fileinfo`, `openssl`, `ctype`, `tokenizer`, `opcache`; `gmp` recommended (faster Web Push encryption).
+- PostgreSQL 18 (managed, or local with a strong password), time zone Asia/Baghdad.
+- Firewall: 443 open; 80 open only for ACME and, if the fingerprint device is HTTP-only, `/iclock/*`; the database
+  port closed to the internet.
 
-**5b. Role defaults:** `php artisan identity:sync-role-defaults` (decision V26) on every deploy, after `migrate`. It
-adds any default permission a role is missing (for example after a release that gives HR a new right), never removes
-anything, and never re-adds a permission the CEO or the system admin removed in the app. Each addition is audit-logged;
-sensitive ones are flagged in the output for the CEO. Use `--dry-run` to preview. Removals made before this command
-existed are unknown, so its first run re-adds them: review its output once.
+## 4. Install
 
-**6. Permissions:** `chown -R www-data: storage bootstrap/cache` with `chmod -R ug+rwX` (this includes storage/app/private and storage/app/mpdf-tmp). Do NOT run `storage:link` unless something needs the public disk.
+1. **Database:** create the role `hr` (strong password) and the database `hr` owned by it.
+2. **Code:**
 
-**7. Optimize:** `php artisan config:cache route:cache event:cache view:cache` (re-run on every deploy). `php artisan about` must show Environment = production and Debug = OFF.
+   ```bash
+   git clone <repository> /srv/hr-back && cd /srv/hr-back     # the main branch
+   composer install --no-dev --optimize-autoloader
+   ```
 
-**8. nginx**
-- TLS (Let's Encrypt), HSTS, root = `public/`, `client_max_body_size 12m` (attachments are 10 MB).
-- Deny access to dotfiles and `storage/`.
-- `/iclock/*`: served on 80 without an https redirect if the device can't do HTTPS.
-- Pass X-Forwarded-For only from the trusted proxy.
+3. **`.env`:** copy `.env.example`, set every value marked "production" (section 5), `chmod 600 .env`.
+4. **Keys:** `php artisan key:generate`, then store `APP_KEY` offline immediately. Install the complaints key file
+   (`/etc/hr/complaints.key`, owner root, group www-data, `chmod 440`) and back it up offline with `APP_KEY`.
+5. **Migrate and seed (production seeders only):**
 
-**9. Background processes**
-- cron: `* * * * * www-data php /srv/hr-back/artisan schedule:run >> /dev/null 2>&1`.
-- systemd `hr-queue.service`: `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600 --sleep=3`, `Restart=always`.
-- Deploy hook: `php artisan queue:restart`.
-- **Exports** run on the same queue worker; `exports:expire` (every 15 min, in the scheduler) deletes files
-  after 24 h and fails exports stuck `running` over 30 min. Export files live in `storage/app/private/exports` (include
-  in the private-disk permissions, exclude from the nightly backup: they are throw-away copies).
-- Also set `HR_REFRESH_ABSOLUTE_DAYS` (90: session lifetime from the password login) and, only if a browser
-  push service is missing, `HR_PUSH_ALLOWED_ENDPOINT_HOSTS` (comma list; default = FCM, Mozilla, Apple, Windows).
+   ```bash
+   php artisan migrate --force
+   php artisan db:seed --force
+   php artisan identity:sync-role-defaults
+   ```
 
-**10. Backups (M5, H2)**
-- nightly `pg_dump -Fc hr` plus `storage/app/private` (exclude mpdf-tmp) → encrypted off-site storage; keep 30 daily + 12 monthly.
-- APP_KEY and .env kept separately (offline).
-- **Restore drill** before go-live and quarterly: restore into a scratch DB and folder, log in, open an employee document, a letter PDF, **a complaint and a complaint attachment** (proves APP_KEY).
+   With `APP_ENV=production`, `db:seed` runs only the production-safe seeders: roles and permissions, the default
+   work schedule, leave types and approval defaults, system content (evaluation criteria, system document types, one
+   letter template per kind) and the first system administrator. They are idempotent and never overwrite later edits.
+6. **First system administrator:** created by `db:seed` from `HR_ADMIN_NAME`, `HR_ADMIN_EMAIL` and
+   `HR_ADMIN_PASSWORD` (a temporary password). The account must change it at the first sign-in; then remove
+   `HR_ADMIN_PASSWORD` from `.env`.
+7. **First CEO:** `php artisan identity:grant-role <email> ceo` (an account linked to an employee record). The CEO
+   then grants the other protected roles in the app (decision V6). `identity:revoke-role` moves a seat later.
+8. **File permissions:** `chown -R www-data: storage bootstrap/cache` and `chmod -R ug+rwX` on both (this includes
+   `storage/app/private` and `storage/app/mpdf-tmp`). Do not run `storage:link`: every file is private.
+9. **Caches:**
 
-**11. Smoke tests:**
-- `GET /up` returns 200; `GET /docs/swagger` returns **403**; login, refresh and logout work from hr-front over https;
-- a password-reset email arrives (and is NOT in the log);
-- a test push reaches a browser;
-- register the ZKTeco device (serial plus office IP): `last_seen_at` fills within a minute and a test punch appears;
-- `php artisan schedule:list` shows all its entries (incl. `exports:expire`, `store:imports-prune`, `hr:imports-prune`, `correspondence:remind`, `recruitment:purge`);
-- a queued email is processed (`jobs` empty, `failed_jobs` empty).
+   ```bash
+   php artisan optimize        # config, events, routes, views
+   php artisan about           # must show Environment = production, Debug = OFF
+   ```
 
-**12. Monitoring**
-- uptime check on `/up` (it checks the database and, with `HEALTH_SCHEDULER_MAX_MINUTES`, the scheduler heartbeat);
-- an alert on `failed_jobs > 0`, on disk usage of storage and the DB, and on the daily log for ERROR;
-- after one month, review `pg_stat_statements` for slow queries (M4).
+10. **Check:** `php artisan hr:production-check` must pass (section 9) before traffic is switched.
 
-**13. Go-live data:** HR enters opening leave balances (D9), links unmatched fingerprint IDs, the system admin changes the first password, the first CEO is created on the server (`php artisan identity:grant-role <email> ceo`); the CEO then grants the other sensitive roles, and the I2 maternity check is done with HR/legal. After the go-live employee import, run `php artisan performance:open-cycle` once so last month's evaluation forms exist at once (M1: month M is evaluated from the 1st of M+1); otherwise the 00:30 run does it, and a cycle opened before the import (with no forms) is filled on the next run.
+## 5. Production configuration
 
-**14. After go-live:** remove `HR_ADMIN_PASSWORD` from .env. Rotate nothing (APP_KEY, VAPID) without the documented procedure (APP_PREVIOUS_KEYS; re-subscription for VAPID).
+All variables with comments are in [`.env.example`](../.env.example). The ones that must be set for production:
 
-## Fingerprint device (ZKTeco, ADMS push)
+| Group | Variables |
+|---|---|
+| Application | `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://hr-api.<domain>`, `APP_TIMEZONE=Asia/Baghdad`, `APP_LOCALE=ar`, `APP_FALLBACK_LOCALE=ar`, `HR_API_DEFAULT_LOCALE=en` |
+| Keys | `APP_KEY`, `APP_PREVIOUS_KEYS` (only after a rotation), `HR_COMPLAINTS_KEY_FILE=/etc/hr/complaints.key` (or `HR_COMPLAINTS_KEY` injected by the host's secret store) |
+| Database | `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_TIMEZONE=Asia/Baghdad` (always equal to `APP_TIMEZONE`), `DB_SSLMODE` for a managed database |
+| Drivers | `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `FILESYSTEM_DISK=local` |
+| Logs | `LOG_CHANNEL=stack`, `LOG_STACK=daily`, `LOG_LEVEL=warning`, `LOG_DAILY_DAYS=30` |
+| Mail | `MAIL_MAILER=smtp` (never `log`: it would write password-reset links into the logs), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` |
+| Frontend and cookies | `FRONTEND_URL=https://hr.<domain>`, `CORS_ALLOWED_ORIGINS=https://hr.<domain>`, `HR_REFRESH_COOKIE_SECURE=true`, `HR_REFRESH_COOKIE_DOMAIN=` (empty = the API host only) |
+| Sessions | `HR_ACCESS_TOKEN_MINUTES=15`, `HR_REFRESH_INACTIVITY_DAYS=30`, `HR_REFRESH_ABSOLUTE_DAYS=90` |
+| Web Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:<it-contact>`; `HR_PUSH_ALLOWED_ENDPOINT_HOSTS` only if a browser push service is missing from the default list |
+| Proxy and health | `TRUSTED_PROXIES=<proxy IP or CIDR>` (never `*`), `HEALTH_SCHEDULER_MAX_MINUTES=5` |
+| Exports | `HR_EXPORTS_JSON_MAX_ROWS=10000` |
+| Device | `HR_DEVICE_PUSH_ENABLED=false` until the device connection is tested |
+| First admin | `HR_ADMIN_NAME`, `HR_ADMIN_EMAIL`, `HR_ADMIN_PASSWORD` (remove the password after the first sign-in) |
+| API docs | nothing to set: the documentation routes answer 403 whenever `APP_ENV=production` |
 
-1. Register the device first (`POST /api/v1/attendance/devices`, system admin or HR): its **serial number** (device:
-   Menu → System Info → Device Info), a name / location, and `allowed_ips` as the chosen connection method requires.
-   A new device stays pending until a second person approves it.
+Weekend days, holidays, grace periods, reminder times and import limits are **system settings** edited in the app,
+not environment variables.
+
+## 6. Web server
+
+- HTTPS only (Let's Encrypt or the load balancer's certificate), HSTS, HTTP redirected to HTTPS (except `/iclock/*`
+  for an HTTP-only device).
+- The frontend and the API on the same site (section 1). The refresh cookie is `Secure`, `HttpOnly`,
+  `SameSite=Strict`, `Path=/api/v1/auth`.
+- Pass `X-Forwarded-For` / `X-Forwarded-Proto` only from the trusted proxy, and list that proxy in `TRUSTED_PROXIES`;
+  otherwise rate limits, the audit log and the device allow-list see the proxy's address.
+
+Reference nginx server block:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name hr-api.example.com;
+    root /srv/hr-back/public;
+    index index.php;
+
+    ssl_certificate     /etc/letsencrypt/live/hr-api.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/hr-api.example.com/privkey.pem;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 12m;            # attachments are 10 MB
+
+    location ~ /\.(?!well-known) { deny all; }
+    location ^~ /storage/ { deny all; }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+    }
+}
+```
+
+## 7. Queue worker
+
+The queue carries emails, notifications, queued exports and large imports. Run one worker under systemd:
+
+```ini
+# /etc/systemd/system/hr-queue.service
+[Unit]
+Description=hr-back queue worker
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/hr-back
+ExecStart=/usr/bin/php artisan queue:work database --tries=3 --backoff=60 --max-time=3600 --sleep=3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`systemctl enable --now hr-queue`. With supervisor instead:
+
+```ini
+[program:hr-queue]
+command=/usr/bin/php /srv/hr-back/artisan queue:work database --tries=3 --backoff=60 --max-time=3600 --sleep=3
+directory=/srv/hr-back
+user=www-data
+autostart=true
+autorestart=true
+stopwaitsecs=3600
+redirect_stderr=true
+stdout_logfile=/var/log/hr-queue.log
+```
+
+Run `php artisan queue:restart` on every deploy so the worker loads the new code.
+
+## 8. Scheduler
+
+One cron entry runs every scheduled job:
+
+```cron
+* * * * * www-data cd /srv/hr-back && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Every job is idempotent, catches up missed runs where it matters, and holds a lock slightly longer than its worst run
+time so a crash never blocks it for long. Times are Asia/Baghdad. `php artisan schedule:list` shows them all.
+
+| Command | When | What it does |
+|---|---|---|
+| scheduler heartbeat | every minute | Records the last run for `/up` (`HEALTH_SCHEDULER_MAX_MINUTES`) |
+| `queue:prune-failed --hours=720` | daily 00:00 | Deletes failed jobs older than 30 days |
+| `model:prune` (refresh tokens) | daily 00:00 | Deletes refresh tokens unused for 30 days |
+| `sanctum:prune-expired --hours=24` | daily 00:00 | Deletes expired access tokens |
+| `workflow:process-deadlines` | every 15 minutes | Approval reminders and escalations (LV-R17, WF-D11) |
+| `leave:accrue-monthly` | 1st of the month, 00:10 | Monthly leave accrual |
+| `leave:grant-yearly` | daily 00:20 | Posts the current year's leave grants (sick leave), new hires included |
+| `performance:open-cycle` | daily 00:30 | Opens last month's evaluation cycle on the 1st; catches up |
+| `leave:carry-over` | 1 January, 00:30 | Carries unused leave into the next year and forfeits the rest |
+| `leave:complete` | daily 00:40 | Marks approved leave whose last day has passed as completed |
+| `warnings:response-deadlines` | daily 00:45 | Moves warning cases whose 3-working-day response window ended to "awaiting proposal" and notifies HR |
+| `performance:year-end-summary` | daily 02:00 | Year summaries in January, after December's escalation day |
+| `recruitment:purge` | daily 03:30 | Deletes personal data of candidates rejected more than 6 months ago (REC-R7) |
+| `contracts:renewal-alerts` | daily 06:00 | Opens renewal cases 30 days before a contract ends; reminders |
+| `custody:process-counts` | daily 07:00 | Opens due inventory counts of shared custody, reminders, overdue alerts |
+| `circulars:ack-reminders` | daily 08:00 | Circular acknowledgment reminders |
+| `clearance:remind` | daily 08:15 | Reminds HR of incomplete clearances |
+| `correspondence:remind` | daily 08:30 | Due-date reminders and overdue notices for correspondence |
+| `store:handover-reminders` | daily 09:00 | Receivers of handovers unacknowledged after 2 days (once a day each) |
+| `attendance:finalize-days` | hourly at :50 | Finalises the last 3 days whose punch window has closed; absence / incomplete-day notices |
+| `complaints:process-overdue` | hourly | Escalates overdue normal / confidential complaints to the HR escalation user (never the CEO); reminds very confidential handlers |
+| `performance:month-end-alert` | every 15 minutes | Acts once on the last working day, from the alert time setting |
+| `performance:remind` | every 15 minutes | Working-day reminders from `performance_reminder_time` (V14) |
+| `performance:escalate` | every 15 minutes | One escalation and the Late flag, from `performance_escalation_time` |
+| `exports:expire` | every 15 minutes | Deletes export files after 24 h; fails exports stuck `running` over 30 minutes |
+| `store:imports-prune` | every 5 minutes | Expires store import previews and deletes their files |
+| `hr:imports-prune` | every 5 minutes | Expires HR import previews and deletes their files and rows |
+
+## 9. Production check
+
+```bash
+php artisan hr:production-check
+```
+
+Exits non-zero and names the variable to fix for each failed check; it never prints a secret. It checks: `APP_ENV`
+is exactly `production`; debug is off; the mailer (followed through failover / round-robin chains) delivers mail; a
+dedicated complaints key is configured and differs from `APP_KEY`; files are served from the private disk; no active
+account uses a known default password. Run it after every configuration
+change.
+
+## 10. Mail, file storage, backups
+
+**Mail.** SMTP with TLS. Every user with an email receives notifications in their own language; password resets and
+email-change confirmations depend on it. Send a password reset as a smoke test and check it is not in the log.
+
+**Files.** Everything is on the private disk under `storage/app/private`: employee documents, contract files,
+attachments, photos, complaint files (encrypted), letters and certificates, imports, exports. Files are only served
+through 5-minute signed links. Export files (`storage/app/private/exports`) are temporary copies deleted after 24 h;
+`storage/app/mpdf-tmp` is scratch space.
+
+**Backups.**
+- Nightly `pg_dump -Fc hr` and `storage/app/private` (excluding `exports` and `mpdf-tmp`) to encrypted off-site
+  storage; keep 30 daily and 12 monthly copies.
+- `APP_KEY`, the complaints key and `.env` are kept **separately** from the backups, offline. A backup without the
+  complaints key has no readable complaints.
+- **Restore drill** before go-live and every quarter: restore into a scratch database and folder, sign in, open an
+  employee document, a letter PDF, **a complaint and a complaint attachment** (proves the complaints key).
+
+## 11. Fingerprint device (ZKTeco, ADMS push)
+
+The device endpoint `/iclock/*` is off (404) until `HR_DEVICE_PUSH_ENABLED=true`, which is set only after the
+connection method is decided and tested on the real device (no VPN on the router, no relay box, no static IP).
+
+1. Register the device first (`POST /api/v1/attendance/devices`, HR): its **serial number** (device: Menu → System
+   Info → Device Info), a name and location, and `allowed_ips` as the connection requires. A new device stays pending
+   until a second person approves it; its punches wait in quarantine.
 2. On the device (Menu → COMM. → Cloud Server Setting; names vary by model): Server Mode **ADMS**, Enable Domain Name
-   **ON**, Server Address = the API host name only (e.g. `hr-api.<company-domain>`), Server Port **443** with HTTPS on
-   if supported, otherwise **80**; Enable Proxy Server **OFF**.
+   **ON**, Server Address = the API host name only, Server Port **443** with HTTPS if supported, otherwise **80**;
+   Enable Proxy Server **OFF**.
 3. Device date and time = Baghdad local time (the server sends TimeZone=3).
-4. Check: `last_seen_at` fills within a minute in `GET /api/v1/attendance/devices` and punches appear. Unknown
-   fingerprint IDs go to the unmatched list for HR; numeric IDs ignore leading zeros (`0007` = `7`).
+4. Check: `last_seen_at` fills within a minute in `GET /api/v1/attendance/devices` and a test punch appears. Unknown
+   fingerprint ids go to the unmatched list for HR; numeric ids ignore leading zeros (`0007` = `7`).
 
-For an HTTP-only model, the proxy serves `/iclock/*` on port 80 **without redirecting to https** (devices don't follow
-redirects). Behind a proxy, set `TRUSTED_PROXIES`, otherwise the device allow-list sees the proxy's address.
+For an HTTP-only model the web server serves `/iclock/*` on port 80 **without redirecting to HTTPS** (devices don't
+follow redirects). Behind a proxy, set `TRUSTED_PROXIES`, otherwise the allow-list sees the proxy's address.
 
-## Go-live checklist
+## 12. Smoke tests
 
-- [ ] Every item of the pre-launch security checklist (`security/audit-2026-11.md` §7) is done.
-- [ ] `php artisan hr:production-check` passes (debug off, real mail, dedicated complaints key, private files, no demo
-      accounts, no default passwords, no unguarded demo seeder).
-- [ ] The device connection is decided and tested on the real iFace950 Plus (no VPN on the router, no relay box, no
-      static IP), including offline buffering; only then `HR_DEVICE_PUSH_ENABLED=true`.
-- [ ] `HR_ADMIN_EMAIL` / `HR_ADMIN_PASSWORD` set; `php artisan migrate --force && php artisan db:seed --force`.
-- [ ] HR enters opening leave balances (D9) and links unmatched fingerprint IDs.
-- [ ] Maternity eligibility for trainees confirmed with HR / legal (I2).
-- [ ] Restore drill done (step 10).
+- `GET /up` returns 200; `GET /docs/swagger` returns **403**.
+- Sign-in, refresh and sign-out work from the frontend over HTTPS.
+- A password-reset email arrives (and is not in the log).
+- A test push reaches a browser.
+- `php artisan schedule:list` shows every job in section 8.
+- A queued email is processed (`jobs` and `failed_jobs` empty).
+- The device check in section 11, once enabled.
 
+## 13. Monitoring
+
+- Uptime check on `/up` (database and, with `HEALTH_SCHEDULER_MAX_MINUTES`, the scheduler heartbeat).
+- Alerts on `failed_jobs > 0`, on disk usage of storage and the database, and on `ERROR` in the daily log.
+- After the first month, review `pg_stat_statements` for slow queries.
+
+## 14. Upgrades
+
+```bash
+cd /srv/hr-back
+php artisan down --retry=60
+git pull                                           # the release tag or main
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan identity:sync-role-defaults           # every deploy (decision V26)
+php artisan optimize
+php artisan queue:restart
+php artisan up
+php artisan hr:production-check
+```
+
+- `identity:sync-role-defaults` adds any default permission a role is missing (e.g. after a release that gives HR a
+  new right), never removes anything, and never re-adds a permission the CEO or the system admin removed in the app.
+  Each addition is audited; sensitive ones are flagged in the output for the CEO. `--dry-run` previews.
+- Read `CHANGELOG.md` for one-time steps. The release that introduced decision V29 needs, once:
+  `php artisan workflow:reroute-v29` (re-routes open approval steps held by the CEO, the Deputy CEO or an
+  out-of-department manager to HR); a second run changes nothing. A database whose complaints were encrypted with
+  `APP_KEY` (before the dedicated complaints key) needs, once, after the key is configured:
+  `php artisan complaints:reencrypt` (idempotent, audited).
+- Take a database backup before every migration.
+
+## 15. Go-live
+
+1. Every item of the pre-launch security checklist (§7 of `security/audit-2026-11.md`) is done.
+2. `php artisan hr:production-check` passes.
+3. `migrate --force`, `db:seed --force`, `identity:sync-role-defaults` done; the system admin has changed the first
+   password; `HR_ADMIN_PASSWORD` removed from `.env`; the first CEO granted with `identity:grant-role`.
+4. HR loads the existing data with the HR go-live imports (employees, opening leave balances as of the go-live date,
+   current contracts; `docs/API.md` section 8) and links unmatched fingerprint ids.
+5. After the employee import, run `php artisan performance:open-cycle` once so last month's evaluation forms exist
+   immediately (month M is evaluated from the 1st of M+1); otherwise the 00:30 run creates them, and a cycle opened
+   before the import is filled on the next run.
+6. Maternity eligibility for trainees confirmed with HR / legal (decision I2).
+7. The device connection decided and tested on the real device, including offline buffering; only then
+   `HR_DEVICE_PUSH_ENABLED=true`.
+8. Restore drill done (section 10).
+9. Never rotate `APP_KEY`, the complaints key or the VAPID keys without the documented procedure.

@@ -1,12 +1,14 @@
 # Decisions register
 
-Every owner decision id referenced in code, tests or docs, with the decision and its date. Where two families reuse
-the same letter and number, the id carries a prefix; the old form is shown as "(was R1)".
+The business decisions that shape the system, grouped by module. Each entry gives the rule and the date it was
+decided. Ids are stable: code comments, tests and other documents cite them. A decision replaced by a later one is
+kept and marked "Superseded by …".
 
-**Security finding ids** (`G-nn`, `H-nn`, `M-nn`, `L-xx`, `P-Ann` / `P-Bnn`, `PB-`, `Info-`, `OBS-`) are not decisions:
-they resolve to `docs/security/audit-2026-11.md`.
+Where two families share a letter and number, the id carries a prefix; the earlier short form is shown as "(was R1)".
+Ids such as `G-nn`, `H-nn`, `M-nn` or `L-xx` in code comments mark security hardening rules and are not listed here,
+except where they state a business rule (H-04).
 
-**Short ids in code.** Comments use the short form inside their own module. Read them with this table:
+**Short ids in code.** Comments use the short form inside their own module:
 
 | Short id | In module / file | Register id |
 |---|---|---|
@@ -20,383 +22,385 @@ they resolve to `docs/security/audit-2026-11.md`.
 | `C1`–`C7` (business facts) | project settings | `CQ-C1`–`CQ-C7` |
 | `Q1`–`Q45` | Identity, Organization, Employees, Calendar | `P1-Q1`–`P1-Q45` |
 | `Q1`–`Q6` | Exports, salary, dashboard | `P10-Q1`–`P10-Q6` |
-| `A1`–`A5` (frontend gaps) | OpenAPI, store handover print | `FG-A1`–`FG-A5` |
+| `A1`–`A5` (API details) | OpenAPI, store handover print | `FG-A1`–`FG-A5` |
 | `U1`–`U5`, `A10`–`A27` | Complaints visibility | `CM-U1`–`CM-U5`, `CM-A10`–`CM-A27` |
 | `E1` (employment type) | Employees filters | `ET-E1` |
-| `D1`–`D6` (dashboard pins) | Dashboard | `DASH-D1`–`DASH-D6` |
-| `C1`–`C9` (clearance pins) | Clearance | `CLR-C1`–`CLR-C9` |
+| `D1`–`D6` (dashboard) | Dashboard | `DASH-D1`–`DASH-D6` |
+| `C1`–`C9` (clearance) | Clearance | `CLR-C1`–`CLR-C9` |
 | `P1`, `P2` (payroll) | payroll notes | `PAY-1`, `PAY-2` |
 
-**Not owner decisions (not listed):** lead answers numbered inside one feature's tests (e.g. "lead answers Q1–Q8" in
-the recruitment tests), worker names (W1–W5) and test fixture labels.
-
-Other ids (`V`, `F`, `C`, `H` decisions, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, `I`, `EV`, …) are unique and used as is.
+All other ids (`V`, `F`, `C`, `H`, `Q-xx`, `CO`, `X`, `K`, `M`, `E`, `S`, `I`, `EV`, …) are unique and used as is.
 
 ## Business facts
 
 - **Timezone** — Asia/Baghdad (2026-11-18).
-- **Weekend** — Friday only by default; weekend days and holidays fully configurable, always through `WorkCalendar` (2026-11-18).
-- **Scale** — about 40 employees and 2 departments; any depth of departments supported (2026-11-18).
-- **PAY-1** (was P1) — Payroll not in v1 (2026-11-19).
-- **PAY-2** (was P2) — Payroll out of scope: not in the requirements; lateness, absence and overtime stay recorded (2026-11-20).
-- **CQ-C1** (was C1) — Payroll out of scope (2026-11-20).
-- **CQ-C2** (was C2) — Fingerprint device: ZKTeco, ADMS push, file import as fallback (2026-11-19).
-- **CQ-C3** (was C3) — Leave rules answered by the leave decisions (LV-R*) (2026-11-19).
-- **CQ-C7** (was C7) — Hosting on a cloud / external server (2026-11-19).
+- **Weekend** — Friday only by default; weekend days and holidays are fully configurable (2026-11-18).
+- **Scale** — About 40 employees and 2 departments; departments may nest to any depth (2026-11-18).
+- **PAY-1** (was P1) — Payroll is not in the first release (2026-11-19).
+- **PAY-2** (was P2) — Payroll is out of scope; lateness, absence and overtime are recorded for reference (2026-11-20).
+- **CQ-C1** (was C1) — Payroll is out of scope (2026-11-20).
+- **CQ-C2** (was C2) — Fingerprint device: ZKTeco with ADMS push; file import as a fallback (2026-11-19).
+- **CQ-C3** (was C3) — Leave rules are those of the Leave section (LV-R*) (2026-11-19).
+- **CQ-C7** (was C7) — Hosted on a cloud / external server (2026-11-19).
+
+## Platform
+
+- **V28** — The API is bilingual: English by default, Arabic with `Accept-Language: ar`; validation, sign-in and business errors follow the request language. Emails and notifications follow each user's saved language (Arabic unless they chose English); PDF and Word documents are always Arabic (2026-11-24).
+- **V32** — Screens never show a code: every status, kind, level, role, condition, unit and type the API returns has a clear Arabic phrase (and English, V28) from one labels dictionary (`GET labels`); permission and module names come from the same dictionary (2026-11-24).
 
 ## Accounts, roles and security rules
 
-- **P1-Q (accounts)** — User separate from Employee, linked 1-to-1; login by email or employee number; HR creates accounts with a temporary password changed at first login (Q9); no self-registration; leavers' accounts disabled, data kept (2026-11-18).
-- **P1-Q11** — Original token design; replaced by S24 (2026-11-18).
-- **P1-Q12** — Sessions expire after 30 days of inactivity (now applied to the refresh cookie) (2026-11-18).
-- **P1-Q44** — Seed only the first system admin, roles and permissions, default settings and the default company schedule; demo data for development only (2026-11-18).
-- **P2** — Spatie roles / permissions keep integer ids; everything else UUID v7 (2026-11-18).
-- **P3** — Default permission matrix approved (2026-11-18).
-- **P8** — Passwords: at least 8 characters, a letter and a number (2026-11-18).
-- **P9** — Temporary passwords generated by the system and shown to HR once (2026-11-18).
-- **P10** — 5 failed logins per minute per login + IP, then a temporary lock, logged (2026-11-18).
+- **P1-Q (accounts)** — A user account is separate from the employee record and linked one-to-one; sign-in by email or employee number; HR creates accounts with a temporary password changed at first sign-in (Q9); no self-registration; leavers' accounts are disabled and their data kept (2026-11-18).
+- **P1-Q11** — Original token design (2026-11-18). Superseded by S24.
+- **P1-Q12** — A sign-in expires after 30 days of inactivity (2026-11-18).
+- **P1-Q44** — A new installation contains only the first system admin, roles and permissions, default settings and the default company schedule (2026-11-18).
+- **P2** — Roles and permissions use integer ids; all other records use UUID v7 (2026-11-18).
+- **P3** — The default permission matrix per role (2026-11-18).
+- **P8** — Passwords: at least 8 characters with a letter and a number (2026-11-18).
+- **P9** — Temporary passwords are generated by the system and shown to HR once (2026-11-18).
+- **P10** — After 5 failed sign-ins per minute for one login and address, a temporary lock; attempts are logged (2026-11-18).
 - **S7** — Accounts without an employee record are created by the system admin only (2026-11-19).
-- **S10** — Changing the password logs out all other devices (2026-11-19).
+- **S10** — Changing the password signs out all other devices (2026-11-19).
 - **S11** — The last active system admin cannot lose the role (2026-11-19).
-- **S12** — `GET users` for system admin and HR (2026-11-19).
-- **S18** — One generic login error, dummy hash check, throttles audited, reset limited to 6/min, new password must differ (2026-11-19).
-- **S19** — The `employee` role only for employee-linked accounts; system admin never loses `roles.manage` (2026-11-19).
-- **S24** — Login returns a 15-minute access token plus a rotating HttpOnly refresh cookie; reuse of an old token revokes the login (replaces Q11) (2026-11-19).
-- **S25** — Swagger UI over the generated OpenAPI, not in production (2026-11-19).
-- **E7** — Each account remembers its language (default Arabic) for emails and notifications (2026-11-19).
-- **E16** — Only hr, ceo, deputy_ceo (formerly also administration) may be chain approvers (2026-11-19).
-- **E17** — Role `deputy_ceo` added as an executive approver (2026-11-19).
-- **V1** — Roles: CEO → Deputy CEO → HR → department head (automatic) → employee, plus system admin and optional storekeeper; owner, administration and auditor removed (Administration merged into HR) (2026-11-21).
-- **V5** — Storekeeper optional, granted / removed by HR (2026-11-21).
-- **V6** — Granting CEO, Deputy, HR or system admin: only the CEO, never to oneself; first CEO via `identity:grant-role` (2026-11-21).
-- **V7** — Sensitive accounts: CEO's by the Deputy, Deputy's by the CEO, HR / system admin by either; others by HR; never one's own (2026-11-21).
-- **V8** — System admin edits ordinary permissions; sensitive permissions and the system admin role only by the CEO (2026-11-21).
-- **V9** — Every sensitive role / account / permission change notifies the CEO and the Deputy (2026-11-21).
-- **V11** — Audit log: values of personal, free-text and financial fields shown only to HR (2026-11-21).
-- **V14** — Request types fixed (6); remaining hard-coded timings become settings (2026-11-21).
-- **V19** — HR submits terminations of HR members, system admins, the CEO or the Deputy; effective only when the CEO or Deputy approves (never the subject) (2026-11-21).
-- **V20** — At most one active CEO and one Deputy, never the same person, enforced in the database (2026-11-21).
-- **V20a** — A disabled / terminated seat holder leaves the seat vacant until moved on the server (2026-11-21).
-- **V20b** — Seats need an employee-linked account, unique per employee; sensitive accounts get emailed reset links, never on-screen passwords (2026-11-21).
-- **V21** — Further hardening: email changes follow V7; nobody changes their own roles; system admin can't edit permissions of roles it grants (2026-11-21).
-- **H-04 (rule)** — Nobody acts on their own record; an HR member's by another HR member, the CEO / Deputy only when none (owner rule, 2026-11-21; details in the audit).
+- **S12** — The account list is available to the system admin and HR (2026-11-19).
+- **S18** — One generic sign-in error; sign-in throttling is audited; password reset is limited to 6 per minute; a new password must differ from the old one (2026-11-19).
+- **S19** — The `employee` role is only for employee-linked accounts; the system admin always keeps `roles.manage` (2026-11-19).
+- **S24** — Sign-in returns a 15-minute access token and a rotating HttpOnly refresh cookie; reusing an old refresh token ends that sign-in (2026-11-19).
+- **S25** — Interactive API documentation is available outside production only (2026-11-19).
+- **E7** — Each account keeps its language (default Arabic) for emails and notifications (2026-11-19).
+- **E16** — Only HR, the CEO and the Deputy CEO may be fixed chain approvers (2026-11-19).
+- **E17** — The Deputy CEO role exists as an executive approver (2026-11-19).
+- **V1** — Roles: CEO → Deputy CEO → HR → department head (automatic) → employee, plus system admin and an optional storekeeper. Administration is part of HR; there is no separate company-owner, administration or auditor role (2026-11-21).
+- **V5** — The storekeeper role is optional and granted or removed by HR (2026-11-21).
+- **V6** — The CEO, Deputy CEO, HR and system admin roles are granted only by the CEO, never to oneself; the first CEO is set on the server (`identity:grant-role`) (2026-11-21).
+- **V7** — Sensitive accounts: the CEO's is managed by the Deputy, the Deputy's by the CEO, HR and system admin accounts by either; other accounts by HR; never one's own (2026-11-21).
+- **V8** — The system admin edits ordinary permissions; sensitive permissions and the system admin role are changed only by the CEO (2026-11-21).
+- **V9** — Every change to a sensitive role, account or permission notifies the CEO and the Deputy (2026-11-21).
+- **V11** — In the audit log, values of personal, free-text and financial fields are shown to HR only (2026-11-21).
+- **V19** — Terminating an HR member, a system admin, the CEO or the Deputy is submitted by HR and takes effect only when the CEO or the Deputy approves (never the subject) (2026-11-21).
+- **V20** — At most one active CEO and one active Deputy CEO, never the same person; enforced by the database (2026-11-21).
+- **V20a** — A disabled or terminated seat holder leaves the seat vacant until it is reassigned on the server (2026-11-21).
+- **V20b** — An executive seat needs an employee-linked account, one per employee; sensitive accounts receive emailed reset links, never on-screen passwords (2026-11-21).
+- **V21** — Email changes follow V7; nobody changes their own roles; the system admin cannot edit the permissions of roles it grants (2026-11-21).
+- **V24** — The CEO and the Deputy CEO may read the account list (read-only, no secrets); granting protected roles stays with the CEO (V6, V8) (2026-11-23).
+- **V26** — Default role permissions reach existing installations through `identity:sync-role-defaults` (run on every deploy): it adds missing defaults, never removes any, never re-adds a permission removed in the app (a later re-grant clears that), and audits each addition (2026-11-23).
+- **V33** — The permissions catalog is grouped by module; each permission has a name, a module name and a `sensitive` flag (only the CEO grants or removes a sensitive permission, V8). `training.manage` is sensitive, like `documents.view_all` and `recruitment.manage` (2026-11-24).
+- **H-04** — Nobody acts on their own record; an HR member's record is handled by another HR member, and by the CEO or Deputy only when no other HR member is available (2026-11-21).
 
 ## Organization and employees
 
-- **P1-Q (organization)** — Department tree, one manager per department; job titles managed; employment types permanent / fixed-term / part-time / trainee; employee views own profile only (2026-11-18).
-- **P1-Q26** — Financial fields hidden from managers by a central mechanism (with S5, S15) (2026-11-18).
-- **P1-Q29** — Documents PDF / JPG / PNG, max 10 MB; type flags `visible_to_manager`, `has_expiry` (2026-11-18).
-- **P4** — Terminating a department manager is blocked until a new manager is assigned (2026-11-18).
-- **P5** — Deactivating a department with active employees or sub-departments is blocked (2026-11-18).
-- **P6** — Overlapping contracts for one employee are rejected (2026-11-18).
-- **P11** — Employee photos JPG / PNG, max 2 MB (2026-11-18).
+- **P1-Q (organization)** — A department tree with one manager per department; managed job titles; employment types permanent, fixed-term, part-time and trainee; an employee sees only their own profile (2026-11-18).
+- **P1-Q26** — Financial fields are hidden from managers by one central rule (with S5, S15) (2026-11-18).
+- **P1-Q29** — Documents: PDF, JPG or PNG up to 10 MB; each document type says whether managers see it and whether it expires (2026-11-18).
+- **P4** — A department manager cannot be terminated until a new manager is assigned (2026-11-18).
+- **P5** — A department with active employees or sub-departments cannot be deactivated (2026-11-18).
+- **P6** — Contracts of one employee may not overlap (2026-11-18).
+- **P11** — Employee photos: JPG or PNG up to 2 MB (2026-11-18).
 - **S1** — Required employee fields: number, Arabic name, department, job title, hire date, employment type, gender (2026-11-19).
-- **S2** — One email: the employee's email drives the linked account (2026-11-19).
-- **S3** — Contract type = employment type; end date required for fixed-term and trainee (2026-11-19).
-- **S4** — A manager has rights over the department's whole subtree (2026-11-19).
-- **S5** — Financial data visible to HR only (2026-11-19).
-- **S9** — Department, job-title and document-type lists readable by any logged-in user (2026-11-19).
+- **S2** — The employee's email is also the linked account's email (2026-11-19).
+- **S3** — Contract type = employment type; an end date is required for fixed-term and trainee contracts (2026-11-19).
+- **S4** — A manager's rights cover the department's whole subtree (2026-11-19).
+- **S5** — Financial data is visible to HR only (2026-11-19).
+- **S9** — Department, job-title and document-type lists are readable by every signed-in user (2026-11-19).
 - **S13** — No re-hire in the first release (2026-11-19).
-- **S14** — No future-dated terminations or department / job-title changes (2026-11-19).
+- **S14** — Terminations and department or job-title changes cannot be future-dated (2026-11-19).
 - **S15** — An employee always sees their own financial fields (2026-11-19).
-- **S16** — Corrections: hire date moves the first history start; termination date / reason correctable (2026-11-19).
-- **S17** — File downloads through 5-minute signed URLs; document downloads audited (2026-11-19).
-- **S21** — Photo views not audited (2026-11-19).
-- **S22** — Termination reason visible to the employee and `employees.view_all` only (2026-11-19).
-- **S23** — Future hire date allowed at creation (2026-11-19).
-- **F6** — Salary stored on the contract; employee and HR only; written by HR, never their own (2026-11-21).
-- **C1** — Keep P4 for clearance: appointing the new manager reroutes approvals (2026-11-22).
-- **C2** — Keep the four employment types; add filters and groupings only (2026-11-22).
-- **ET-E1** (was E1) — `employment_type` is a filter on lists, reports and exports; it never widens scope (2026-11-22).
-- **Q-C1** — Keep P4 (2026-11-22).
-- **CLR-C1** (was C1 of the clearance pins) — `clearance.manage` is HR only, never on one's own clearance; the CEO / Deputy act only when no other active holder exists (2026-11-22).
-- **CLR-C3** (was C3 of the clearance pins) — Custody items are completed only by the custody flows (return by the storekeeper, write-off by HR), never by the subject or the holder (2026-11-22).
-- **CLR-C2, CLR-C4–CLR-C9** — Clearance pins of 2026-11-22 without a separate text; their rules are the contract in `tests/Security/Clearance/ClearanceSpecTest.php` (checklist items, certificate, reopen, notifications without complaint data, audit).
-- **Q-CL2** — At termination the employee's pending requests of every type are cancelled ("end of service") and recorded as done clearance items (2026-11-22).
-- **Q-CL3** — Custody found after the certificate: the certificate stays; a new item reopens the clearance; a new certificate supersedes the old one (2026-11-22).
-- **Q-E1** — Trainees: filter and grouping only; trainee maternity eligibility confirmed with HR / legal before go-live (2026-11-22).
-- **P10-Q2** (was Q2) — HR's own salary edited by the CEO or Deputy when no other HR member exists (2026-11-22).
-- **P10-Q3** (was Q3) — Currency IQD only, numeric(12,2) (2026-11-22).
+- **S16** — Corrections: a corrected hire date moves the start of the first history period; termination date and reason can be corrected (2026-11-19).
+- **S17** — Files are downloaded through 5-minute signed links; document downloads are audited (2026-11-19).
+- **S21** — Photo views are not audited (2026-11-19).
+- **S22** — The termination reason is visible to the employee and to holders of `employees.view_all` only (2026-11-19).
+- **S23** — A future hire date is allowed when creating an employee (2026-11-19).
+- **F6** — The salary is stored on the contract, visible to the employee and HR only, and written by HR, never on one's own contract (2026-11-21).
+- **C1** — P4 applies to clearance: appointing the new manager reroutes pending approvals (2026-11-22).
+- **C2** — The four employment types stay; filters and groupings are added (2026-11-22).
+- **ET-E1** (was E1) — Employment type is a filter on lists, reports and exports; it never widens what a user may see (2026-11-22).
+- **Q-C1** — P4 stays (2026-11-22).
+- **Q-E1** — Trainees: filter and grouping only; trainee maternity eligibility is confirmed with HR / legal before go-live (2026-11-22).
+- **P10-Q2** (was Q2) — An HR member's salary is edited by another HR member, and by the CEO or Deputy only when no other HR member exists (2026-11-22).
+- **P10-Q3** (was Q3) — Currency is IQD only, with 2 decimals (2026-11-22).
+- **V35** — Go-live imports by HR: employees, opening leave balances (as of a given date) and current contracts, from downloadable templates. Each import is previewed with row errors and choices, then confirmed all-or-nothing; only values are read, never formulas; uploads are audited with counts only. Requires the sensitive permission `hr_imports.manage`. Rows match by employee number and never overwrite an existing record without HR's choice; an account email creates the account with a one-time temporary password; an opening balance is one opening entry (entitled + carried over). Leave requests, complaints, evaluations and warnings are not imported (2026-11-24).
+
+## Clearance
+
+- **CLR-C1** (was C1) — `clearance.manage` is HR only, never on one's own clearance; the CEO or Deputy acts only when no other active holder exists (2026-11-22).
+- **CLR-C3** (was C3) — Custody items are completed only by the custody flows (return by the storekeeper, write-off by HR), never by the subject or the holder (2026-11-22).
+- **CLR-C2, CLR-C4–CLR-C9** — The clearance checklist, its items, the certificate, reopening, notifications (never carrying complaint data) and the audit trail (2026-11-22).
+- **Q-CL2** — At termination, the employee's pending requests of every type are cancelled ("end of service") and recorded as completed clearance items (2026-11-22).
+- **Q-CL3** — Custody found after the certificate: the certificate stays, a new item reopens the clearance, and a new certificate replaces the old one (2026-11-22).
 
 ## Leave
 
 - **LV-R1** (was R1) — Leave types: annual, sick, unpaid, maternity (2026-11-19).
 - **LV-R2** — HR may add leave types (2026-11-19).
-- **LV-R3** — Annual entitlement 21 days, editable (2026-11-19).
-- **LV-R4** — Default per employment type plus per-employee override (2026-11-19).
-- **LV-R5** — Monthly accrual within the calendar year (2026-11-19).
-- **LV-R6 / LV-R7** — Unused annual leave carried over, max 10 days (2026-11-19).
-- **LV-R8 / LV-R9** — Hourly leave: 3 hours / month, 30 min to 3 h per request, no carry-over (2026-11-19).
-- **LV-R10** — Half days: reversed by AT-T14, no half-day leave (2026-11-20).
-- **LV-R11** — Sick leave 14 days / year, medical report for more than 1 day (2026-11-19).
-- **LV-R12** — Maternity 98 calendar days per birth, document required (2026-11-19).
-- **LV-R12b** — Unpaid: no balance, max 30 working days per request (2026-11-19).
-- **LV-R12c** — Working days counted except maternity (calendar days) (2026-11-19).
-- **LV-R13** — No negative balance; pending requests reserve days (2026-11-19).
+- **LV-R3** — Annual entitlement is 21 days, editable (2026-11-19).
+- **LV-R4** — Entitlement defaults per employment type, with a per-employee override (2026-11-19).
+- **LV-R5** — Annual leave accrues monthly within the calendar year (2026-11-19).
+- **LV-R6 / LV-R7** — Unused annual leave carries over, up to 10 days (2026-11-19).
+- **LV-R8 / LV-R9** — Hourly leave: 3 hours a month, 30 minutes to 3 hours per request, no carry-over (2026-11-19).
+- **LV-R10** — Half-day leave (2026-11-20). Superseded by AT-T14.
+- **LV-R11** — Sick leave: 14 days a year; a medical report for more than 1 day (2026-11-19).
+- **LV-R12** — Maternity: 98 calendar days per birth, document required (2026-11-19).
+- **LV-R12b** — Unpaid leave: no balance, at most 30 working days per request (2026-11-19).
+- **LV-R12c** — Leave counts working days, except maternity (calendar days) (2026-11-19).
+- **LV-R13** — No negative balance; pending requests reserve their days (2026-11-19).
 - **LV-R14** — Future leave uses the balance earned by the leave date (2026-11-19).
-- **LV-R16** — Cancelling: pending by the employee; approved only before the first day; afterwards HR shortens (2026-11-19).
-- **WF-D5** (was D5) — Attachments copied to the employee's documents on approval (2026-11-19).
+- **LV-R16** — Cancelling: a pending request by the employee; an approved one only before its first day; after that HR shortens it (2026-11-19).
+- **WF-D5** (was D5) — Attachments are copied to the employee's documents on approval (2026-11-19).
 - **WF-D6** (was D6) — Managers cannot open medical reports (2026-11-19).
 - **WF-D7** (was D7) — Timing rules per leave type; HR may record leave for any date (2026-11-19).
-- **WF-D8** (was D8) — Entitlement per employment type (trainee 0 annual, 7 sick) (2026-11-19).
-- **WF-D9** (was D9) — Opening balances once; later adjustments with a reason, audited (2026-11-19).
-- **I1–I5** — Interns are employment type `trainee`; eligibility per type editable by HR; pro-rating by actual schedule; type history drives accrual; termination-month rule mirrors hiring (2026-11-19).
+- **WF-D8** (was D8) — Entitlement per employment type (trainee: 0 annual, 7 sick) (2026-11-19).
+- **WF-D9** (was D9) — Opening balances are set once; later adjustments need a reason and are audited (2026-11-19).
+- **I1–I5** — Interns are employment type `trainee`; eligibility per type is editable by HR; pro-rating follows the actual schedule; employment-type history drives accrual; the termination month mirrors the hiring month (2026-11-19).
 - **E3** — Part-time: only the employee's own scheduled days are deducted (2026-11-19).
 - **E4** — A holiday added after approval is refunded automatically (2026-11-19).
-- **E5** — Sick-leave privacy: managers see no file or reason; HR's final approval waits for the report (2026-11-19).
-- **E6** — Termination: accrual stops; later leave and pending requests cancelled (2026-11-19).
-- **E8** — Leave calendar for managers (subtree), HR; no type shown for sick / maternity (2026-11-19).
-- **E10** — Balance details (monthly accrual usable from the 1st, December absorbs rounding) (2026-11-19).
-- **E11** — Hourly leave in 15-minute steps; HR may shorten approved leave; maternity one fixed request (2026-11-19).
-- **E12** — New leave / request permissions (2026-11-19).
-- **E13** — HR-recorded leave is approved immediately, audited (2026-11-19).
+- **E5** — Sick-leave privacy: managers see no file and no reason; HR's final approval waits for the report (2026-11-19).
+- **E6** — At termination accrual stops; later leave and pending requests are cancelled (2026-11-19).
+- **E8** — Leave calendar for managers (their subtree) and HR; the type is not shown for sick or maternity leave (2026-11-19).
+- **E10** — Monthly accrual is usable from the 1st; December absorbs rounding (2026-11-19).
+- **E11** — Hourly leave in 15-minute steps; HR may shorten approved leave; maternity is one fixed request (2026-11-19).
+- **E12** — Permissions for leave and requests (2026-11-19).
+- **E13** — Leave recorded by HR is approved immediately and audited (2026-11-19).
 - **E14** — A request fully refunded by holidays is kept with 0 days (2026-11-19).
 
 ## Attendance and calendar
 
-- **P1-Q (schedules)** — Default company schedule Sat–Thu 08:00–16:00; precedence employee > department > company; date-range overrides (2026-11-18).
+- **P1-Q (schedules)** — Default company schedule Saturday–Thursday 08:00–16:00; employee schedule over department over company; date-range overrides (2026-11-18).
 - **P1-Q35c** — A night shift belongs to the day it starts (2026-11-18).
-- **P1-Q37** — Holidays entered by HR; fixed-date holidays may repeat yearly (with S6) (2026-11-18).
-- **P1** — Weekend + holidays define company working days; schedules define hours (2026-11-18).
-- **P7** — A holiday on a weekend is stored as is, no compensation day (2026-11-18).
-- **S6 / S8 / S20 / S26 / S27 / S28** — Yearly holidays; schedule inheritance from the nearest parent; most specific override wins; yearly holiday ≤ 31 days; schedule hours versioned by date; weekend change refused while schedules use the day (2026-11-19).
-- **A1–A3** — ZKTeco network device, cloud hosting, ADMS push with file import as fallback (2026-11-19).
-- **A4** — 10-minute grace; no punch = absent; single punch = incomplete; first in, last out (2026-11-19).
+- **P1-Q37** — Holidays are entered by HR; fixed-date holidays may repeat yearly (with S6) (2026-11-18).
+- **P1** — Weekend and holidays define the company's working days; schedules define the hours (2026-11-18).
+- **P7** — A holiday on a weekend is stored as is, with no compensation day (2026-11-18).
+- **S6 / S8 / S20 / S26 / S27 / S28** — Yearly holidays; schedules inherit from the nearest parent department; the most specific override wins; a yearly holiday lasts at most 31 days; schedule hours are versioned by date; a weekend change is refused while schedules use that day (2026-11-19).
+- **A1–A3** — ZKTeco network device, cloud hosting, ADMS push with file import as a fallback (2026-11-19).
+- **A4** — 10-minute grace period; no punch = absent; one punch = incomplete; first punch in, last punch out (2026-11-19).
 - **A5** — Fingerprint correction: employee → manager → HR, within 3 working days (2026-11-19).
-- **A6** — Overtime recorded only (2026-11-19).
+- **A6** — Overtime is recorded only (2026-11-19).
 - **AT-T1** (was T1) — One device today; more can be registered (2026-11-20).
-- **AT-T2** — Unexcused absence marked and notified; nothing deducted (2026-11-20).
-- **AT-T3** — Lateness per day and month; warning above 60 minutes a month (2026-11-20).
-- **AT-T4** — Incomplete day = present, hours unknown; correction within 3 working days (2026-11-20).
-- **AT-T5** — HR adds / edits / voids punches with a reason; device punches never deleted (2026-11-20).
+- **AT-T2** — Unexcused absence is marked and notified; nothing is deducted (2026-11-20).
+- **AT-T3** — Lateness per day and month; a warning above 60 minutes in a month (2026-11-20).
+- **AT-T4** — An incomplete day counts as present with unknown hours; correction within 3 working days (2026-11-20).
+- **AT-T5** — HR adds, edits or voids punches with a reason; device punches are never deleted (2026-11-20).
 - **AT-T6** — Attendance visibility and permissions (2026-11-20).
-- **AT-T7** — Fingerprint corrections on the approval engine (2026-11-20).
-- **AT-T8** — Device registered by serial; IP allow-list (2026-11-20).
-- **AT-T9** — Days recalculated on punches, nightly and after related changes (2026-11-20).
-- **AT-T10** — Whole minutes (2026-11-20).
-- **AT-T11** — Overtime beyond 15 minutes after the shift (2026-11-20).
-- **AT-T12** — Fingerprint ids ignore leading zeros; digits normalized (2026-11-20).
-- **AT-T13** — Device IP allow-list required (2026-11-20).
-- **AT-T14** — No half-day leave (reverses LV-R10) (2026-11-20).
-- **F4** — Cross-employee attendance ranges by extending existing endpoints (2026-11-21).
+- **AT-T7** — Fingerprint corrections use the approval engine (2026-11-20).
+- **AT-T8** — Devices are registered by serial number with an address allow-list (2026-11-20).
+- **AT-T9** — Days are recalculated on each punch, nightly and after related changes (2026-11-20).
+- **AT-T10** — Times are counted in whole minutes (2026-11-20).
+- **AT-T11** — Overtime counts beyond 15 minutes after the shift (2026-11-20).
+- **AT-T12** — Fingerprint ids ignore leading zeros; digits are normalized (2026-11-20).
+- **AT-T13** — A device address allow-list is required (2026-11-20).
+- **AT-T14** — There is no half-day leave (2026-11-20).
+- **F4** — Attendance ranges across employees through the existing endpoints (2026-11-21).
 
 ## Workflow and approvals
 
-- **LV-R15** (was R15) — Leave chain: department manager → HR (2026-11-19). *The superior step is superseded by V29: a manager's own request goes straight to HR.*
-- **LV-R17** — Reminder after 2 working days, escalation after 3 (2026-11-19).
-- **LV-R18** — Delegation to one person for a date range (2026-11-19).
-- **LV-R19** — Manager on leave → next level (reversed by V12) (2026-11-19).
-- **LV-R20** — Notifications in-app + email; push later (2026-11-19).
+- **LV-R15** (was R15) — Leave chain: department manager → HR (2026-11-19). The step to the manager's superior is superseded by V29.
+- **LV-R17** — A reminder after 2 working days, escalation after 3 (2026-11-19).
+- **LV-R18** — Approvals may be delegated to one person for a date range (2026-11-19).
+- **LV-R19** — A manager on leave passes approvals to the next level (2026-11-19). Superseded by V12.
+- **LV-R20** — Notifications in the app and by email, plus browser push (2026-11-19).
 - **LV-R21** — Administrative needs and fault reports are request types with approvals (2026-11-19).
-- **WF-D1** (was D1) — Chains edited by Administration (now HR); changes apply to new requests only (2026-11-19).
-- **WF-D2** — Rejection needs a reason and ends the request (2026-11-19).
+- **WF-D1** (was D1) — Approval chains are edited by HR; changes apply to new requests only (2026-11-19).
+- **WF-D2** — A rejection needs a reason and ends the request (2026-11-19).
 - **WF-D3** — Nobody approves their own request (2026-11-19).
-- **WF-D4** — Manager tools: inbox, team balances, calendar, submit on behalf (2026-11-19).
-- **WF-D10** — Administrative need and fault report flows (2026-11-19).
+- **WF-D4** — Manager tools: inbox, team balances, calendar, submitting on behalf of staff (2026-11-19).
+- **WF-D10** — Administrative-need and fault-report flows (2026-11-19).
 - **WF-D11** — Statuses, reminders and escalation per step (2026-11-19).
 - **E1** — Nobody approves two steps of one request (2026-11-19).
-- **E2** — Last-resort approver: the CEO (2026-11-19).
-- **E9** — Engine details: one chain per type, escalation up the tree (2026-11-19).
+- **E2** — The CEO as last-resort approver (2026-11-19). Superseded by V29.
+- **E9** — One chain per request type; escalation goes up the tree (2026-11-19).
 - **E15** — Only when nobody else is left may the same person approve a later step (2026-11-19).
-- **V12** — A manager on leave keeps their approvals (reverses LV-R19) (2026-11-21).
-- **F2** — Unified requests feed (2026-11-21).
-- **F3** — `abilities` flags computed from the same policies as the endpoints (2026-11-21).
+- **V12** — A manager on leave keeps their approvals (2026-11-21).
+- **V14** — The six request types are fixed; timings are settings (2026-11-21).
+- **V29** — HR owns every approval of leave, administrative needs, fingerprint corrections, store items and memos; the CEO and the Deputy are never in these paths. An employee's request goes to the department manager, then HR. A department manager's own request, or one from a department without a manager, goes straight to HR. An HR member's own request goes to another active HR member; only when none is available (none, or all on leave) does the Deputy CEO decide. Complaints keep their own routing (2026-11-24).
+- **F2** — One combined feed of a user's requests (2026-11-21).
+- **F3** — Each record states which actions the current user may take (`abilities`), computed from the same rules as the actions themselves (2026-11-21).
 
 ## Store and custody
 
-- **ST1–ST4** — Storekeeper role; stock deducted only at handover, never below zero; consumable vs returnable; personal and department custody, termination warning (2026-11-19).
-- **K1** — Every employee requests personal items; only the head (or the custody follower) requests department items; chain employee → head → Administration (now HR) (2026-11-20).
+- **ST1–ST4** — Storekeeper role; stock is deducted only at handover and never below zero; consumable and returnable items; personal and department custody, with a warning at termination (2026-11-19).
+- **K1** — Every employee requests personal items; only the head (or the department's custody follower) requests department items; chain: employee → head → HR (2026-11-20).
 - **K2** — The recipient acknowledges receipt in the app; a scan of a paper-signed record may be uploaded (2026-11-20).
-- **K3** — Damaged: not back to stock, decided by Administration (now HR); lost: written off with a reason; no financial charge (2026-11-20).
-- **K4** — Units from a fixed list; optional serial tracking per item; employees see "available / out of stock" only (2026-11-20).
-- **K5** — Department requests are a flag on the same request; the final step may lower quantities; partial handover allowed; direct handover without a request (2026-11-20).
-- **K6** — Stock deducted only at handover, never below zero; adjustments with a reason; one low-stock alert per crossing; no prices (2026-11-20).
-- **K7** — One custody follower per department (else the head); scheduled counts within 3 working days, reviewed by HR (2026-11-20).
-- **K8** — Write-offs with a reason; transfers by the storekeeper with a new acknowledged handover (2026-11-20).
-- **K9** — Termination shows open custody (a warning, not a block); storekeeper and HR notified (2026-11-20).
+- **K3** — A damaged return does not go back to stock and is decided by HR (repair or write-off); a lost item is written off with a reason; no financial charge (2026-11-20).
+- **K4** — Units from a fixed list; optional serial-number tracking per item; employees see only "available / out of stock" (2026-11-20).
+- **K5** — A department request is a flag on the same request; the final approver may lower quantities; partial handover is allowed; direct handover without a request is allowed (2026-11-20).
+- **K6** — Stock is deducted only at handover, never below zero; adjustments need a reason; one low-stock alert per crossing; no prices (2026-11-20).
+- **K7** — One custody follower per department (otherwise the head); scheduled counts within 3 working days, reviewed by HR (2026-11-20).
+- **K8** — Write-offs need a reason; transfers are made by the storekeeper with a new acknowledged handover (2026-11-20).
+- **K9** — Termination shows open custody as a warning, not a block; the storekeeper and HR are notified (2026-11-20).
 - **K10** — A fault report may link to the reporter's or their department's custody (2026-11-20).
-- **K11** — Role `storekeeper` (catalog, stock-in, handover, returns, transfers, view all); granted by HR (2026-11-20).
-- **G-11 / H-04** — Nobody hands over to themselves (security rule; see the audit).
+- **K11** — The storekeeper manages the catalog, stock-in, handovers, returns and transfers and sees all stock; the role is granted by HR (2026-11-20).
+- **V25** — Handover and transfer pickers show active employees with id, name, employee number and department only (2026-11-23).
+- **G-11 / H-04** — Nobody hands over to themselves (2026-11-20).
 
 ## Store import
 
-- **SI-D1** (was D1) — Re-import never changes stock; "update details" changes descriptive fields only (2026-11-23).
-- **SI-D2** (was D2) — A row with a handover number is existing and skipped (2026-11-23).
-- **SI-D3** (was D3) — Imported custody opens at once, "acknowledged on paper"; one summary notification with a 14-day dispute (2026-11-23).
-- **SI-D4** (was D4) — HR decides disputes (reject / uphold with close or transfer); never the importer, never one's own (2026-11-23).
-- **SI-D5** (was D5) — Serial-tracked row = error; consumable row = handover without custody (2026-11-23).
-- **SI-D6** (was D6) — Oldest first; below zero or future = row error; new items' opening balance first; movements dated on import day (2026-11-23).
-- **SI-D7** (was D7) — Matching: employee number, exact name, letter-folded suggestion needing a confirm (2026-11-23).
-- **SI-D8** (was D8) — "Store workbook" export, re-importable (2026-11-23).
-- **SI-D9** (was D9) — One .xlsx; 10 MB and 10,000 rows per sheet (settings); above 1,000 rows queued (2026-11-23).
-- **SI-6.1** — A confirmed terminated-employee match reopens a completed clearance (Q-CL3) (2026-11-23).
+- **SI-D1** (was D1) — A re-import never changes stock; "update details" changes descriptive fields only (2026-11-23).
+- **SI-D2** (was D2) — A row with a handover number is an existing handover and is skipped (2026-11-23).
+- **SI-D3** (was D3) — Imported custody opens at once as "acknowledged on paper"; each recipient gets one summary notification and may dispute within 14 days (2026-11-23).
+- **SI-D4** (was D4) — HR decides disputes (reject, or uphold with close or transfer); never the importer, never one's own (2026-11-23).
+- **SI-D5** (was D5) — A serial-tracked row is an error; a consumable row is a handover without custody (2026-11-23).
+- **SI-D6** (was D6) — Rows apply oldest first; a row that would take stock below zero or is dated in the future is an error; new items get their opening balance first; movements are dated on the import day (2026-11-23).
+- **SI-D7** (was D7) — Matching by employee number, then exact name; a letter-folded match is only a suggestion to confirm (2026-11-23).
+- **SI-D8** (was D8) — The "store workbook" export can be re-imported (2026-11-23).
+- **SI-D9** (was D9) — One .xlsx file; 10 MB and 10,000 rows per sheet (settings); above 1,000 rows the import is queued (2026-11-23).
+- **SI-6.1** — A confirmed match to a terminated employee reopens a completed clearance (Q-CL3) (2026-11-23).
 
 ## Rooms
 
 - **RM-R1** (was R1) — A room belongs to a department; general rooms belong to HR's department (2026-11-23).
-- **RM-R2** (was R2) — Optional responsible per room; the head sets it for own department's rooms, HR for general rooms (2026-11-23).
-- **RM-R3** (was R3) — Department custody = room contents; personal custody stays per employee (2026-11-23).
-- **RM-R4** (was R4) — Contents arrive by store handover or a registration handover (no stock) (2026-11-23).
-- **RM-R5** (was R5) — Room line: item, quantity, condition, optional serial, notes; splitting by condition (2026-11-23).
-- **RM-R6** (was R6) — Room count on the paper form layout, signed electronically; differences reviewed by HR (2026-11-23).
+- **RM-R2** (was R2) — Each room may have a responsible person, set by the head for their department's rooms and by HR for general rooms (2026-11-23).
+- **RM-R3** (was R3) — Department custody is the contents of its rooms; personal custody stays per employee (2026-11-23).
+- **RM-R4** (was R4) — Contents arrive by a store handover or a registration handover (no stock change) (2026-11-23).
+- **RM-R5** (was R5) — A room line: item, quantity, condition, optional serial and notes; a line can be split by condition (2026-11-23).
+- **RM-R6** (was R6) — A room count follows the paper form, is signed electronically, and its differences are reviewed by HR (2026-11-23).
 - **RM-R7** (was R7) — Count schedules per room or department, set by HR (2026-11-23).
-- **RM-R8** (was R8) — Optional room on the employee; read-only personal-custody section (2026-11-23).
-- **RM-R9** (was R9) — Moving between rooms = a custody transfer (2026-11-23).
-- **RM-R10** (was R10) — Room import / export in the form's layout with the store import's rules; HR only (2026-11-23).
-- **RM-R11** (was R11) — Who sees rooms: HR, the head (own department), the responsible, the storekeeper; employees nothing (2026-11-23).
-- **RM-5** — Outputs in the company form's layout: PDF, Word and Excel, A4, signed links (2026-11-23).
+- **RM-R8** (was R8) — An employee may be assigned a room; the room view shows their personal custody read-only (2026-11-23).
+- **RM-R9** (was R9) — Moving contents between rooms is a custody transfer (2026-11-23).
+- **RM-R10** (was R10) — Room contents are imported and exported in the form's layout with the store import's rules; HR only (2026-11-23).
+- **RM-R11** (was R11) — Rooms are visible to HR, the head (own department), the responsible person and the storekeeper; employees see none (2026-11-23).
+- **RM-5** — Room outputs follow the company form: PDF, Word and Excel, A4, through signed links (2026-11-23).
 
 ## Complaints
 
-- **CP1** — No anonymous complaints; no filing on behalf (2026-11-19).
-- **CP2** — Overdue after 10 working days; escalation never to the CEO (2026-11-19).
+- **CP1** — No anonymous complaints and no filing on someone's behalf (2026-11-19).
+- **CP2** — A complaint is overdue after 10 working days; escalation never reaches the CEO (2026-11-19).
 - **CP3** — A closed complaint is never reopened; a new one may reference it (2026-11-19).
-- **CM-U1** (was U1) — A recorded disclosure is the only exception to party exclusion (2026-11-20).
-- **CM-U3 / CM-U4 / CM-A22** — Complainant comments while open; hidden = 404 everywhere, absent from lists, counts and notifications (2026-11-20).
-- **CM-A10 / CM-A12 / CM-A13 / CM-A15 / CM-A27** — Matrix rules: the Deputy only through a delegation (superseded by V2 / V15); the CEO never sees normal / confidential; HR never sees very confidential; system admin sees nothing; the accused manager is hidden (2026-11-20).
-- **CM-A23** (was A23) — Complaint settings and role grants are role-bound, never toggleable permissions (2026-11-20).
-- **V2** — Complaints against the CEO go to the Deputy alone (2026-11-21). *Superseded by V30 for new complaints.*
-- **V4** — Monthly complaint counts and the evaluation report go to the Deputy (2026-11-21).
-- **V15 / V16** — Access-log oversight by the Deputy, masked (2026-11-21).
-- **V17** — Complaints against the Deputy handled by the CEO; naming both refused (2026-11-21).
-- **V22** — No eligible HR handler: the complaint waits (2026-11-21).
-- **V23** — Oversight shows "assigned handler" for current handlers, names for others (2026-11-21).
-- **V24** — The CEO and the Deputy CEO may read the account list (read-only: no secrets, no password or token fields); granting protected roles stays CEO-only (V6, V8) (2026-11-23).
-- **V25** — The storekeeper's handover and custody-transfer pickers use a minimal lookup of active employees: id, name, employee number, department only (2026-11-23).
-- **V26** — Default role permissions reach existing databases through `identity:sync-role-defaults` (run on deploy): it adds missing defaults, never removes, never re-adds a permission the CEO / system admin removed in the app (a later re-grant clears that), audits each addition and flags sensitive ones (2026-11-23).
-- **V27** — *Superseded by V29* — In the demo organization the Deputy CEO headed the HR department (2026-11-23).
-- **V28** — The API is bilingual: English by default, Arabic with `Accept-Language: ar`; validation, auth and business errors follow the request language. Emails and notifications follow the user's saved language (Arabic unless they chose English); PDFs and Word documents are always Arabic. JSON is sent with unescaped Unicode (2026-11-24).
-- **V29** — HR owns every approval of leave, administrative needs, fingerprint corrections, store items and memos; the CEO and the Deputy are never in these paths. Employee: department manager, then HR. A department manager's own request, or a department without a manager: straight to HR (no climbing the tree). An HR member's own request: another active HR member, never themselves; only when no other HR member is available (none, or all on leave) the Deputy CEO decides. Chains cannot include CEO or Deputy steps. Complaints keep their own routing. Supersedes V27 and the superior step of LV-R15 (2026-11-24).
-- **V30** — Complaints against the CEO are not supported (there is no company owner): the CEO cannot be named as the accused, directly or through a department the CEO manages (422); the CEO is not offered in the accused picker. The CEO's own complaint against HR staff or the HR department still goes to the Deputy alone, shown as "handled by the Deputy". Complaints already filed against the CEO stay with the Deputy until closed. Supersedes V2 for new complaints (2026-11-24). Only a department the CEO manages **directly** counts as the CEO's; its sub-departments do not (2026-11-24).
-- **V31** — List exports (Excel / CSV) are built in the frontend from JSON: `POST exports` with `format: "json"` returns every row matching the filters directly (same columns and scope as the Excel export, no pagination) up to a configured limit (default 10,000; above it 422: narrow the filters). Same mayExport check, scoping and audit entry (who, list, filters, row count). Values are raw: the frontend escapes cells starting with = + - @ TAB or CR with a leading '. Official documents (PDF, Word, official forms) stay backend-only on the queued path. Supersedes the queued-only rule (P10-Q4) for list exports. The queued xlsx export of lists stays available alongside the JSON mode; the store workbook and room inventory exports (company layouts, re-importable) stay backend-generated (2026-11-24). A JSON export refused for exceeding the row limit still counts against the export rate limit (2026-11-24).
-- **V32** — Screens never show a code: every code the API returns (statuses, kinds, levels, roles, conditions, units, types, request types) has a clear Arabic phrase (and English, V28) a non-technical HR user understands, served by ONE labels dictionary (`GET labels`, per request language, cached). Permission and module names come from the same dictionary (the permissions catalog reads its names from it). A code without a phrase fails a test (2026-11-24).
-- **V33** — The permissions catalog (`GET permissions`) is grouped by module, each permission with its name, module name and a `sensitive` flag (only the CEO may grant or remove a sensitive permission, V8). `training.manage` is sensitive: it opens every employee's training records and certificate files (personal documents) and writes certificates into their employee files, like `documents.view_all` and `recruitment.manage` (2026-11-24).
-- **V34** — A single department report answers without the usual `{data: …}` wrapper (the report has its own `data` field). This stays as it is for now and is documented; it will be made consistent later, together with the frontend (2026-11-24).
-- **V35** — HR go-live imports (2026-11-24): employees, opening leave balances (as of a given date) and current contracts, imported from the downloadable templates with the store import's pattern (preview with row errors, choices, confirm; all-or-nothing; values only, never formulas; the store import's limits; audited with counts only). HR only, through the sensitive permission `hr_imports.manage` (CEO-only to grant). Matching by employee number; an existing record is never overwritten without HR's choice. A linked account email creates the account as for one new employee (temporary password shown once, must change on first login). Opening balances are stored as one opening entry (entitled + carried over). No imports for leave requests, complaints, evaluations or warnings.
-- **F8** — No complaints on the employee record (2026-11-21).
+- **CM-U1** (was U1) — A recorded disclosure is the only exception to excluding the parties (2026-11-20).
+- **CM-U3 / CM-U4 / CM-A22** — The complainant may comment while the complaint is open; a hidden complaint answers "not found" everywhere and is absent from lists, counts and notifications (2026-11-20).
+- **CM-A10 / CM-A12 / CM-A13 / CM-A15 / CM-A27** — The CEO never sees normal or confidential complaints; HR never sees very confidential ones; the system admin sees none; an accused manager is hidden (2026-11-20). The Deputy's access through a delegation is superseded by V2 / V15.
+- **CM-A23** (was A23) — Complaint settings and role grants are tied to roles, never to adjustable permissions (2026-11-20).
+- **V2** — Complaints against the CEO go to the Deputy alone (2026-11-21). Superseded by V30.
+- **V4** — Monthly complaint counts and the evaluation consistency report go to the Deputy CEO (2026-11-21).
+- **V15 / V16** — The Deputy CEO oversees the complaint access log, masked (2026-11-21).
+- **V17** — Complaints against the Deputy are handled by the CEO; a complaint naming both is refused (2026-11-21).
+- **V22** — When no eligible HR handler exists, the complaint waits (2026-11-21).
+- **V23** — Access-log oversight shows "assigned handler" for current handlers and names for others (2026-11-21).
+- **V30** — Complaints against the CEO are not accepted: the CEO cannot be named as the accused, directly or through a department the CEO manages directly (its sub-departments do not count), and is not offered in the accused picker. The CEO's own complaint against HR staff or the HR department goes to the Deputy alone. Complaints filed against the CEO before this rule stay with the Deputy until closed (2026-11-24).
+- **F8** — Complaints are not shown on the employee record (2026-11-21).
 
-## Performance
+## Performance and department reports
 
 - **EV1** — Five word grades per criterion (2026-11-19).
-- **EV2** — Objections saved; HR notified and may respond (2026-11-19).
-- **EV3** — Web Push notifications (built) (2026-11-19).
-- **M1** — Month M evaluated from the 1st of M+1; one combined alert on M's last working day at 10:00; deadline working days 1–3, escalation and "Late" on day 4 (2026-11-20).
-- **M2** — A form for every employee active on the last day and hired by the 15th; the head evaluates direct staff (else the next head up); exclusions with a reason (2026-11-20).
-- **M3** — Submitted forms locked; reopened by HR with a reason until acknowledged; the employee acknowledges and may comment / object within 5 working days (2026-11-20).
-- **M4** — Five criteria, word scale; criteria changes apply to future months only (2026-11-20).
+- **EV2** — Objections are saved; HR is notified and may respond (2026-11-19).
+- **EV3** — Browser push notifications (2026-11-19).
+- **M1** — Month M is evaluated from the 1st of M+1; one combined alert on M's last working day at 10:00; the deadline is working days 1–3; escalation and the "Late" flag on day 4 (2026-11-20).
+- **M2** — A form for every employee active on the month's last day and hired by the 15th; the head evaluates their direct staff (otherwise the next head up); exclusions need a reason (2026-11-20).
+- **M3** — Submitted forms are locked; HR may reopen one with a reason until the employee acknowledges it; the employee may comment or object within 5 working days (2026-11-20).
+- **M4** — Five criteria on a word scale; criteria changes apply to future months only (2026-11-20).
 - **M5** — Consistency report: completion rate, identical-grades flag, grade spread (2026-11-20).
-- **M6** — Automatic year-end summary, frozen after December (2026-11-20).
-- **M7** — Department report auto-compiled for the head's direct staff; notes until submitted (2026-11-20).
+- **M6** — An automatic year-end summary, frozen after December (2026-11-20).
+- **M7** — The department report is compiled automatically for the head's direct staff; the head adds notes until submitting (2026-11-20).
 - **M8** — The "Late" flag stays after a late submission (2026-11-20).
-- **M9** — Deadline and alert time editable settings (2026-11-20).
-- **M10** — Web Push to browsers / PWA (2026-11-20).
+- **M9** — The deadline and the alert time are settings (2026-11-20).
+- **M10** — Push notifications to browsers and the installed web app (2026-11-20).
 - **M11** — The CEO and the Deputy CEO receive no monthly evaluation form (2026-11-24).
+- **V34** — A single department report is returned without the usual `data` wrapper, because the report has its own `data` field (2026-11-24).
 
 ## Letters, contracts, circulars, memos
 
-- **L1** — Generated numbered Arabic PDF, then the signed copy uploaded (2026-11-19).
-- **L2** — Three warning levels (2026-11-19).
-- **G1** — Letters rendered with mPDF from HR-edited templates; text frozen at issue; archived in the employee file (2026-11-20).
-- **G2** — Contract renewal: alert 30 days before the end; HR recommends; decision within 5 working days of the alert (2026-11-20).
-- **G3** — Thank-you letters drafted by HR or the CEO, issued on the CEO's approval; the employee acknowledges (2026-11-20).
-- **G4** — Warnings from a head's recommendation or HR; the employee responds within 3 working days; never on the head's proposal alone (2026-11-20).
-- **G5** — Circulars: recipients frozen at publishing; read / acknowledgment tracked; reminders every 2 working days; no editing (2026-11-20).
-- **G6** — Memos on the approval engine; a leave memo becomes approved leave; a problem memo becomes a tracked issue (2026-11-20).
-- **G7** — Per-year numbering: TL-, WR-, CR-, MM- (handovers HO-) through one numbering service (2026-11-20).
-- **V3** — HR proposes; the Deputy decides warnings and renewals (2026-11-21).
-- **V10** — Thank-you letters issued by the CEO; to the CEO, by the Deputy (2026-11-21).
-- **V13** — HR marks the renewal "informed" within 2 working days (2026-11-21).
-- **V18** — The decider is never the subject (2026-11-21).
-- **F5** — All-contracts list for HR (2026-11-21).
-- **Renewal timings** — Fixed: case opens 30 days before the contract ends; decision due 5 working days later (2026-11-23).
+- **L1** — Letters are generated as numbered Arabic PDFs; the signed copy is then uploaded (2026-11-19).
+- **L2** — Three warning levels: note, warning, final warning (2026-11-19).
+- **G1** — Letters use templates edited by HR; the text is frozen at issue and archived in the employee file (2026-11-20).
+- **G2** — Contract renewal: an alert 30 days before the end; HR recommends; the decision is due within 5 working days of the alert (2026-11-20).
+- **G3** — Thank-you letters are drafted by HR or the CEO and issued on the CEO's approval; the employee acknowledges (2026-11-20).
+- **G4** — Warnings start from a head's recommendation or from HR; the employee may respond within 3 working days; a head's proposal alone never issues a warning (2026-11-20).
+- **G5** — Circulars: recipients fixed at publishing; reading and acknowledgment tracked; reminders every 2 working days; no editing after publishing (2026-11-20).
+- **G6** — Memos use the approval engine; a leave memo becomes approved leave; a problem memo becomes a tracked issue (2026-11-20).
+- **G7** — Yearly numbering: TL-, WR-, CR-, MM- (handovers HO-) (2026-11-20).
+- **V3** — HR proposes; the Deputy CEO decides warnings and contract renewals (2026-11-21).
+- **V10** — Thank-you letters are issued by the CEO; a letter to the CEO is approved by the Deputy (2026-11-21).
+- **V13** — HR marks the renewal "informed" within 2 working days of the decision (2026-11-21).
+- **V18** — The decider is never the subject of the case (2026-11-21).
+- **F5** — A list of all contracts for HR (2026-11-21).
+- **Renewal timings** — A renewal case opens 30 days before the contract ends; the decision is due 5 working days later (2026-11-23).
 
 ## Correspondence
 
-- **C4 / Q-C2** — A "concerns" list: those people never see the letter, even holding HR (2026-11-22).
-- **Q-CO1** — Numbering IN- / OUT- per year and direction, gapless (2026-11-22).
-- **CO1** — Registered and edited by HR only (`correspondence.manage`) (2026-11-23).
-- **CO2** — Non-confidential: HR, CEO, Deputy, assignees; confidential the same, never a concerned person (2026-11-23).
-- **CO3** — Statuses registered → assigned → in_progress → closed; HR reopens (2026-11-23).
-- **CO4** — Assignees: status, attachments, comments only (2026-11-23).
-- **CO5** — Replies reference the incoming letter; shown to people who see both (2026-11-23).
-- **CO6** — Due-date reminders; overdue to HR daily (2026-11-23).
-- **CO7** — Attachments PDF / JPG / PNG ≤ 10 MB, up to 10 (2026-11-23).
+- **C4 / Q-C2** — A "concerns" list: the people on it never see the letter, even if they hold HR (2026-11-22).
+- **Q-CO1** — Numbering IN- / OUT- per year and direction, without gaps (2026-11-22).
+- **CO1** — Letters are registered and edited by HR only (`correspondence.manage`) (2026-11-23).
+- **CO2** — Visible to HR, the CEO, the Deputy and the assignees; for a confidential letter the same, never a concerned person (2026-11-23).
+- **CO3** — Statuses: registered → assigned → in progress → closed; HR may reopen (2026-11-23).
+- **CO4** — Assignees may change the status, add attachments and comment only (2026-11-23).
+- **CO5** — A reply references its incoming letter; the link is shown to people who see both (2026-11-23).
+- **CO6** — Due-date reminders; overdue letters are reported to HR daily (2026-11-23).
+- **CO7** — Attachments: PDF, JPG or PNG up to 10 MB, at most 10 (2026-11-23).
 
 ## Recruitment
 
-- **Q-R1** — Rejected candidates purged after 6 months (2026-11-22).
-- **REC-R1** (was R1) — The exact hiring department's head only (2026-11-23).
-- **REC-R2** (was R2) — Stages HR only; the head adds interview notes (2026-11-23).
-- **REC-R3** (was R3) — Notes `interview` (head + HR) and `general` (HR) (2026-11-23).
-- **REC-R4** (was R4) — CV PDF only, ≤ 10 MB, signed download (2026-11-23).
-- **REC-R5** (was R5) — Candidate fields; no national id or birth date (2026-11-23).
-- **REC-R6** (was R6) — HR converts an accepted candidate once (2026-11-23).
-- **REC-R7** (was R7) — Purge after 6 months keeps an anonymous record (2026-11-23).
-- **REC-R8** (was R8) — Rejection reason required (2026-11-23).
-- **REC-R9** (was R9) — Notifications to the hiring head and HR (2026-11-23).
+- **Q-R1** — Rejected candidates are purged after 6 months (2026-11-22).
+- **REC-R1** (was R1) — Only the head of the exact hiring department takes part (2026-11-23).
+- **REC-R2** (was R2) — Stages are changed by HR only; the head adds interview notes (2026-11-23).
+- **REC-R3** (was R3) — Notes are `interview` (head and HR) or `general` (HR) (2026-11-23).
+- **REC-R4** (was R4) — CV as PDF only, up to 10 MB, downloaded through a signed link (2026-11-23).
+- **REC-R5** (was R5) — Candidate fields exclude national id and birth date (2026-11-23).
+- **REC-R6** (was R6) — HR converts an accepted candidate into an employee once (2026-11-23).
+- **REC-R7** (was R7) — The purge keeps an anonymous record (2026-11-23).
+- **REC-R8** (was R8) — A rejection needs a reason (2026-11-23).
+- **REC-R9** (was R9) — The hiring head and HR are notified (2026-11-23).
 
 ## Training
 
-- **C7 / Q-T3** — CEO and Deputy see all trainings, read-only (2026-11-22).
-- **TR-T1** (was T1) — One record per training; the employee submits their own; HR verifies or adds (2026-11-23).
-- **TR-T2** (was T2) — Certificate PDF / JPG / PNG ≤ 10 MB; archived as "training certificate" on approval (2026-11-23).
-- **TR-T3** (was T3) — Rejected not editable; under review may be withdrawn (2026-11-23).
-- **TR-T4** (was T4) — HR decides; an HR member's own by another HR, CEO / Deputy if none (2026-11-23).
-- **TR-T5** (was T5) — Visibility: own, head's department (view only), HR all, CEO / Deputy read-only (2026-11-23).
-- **TR-T6** (was T6) — Cost not stored (2026-11-23).
-- **TR-T7** (was T7) — Hours 0.5–500; end ≥ start (2026-11-23).
-- **TR-T8** (was T8) — Notifications: HR on submission, employee on decision (2026-11-23).
+- **C7 / Q-T3** — The CEO and the Deputy see all trainings, read-only (2026-11-22).
+- **TR-T1** (was T1) — One record per training; employees submit their own; HR verifies or adds (2026-11-23).
+- **TR-T2** (was T2) — Certificate: PDF, JPG or PNG up to 10 MB; archived as a "training certificate" on approval (2026-11-23).
+- **TR-T3** (was T3) — A rejected training cannot be edited; one under review may be withdrawn (2026-11-23).
+- **TR-T4** (was T4) — HR decides; an HR member's own training by another HR member, or the CEO / Deputy if none (2026-11-23).
+- **TR-T5** (was T5) — Visibility: own; the head sees their department (view only); HR all; CEO and Deputy read-only (2026-11-23).
+- **TR-T6** (was T6) — The cost is not stored (2026-11-23).
+- **TR-T7** (was T7) — Hours 0.5–500; the end date is not before the start (2026-11-23).
+- **TR-T8** (was T8) — HR is notified of a submission, the employee of the decision (2026-11-23).
 
 ## Exports and dashboard
 
-- **F1 / C3** — Dashboard aggregates, built once in group 2 (2026-11-22).
-- **C5** — Exports follow F6: own rows include own salary (2026-11-22).
-- **P10-Q1** (was Q1) — Excel library OpenSpout; PDF stays mPDF (2026-11-22).
-- **P10-Q4** (was Q4) — Exports always queued (2026-11-22).
-- **P10-Q5** (was Q5, incl. Q5a–Q5d) — Files kept 24 h; max 50,000 rows; 5 per user per 10 min; 2 running, a 3rd waits (2026-11-22).
-- **P10-Q6** (was Q6) — No audit-log export in the first cut (2026-11-22).
-- **DASH-D1** (was D1 of the dashboard pins) — A count widget links only to a page-paginated list, never the cursor feed or a request history (2026-11-22).
-- **DASH-D2** — Widget keys are fixed per account type (2026-11-22).
-- **DASH-D3** — A viewer with several account types gets the union, each key once (2026-11-22).
-- **DASH-D4** — The Deputy's complaint counts link to `complaints/stats/monthly`, numbers only (2026-11-22).
-- **DASH-D5** (incl. D5a, D5b) — The per-user cache also clears when a role's permissions change (every holder) and when a re-parent changes a head's subtree (2026-11-22).
-- **DASH-D6** — No restricted leave type or leave reason in widgets or linked lists; no salary anywhere (2026-11-22).
-- **Q-D1** — Dashboard computed on request, cached 60 s per user, cleared on role / permission / department changes (2026-11-22).
-- **X1** — Exports: correspondence register (HR, CEO, Deputy), trainings (HR); no candidate export (2026-11-23).
-- **X2** — Dashboard: trainings to verify, letters overdue (HR); candidates in interview (head) (2026-11-23).
+- **F1 / C3** — Dashboard figures come from one shared set of aggregates (2026-11-22).
+- **C5** — Exports follow F6: an employee's own rows include their own salary (2026-11-22).
+- **P10-Q1** (was Q1) — Spreadsheets are produced with OpenSpout; PDFs with mPDF (2026-11-22).
+- **P10-Q4** (was Q4) — Exports are always queued (2026-11-22). Superseded by V31 for list exports.
+- **P10-Q5** (was Q5, incl. Q5a–Q5d) — Export files are kept 24 hours; at most 50,000 rows; 5 exports per user per 10 minutes; 2 run at a time, a third waits (2026-11-22).
+- **P10-Q6** (was Q6) — The audit log is not exported (2026-11-22).
+- **V31** — List exports (Excel / CSV) are built in the browser from JSON: an export with `format: "json"` returns every row matching the filters (same columns and scope as the Excel export) up to a limit (default 10,000; above it the user narrows the filters). The same permission check, scope and audit entry apply, and a refused oversized request still counts toward the export rate limit. Official documents (PDF, Word, official forms), the store workbook and the room inventory stay generated on the server; the queued Excel export of lists remains available (2026-11-24).
+- **DASH-D1** (was D1) — A count widget links only to a paginated list (2026-11-22).
+- **DASH-D2** — Widgets are fixed per account type (2026-11-22).
+- **DASH-D3** — A user with several account types gets all their widgets, each once (2026-11-22).
+- **DASH-D4** — The Deputy's complaint counts link to the monthly statistics, numbers only (2026-11-22).
+- **DASH-D5** (incl. D5a, D5b) — A user's cached dashboard is refreshed when a role's permissions change and when a department move changes a head's subtree (2026-11-22).
+- **DASH-D6** — No restricted leave type or leave reason in widgets or their lists; no salary anywhere on the dashboard (2026-11-22).
+- **Q-D1** — The dashboard is computed on request and cached 60 seconds per user (2026-11-22).
+- **X1** — Exports: the correspondence register (HR, CEO, Deputy) and trainings (HR); candidates are not exported (2026-11-23).
+- **X2** — Dashboard: trainings to verify and overdue letters (HR); candidates in interview (head) (2026-11-23).
 
-## Frontend requests (decided rows)
+## API details
 
-- **FG-A1–FG-A5** (was A1–A5) — Typed OpenAPI schemas; documented count-lines body; signed handover print link; no 5xx for accounts without an employee; "disputed absence" uses existing flows (2026-11-22).
-- **B1-1** — Refused: acknowledging the security notice; it clears only on a password change (2026-11-22).
-- **B1-2** — `confirm-email` returns a machine code and the masked address (2026-11-23).
-- **B1-3** — Complaint access log filters `from`, `to`, `action`; no filter by person (V23) (2026-11-23).
-- **B1-4** — Complaint access-log summary per opaque reference, Deputy only (2026-11-23).
-- **B2-2 / B3-4** — `GET employees/options` picker (HR, CEO, Deputy, heads; `team=1`), throttled (2026-11-23).
-- **B2-4** — `GET termination-requests/{id}`: the list's row, 404 when hidden (2026-11-23).
-- **B2-5** — Termination reject `{note}` required (2026-11-23).
-- **B3-2** — One masked shape for restricted leave types everywhere (2026-11-23).
-- **B3-5** — Administrative needs `search`, `from`, `to` (2026-11-23).
-- **B4-1** — Quarantine release and void require a reason, audited (2026-11-23).
-- **B4-3** — Quarantined rows carry employee and device names (2026-11-23).
-- **RN-1** — HR sees `current_salary` on renewal cases, never its own case; every view audited (owner, 2026-11-23).
-- **W-2** — `GET employees/{id}/overview`: the record tabs in one call; hidden parts absent (2026-11-23).
-- **W-3** — `POST me/photo`: own photo only, a real image, audited (2026-11-23).
-- **W-4** — `PATCH me/profile`: phone and address only; email through confirm-email (2026-11-23).
-- **W-6** — No "disputed absence" flow: a fingerprint correction or a problem memo (owner, 2026-11-22).
-- **W-8** — Circular recipients carry the department and whole-circular counts (2026-11-23).
-- **W-9** — `GET dashboard`, each count equal to its linked list (2026-11-22).
-- **W-10** — `POST employees` with an optional contract block, one transaction (2026-11-23).
-- **ME-2** — Memo rows carry the author's department (2026-11-23).
+- **FG-A1–FG-A5** (was A1–A5) — Typed API schemas; a documented body for count lines; a signed print link for handovers; accounts without an employee record are handled without errors; a disputed absence uses the existing flows (2026-11-22).
+- **B1-1** — The security notice cannot be dismissed; it clears only when the password is changed (2026-11-22).
+- **B1-2** — Email confirmation returns a status code and the masked address (2026-11-23).
+- **B1-3** — The complaint access log filters by `from`, `to` and `action`; not by person (V23) (2026-11-23).
+- **B1-4** — A complaint access-log summary per anonymous reference, for the Deputy only (2026-11-23).
+- **B2-2 / B3-4** — An employee picker (`GET employees/options`) for HR, the CEO, the Deputy and heads (`team=1` for one's own team), rate-limited (2026-11-23).
+- **B2-4** — A single termination request answers like its list row, and "not found" when hidden (2026-11-23).
+- **B2-5** — Rejecting a termination request needs a note (2026-11-23).
+- **B3-2** — Restricted leave types appear in one masked form everywhere (2026-11-23).
+- **B3-5** — Administrative needs can be searched and filtered by date (2026-11-23).
+- **B4-1** — Releasing or voiding a quarantined punch needs a reason and is audited (2026-11-23).
+- **B4-3** — Quarantined punches show the employee and device names (2026-11-23).
+- **RN-1** — HR sees the current salary on renewal cases, never on its own case; every view is audited (2026-11-23).
+- **W-2** — One call returns an employee record's tabs; parts the user may not see are absent (2026-11-23).
+- **W-3** — Employees update their own photo only, with a real image; audited (2026-11-23).
+- **W-4** — Employees update their own phone and address; the email changes through confirmation (2026-11-23).
+- **W-6** — There is no separate "disputed absence" flow: a fingerprint correction or a problem memo is used (2026-11-22).
+- **W-8** — Circular recipients include the department and the circular's totals (2026-11-23).
+- **W-9** — Each dashboard count equals the number of rows in its linked list (2026-11-22).
+- **W-10** — Creating an employee may include the first contract, in one step (2026-11-23).
+- **ME-2** — Memo rows include the author's department (2026-11-23).
 - **WA-4** — The CEO decides cases about the Deputy (V18) (2026-11-22).
-- **EV-4** — `performance.monitor` is the Deputy's only (2026-11-22).
-- **CO-3** — A complaint naming the CEO goes to the Deputy; naming both is refused (V2, V17) (2026-11-22).
-- **R-1** — Every request with input has a typed body in the OpenAPI (2026-11-23).
-- **W-9b** — Dashboard trends after go-live (2026-11-23).
+- **EV-4** — Evaluation monitoring (`performance.monitor`) belongs to the Deputy CEO only (2026-11-22).
+- **CO-3** — A complaint naming both the CEO and the Deputy is refused (V17); complaints against the CEO follow V30 (2026-11-22).
+- **R-1** — Every request that takes input has a typed body in the API documentation (2026-11-23).
 
-## Postponed / out of scope
+## Not in this release
 
 - **Payroll** — Out of scope (PAY-2, CQ-C1).
-- **Onboarding** — Dropped (2026-11-23); Q-O1 and Q-O2 no longer apply.
-- **S13** — No re-hire.
-- **Parked sweeps** — Route, upper-case id, request body and abilities sweeps (see CONTRIBUTING.md §4 for the sweeps that exist).
+- **Onboarding** — Not included (2026-11-23); Q-O1 and Q-O2 no longer apply.
+- **Re-hire** — Not supported (S13).
+- **W-9b** — Dashboard trends are planned after go-live (2026-11-23).
+- **V27** — A demo arrangement of the HR department (2026-11-23). Superseded by V29.

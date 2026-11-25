@@ -15,7 +15,7 @@ use Modules\Requests\Enums\FaultStatus;
 use Modules\Requests\Models\FaultReport;
 use Modules\Requests\Models\RequestAttachment;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -23,25 +23,25 @@ beforeEach(function () {
 
     $this->parent = Department::factory()->create();
     $this->child = Department::factory()->childOf($this->parent)->create();
-    $this->reporter = w3User();
+    $this->reporter = userWithRoleList();
     $this->reporter->employee->update(['department_id' => $this->child->id]);
 });
 
-function w3Report(User $reporter, array $attributes = []): FaultReport
+function makeFaultReport(User $reporter, array $attributes = []): FaultReport
 {
     return FaultReport::factory()->forReporter($reporter->employee()->firstOrFail())->create(['reported_by_user_id' => $reporter->id, ...$attributes]);
 }
 
-function w3ReportPayload(array $overrides = []): array
+function faultReportPayload(array $overrides = []): array
 {
     return ['item_text' => 'طابعة الطابق الثاني', 'location' => 'غرفة 12', 'description' => 'لا تطبع', ...$overrides];
 }
 
 describe('POST fault-reports', function () {
     it('records a report for the reporter, open, with the reporter department and a first history entry', function () {
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
 
-        $response = $this->postJson('/api/v1/fault-reports', w3ReportPayload())
+        $response = $this->postJson('/api/v1/fault-reports', faultReportPayload())
             ->assertCreated()
             ->assertJsonPath('data.item_text', 'طابعة الطابق الثاني')
             ->assertJsonPath('data.location', 'غرفة 12')
@@ -58,10 +58,10 @@ describe('POST fault-reports', function () {
     });
 
     it('stores an optional photo with the content-detected extension', function () {
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
         $photo = UploadedFile::fake()->create('broken.html', 10, 'image/png'); // PNG content, misleading name
 
-        $response = $this->post('/api/v1/fault-reports', [...w3ReportPayload(), 'photo' => $photo], ['Accept' => 'application/json'])
+        $response = $this->post('/api/v1/fault-reports', [...faultReportPayload(), 'photo' => $photo], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.photo.original_name', 'broken.html')
             ->assertJsonPath('data.photo.restricted', false);
@@ -73,9 +73,9 @@ describe('POST fault-reports', function () {
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
 
-        $this->post('/api/v1/fault-reports', w3ReportPayload($payload), ['Accept' => 'application/json'])
+        $this->post('/api/v1/fault-reports', faultReportPayload($payload), ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors($error);
     })->with([
         'missing item' => [['item_text' => ''], 'item_text'],
@@ -85,16 +85,16 @@ describe('POST fault-reports', function () {
     ]);
 
     it('is refused for an account without an employee record', function () {
-        w3ActingAs(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
+        actingAsUser(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
 
-        $this->postJson('/api/v1/fault-reports', w3ReportPayload())->assertForbidden();
+        $this->postJson('/api/v1/fault-reports', faultReportPayload())->assertForbidden();
     });
 
     it('leaves no photo file behind when the report cannot be saved', function () {
         Event::listen('eloquent.created: '.RequestAttachment::class, fn () => throw new RuntimeException('insert failed'));
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
 
-        $this->post('/api/v1/fault-reports', [...w3ReportPayload(), 'photo' => UploadedFile::fake()->create('a.png', 10, 'image/png')], ['Accept' => 'application/json'])
+        $this->post('/api/v1/fault-reports', [...faultReportPayload(), 'photo' => UploadedFile::fake()->create('a.png', 10, 'image/png')], ['Accept' => 'application/json'])
             ->assertServerError();
 
         expect(FaultReport::query()->count())->toBe(0)
@@ -103,12 +103,12 @@ describe('POST fault-reports', function () {
 
     it('notifies the users with fault_reports.manage (HR), but not the reporter', function () {
         Notification::fake();
-        $admin = w3User(Role::Hr);
-        $hr = w3User(Role::Hr);
-        $reportingAdmin = w3User(Role::Hr);
-        w3ActingAs($reportingAdmin);
+        $admin = userWithRoleList(Role::Hr);
+        $hr = userWithRoleList(Role::Hr);
+        $reportingAdmin = userWithRoleList(Role::Hr);
+        actingAsUser($reportingAdmin);
 
-        $this->postJson('/api/v1/fault-reports', w3ReportPayload())->assertCreated();
+        $this->postJson('/api/v1/fault-reports', faultReportPayload())->assertCreated();
 
         Notification::assertSentTo($admin, InAppNotification::class, fn (InAppNotification $n) => $n->message->kind === 'fault_report.submitted');
         Notification::assertNotSentTo($reportingAdmin, InAppNotification::class);
@@ -116,58 +116,58 @@ describe('POST fault-reports', function () {
     });
 
     it('requires authentication', function () {
-        $this->postJson('/api/v1/fault-reports', w3ReportPayload())->assertUnauthorized();
+        $this->postJson('/api/v1/fault-reports', faultReportPayload())->assertUnauthorized();
     });
 });
 
 describe('GET fault-reports', function () {
     it('shows the reporter only their own reports', function () {
-        $own = w3Report($this->reporter);
-        w3Report(w3User());
-        w3ActingAs($this->reporter);
+        $own = makeFaultReport($this->reporter);
+        makeFaultReport(userWithRoleList());
+        actingAsUser($this->reporter);
 
         $this->getJson('/api/v1/fault-reports')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id);
     });
 
     it('shows the current managers of the recorded department and its ancestors, not other managers', function () {
-        $report = w3Report($this->reporter);
+        $report = makeFaultReport($this->reporter);
 
-        w3ActingAs(w3ManagerOf($this->parent));
+        actingAsUser(managerUserOf($this->parent));
         $this->getJson('/api/v1/fault-reports')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $report->id);
 
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
         $this->getJson('/api/v1/fault-reports')->assertJsonCount(0, 'data');
     });
 
     it('follows the CURRENT manager and the department recorded at report time', function () {
-        $report = w3Report($this->reporter);
-        $oldManager = w3ManagerOf($this->child);
-        $newManager = w3ManagerOf($this->child); // replaces the old manager
+        $report = makeFaultReport($this->reporter);
+        $oldManager = managerUserOf($this->child);
+        $newManager = managerUserOf($this->child); // replaces the old manager
         $this->reporter->employee->update(['department_id' => Department::factory()->create()->id]);
 
-        w3ActingAs($oldManager);
+        actingAsUser($oldManager);
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
 
-        w3ActingAs($newManager);
+        actingAsUser($newManager);
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertOk()->assertJsonPath('data.department.id', $this->child->id);
     });
 
     it('shows HR (fault_reports.manage) every report', function () {
-        w3Report($this->reporter);
-        w3Report(w3User());
+        makeFaultReport($this->reporter);
+        makeFaultReport(userWithRoleList());
 
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $this->getJson('/api/v1/fault-reports')->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 2);
     });
 
     it('filters by status, department and mine, newest first', function () {
         $this->travelTo('2026-11-18 09:00:00');
-        $older = w3Report($this->reporter);
+        $older = makeFaultReport($this->reporter);
         $this->travelTo('2026-11-19 09:00:00');
-        $resolved = w3Report($this->reporter, ['status' => FaultStatus::Resolved]);
-        $admin = w3User(Role::Hr);
-        $adminOwn = w3Report($admin);
-        w3ActingAs($admin);
+        $resolved = makeFaultReport($this->reporter, ['status' => FaultStatus::Resolved]);
+        $admin = userWithRoleList(Role::Hr);
+        $adminOwn = makeFaultReport($admin);
+        actingAsUser($admin);
 
         $this->getJson('/api/v1/fault-reports')->assertJsonPath('data.0.id', $adminOwn->id)->assertJsonPath('data.2.id', $older->id);
         $this->getJson('/api/v1/fault-reports?status=resolved')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $resolved->id);
@@ -177,7 +177,7 @@ describe('GET fault-reports', function () {
     });
 
     it('is refused for an account without an employee record and without fault_reports.manage', function () {
-        w3ActingAs(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
+        actingAsUser(tap(User::factory()->create())->assignRole(Role::SystemAdmin->value));
 
         $this->getJson('/api/v1/fault-reports')->assertForbidden();
     });
@@ -189,41 +189,41 @@ describe('GET fault-reports', function () {
 
 describe('GET fault-reports/{id}', function () {
     it('shows the report with its history to the allowed users', function (string $who) {
-        $report = w3Report($this->reporter);
+        $report = makeFaultReport($this->reporter);
         $viewer = match ($who) {
             'reporter' => $this->reporter,
-            'manager' => w3ManagerOf($this->child),
-            'hr' => w3User(Role::Hr),
+            'manager' => managerUserOf($this->child),
+            'hr' => userWithRoleList(Role::Hr),
         };
-        w3ActingAs($viewer);
+        actingAsUser($viewer);
 
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertOk()->assertJsonPath('data.id', $report->id)->assertJsonStructure(['data' => ['history']]);
     })->with(['reporter', 'manager', 'hr']);
 
     it('refuses everyone else', function (string $who) {
-        $report = w3Report($this->reporter);
-        w3ActingAs(match ($who) {
-            'colleague' => w3User(),
-            'other manager' => w3ManagerOf(Department::factory()->create()),
+        $report = makeFaultReport($this->reporter);
+        actingAsUser(match ($who) {
+            'colleague' => userWithRoleList(),
+            'other manager' => managerUserOf(Department::factory()->create()),
         });
 
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertNotFound(); // M-1 / A.18: a hidden record answers 404
     })->with(['colleague', 'other manager']);
 
     it('hides everything but "attached" from a viewer who may not open a restricted attachment (E5)', function () {
-        $report = w3Report($this->reporter);
+        $report = makeFaultReport($this->reporter);
         $attachment = RequestAttachment::factory()->attachedTo($report)->restricted()->pdf()->create();
 
-        w3ActingAs(w3ManagerOf($this->child));
+        actingAsUser(managerUserOf($this->child));
         expect($this->getJson("/api/v1/fault-reports/{$report->id}")->assertOk()->json('data.photo'))
             ->toBe(['id' => $attachment->id, 'restricted' => true, 'view' => 'restricted']);
 
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
         $this->getJson("/api/v1/fault-reports/{$report->id}")->assertJsonPath('data.photo.original_name', 'report.pdf');
     });
 
     it('returns 404 for an unknown report', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/fault-reports/0195f3b0-0000-7000-8000-000000000000')->assertNotFound();
     });
@@ -231,8 +231,8 @@ describe('GET fault-reports/{id}', function () {
 
 describe('POST fault-reports/{id}/status', function () {
     it('moves a report through its statuses and records the history', function () {
-        $report = w3Report($this->reporter);
-        $admin = w3ActingAs(w3User(Role::Hr));
+        $report = makeFaultReport($this->reporter);
+        $admin = actingAsUser(userWithRoleList(Role::Hr));
         $this->travelTo('2026-11-19 10:00:00');
 
         $this->postJson("/api/v1/fault-reports/{$report->id}/status", ['status' => 'in_progress'])
@@ -253,8 +253,8 @@ describe('POST fault-reports/{id}/status', function () {
     });
 
     it('can close a report directly from open as not a fault, with a required note', function () {
-        $report = w3Report($this->reporter);
-        w3ActingAs(w3User(Role::Hr));
+        $report = makeFaultReport($this->reporter);
+        actingAsUser(userWithRoleList(Role::Hr));
         $url = "/api/v1/fault-reports/{$report->id}/status";
 
         $this->postJson($url, ['status' => 'closed_not_fault'])->assertUnprocessable()->assertJsonValidationErrors('note');
@@ -262,8 +262,8 @@ describe('POST fault-reports/{id}/status', function () {
     });
 
     it('refuses moves that are not allowed', function (FaultStatus $from, string $to) {
-        $report = w3Report($this->reporter, ['status' => $from]);
-        w3ActingAs(w3User(Role::Hr));
+        $report = makeFaultReport($this->reporter, ['status' => $from]);
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson("/api/v1/fault-reports/{$report->id}/status", ['status' => $to, 'note' => 'x'])
             ->assertUnprocessable()->assertJsonValidationErrors('status');
@@ -278,10 +278,10 @@ describe('POST fault-reports/{id}/status', function () {
     ]);
 
     it('is only allowed with fault_reports.manage', function (string $who) {
-        $report = w3Report($this->reporter);
-        w3ActingAs(match ($who) {
+        $report = makeFaultReport($this->reporter);
+        actingAsUser(match ($who) {
             'reporter' => $this->reporter,
-            'manager' => w3ManagerOf($this->child),
+            'manager' => managerUserOf($this->child),
         });
 
         $this->postJson("/api/v1/fault-reports/{$report->id}/status", ['status' => 'in_progress'])->assertForbidden();
@@ -289,8 +289,8 @@ describe('POST fault-reports/{id}/status', function () {
 
     it('notifies the reporter of the new status', function () {
         Notification::fake();
-        $report = w3Report($this->reporter);
-        w3ActingAs(w3User(Role::Hr));
+        $report = makeFaultReport($this->reporter);
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson("/api/v1/fault-reports/{$report->id}/status", ['status' => 'in_progress'])->assertOk();
 
@@ -301,9 +301,9 @@ describe('POST fault-reports/{id}/status', function () {
 
     it('does not notify a reporter who changed the status of their own report', function () {
         Notification::fake();
-        $admin = w3User(Role::Hr);
-        $report = w3Report($admin);
-        w3ActingAs($admin);
+        $admin = userWithRoleList(Role::Hr);
+        $report = makeFaultReport($admin);
+        actingAsUser($admin);
 
         $this->postJson("/api/v1/fault-reports/{$report->id}/status", ['status' => 'in_progress'])->assertOk();
 

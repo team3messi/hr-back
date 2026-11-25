@@ -17,13 +17,13 @@ use Modules\Contracts\Actions\ProcessContractRenewals;
 use Modules\Contracts\Models\ContractRenewalCase;
 use Modules\Identity\Enums\Role;
 
-require_once dirname(__DIR__, 2).'/Feature/Requests/w3_needs_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Requests/needs_helpers.php';
 
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-12-01 06:00:00');
-    $this->w = w3NeedsWorld();
-    $this->ceo = w3InDepartment(w3User(Role::Ceo), $this->w->ops);
+    $this->w = needsWorld();
+    $this->ceo = moveUserToDepartment(userWithRoleList(Role::Ceo), $this->w->ops);
     Sanctum::actingAs($this->w->admin);
     $this->postJson("/api/v1/employees/{$this->w->employee->employee_id}/contracts", ['type' => 'fixed_term', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'salary' => '1500000.00'])->assertCreated();
     app(ProcessContractRenewals::class)->handle();

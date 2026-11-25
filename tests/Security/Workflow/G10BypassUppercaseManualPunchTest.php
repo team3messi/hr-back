@@ -26,7 +26,7 @@ it('G-10 bypass: HR cannot record a manual punch for itself by upper-casing its 
     lvSetup();
     $this->travelTo('2026-11-22 10:00:00');
     $self = lvEmployee();
-    Sanctum::actingAs(w2User([Role::Hr], employee: $self));
+    Sanctum::actingAs(userWithRoles([Role::Hr], employee: $self));
 
     $status = $this->postJson('/api/v1/attendance/punches', ['employee_id' => strtoupper($self->id), 'punched_at' => '2026-11-22 08:00', 'reason' => 'Self'])->status();
 

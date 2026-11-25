@@ -7,7 +7,7 @@ use Modules\Calendar\Models\Holiday;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -16,16 +16,16 @@ beforeEach(function () {
 describe('GET holidays', function () {
     it('is readable by every logged-in role', function (Role $role) {
         Holiday::factory()->count(2)->create();
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/holidays')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonStructure(['data' => [['id', 'name', 'name_ar', 'name_en', 'starts_on', 'ends_on', 'repeats_yearly']], 'meta' => ['total', 'per_page']]);
-    })->with([...w3PlainRoles(), 'hr' => [Role::Hr]]);
+    })->with([...plainRoles(), 'hr' => [Role::Hr]]);
 
     it('is readable by a department manager', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
 
         $this->getJson('/api/v1/holidays')->assertOk();
     });
@@ -36,7 +36,7 @@ describe('GET holidays', function () {
         $repeating = Holiday::factory()->create(['starts_on' => '2025-03-21', 'ends_on' => '2025-03-21', 'repeats_yearly' => true]);
         Holiday::factory()->create(['starts_on' => '2025-05-01', 'ends_on' => '2025-05-01']);
         Holiday::factory()->create(['starts_on' => '2028-03-21', 'ends_on' => '2028-03-21', 'repeats_yearly' => true]);
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
 
         $ids = collect($this->getJson('/api/v1/holidays?year=2027')->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
 
@@ -45,14 +45,14 @@ describe('GET holidays', function () {
 
     it('returns the name in the request language', function () {
         Holiday::factory()->create(['name_ar' => 'عيد', 'name_en' => 'Eid']);
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
 
         $this->getJson('/api/v1/holidays', ['Accept-Language' => 'en'])->assertJsonPath('data.0.name', 'Eid');
         $this->getJson('/api/v1/holidays', ['Accept-Language' => 'ar'])->assertJsonPath('data.0.name', 'عيد');
     });
 
     it('validates the year', function () {
-        w3ActingAs(w3User());
+        actingAsUser(userWithRoleList());
 
         $this->getJson('/api/v1/holidays?year=abc')->assertUnprocessable()->assertJsonValidationErrors('year');
     });
@@ -64,7 +64,7 @@ describe('GET holidays', function () {
 
 describe('POST holidays', function () {
     it('creates a single-day holiday when ends_on is omitted', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد', 'starts_on' => '2027-03-21'])
             ->assertCreated()
@@ -74,7 +74,7 @@ describe('POST holidays', function () {
     });
 
     it('creates a range and a yearly holiday', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد الفطر', 'starts_on' => '2027-03-10', 'ends_on' => '2027-03-13'])
             ->assertCreated()->assertJsonPath('data.ends_on', '2027-03-13');
@@ -83,13 +83,13 @@ describe('POST holidays', function () {
     });
 
     it('accepts a holiday on a weekend day', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'جمعة', 'starts_on' => '2026-11-20'])->assertCreated();
     });
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد', 'starts_on' => '2027-03-21', ...$payload])
             ->assertUnprocessable()->assertJsonValidationErrors($error);
@@ -104,7 +104,7 @@ describe('POST holidays', function () {
     ]);
 
     it('accepts a yearly holiday of exactly 31 days, both ends included', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'شهر', 'starts_on' => '2027-03-01', 'ends_on' => '2027-03-31', 'repeats_yearly' => true])
             ->assertCreated();
@@ -113,7 +113,7 @@ describe('POST holidays', function () {
     });
 
     it('explains the 31-day limit in the request language', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $payload = ['name_ar' => 'طويلة', 'starts_on' => '2027-03-01', 'ends_on' => '2027-04-01', 'repeats_yearly' => true];
 
         expect($this->postJson('/api/v1/holidays', $payload, ['Accept-Language' => 'en'])->json('errors.ends_on.0'))
@@ -121,19 +121,19 @@ describe('POST holidays', function () {
     });
 
     it('allows a long holiday that does not repeat', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'طويلة', 'starts_on' => '2027-03-01', 'ends_on' => '2027-06-01'])->assertCreated();
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد', 'starts_on' => '2027-03-21'])->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('is forbidden for a department manager', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
 
         $this->postJson('/api/v1/holidays', ['name_ar' => 'عيد', 'starts_on' => '2027-03-21'])->assertForbidden();
     });
@@ -146,7 +146,7 @@ describe('POST holidays', function () {
 describe('PATCH holidays/{id}', function () {
     it('updates a holiday', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-21']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['ends_on' => '2027-03-23', 'name_en' => 'Nowruz'])
             ->assertOk()
@@ -156,7 +156,7 @@ describe('PATCH holidays/{id}', function () {
 
     it('validates the resulting dates', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-22']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-23'])
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
@@ -164,7 +164,7 @@ describe('PATCH holidays/{id}', function () {
 
     it('moves a single-day holiday as a whole when only starts_on is sent', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-21']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-25'])
             ->assertOk()
@@ -177,7 +177,7 @@ describe('PATCH holidays/{id}', function () {
 
     it('keeps the end of a range when only starts_on is sent', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-24']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-22'])
             ->assertOk()
@@ -186,7 +186,7 @@ describe('PATCH holidays/{id}', function () {
 
     it('turns a single day into a range when both dates are sent', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-21', 'ends_on' => '2027-03-21']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['starts_on' => '2027-03-22', 'ends_on' => '2027-03-23'])
             ->assertOk()
@@ -196,14 +196,14 @@ describe('PATCH holidays/{id}', function () {
 
     it('applies the 31-day limit when a range becomes yearly', function () {
         $holiday = Holiday::factory()->create(['starts_on' => '2027-03-01', 'ends_on' => '2027-05-01']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/holidays/{$holiday->id}", ['repeats_yearly' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
     });
 
     it('is forbidden for a role without calendar rights (storekeeper)', function () {
-        w3ActingAs(w3User(Role::Storekeeper));
+        actingAsUser(userWithRoleList(Role::Storekeeper));
 
         $this->patchJson('/api/v1/holidays/'.Holiday::factory()->create()->id, ['name_en' => 'x'])->assertForbidden();
     });
@@ -212,7 +212,7 @@ describe('PATCH holidays/{id}', function () {
 describe('DELETE holidays/{id}', function () {
     it('deletes a holiday', function () {
         $holiday = Holiday::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/holidays/{$holiday->id}")->assertNoContent();
 
@@ -220,10 +220,10 @@ describe('DELETE holidays/{id}', function () {
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->deleteJson('/api/v1/holidays/'.Holiday::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/holidays/'.Holiday::factory()->create()->id)->assertUnauthorized();

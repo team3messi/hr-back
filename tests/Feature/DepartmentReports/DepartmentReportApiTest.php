@@ -24,8 +24,8 @@ beforeEach(function () {
     // A sub-department with its own manager: the parent manager sees its report (M7).
     $this->sub = Department::factory()->create(['parent_id' => $this->s['department']->id]);
     $this->subManager = Employee::factory()->inDepartment($this->sub)->create(['hire_date' => '2020-01-01']);
-    w2MakeManager($this->subManager, $this->sub);
-    $this->subManagerUser = w2User(employee: $this->subManager);
+    makeDepartmentManager($this->subManager, $this->sub);
+    $this->subManagerUser = userWithRoles(employee: $this->subManager);
     Employee::factory()->inDepartment($this->sub)->create(['hire_date' => '2020-01-01']);
 
     $this->travelTo('2026-12-01 00:30:00');
@@ -74,7 +74,7 @@ it('lets only the department\'s own manager save notes, refresh and submit; a su
 });
 
 it('shows cycles and per-department status to performance.monitor (the Deputy CEO) only', function () {
-    $deputy = w2User([Role::DeputyCeo]);
+    $deputy = userWithRoles([Role::DeputyCeo]);
     $this->actingAs($deputy)->getJson('/api/v1/performance/cycles')->assertOk()
         ->assertJsonPath('data.0.year', 2026)->assertJsonPath('data.0.month', 11)->assertJsonPath('data.0.deadline_on', '2026-12-03');
 

@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Employee photos and contract files: stored on the private disk and handed out as
- * short-lived signed URLs (CLAUDE.md B10), so the frontend can use them in <img src> / links.
+ * short-lived signed URLs, so the frontend can use them in <img src> / links.
  */
 final class PrivateFiles
 {

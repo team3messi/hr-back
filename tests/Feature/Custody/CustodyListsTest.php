@@ -14,16 +14,16 @@ require_once __DIR__.'/CustodyFixtures.php';
 | GET custody, GET custody/{id}, GET custody-returns (owner-approved gap).
 */
 beforeEach(function (): void {
-    $this->w = w3CustodyWorld();
-    $this->personal = w3Custody($this->w->employee->employee, '3');
-    $this->shared = w3Custody($this->w->it, '2');
-    $this->other = w3Custody($this->w->hr->employee, '1');
+    $this->w = custodyWorld();
+    $this->personal = makeCustody($this->w->employee->employee, '3');
+    $this->shared = makeCustody($this->w->it, '2');
+    $this->other = makeCustody($this->w->hr->employee, '1');
 });
 
 describe('GET custody', function (): void {
     it('lists every record for custody.view_all, with filters', function (): void {
         foreach ([$this->w->storekeeper, $this->w->admin, $this->w->hr] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson('/api/v1/custody')->assertOk()->assertJsonCount(3, 'data');
         }
 
@@ -40,13 +40,13 @@ describe('GET custody', function (): void {
 
     it('is forbidden without custody.view_all, before validation', function (): void {
         foreach ([$this->w->manager, $this->w->employee] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson('/api/v1/custody?status=bogus')->assertForbidden();
         }
     });
 
     it('loads a page in a fixed number of queries', function (): void {
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
         $count = function (): int {
             DB::flushQueryLog();
             DB::enableQueryLog();
@@ -56,8 +56,8 @@ describe('GET custody', function (): void {
         };
         $count();
         $before = $count();
-        w3Custody($this->w->colleague->employee);
-        w3Custody($this->w->gm);
+        makeCustody($this->w->colleague->employee);
+        makeCustody($this->w->gm);
 
         expect($count())->toBe($before);
     });
@@ -65,15 +65,15 @@ describe('GET custody', function (): void {
 
 describe('GET custody/{custody}', function (): void {
     it('shows the record with handover, returns, write-offs and count history', function (): void {
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
         $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated();
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody/{$this->personal->id}/write-off", ['quantity' => '1', 'reason' => 'مفقود'])->assertCreated();
 
         $count = InventoryCount::factory()->create(['department_id' => $this->w->it->id, 'due_on' => '2026-11-20', 'status' => CountStatus::Reviewed]);
         InventoryCountLine::factory()->create(['inventory_count_id' => $count->id, 'custody_record_id' => $this->shared->id, 'expected_quantity' => '2', 'counted_quantity' => '2', 'condition' => 'good']);
 
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/custody/{$this->personal->id}")->assertOk()
             ->assertJsonPath('data.handover.number', $this->personal->handoverLine->handover->number)
             ->assertJsonCount(1, 'data.returns')
@@ -82,7 +82,7 @@ describe('GET custody/{custody}', function (): void {
             ->assertJsonPath('data.write_offs.0.reason', 'مفقود')
             ->assertJsonPath('data.open_quantity', '1.000');
 
-        w3ActingAs($this->w->manager);
+        actingAsUser($this->w->manager);
         $this->getJson("/api/v1/custody/{$this->shared->id}")->assertOk()
             ->assertJsonCount(1, 'data.counts')
             ->assertJsonPath('data.counts.0.due_on', '2026-11-20')
@@ -90,7 +90,7 @@ describe('GET custody/{custody}', function (): void {
     });
 
     it('is visible to the holder, their managers, the department follower and custody.view_all only', function (): void {
-        $follower = w3InDepartment(w3User(), $this->w->it);
+        $follower = moveUserToDepartment(userWithRoleList(), $this->w->it);
         DepartmentCustodyFollower::query()->create(['department_id' => $this->w->it->id, 'employee_id' => $follower->employee_id, 'appointed_at' => now()]);
 
         $cases = [
@@ -102,7 +102,7 @@ describe('GET custody/{custody}', function (): void {
         ];
 
         foreach ($cases as [$record, $viewer, $status]) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson("/api/v1/custody/{$record->id}")->assertStatus($status);
         }
 
@@ -112,7 +112,7 @@ describe('GET custody/{custody}', function (): void {
 
 describe('GET custody-returns', function (): void {
     beforeEach(function (): void {
-        w3ActingAs($this->w->storekeeper);
+        actingAsUser($this->w->storekeeper);
         $this->damaged = $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated()->json('data.id');
         $this->travel(1)->hours();
         $this->damaged2 = $this->postJson("/api/v1/custody/{$this->other->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated()->json('data.id');
@@ -120,7 +120,7 @@ describe('GET custody-returns', function (): void {
     });
 
     it('gives Administration the queue of damaged returns awaiting a decision, oldest first', function (): void {
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->getJson('/api/v1/custody-returns?status=pending_decision')->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $this->damaged)
@@ -136,10 +136,10 @@ describe('GET custody-returns', function (): void {
     });
 
     it('is for custody.write_off / custody.view_all only, before validation', function (): void {
-        w3ActingAs($this->w->hr); // custody.view_all
+        actingAsUser($this->w->hr); // custody.view_all
         $this->getJson('/api/v1/custody-returns')->assertOk()->assertJsonCount(3, 'data');
         foreach ([$this->w->manager, $this->w->employee] as $viewer) {
-            w3ActingAs($viewer);
+            actingAsUser($viewer);
             $this->getJson('/api/v1/custody-returns?status=bogus')->assertForbidden();
         }
     });

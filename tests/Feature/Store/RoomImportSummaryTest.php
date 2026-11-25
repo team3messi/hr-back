@@ -16,7 +16,7 @@ require_once dirname(__DIR__, 2).'/Security/Rooms/RoomsSupport.php';
 */
 
 /** @param  list<string>  $rooms  one sheet per room text */
-function w3RoomsXlsx(array $rooms): string
+function roomsXlsx(array $rooms): string
 {
     $path = sys_get_temp_dir().'/w3-ri-'.bin2hex(random_bytes(6)).'.xlsx';
     $writer = new Writer;
@@ -47,7 +47,7 @@ beforeEach(function () {
 
 it('sends the rooms-import summary as an object keyed by the 1-based sheet index', function (array $rooms) {
     rmAs($this->w->hr);
-    $file = new UploadedFile(w3RoomsXlsx($rooms), 'rooms.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+    $file = new UploadedFile(roomsXlsx($rooms), 'rooms.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
     $created = $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/store/imports', ['file' => $file, 'template' => 'rooms'])->assertStatus(202);
 
     foreach ([$created, $this->getJson('/api/v1/store/imports/'.$created->json('data.id'))->assertOk()] as $response) {

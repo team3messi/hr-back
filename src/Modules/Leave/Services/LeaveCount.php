@@ -19,22 +19,4 @@ final readonly class LeaveCount
         public ?CarbonImmutable $startsAt = null,
         public ?CarbonImmutable $endsAt = null,
     ) {}
-
-    /**
-     * Total per calendar year (requests crossing New Year are checked per year).
-     *
-     * @return array<int, float>
-     */
-    public function totalsByYear(): array
-    {
-        $totals = [];
-
-        foreach ($this->days as $day) {
-            $totals[$day->date->year] = ($totals[$day->date->year] ?? 0.0) + $day->amount;
-        }
-
-        ksort($totals);
-
-        return $totals;
-    }
 }

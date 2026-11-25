@@ -19,14 +19,14 @@ require_once dirname(__DIR__).'/Employees/Support/helpers.php';
 
 it('loads the summary relations of a list once: job history with 3 and 30 rows costs the same queries', function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $hr = w2User([Role::Hr]);
+    $hr = userWithRoles([Role::Hr]);
     $employee = Employee::factory()->create();
 
     $add = function (int $rows) use ($employee): void {
         foreach (range(1, $rows) as $_) {
             EmployeeJobHistory::factory()->create([
                 'employee_id' => $employee->id,
-                'changed_by_user_id' => w2User([Role::Hr])->id, // a different summary user per row
+                'changed_by_user_id' => userWithRoles([Role::Hr])->id, // a different summary user per row
             ]);
         }
     };

@@ -148,7 +148,7 @@ it('F5: the all-contracts list is HR only', function () {
         expect($this->getJson('/api/v1/contracts')->status())->toBe(403, "F5: {$who} reads all contracts");
     }
     foreach ([Role::Ceo, Role::DeputyCeo, Role::Storekeeper] as $role) {
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
         expect($this->getJson('/api/v1/contracts')->status())->toBe(403, "F5: {$role->value} reads all contracts");
     }
 });
@@ -162,7 +162,7 @@ it('F2 M-9: the CEO and the Deputy never get company-wide fingerprint correction
     $correction = FingerprintCorrection::factory()->create(['employee_id' => $this->t['employee']->id]);
 
     foreach ([Role::Ceo, Role::DeputyCeo] as $role) {
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
         foreach (['team', 'mine', 'awaiting_me'] as $scope) {
             $r = $this->getJson("/api/v1/requests/feed?scope={$scope}");
             expect($r->status())->toBe(200, "F2 M-9: feed answered {$r->status()} for {$role->value} ?scope={$scope}")
@@ -181,17 +181,17 @@ it('F2 team rule: a per-type view_all right adds only its own type to the team f
     $item = ItemRequest::factory()->create(['employee_id' => $this->other['employee']->id]);
     $correction = FingerprintCorrection::factory()->create(['employee_id' => $this->other['employee']->id]);
 
-    Sanctum::actingAs(w2User([Role::Storekeeper])); // store.view_all only
+    Sanctum::actingAs(userWithRoles([Role::Storekeeper])); // store.view_all only
     $ids = f2Feed($this, 'scope=team');
     expect($ids)->toContain($item->id)->not->toContain($this->otherLeave->id)->not->toContain($correction->id);
 
-    $attendanceViewer = w2User();
+    $attendanceViewer = userWithRoles();
     $attendanceViewer->givePermissionTo('attendance.view_all'); // not a seat holder
     Sanctum::actingAs($attendanceViewer->fresh());
     $ids = f2Feed($this, 'scope=team');
     expect($ids)->toContain($correction->id)->not->toContain($item->id)->not->toContain($this->otherLeave->id);
 
-    $leaveViewer = w2User();
+    $leaveViewer = userWithRoles();
     $leaveViewer->givePermissionTo('leave.view_all');
     Sanctum::actingAs($leaveViewer->fresh());
     expect(f2Feed($this, 'scope=team'))->toContain($this->otherLeave->id)->not->toContain($item->id)->not->toContain($correction->id);

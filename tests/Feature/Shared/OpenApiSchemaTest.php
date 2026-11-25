@@ -25,7 +25,7 @@ use Modules\Shared\OpenApi\ModuleTags;
  */
 
 /** @return array<string, mixed> */
-function w3OpenApi(): array
+function openApiDocument(): array
 {
     static $document = null;
 
@@ -38,7 +38,7 @@ function w3OpenApi(): array
 }
 
 /** @param  array<string, list<string>>  $problems */
-function w3OpenApiWalk(mixed $node, string $where, array &$problems): void
+function walkOpenApiNode(mixed $node, string $where, array &$problems): void
 {
     if (! is_array($node)) {
         return;
@@ -61,14 +61,14 @@ function w3OpenApiWalk(mixed $node, string $where, array &$problems): void
     }
 
     foreach ($node as $child) {
-        w3OpenApiWalk($child, $where, $problems);
+        walkOpenApiNode($child, $where, $problems);
     }
 }
 
 /** @return array<string, list<string>> location → problems */
-function w3OpenApiProblems(): array
+function openApiProblems(): array
 {
-    $doc = w3OpenApi();
+    $doc = openApiDocument();
     $problems = [];
 
     foreach ((array) ($doc['components']['schemas'] ?? []) as $name => $schema) {
@@ -78,7 +78,7 @@ function w3OpenApiProblems(): array
             $problems["schema {$name}"][] = 'no typed properties';
         }
 
-        w3OpenApiWalk($schema, "schema {$name}", $problems);
+        walkOpenApiNode($schema, "schema {$name}", $problems);
     }
 
     foreach ((array) ($doc['paths'] ?? []) as $path => $operations) {
@@ -115,7 +115,7 @@ function w3OpenApiProblems(): array
                         $problems[$where][] = "{$code} untyped body ({$type})";
                     }
 
-                    w3OpenApiWalk($schema, $where, $problems);
+                    walkOpenApiNode($schema, $where, $problems);
                 }
             }
         }
@@ -125,7 +125,7 @@ function w3OpenApiProblems(): array
 }
 
 /** R-1: does the route's controller method read request input? */
-function w3ReadsInput(RouteDefinition $route): bool
+function routeReadsInput(RouteDefinition $route): bool
 {
     $uses = $route->getAction('uses');
 
@@ -145,13 +145,13 @@ function w3ReadsInput(RouteDefinition $route): bool
         $type = $parameter->getType();
 
         if ($type instanceof ReflectionNamedType && is_subclass_of($type->getName(), FormRequest::class)
-            && method_exists($type->getName(), 'rules') && w3FormRequestRules($type->getName(), $route) !== []) {
+            && method_exists($type->getName(), 'rules') && formRequestRulesOf($type->getName(), $route) !== []) {
             return true;
         }
     }
 
     $reads = '/\$request->(validate|validated|safe|input|string|str|boolean|integer|float|filled|has|hasAny|hasFile|file|all|only|except|date|enum|array|collect|post|json|exists|missing|get)\(/';
-    $source = w3SourceOf($reflection);
+    $source = methodSourceOf($reflection);
 
     if (preg_match($reads, $source) === 1) {
         return true;
@@ -160,7 +160,7 @@ function w3ReadsInput(RouteDefinition $route): bool
     preg_match_all('/\$this->(\w+)\([^)]*\$request\b/', $source, $helpers);
 
     foreach (array_unique($helpers[1]) as $helper) {
-        if (method_exists($class, $helper) && preg_match($reads, w3SourceOf(new ReflectionMethod($class, $helper))) === 1) {
+        if (method_exists($class, $helper) && preg_match($reads, methodSourceOf(new ReflectionMethod($class, $helper))) === 1) {
             return true;
         }
     }
@@ -175,7 +175,7 @@ function w3ReadsInput(RouteDefinition $route): bool
  * @param  class-string<FormRequest>  $class
  * @return array<array-key, mixed>
  */
-function w3FormRequestRules(string $class, RouteDefinition $route): array
+function formRequestRulesOf(string $class, RouteDefinition $route): array
 {
     $request = $class::create('/'.$route->uri(), 'POST');
     $request->setRouteResolver(fn (): RouteDefinition => $route);
@@ -190,11 +190,11 @@ function w3FormRequestRules(string $class, RouteDefinition $route): array
     try {
         return (array) app()->call($rules);
     } catch (Throwable) {
-        return str_contains(w3SourceOf(new ReflectionMethod($class, 'rules')), '=>') ? ['?' => 'unknown'] : [];
+        return str_contains(methodSourceOf(new ReflectionMethod($class, 'rules')), '=>') ? ['?' => 'unknown'] : [];
     }
 }
 
-function w3SourceOf(ReflectionMethod $method): string
+function methodSourceOf(ReflectionMethod $method): string
 {
     $lines = file((string) $method->getFileName()) ?: [];
 
@@ -205,21 +205,21 @@ function w3SourceOf(ReflectionMethod $method): string
  * @param  array<string, mixed>  $schema
  * @return array<string, mixed> the schema with a top-level `$ref` resolved
  */
-function w3Resolve(array $schema): array
+function resolveSchemaRef(array $schema): array
 {
     $ref = $schema['$ref'] ?? null;
 
     if (is_string($ref) && str_starts_with($ref, '#/components/schemas/')) {
-        return (array) (w3OpenApi()['components']['schemas'][substr($ref, strlen('#/components/schemas/'))] ?? []);
+        return (array) (openApiDocument()['components']['schemas'][substr($ref, strlen('#/components/schemas/'))] ?? []);
     }
 
     return $schema;
 }
 
 /** @return list<string> R-1: POST / PUT / PATCH operations that read input without a typed request body */
-function w3UntypedBodies(): array
+function untypedRequestBodies(): array
 {
-    $paths = (array) (w3OpenApi()['paths'] ?? []);
+    $paths = (array) (openApiDocument()['paths'] ?? []);
     $problems = [];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
@@ -231,7 +231,7 @@ function w3UntypedBodies(): array
             $path = '/'.substr($route->uri(), strlen('api/v1/'));
             $operation = $paths[$path][strtolower($method)] ?? null;
 
-            if (! is_array($operation) || ! w3ReadsInput($route)) {
+            if (! is_array($operation) || ! routeReadsInput($route)) {
                 continue;
             }
 
@@ -245,7 +245,7 @@ function w3UntypedBodies(): array
             }
 
             foreach ($content as $type => $media) {
-                $schema = w3Resolve((array) ($media['schema'] ?? []));
+                $schema = resolveSchemaRef((array) ($media['schema'] ?? []));
                 $properties = (array) ($schema['properties'] ?? []);
 
                 if ($properties === [] && ! isset($schema['anyOf']) && ! isset($schema['oneOf']) && ! isset($schema['allOf'])) {
@@ -267,14 +267,14 @@ function w3UntypedBodies(): array
 }
 
 it('types every resource, map, array, union and response body', function () {
-    $problems = w3OpenApiProblems();
+    $problems = openApiProblems();
     $lines = array_map(fn (string $where, array $list): string => "{$where}: ".implode(', ', $list), array_keys($problems), $problems);
 
     expect($lines)->toBe([], "A1: untyped OpenAPI schemas:\n".implode("\n", $lines));
 });
 
 it('documents a typed request body on every POST / PUT / PATCH that reads input (R-1)', function () {
-    $problems = w3UntypedBodies();
+    $problems = untypedRequestBodies();
 
     expect($problems)->toBe([], "R-1: untyped request bodies:\n".implode("\n", $problems));
 });
@@ -282,7 +282,7 @@ it('documents a typed request body on every POST / PUT / PATCH that reads input 
 it('gives every operation exactly one tag, a module tag', function () {
     $wrong = [];
 
-    foreach ((array) (w3OpenApi()['paths'] ?? []) as $path => $operations) {
+    foreach ((array) (openApiDocument()['paths'] ?? []) as $path => $operations) {
         foreach ((array) $operations as $method => $operation) {
             if (is_array($operation) && isset($operation['responses'])) {
                 $tags = (array) ($operation['tags'] ?? []);
@@ -298,7 +298,7 @@ it('gives every operation exactly one tag, a module tag', function () {
 });
 
 it('collapses early-return unions and discriminates multi-view resources by `view`', function () {
-    $schemas = (array) (w3OpenApi()['components']['schemas'] ?? []);
+    $schemas = (array) (openApiDocument()['components']['schemas'] ?? []);
 
     expect($schemas['CircularResource']['properties']['abilities'] ?? [])->not->toHaveKey('anyOf')
         ->and($schemas['AttachmentResource']['discriminator'] ?? null)->toBe(['propertyName' => 'view']);

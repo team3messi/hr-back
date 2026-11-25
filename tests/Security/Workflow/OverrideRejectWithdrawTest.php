@@ -27,7 +27,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once dirname(__DIR__, 2).'/Feature/Calendar/w3_helpers.php';
+require_once dirname(__DIR__, 2).'/Feature/Calendar/helpers.php';
 
 const ORW_NOTE = 'ORW-NOTE-MARKER reason text';
 
@@ -39,15 +39,15 @@ beforeEach(function () {
     $this->lenient = WorkSchedule::factory()->withHours('12:00', '13:00')->create();
     $this->department = Department::factory()->create();
     $this->colleague = Employee::factory()->inDepartment($this->department)->create();
-    $this->hr1 = w3User(Role::Hr); // the requester
-    $this->hr2 = w3User(Role::Hr); // an approver
-    $this->ceo = w3User(Role::Ceo);
-    $this->sysadmin = w3User(Role::SystemAdmin);
+    $this->hr1 = userWithRoleList(Role::Hr); // the requester
+    $this->hr2 = userWithRoleList(Role::Hr); // an approver
+    $this->ceo = userWithRoleList(Role::Ceo);
+    $this->sysadmin = userWithRoleList(Role::SystemAdmin);
 });
 
 function orwCreatePast($test): string
 {
-    w3ActingAs($test->hr1);
+    actingAsUser($test->hr1);
 
     return (string) $test->postJson('/api/v1/schedule-overrides', [
         'work_schedule_id' => $test->lenient->id, 'name_ar' => 'دوام', 'name_en' => 'Short day', 'starts_on' => '2026-11-15', 'ends_on' => '2026-11-30',
@@ -59,7 +59,7 @@ function orwCreatePast($test): string
 function orwApplied($test): string
 {
     $id = orwCreatePast($test);
-    w3ActingAs($test->hr2);
+    actingAsUser($test->hr2);
     $test->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
 
     return $id;
@@ -67,7 +67,7 @@ function orwApplied($test): string
 
 function orwOn($test, string $date): ?string
 {
-    w3ActingAs($test->hr2);
+    actingAsUser($test->hr2);
 
     return $test->getJson("/api/v1/employees/{$test->colleague->id}/schedule?date={$date}")->assertOk()->json('data.override.id');
 }
@@ -75,7 +75,7 @@ function orwOn($test, string $date): ?string
 /** The override's row in GET /schedule-overrides as $user sees it (there is no show route), or null. */
 function orwRow($test, $user, string $id): ?array
 {
-    w3ActingAs($user);
+    actingAsUser($user);
     $row = collect((array) $test->getJson('/api/v1/schedule-overrides?per_page=100')->assertOk()->json('data'))->firstWhere('id', $id);
 
     return is_array($row) ? $row : null;
@@ -88,7 +88,7 @@ function orwPending($test, string $kind): string
         return orwCreatePast($test);
     }
     $id = orwApplied($test);
-    w3ActingAs($test->hr1);
+    actingAsUser($test->hr1);
     if ($kind === 'edit') {
         $test->patchJson("/api/v1/schedule-overrides/{$id}", ['starts_on' => '2026-11-25'])->assertStatus(202);
     } else {
@@ -107,7 +107,7 @@ function orwAssertDiscarded($test, string $kind, string $id): void
         expect(DB::table('schedule_overrides')->where('id', $id)->exists())->toBeFalse('a discarded pending create still exists');
         expect(DB::table('audit_logs')->where('subject_id', $id)->exists())->toBeTrue('no audit trace of the discarded create');
         expect(orwRow($test, $test->hr2, $id))->toBeNull('a discarded create is still listed');
-        w3ActingAs($test->hr2);
+        actingAsUser($test->hr2);
         expect($test->postJson("/api/v1/schedule-overrides/{$id}/approve")->status())->toBe(404, 'a discarded create can still be approved');
 
         return;
@@ -119,7 +119,7 @@ function orwAssertDiscarded($test, string $kind, string $id): void
         ->and($row['deletion_pending'] ?? null)->toBeFalse()
         ->and($row['pending_changes'] ?? null)->toBeNull()
         ->and($row['starts_on'] ?? null)->toBe('2026-11-15');
-    w3ActingAs($test->hr2);
+    actingAsUser($test->hr2);
     expect($test->postJson("/api/v1/schedule-overrides/{$id}/approve")->status())->toBe(422, 'nothing pending, yet approve did not answer 422');
 }
 
@@ -128,7 +128,7 @@ dataset('orw_kinds', ['create', 'edit', 'deletion']);
 it('override reject: another approver rejects any pending kind with a note; the pending part is discarded', function (string $kind) {
     $id = orwPending($this, $kind);
 
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/reject", [])->assertStatus(422); // note required
     $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => ORW_NOTE])->assertOk();
 
@@ -138,7 +138,7 @@ it('override reject: another approver rejects any pending kind with a note; the 
 it('override withdraw: the requester withdraws their own pending request of any kind; the pending part is discarded', function (string $kind) {
     $id = orwPending($this, $kind);
 
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$id}/withdraw")->assertOk();
 
     orwAssertDiscarded($this, $kind, $id);
@@ -147,7 +147,7 @@ it('override withdraw: the requester withdraws their own pending request of any 
 it('override reject: the CEO rejects through the queue, and the item leaves the queue', function (string $kind) {
     $id = orwPending($this, $kind);
 
-    w3ActingAs($this->ceo);
+    actingAsUser($this->ceo);
     expect(collect((array) $this->getJson('/api/v1/schedule-overrides')->assertOk()->json('data'))->pluck('id')->all())->toContain($id);
     $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => ORW_NOTE])->assertOk();
     expect(collect((array) $this->getJson('/api/v1/schedule-overrides')->assertOk()->json('data'))->pluck('id')->all())->not->toContain($id);
@@ -158,24 +158,24 @@ it('override reject: the CEO rejects through the queue, and the item leaves the 
 it('BYPASS override reject/withdraw: the requester cannot reject their own; an approver cannot withdraw someone else\'s', function (string $kind) {
     $id = orwPending($this, $kind);
 
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => ORW_NOTE])->assertForbidden();
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/withdraw")->assertForbidden();
-    w3ActingAs($this->ceo);
+    actingAsUser($this->ceo);
     $this->postJson("/api/v1/schedule-overrides/{$id}/withdraw")->assertForbidden();
 
     // still pending: another approver can approve it
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/approve")->assertOk();
 })->with('orw_kinds');
 
 it('BYPASS override reject/withdraw: nothing pending → 422 for both', function () {
     $id = orwApplied($this);
 
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => ORW_NOTE])->assertStatus(422);
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$id}/withdraw")->assertStatus(422);
     expect(orwOn($this, '2026-11-16'))->toBe($id);
 });
@@ -199,17 +199,17 @@ it('override reject/withdraw: abilities.reject / abilities.withdraw match who ma
 it('override reject/withdraw: both are audited; the system admin never reads the note text', function () {
     $rejected = orwPending($this, 'edit');
     $before = DB::table('audit_logs')->where('subject_id', $rejected)->count();
-    w3ActingAs($this->hr2);
+    actingAsUser($this->hr2);
     $this->postJson("/api/v1/schedule-overrides/{$rejected}/reject", ['note' => ORW_NOTE])->assertOk();
     expect(DB::table('audit_logs')->where('subject_id', $rejected)->count())->toBeGreaterThan($before, 'the reject was not audited');
 
     $withdrawn = orwPending($this, 'deletion');
     $before = DB::table('audit_logs')->where('subject_id', $withdrawn)->count();
-    w3ActingAs($this->hr1);
+    actingAsUser($this->hr1);
     $this->postJson("/api/v1/schedule-overrides/{$withdrawn}/withdraw")->assertOk();
     expect(DB::table('audit_logs')->where('subject_id', $withdrawn)->count())->toBeGreaterThan($before, 'the withdraw was not audited');
 
-    w3ActingAs($this->sysadmin);
+    actingAsUser($this->sysadmin);
     $body = (string) $this->getJson("/api/v1/audit-logs?subject_id={$rejected}&per_page=100")->assertOk()->getContent();
     expect($body)->not->toContain('ORW-NOTE-MARKER', 'the system admin reads the reject note in the audit log');
 });
@@ -219,8 +219,8 @@ it('BYPASS override reject/withdraw ordering: someone with no right in any state
     // show through the reject / withdraw answers (M-1 style: the same refusal whatever the state).
     $applied = orwApplied($this);
     $pending = orwPending($this, 'deletion');
-    $outsider = w3User(); // a plain employee
-    w3ActingAs($outsider);
+    $outsider = userWithRoleList(); // a plain employee
+    actingAsUser($outsider);
     $answers = [];
     foreach ([$applied, $pending] as $id) {
         $answers[] = $this->postJson("/api/v1/schedule-overrides/{$id}/reject", ['note' => ORW_NOTE])->status();

@@ -62,12 +62,6 @@ final class RowCheck
         return $this->failed;
     }
 
-    /** The row's conflict of this type, if any. */
-    public function hasConflict(string $type): bool
-    {
-        return array_filter($this->conflicts, fn (array $c): bool => $c['type'] === $type) !== [];
-    }
-
     /** Whether the uploader chose to update the existing record this row names. */
     public function updates(): bool
     {

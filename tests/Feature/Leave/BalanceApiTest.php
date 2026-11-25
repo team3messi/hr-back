@@ -23,7 +23,7 @@ beforeEach(function () {
 
 describe('GET employees/{id}/leave-balances', function () {
     it('returns the balances of the types the employee may use, at a date', function () {
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
 
         $this->getJson("/api/v1/employees/{$this->employee->id}/leave-balances?date=2026-03-10")
             ->assertOk()
@@ -36,7 +36,7 @@ describe('GET employees/{id}/leave-balances', function () {
 
     it('hides types the employee is not eligible for (trainee: no annual leave)', function () {
         $trainee = lvEmployee(type: EmploymentType::Trainee);
-        Sanctum::actingAs(w2User(employee: $trainee));
+        Sanctum::actingAs(userWithRoles(employee: $trainee));
 
         $codes = collect($this->getJson("/api/v1/employees/{$trainee->id}/leave-balances")->assertOk()->json('data'))
             ->pluck('leave_type.code')->sort()->values()->all();
@@ -46,10 +46,10 @@ describe('GET employees/{id}/leave-balances', function () {
 
     it('is visible to the employee, their department manager and leave.view_all only', function () {
         $manager = Employee::factory()->inDepartment($this->department)->create();
-        w2MakeManager($manager, $this->department);
+        makeDepartmentManager($manager, $this->department);
         $url = "/api/v1/employees/{$this->employee->id}/leave-balances";
 
-        foreach ([w2User(employee: $this->employee), w2User(employee: $manager), w2User([Role::Hr]), w2User([Role::Hr])] as $user) {
+        foreach ([userWithRoles(employee: $this->employee), userWithRoles(employee: $manager), userWithRoles([Role::Hr]), userWithRoles([Role::Hr])] as $user) {
             Sanctum::actingAs($user);
             $this->getJson($url)->assertOk();
             $this->getJson("{$url}/history?leave_type_id=".lvType('annual')->id)->assertOk();
@@ -57,7 +57,7 @@ describe('GET employees/{id}/leave-balances', function () {
             $this->getJson("/api/v1/employees/{$this->employee->id}/leave-types/available")->assertOk();
         }
 
-        foreach ([w2User(), w2User([Role::Ceo]), w2User([Role::Storekeeper]), w2User([Role::SystemAdmin], withEmployee: false)] as $user) {
+        foreach ([userWithRoles(), userWithRoles([Role::Ceo]), userWithRoles([Role::Storekeeper]), userWithRoles([Role::SystemAdmin], withEmployee: false)] as $user) {
             Sanctum::actingAs($user);
             $this->getJson($url)->assertForbidden();
             $this->getJson("/api/v1/employees/{$this->employee->id}/leave-entitlements")->assertForbidden();
@@ -65,7 +65,7 @@ describe('GET employees/{id}/leave-balances', function () {
     });
 
     it('validates the date and requires authentication', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $this->getJson("/api/v1/employees/{$this->employee->id}/leave-balances?date=19-11-2026")->assertUnprocessable()->assertJsonValidationErrors('date');
 
         $this->app['auth']->forgetGuards();
@@ -77,7 +77,7 @@ describe('GET employees/{id}/leave-types/available', function () {
     it('lists the active types the employee can request (employment type and gender)', function () {
         $trainee = lvEmployee(['gender' => Gender::Female], EmploymentType::Trainee);
         $woman = lvEmployee(['gender' => Gender::Female]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $codes = fn (Employee $e): array => collect($this->getJson("/api/v1/employees/{$e->id}/leave-types/available")->assertOk()->json('data'))
             ->pluck('code')->sort()->values()->all();
@@ -90,7 +90,7 @@ describe('GET employees/{id}/leave-types/available', function () {
 
 describe('POST employees/{id}/leave-balances/opening', function () {
     it('records the opening balance once per type and year, audited', function () {
-        $hr = w2User([Role::Hr]);
+        $hr = userWithRoles([Role::Hr]);
         Sanctum::actingAs($hr);
         $url = "/api/v1/employees/{$this->employee->id}/leave-balances/opening";
         $annual = lvType('annual');
@@ -112,7 +112,7 @@ describe('POST employees/{id}/leave-balances/opening', function () {
     });
 
     it('rejects types without a ledger, future or pre-hire dates, and bad amounts', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->employee->id}/leave-balances/opening";
 
         $this->postJson($url, ['leave_type_id' => lvType('hourly')->id, 'amount' => 1])->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');
@@ -126,7 +126,7 @@ describe('POST employees/{id}/leave-balances/opening', function () {
 
 describe('POST employees/{id}/leave-balances/adjustments', function () {
     it('adds a signed adjustment with its reason, audited and shown in the history', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $annual = lvType('annual');
         lvRequest($this->employee, $annual, ['2026-11-10']);
 
@@ -145,7 +145,7 @@ describe('POST employees/{id}/leave-balances/adjustments', function () {
     });
 
     it('refuses to take the balance below zero (R13), a missing reason and a zero amount', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->employee->id}/leave-balances/adjustments";
         $annual = lvType('annual');
 
@@ -158,7 +158,7 @@ describe('POST employees/{id}/leave-balances/adjustments', function () {
     });
 
     it('is forbidden without leave_balances.manage, including for the employee and administration', function (Role $role) {
-        Sanctum::actingAs(w2User([$role], employee: $role === Role::Employee ? $this->employee : null));
+        Sanctum::actingAs(userWithRoles([$role], employee: $role === Role::Employee ? $this->employee : null));
 
         $this->postJson("/api/v1/employees/{$this->employee->id}/leave-balances/adjustments", ['leave_type_id' => lvType('annual')->id, 'amount' => 1, 'reason' => 'x'])->assertForbidden();
         $this->postJson("/api/v1/employees/{$this->employee->id}/leave-balances/opening", ['leave_type_id' => lvType('annual')->id, 'amount' => 1])->assertForbidden();
@@ -168,7 +168,7 @@ describe('POST employees/{id}/leave-balances/adjustments', function () {
 
 describe('employee leave-entitlement overrides', function () {
     it('lets hr add and delete overrides, which change the balance', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $annual = lvType('annual');
 
         $id = $this->postJson("/api/v1/employees/{$this->employee->id}/leave-entitlements", [
@@ -184,7 +184,7 @@ describe('employee leave-entitlement overrides', function () {
     });
 
     it('rejects types without a balance and off-step minutes', function () {
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->employee->id}/leave-entitlements";
 
         $this->postJson($url, ['leave_type_id' => lvType('unpaid')->id, 'amount' => 5, 'effective_from' => '2026-01-01'])->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');
@@ -193,7 +193,7 @@ describe('employee leave-entitlement overrides', function () {
 
     it('forbids deleting without leave_balances.manage', function () {
         $override = EmployeeLeaveEntitlement::query()->create(['employee_id' => $this->employee->id, 'leave_type_id' => lvType('annual')->id, 'amount' => 5, 'effective_from' => '2026-01-01']);
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
 
         $this->deleteJson("/api/v1/leave-entitlements/{$override->id}")->assertForbidden();
     });
@@ -205,13 +205,13 @@ describe('GET leave-balances (team, D4)', function () {
         $inChild = lvEmployee(['department_id' => $child->id]);
         $outside = lvEmployee();
         $manager = lvEmployee(['department_id' => $this->department->id]);
-        w2MakeManager($manager, $this->department);
+        makeDepartmentManager($manager, $this->department);
 
-        Sanctum::actingAs(w2User(employee: $manager));
+        Sanctum::actingAs(userWithRoles(employee: $manager));
         $ids = collect($this->getJson('/api/v1/leave-balances')->assertOk()->json('data'))->pluck('employee.id')->sort()->values()->all();
         expect($ids)->toBe(collect([$this->employee->id, $inChild->id])->sort()->values()->all());
 
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
         $this->getJson('/api/v1/leave-balances?per_page=100')->assertOk()->assertJsonFragment(['id' => $outside->id]);
         $this->getJson("/api/v1/leave-balances?department_id={$child->id}")
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.employee.id', $inChild->id)
@@ -219,10 +219,10 @@ describe('GET leave-balances (team, D4)', function () {
     });
 
     it('is forbidden for employees who manage nothing and roles without leave.view_all', function () {
-        Sanctum::actingAs(w2User(employee: $this->employee));
+        Sanctum::actingAs(userWithRoles(employee: $this->employee));
         $this->getJson('/api/v1/leave-balances')->assertForbidden();
 
-        Sanctum::actingAs(w2User([Role::Ceo]));
+        Sanctum::actingAs(userWithRoles([Role::Ceo]));
         $this->getJson('/api/v1/leave-balances')->assertForbidden();
     });
 });

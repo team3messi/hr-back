@@ -19,36 +19,36 @@ use Modules\Store\Models\StoreItem;
 require_once __DIR__.'/CustodyFixtures.php';
 
 beforeEach(function () {
-    $this->w = w3CustodyWorld(); // Tue 2026-11-24 10:00
+    $this->w = custodyWorld(); // Tue 2026-11-24 10:00
 });
 
-function w3OpenQty(string $employeeId): ?string
+function openCustodyQuantity(string $employeeId): ?string
 {
     return test()->getJson("/api/v1/employees/{$employeeId}/custody")->json('data.0.open_quantity');
 }
 
 it('(HIGH) does not subtract a written-off damaged return twice: 3 held, 1 damaged + written off → 2 still held', function () {
-    $record = w3Custody($this->w->employee->employee, '3');
-    w3ActingAs($this->w->storekeeper);
+    $record = makeCustody($this->w->employee->employee, '3');
+    actingAsUser($this->w->storekeeper);
     $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'تالف'])->assertOk();
 
-    expect(w3OpenQty($this->w->employee->employee_id))->toBe('2.000')
+    expect(openCustodyQuantity($this->w->employee->employee_id))->toBe('2.000')
         ->and(CustodyWriteOff::query()->sole()->custody_return_id)->toBe($returnId)
         ->and($record->refresh()->status)->toBe(CustodyStatus::Open);
 
     // The holder can still give back the 2 they hold.
-    w3ActingAs($this->w->storekeeper);
+    actingAsUser($this->w->storekeeper);
     $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good'])->assertCreated();
     expect($record->refresh()->status)->toBe(CustodyStatus::Returned);
 });
 
 it('(HIGH) never goes negative: a single item returned damaged and written off', function () {
-    $record = w3Custody($this->w->employee->employee, '1');
-    w3ActingAs($this->w->storekeeper);
+    $record = makeCustody($this->w->employee->employee, '1');
+    actingAsUser($this->w->storekeeper);
     $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'تالف'])->assertOk();
 
     expect(app(CustodyRecords::class)->openQuantity($record->refresh()))->toBe('0.000');
@@ -56,21 +56,21 @@ it('(HIGH) never goes negative: a single item returned damaged and written off',
 
 it('(MEDIUM) refuses fractions of a counted unit on damaged returns and write-offs', function () {
     $chair = StoreItem::factory()->returnable()->unit(StoreUnit::Piece)->withStock('10')->create();
-    $record = w3Custody($this->w->employee->employee, '3', $chair);
+    $record = makeCustody($this->w->employee->employee, '3', $chair);
 
-    w3ActingAs($this->w->storekeeper);
+    actingAsUser($this->w->storekeeper);
     $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '0.5', 'condition' => 'damaged'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1.5', 'reason' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
 
-    expect(w3OpenQty($this->w->employee->employee_id))->toBe('3.000');
+    expect(openCustodyQuantity($this->w->employee->employee_id))->toBe('3.000');
 });
 
 it('(MEDIUM) locks the custody record during a damaged-return decision', function () {
-    $record = w3Custody($this->w->employee->employee, '2');
-    w3ActingAs($this->w->storekeeper);
+    $record = makeCustody($this->w->employee->employee, '2');
+    actingAsUser($this->w->storekeeper);
     $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
 
     DB::enableQueryLog();
     $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'repaired', 'reason' => 'أُصلح'])->assertOk();
@@ -82,23 +82,23 @@ it('(MEDIUM) locks the custody record during a damaged-return decision', functio
 
 it('(MEDIUM) never picks a terminated follow-up person as receiver, and tells the manager the role is vacant', function () {
     DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
-    w3ActingAs($this->w->hr);
+    actingAsUser($this->w->hr);
     $this->postJson("/api/v1/employees/{$this->w->colleague->employee_id}/terminate", ['terminated_at' => '2026-11-24', 'termination_reason' => 'x'])->assertOk();
 
     expect($this->w->manager->notifications()->pluck('type')->all())->toBe(['custody.follower_vacant']);
 
-    $record = w3Custody($this->w->employee->employee);
-    w3ActingAs($this->w->storekeeper);
+    $record = makeCustody($this->w->employee->employee);
+    actingAsUser($this->w->storekeeper);
     $handoverId = $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id])->assertCreated()->json('data.handover_id');
     expect(Handover::query()->findOrFail($handoverId)->received_by_employee_id)->toBe($this->w->manager->employee_id);
 
-    $other = w3Custody($this->w->employee->employee);
+    $other = makeCustody($this->w->employee->employee);
     $this->postJson("/api/v1/custody/{$other->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id, 'received_by_employee_id' => $this->w->colleague->employee_id])
         ->assertUnprocessable()->assertJsonValidationErrors('received_by_employee_id');
 });
 
 it('(LOW) reminds a counter at most once per day, however often the job runs', function () {
-    w3Custody($this->w->it);
+    makeCustody($this->w->it);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
 
@@ -111,7 +111,7 @@ it('(LOW) reminds a counter at most once per day, however often the job runs', f
 });
 
 it('(LOW) opens one count per department even when another run opened one meanwhile (unique index)', function () {
-    w3Custody($this->w->it);
+    makeCustody($this->w->it);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     // Simulate a concurrent run: AFTER this run checked "no open count yet" (while it loads the department's custody)
     // and before it inserts, another run opens the department's count.
@@ -130,17 +130,17 @@ it('(LOW) opens one count per department even when another run opened one meanwh
 });
 
 it('(LOW) shows count discrepancies clearly in the review response (flag only)', function () {
-    $record = w3Custody($this->w->it, '4');
+    $record = makeCustody($this->w->it, '4');
     DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
     $count = InventoryCount::query()->sole();
 
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $this->putJson("/api/v1/inventory-counts/{$count->id}/lines", ['lines' => [['id' => $count->lines()->sole()->id, 'counted_quantity' => '3']]])->assertOk();
     $this->postJson("/api/v1/inventory-counts/{$count->id}/submit")->assertOk();
 
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->postJson("/api/v1/inventory-counts/{$count->id}/review")
         ->assertOk()
         ->assertJsonPath('data.discrepancy_count', 1)

@@ -207,7 +207,7 @@ describe('attendance:finalize-days (hourly)', function () {
         Event::assertDispatchedTimes(EmployeeAbsent::class, 2);
     });
 
-    it('does not finalize a night shift before its window closes: no false incomplete overnight (W4 #1)', function () {
+    it('does not finalize a night shift before its window closes: no false incomplete overnight', function () {
         Event::fake([DayIncomplete::class, EmployeeAbsent::class]);
         $night = lvEmployee(hire: '2026-11-18');
         atcSchedule($night, '22:00', '06:00', crossesMidnight: true);
@@ -227,7 +227,7 @@ describe('attendance:finalize-days (hourly)', function () {
         Event::assertNotDispatched(DayIncomplete::class, fn (DayIncomplete $e): bool => $e->employeeId === $night->id);
     });
 
-    it('catches up missed runs within the 3-day lookback (W4 #9)', function () {
+    it('catches up missed runs within the 3-day lookback', function () {
         Event::fake([EmployeeAbsent::class]);
         $this->travelTo('2026-11-21 10:00:00'); // nothing ran on 19, 20 November
 

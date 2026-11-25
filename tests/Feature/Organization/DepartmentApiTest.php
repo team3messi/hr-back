@@ -20,9 +20,9 @@ describe('reading (any logged-in user, S9)', function () {
         $parent = Department::factory()->create(['code' => 'A-1']);
         $child = Department::factory()->childOf($parent)->create(['code' => 'B-1']);
         $manager = Employee::factory()->inDepartment($parent)->create(['full_name_ar' => 'مدير', 'full_name_en' => 'Boss']);
-        w2MakeManager($manager, $parent);
+        makeDepartmentManager($manager, $parent);
 
-        Sanctum::actingAs(w2User(employee: Employee::factory()->inDepartment($child)->create()));
+        Sanctum::actingAs(userWithRoles(employee: Employee::factory()->inDepartment($child)->create()));
 
         $response = $this->getJson('/api/v1/departments', ['Accept-Language' => 'en'])
             ->assertOk()
@@ -40,7 +40,7 @@ describe('reading (any logged-in user, S9)', function () {
         $child = Department::factory()->childOf($root)->create();
         $inactive = Department::factory()->inactive()->create();
 
-        Sanctum::actingAs(w2User(employee: Employee::factory()->inDepartment($root)->create()));
+        Sanctum::actingAs(userWithRoles(employee: Employee::factory()->inDepartment($root)->create()));
 
         expect($this->getJson('/api/v1/departments?is_active=0')->assertOk()->json('data.*.id'))->toBe([$inactive->id])
             ->and($this->getJson("/api/v1/departments?parent_id={$root->id}")->json('data.*.id'))->toBe([$child->id])
@@ -49,7 +49,7 @@ describe('reading (any logged-in user, S9)', function () {
 
     it('respects per_page and rejects more than 100', function () {
         Department::factory()->count(3)->create();
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->getJson('/api/v1/departments?per_page=2')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.per_page', 2);
         $this->getJson('/api/v1/departments?per_page=101')->assertUnprocessable()->assertJsonValidationErrors('per_page');
@@ -62,7 +62,7 @@ describe('reading (any logged-in user, S9)', function () {
         $helpdesk = Department::factory()->childOf($support)->create(['code' => 'IT-SUP-HD']);
         $finance = Department::factory()->create(['code' => 'FIN']);
 
-        Sanctum::actingAs(w2User(employee: Employee::factory()->inDepartment($helpdesk)->create()));
+        Sanctum::actingAs(userWithRoles(employee: Employee::factory()->inDepartment($helpdesk)->create()));
 
         $this->getJson('/api/v1/departments/tree')
             ->assertOk()
@@ -78,7 +78,7 @@ describe('reading (any logged-in user, S9)', function () {
         $root = Department::factory()->create();
         Department::factory()->childOf($root)->inactive()->create();
 
-        Sanctum::actingAs(w2User(employee: Employee::factory()->inDepartment($root)->create()));
+        Sanctum::actingAs(userWithRoles(employee: Employee::factory()->inDepartment($root)->create()));
 
         $this->getJson('/api/v1/departments/tree?is_active=1')
             ->assertOk()
@@ -88,7 +88,7 @@ describe('reading (any logged-in user, S9)', function () {
 
     it('shows one department', function () {
         $department = Department::factory()->create(['name_ar' => 'المالية', 'name_en' => 'Finance']);
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->getJson("/api/v1/departments/{$department->id}", ['Accept-Language' => 'ar'])
             ->assertOk()
@@ -99,7 +99,7 @@ describe('reading (any logged-in user, S9)', function () {
     });
 
     it('returns 404 for an unknown or malformed id', function () {
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->getJson('/api/v1/departments/0195f0d2-0000-7000-8000-000000000000')->assertNotFound();
         $this->getJson('/api/v1/departments/not-a-uuid')->assertNotFound();
@@ -107,7 +107,7 @@ describe('reading (any logged-in user, S9)', function () {
 
     it('is readable by every role, including accounts without an employee record', function (Role $role) {
         $department = Department::factory()->create();
-        Sanctum::actingAs(w2User([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
+        Sanctum::actingAs(userWithRoles([$role], withEmployee: ! in_array($role, [Role::SystemAdmin], true)));
 
         $this->getJson('/api/v1/departments')->assertOk();
         $this->getJson('/api/v1/departments/tree')->assertOk();
@@ -127,7 +127,7 @@ describe('creating', function () {
     it('lets hr and administration create a department', function (Role $role) {
         $parent = Department::factory()->create();
         $manager = Employee::factory()->create();
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
 
         $this->postJson('/api/v1/departments', [
             'code' => 'HR-01',
@@ -150,7 +150,7 @@ describe('creating', function () {
     it('allows one person to manage several departments (Q3)', function () {
         $manager = Employee::factory()->create();
         Department::factory()->create(['manager_employee_id' => $manager->id]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/departments', ['code' => 'X', 'name_ar' => 'س', 'manager_employee_id' => $manager->id])
             ->assertCreated();
@@ -160,7 +160,7 @@ describe('creating', function () {
 
     it('validates required fields and unique code', function () {
         Department::factory()->create(['code' => 'DUP']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/departments', [])->assertUnprocessable()->assertJsonValidationErrors(['code', 'name_ar']);
         $this->postJson('/api/v1/departments', ['code' => 'DUP', 'name_ar' => 'س'])->assertUnprocessable()->assertJsonValidationErrors('code');
@@ -171,7 +171,7 @@ describe('creating', function () {
 
     it('rejects an inactive parent', function () {
         $parent = Department::factory()->inactive()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/departments', ['code' => 'N', 'name_ar' => 'س', 'parent_id' => $parent->id])
             ->assertUnprocessable()
@@ -182,7 +182,7 @@ describe('creating', function () {
         $terminated = Employee::factory()->terminated()->create();
         $deleted = Employee::factory()->create();
         $deleted->delete();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson('/api/v1/departments', ['code' => 'N', 'name_ar' => 'س', 'manager_employee_id' => $terminated->id])
             ->assertUnprocessable()
@@ -193,16 +193,16 @@ describe('creating', function () {
     });
 
     it('forbids every other role', function (Role $role) {
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
 
         $this->postJson('/api/v1/departments', ['code' => 'N', 'name_ar' => 'س'])->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('forbids a department manager without organization.manage', function () {
         $department = Department::factory()->create();
         $manager = Employee::factory()->inDepartment($department)->create();
-        w2MakeManager($manager, $department);
-        Sanctum::actingAs(w2User(employee: $manager));
+        makeDepartmentManager($manager, $department);
+        Sanctum::actingAs(userWithRoles(employee: $manager));
 
         $this->postJson('/api/v1/departments', ['code' => 'N', 'name_ar' => 'س', 'parent_id' => $department->id])->assertForbidden();
         $this->patchJson("/api/v1/departments/{$department->id}", ['name_ar' => 'جديد'])->assertForbidden();
@@ -217,7 +217,7 @@ describe('updating', function () {
     it('updates only the sent fields and can remove the manager', function () {
         $manager = Employee::factory()->create();
         $department = Department::factory()->create(['code' => 'OLD', 'manager_employee_id' => $manager->id]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['code' => 'NEW', 'manager_employee_id' => null])
             ->assertOk()
@@ -231,7 +231,7 @@ describe('updating', function () {
     it('keeps its own code valid and rejects another department\'s code', function () {
         $department = Department::factory()->create(['code' => 'MINE']);
         Department::factory()->create(['code' => 'TAKEN']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['code' => 'MINE'])->assertOk();
         $this->patchJson("/api/v1/departments/{$department->id}", ['code' => 'TAKEN'])->assertUnprocessable()->assertJsonValidationErrors('code');
@@ -240,7 +240,7 @@ describe('updating', function () {
     it('moves a department under a new active parent or to the top level', function () {
         $department = Department::factory()->create();
         $newParent = Department::factory()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['parent_id' => $newParent->id])->assertOk()->assertJsonPath('data.parent_id', $newParent->id);
         $this->patchJson("/api/v1/departments/{$department->id}", ['parent_id' => null])->assertOk()->assertJsonPath('data.parent_id', null);
@@ -250,7 +250,7 @@ describe('updating', function () {
         $root = Department::factory()->create();
         $child = Department::factory()->childOf($root)->create();
         $grandchild = Department::factory()->childOf($child)->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         foreach ([$root, $child, $grandchild] as $candidate) {
             $this->patchJson("/api/v1/departments/{$root->id}", ['parent_id' => $candidate->id])
@@ -265,7 +265,7 @@ describe('updating', function () {
         $department = Department::factory()->create();
         $inactive = Department::factory()->inactive()->create();
         $terminated = Employee::factory()->terminated()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['parent_id' => $inactive->id])->assertUnprocessable()->assertJsonValidationErrors('parent_id');
         $this->patchJson("/api/v1/departments/{$department->id}", ['manager_employee_id' => $terminated->id])->assertUnprocessable()->assertJsonValidationErrors('manager_employee_id');
@@ -273,7 +273,7 @@ describe('updating', function () {
 
     it('records the change in the audit log', function () {
         $department = Department::factory()->create(['name_ar' => 'قديم']);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['name_ar' => 'جديد'])->assertOk();
 
@@ -282,12 +282,12 @@ describe('updating', function () {
 
     it('forbids every other role', function (Role $role) {
         $department = Department::factory()->create();
-        Sanctum::actingAs(w2User([$role]));
+        Sanctum::actingAs(userWithRoles([$role]));
 
         $this->patchJson("/api/v1/departments/{$department->id}", ['name_ar' => 'جديد'])->assertForbidden();
         $this->postJson("/api/v1/departments/{$department->id}/deactivate")->assertForbidden();
         $this->postJson("/api/v1/departments/{$department->id}/activate")->assertForbidden();
-    })->with(w2RolesExcept([Role::Hr]));
+    })->with(rolesExcept([Role::Hr]));
 
     it('requires authentication', function () {
         $department = Department::factory()->create();
@@ -303,7 +303,7 @@ describe('deactivating and activating (P5)', function () {
         $department = Department::factory()->create();
         Employee::factory()->inDepartment($department)->terminated()->create();
         Department::factory()->childOf($department)->inactive()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/departments/{$department->id}/deactivate")->assertOk()->assertJsonPath('data.is_active', false);
 
@@ -314,7 +314,7 @@ describe('deactivating and activating (P5)', function () {
         $department = Department::factory()->create();
         Employee::factory()->count(2)->inDepartment($department)->create();
         Department::factory()->childOf($department)->create(['code' => 'SUB-1', 'name_ar' => 'فرعي', 'name_en' => null]);
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $response = $this->postJson("/api/v1/departments/{$department->id}/deactivate")->assertUnprocessable();
 
@@ -327,7 +327,7 @@ describe('deactivating and activating (P5)', function () {
 
     it('activates a department whose parent is active', function () {
         $department = Department::factory()->inactive()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/departments/{$department->id}/activate")->assertOk()->assertJsonPath('data.is_active', true);
     });
@@ -335,7 +335,7 @@ describe('deactivating and activating (P5)', function () {
     it('blocks activation while the parent is inactive', function () {
         $parent = Department::factory()->inactive()->create();
         $department = Department::factory()->childOf($parent)->inactive()->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/departments/{$department->id}/activate")
             ->assertUnprocessable()
@@ -345,7 +345,7 @@ describe('deactivating and activating (P5)', function () {
     it('returns English messages when asked', function () {
         $department = Department::factory()->create();
         Employee::factory()->inDepartment($department)->create();
-        Sanctum::actingAs(w2User([Role::Hr]));
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->postJson("/api/v1/departments/{$department->id}/deactivate", [], ['Accept-Language' => 'en'])
             ->assertUnprocessable()
@@ -357,7 +357,7 @@ describe('authorization before validation (review fix 1)', function () {
     it('answers 403, not 422, to an unauthorized user sending a duplicate code or job-title name', function () {
         $department = Department::factory()->create(['code' => 'TAKEN']);
         $jobTitle = JobTitle::factory()->create(['name_ar' => 'مأخوذ']);
-        Sanctum::actingAs(w2User());
+        Sanctum::actingAs(userWithRoles());
 
         $this->postJson('/api/v1/departments', ['code' => 'TAKEN', 'name_ar' => 'س'])->assertForbidden()->assertJsonMissingPath('errors');
         $this->patchJson("/api/v1/departments/{$department->id}", ['code' => 'TAKEN'])->assertForbidden();

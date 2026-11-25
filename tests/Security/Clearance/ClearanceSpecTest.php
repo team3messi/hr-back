@@ -219,7 +219,7 @@ it('CLR: an item appearing while the certificate is being issued never leaves a 
 });
 
 it('CLR (C3): custody write-off by the custody\'s holder is refused; by another HR member it completes the item', function () {
-    $own = w3Custody($this->w->hr->employee->fresh(), '1');
+    $own = makeCustody($this->w->hr->employee->fresh(), '1');
     Sanctum::actingAs($this->w->hr->fresh());
     $this->postJson("/api/v1/custody/{$own->id}/write-off", ['quantity' => '1', 'reason' => 'lost'])->assertForbidden();
 
@@ -240,7 +240,7 @@ it('CLR (Q-CL3): a manual item or a late custody record reopens; the new certifi
     $this->postJson("/api/v1/clearances/{$c['id']}/certificate")->assertSuccessful();
     $first = clrOf($this->w->hr, $this->subject)['certificates'][0];
 
-    w3Custody($this->subject->fresh(), '1'); // found after the certificate
+    makeCustody($this->subject->fresh(), '1'); // found after the certificate
     $reopened = clrOf($this->w->hr, $this->subject);
     expect($reopened['status'])->toBe('reopened', 'Q-CL3: a late custody record did not reopen the clearance')
         ->and(collect($reopened['items'])->where('kind', 'custody_record')->where('status', 'pending')->count())->toBe(1);

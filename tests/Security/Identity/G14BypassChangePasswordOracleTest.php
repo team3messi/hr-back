@@ -23,7 +23,7 @@ beforeEach(function () {
 });
 
 it('G-14 bypass: guessing the current password through change-password is throttled', function () {
-    Sanctum::actingAs(w2User());
+    Sanctum::actingAs(userWithRoles());
     $statuses = [];
     for ($i = 0; $i < 40; $i++) {
         $statuses[] = $this->postJson('/api/v1/auth/change-password', [

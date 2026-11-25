@@ -1,27 +1,46 @@
 # hr-back
 
-Backend of the company **HR management system**: an internal portal for employees, department heads, HR,
-the storekeeper and executive management (CEO, Deputy CEO).
+The API of the company's HR and administration system: an internal portal for employees, department heads, HR, the
+storekeeper, the system administrator and executive management (CEO, Deputy CEO) of one company.
 
-A **pure JSON API** built with Laravel 13, PHP 8.5 and PostgreSQL 18, organised as Laravel-native modules with the
-Action pattern. The React frontend lives in the sibling repository `hr-front`; the OpenAPI document is the contract
-between the two.
+hr-back is a **JSON-only API** (`/api/v1`). It is Arabic-first: business data, documents and emails are Arabic by
+default, and every API message is available in Arabic and English (decision V28). The web interface is the separate
+`hr-front` application; [`docs/openapi.json`](docs/openapi.json) is the contract between the two.
 
-## Documentation
+## Modules
 
-| Document | Purpose |
+Each module lives in `src/Modules/<Name>` with its own routes, models, actions, policies and service provider.
+
+| Module | Covers |
 |---|---|
-| [`docs/README.md`](docs/README.md) | Index of all documentation |
-| [`docs/SYSTEM_TREE.md`](docs/SYSTEM_TREE.md) | One-page map: modules, features, who uses what |
-| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | The original business requirements and why each rule exists |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Register of every owner decision referenced in code and docs |
-| [`docs/FRONTEND_GUIDE.md`](docs/FRONTEND_GUIDE.md) | For hr-front: screens, flows, notifications, special responses |
-| [`docs/openapi.json`](docs/openapi.json) | OpenAPI 3.1 specification of every endpoint |
-| [`docs/ERD.md`](docs/ERD.md) | Database diagrams per module and the full table list |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Server setup, device setup, backups, monitoring, go-live checklist |
-| [`CHANGELOG.md`](CHANGELOG.md) | API changes the frontend must follow |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Coding, testing and security rules for developers |
-| [`SECURITY.md`](SECURITY.md) | How to report a vulnerability |
+| Identity | Sign-in, access and refresh tokens, passwords, user accounts, roles and permissions, reset requests |
+| Organization | Department tree, job titles |
+| Employees | Employee file, job history, salary, self-service profile, termination |
+| Documents | Employee documents and document types |
+| Contracts | Employment contracts and renewal / non-renewal cases |
+| Calendar | Work schedules (versioned), holidays, schedule assignments and overrides, the working-day calendar |
+| Attendance | Fingerprint devices, punches, imports, daily and monthly attendance, corrections |
+| Leave | Leave types, balances and entitlements, leave requests, the leave calendar |
+| Requests | Administrative needs, fault reports, attachments, the unified requests feed and request history |
+| Workflow | Approval chains, the approval engine, the approvals inbox, delegations |
+| Store | Catalog, stock, item requests, handovers, the store workbook import |
+| Custody | Personal and department custody, rooms, inventory counts, import disputes |
+| Clearance | The clearance checklist and certificate when an employee leaves |
+| Complaints | Confidential complaints: encrypted, access-logged, never deleted |
+| Performance | Monthly evaluations, cycles, the consistency report, year summaries |
+| DepartmentReports | Monthly department reports |
+| Letters | Letter templates, thank-you letters, warnings |
+| Circulars | Circulars and acknowledgments |
+| Memos | Memos and the issues they raise |
+| Correspondence | Incoming and outgoing letters (IN / OUT registers, confidential handling) |
+| Recruitment | Candidates, interviews, CVs, conversion to employees, retention purge |
+| Training | Employee training records verified by HR, certificates |
+| HrImports | One-time go-live imports: employees, opening leave balances, current contracts |
+| Exports | Excel / PDF files and JSON list exports, scoped to the requester |
+| Dashboard | Per-viewer counters, each equal to the list it links to |
+| Notifications | In-app notifications, email, Web Push |
+| Shared | Audit log, settings, document numbering, the labels dictionary, shared middleware and services |
+
 
 ## Stack
 
@@ -29,151 +48,127 @@ between the two.
 |---|---|
 | Language / framework | PHP 8.5, Laravel 13 |
 | Database | PostgreSQL 18 (UUID v7 primary keys) |
-| Auth | Laravel Sanctum access tokens + an HttpOnly refresh cookie |
-| Authorization | `spatie/laravel-permission` roles and permissions + Laravel policies |
-| Files | Private disk, served only through short-lived signed links |
+| Authentication | Laravel Sanctum access tokens (15 minutes) and a rotating refresh token in an HttpOnly cookie |
+| Authorization | `spatie/laravel-permission` roles and permissions, Laravel policies |
+| Files | Private disk only, served through 5-minute signed links |
 | Documents | mPDF (PDF), OpenSpout (Excel), the company's Word templates |
-| Background work | Database queue + the Laravel scheduler |
-| Notifications | In-app, email and Web Push (VAPID) |
-| API docs | Scramble (OpenAPI 3.1) |
-| Quality | Pest, Laravel Pint, Larastan level 8 |
+| Background work | Database queue and the Laravel scheduler |
+| Notifications | In-app, email, Web Push (VAPID, `minishlink/web-push`) |
+| API documentation | Scramble (OpenAPI 3.1) |
+| Quality | Pest, Laravel Pint, Larastan (PHPStan level 8) |
 
-## Modules
+## Requirements
 
-Each module lives in `src/Modules/<Name>` (details: [`docs/SYSTEM_TREE.md`](docs/SYSTEM_TREE.md)).
+- PHP 8.5 (developed and tested on 8.5; `composer.json` accepts 8.3 or later) with the extensions `pdo_pgsql`, `bcmath`, `mbstring`, `intl`, `gd`, `zip`, `xml` (`dom`, `xmlreader`,
+  `libxml`), `curl`, `fileinfo`, `openssl`, `ctype`, `tokenizer`; `gmp` is recommended (faster Web Push encryption).
+- PostgreSQL 18.
+- Composer 2.
+- Docker or Podman for the local database (optional if you run PostgreSQL yourself).
 
-| Module | Covers |
-|---|---|
-| Identity | Login, tokens, passwords, users, roles and permissions, reset requests |
-| Organization | Departments tree, job titles |
-| Employees | Employee file, contracts and salary, self-service, termination |
-| Documents | Employee documents and document types |
-| Calendar | Work schedules, holidays, schedule overrides, working-day calendar |
-| Attendance | Fingerprint devices, punches, quarantine, daily and monthly attendance, corrections |
-| Leave | Leave types, balances, entitlements, requests, leave calendar |
-| Requests | Administrative needs, fault reports, attachments, the unified requests feed |
-| Workflow | Configurable approval chains, approvals inbox, delegations |
-| Store | Catalog, stock, item requests, handovers, the store workbook import |
-| Custody | Personal and department custody, rooms, inventory counts, import disputes |
-| Clearance | Custody clearance and the clearance certificate on termination |
-| Complaints | Confidential complaints (encrypted, access-logged, never deleted) |
-| Performance | Monthly evaluations, cycles, the consistency report |
-| DepartmentReports | Monthly department reports |
-| Letters | Letter templates, thank-you letters, warnings |
-| Contracts | Contract renewals |
-| Circulars | Circulars and acknowledgments |
-| Memos | Memos and issues |
-| Correspondence | Incoming and outgoing letters (IN / OUT numbering, confidential handling) |
-| Recruitment | Candidates, interviews, CVs, conversion to employees, retention purge |
-| Training | Employee trainings verified by HR, certificates |
-| Exports | Excel / PDF exports and ready-made reports, scoped to the requester |
-| Dashboard | Per-viewer counters, each equal to its linked list |
-| Notifications | In-app notifications, email, Web Push |
-| Shared | Audit log, settings, document numbering, shared services |
-
-## Setup (development)
-
-Requirements: PHP 8.5 (`pdo_pgsql`, `mbstring`, `xml`, `curl`, `zip`, `gd`), Composer 2, Docker or Podman.
+## Installation (local)
 
 ```bash
-# 1. PostgreSQL 18 (creates the `hr` and `hr_test` databases on first run)
-docker compose up -d                  # or: podman compose up -d
+# 1. PostgreSQL 18 with the `hr` and `hr_test` databases (user hr / password secret)
+docker compose up -d                      # or: podman compose up -d
 
-# 2. Dependencies, .env, app key, migrations
-composer setup
+# 2. Dependencies and environment
+composer install
+cp .env.example .env
+php artisan key:generate
 
-# 3. Roles, permissions, default schedule, reference data and the first system admin
-#    (set HR_ADMIN_EMAIL and HR_ADMIN_PASSWORD in .env first)
-php artisan db:seed
+# 3. A dedicated complaints encryption key (must differ from APP_KEY); paste the output into HR_COMPLAINTS_KEY in .env
+php -r 'echo "base64:".base64_encode(random_bytes(32)), PHP_EOL;'
 
-# 4. Run the API
-php artisan serve                     # http://localhost:8000
+# 4. The first system administrator: set these in .env before seeding
+#    HR_ADMIN_EMAIL=admin@example.com
+#    HR_ADMIN_PASSWORD=<temporary password, changed at first sign-in>
+
+# 5. Schema and reference data
+php artisan migrate --seed
 ```
 
-**After every pull:** `composer install && php artisan migrate` (a missing migration shows up as 500 errors).
+`db:seed` creates the roles and permissions, the default work schedule, the leave types and approval defaults, the
+system content (evaluation criteria, system document types, one letter template per kind) and the first system administrator from `HR_ADMIN_NAME`,
+`HR_ADMIN_EMAIL` and `HR_ADMIN_PASSWORD`. That account must change its password at first sign-in.
 
-Podman without a compose provider:
+The database starts empty apart from this reference data: create departments, job titles and employees through the API, or load them with the HR go-live imports (see [`docs/API.md`](docs/API.md)). `php artisan hr:production-check` fails if any active account uses a known default password.
 
-```bash
-podman volume create hr-postgres-data
-podman run -d --name hr-postgres \
-  -e POSTGRES_USER=hr -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=hr -e TZ=Asia/Baghdad \
-  -p 5432:5432 -v hr-postgres-data:/var/lib/postgresql \
-  -v "$PWD/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z" \
-  docker.io/library/postgres:18 -c max_locks_per_transaction=256
-```
+The compose file starts PostgreSQL with `max_locks_per_transaction=256` and `max_connections=300`, which parallel test
+runs need. For an existing database: `ALTER SYSTEM SET max_locks_per_transaction = 256;` and restart PostgreSQL.
 
-In the `local` environment, `db:seed` also creates **fake demo data** (3 departments, 11 employees). Demo accounts use
-`@demo.test` addresses and the password `password1`. Demo seeders refuse to run in production, and
-`php artisan hr:production-check` fails if a demo account or a known default password exists there.
-
-## Environment
-
-Development defaults are in `.env.example`; production starts from `.env.production.example` (see
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)). The values that matter most:
-
-| Variable | Purpose |
-|---|---|
-| `APP_KEY` | Encrypts complaint content and files: **losing it makes complaints unreadable** |
-| `APP_TIMEZONE` | `Asia/Baghdad` |
-| `HR_API_DEFAULT_LOCALE` | API language without an `Accept-Language` header: `en` (default) or `ar` |
-| `APP_LOCALE` | Fallback language of emails and notifications (`ar`); each user's saved language wins |
-| `DB_*` | PostgreSQL connection |
-| `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | hr-front origin (links in emails, CORS) |
-| `HR_REFRESH_COOKIE_*` | Refresh-token cookie (Secure, SameSite=Strict in production) |
-| `HR_COMPLAINTS_KEY` | Dedicated complaint encryption key |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push (generate once per environment) |
-| `HR_DEVICE_PUSH_ENABLED` | Accept fingerprint-device pushes (off until the device is set up) |
-| `HR_ADMIN_*` | The first system admin created by `db:seed` |
-
-Weekend days, holidays, grace periods, reminder timings and import limits are **system settings** edited in the app,
-never environment variables.
+After pulling new code: `composer install && php artisan migrate && php artisan identity:sync-role-defaults`.
 
 ## Running
 
 | Process | Command |
 |---|---|
-| API | `php artisan serve` (development) / PHP-FPM behind nginx (production) |
-| Queue worker | `php artisan queue:work database --tries=3 --backoff=60 --max-time=3600` |
-| Scheduler | `php artisan schedule:run` every minute (`php artisan schedule:list` shows every job) |
-| Production check | `php artisan hr:production-check` (must pass before traffic is switched) |
+| API | `php artisan serve` (http://localhost:8000) |
+| Queue worker | `php artisan queue:work database --tries=3 --backoff=60` (emails, exports, large imports) |
+| Scheduler | `php artisan schedule:work` (`php artisan schedule:list` shows every job) |
+
+Run the three in separate terminals. Without a queue worker, emails, queued exports and large imports wait in the
+`jobs` table.
 
 | URL | What |
 |---|---|
-| `/api/v1/...` | The API (versioned) |
-| `/docs/swagger`, `/docs/api`, `/docs/api.json` | API documentation (development only; 403 in production) |
-| `/up` | Health check (database and scheduler heartbeat) |
+| `/api/v1/...` | The API |
+| `/docs/swagger`, `/docs/api`, `/docs/api.json` | Live API documentation (not available in production: 403) |
+| `/up` | Health check (database, and the scheduler heartbeat when `HEALTH_SCHEDULER_MAX_MINUTES` is set) |
 
-The API answers in English by default; send `Accept-Language: ar` for Arabic. Emails and notifications follow each user's saved language; PDF and Word documents are always Arabic. Every `/api/*` response is JSON.
+The API answers in English unless the request sends `Accept-Language: ar` (decision V28). Emails and notifications
+follow each user's saved language; PDF and Word documents are always Arabic.
 
-## Tests
+## Tests and quality gate
+
+The gate must pass before every push and is run by CI on every push and pull request:
 
 ```bash
-composer check           # the gate: Pint → Larastan level 8 → the full Pest suite (parallel)
-composer test            # tests only
-composer test:security   # open security specs (tests tagged `security-spec`); empty when nothing is open
-composer fix             # auto-fix code style
+vendor/bin/pint --test                                         # code style
+vendor/bin/phpstan analyse --no-progress --memory-limit=1G     # static analysis, level 8
+php artisan test --parallel --exclude-group=security-spec      # the full suite against PostgreSQL
+```
+
+`composer check` runs the three in order. Other scripts:
+
+```bash
+composer fix             # apply the code style
+composer test:security   # open security specs (group security-spec); "No tests found" is the expected state
 composer docs:openapi    # regenerate docs/openapi.json
-composer docs:types      # TypeScript types + Zod schemas for hr-front → storage/app/frontend-types/ (not committed)
 ```
 
 | Suite | Covers | Database |
 |---|---|---|
-| `Feature` | Endpoints, workflows and business rules, with factories | PostgreSQL `hr_test` |
-| `Security` | Exploit tests from the independent security review (`tests/Security/`) | PostgreSQL `hr_test` |
-| `Architecture` | Code conventions (strict types, thin controllers, actions with `handle()`) | none |
-| `Unit` | Pure calculations | none |
+| `tests/Feature` | Endpoints, workflows and business rules, built with factories | PostgreSQL `hr_test` |
+| `tests/Security` | Security regression tests: access to other people's records, scoping, masking, two-person rules | PostgreSQL `hr_test` |
+| `tests/Architecture` | Conventions (strict types, thin controllers, actions with `handle()`, base classes) | none |
+| `tests/Unit` | Pure calculations | none |
 
-`composer test:security` exits non-zero with "No tests found" when no spec is open: that is the expected state.
-Run tests in parallel (`php artisan test --parallel --processes=6`, the gate uses 12); PostgreSQL needs
-`max_locks_per_transaction=256` (set in `compose.yaml`; an existing container: `ALTER SYSTEM SET max_locks_per_transaction = 256` and restart).
+**OpenAPI contract check.** Every JSON response a feature test receives from `/api/v1` is validated against the
+OpenAPI document generated from the current code: the route, the status and the body schema must be documented. The
+`OPENAPI_CONTRACT` variable selects the mode: unset or `fail` (default, used by the gate) fails the test; `report`
+appends each mismatch as a JSON line to the file named in `OPENAPI_CONTRACT_REPORT`; `off` disables the check.
+`OPENAPI_CONTRACT_SPEC` checks against a given document instead of a freshly generated one.
 
-## Deployment
+**Security tests.** `tests/Security` must stay green. Its assertions encode the access rules and are changed only
+together with the business decision they test.
 
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): server, `.env`, nginx, queue and scheduler, backups and restore
-drills, monitoring, the fingerprint-device setup and the go-live checklist. The mandatory pre-launch security checklist
-is §7 of [`docs/security/audit-2026-11.md`](docs/security/audit-2026-11.md).
+Running several test runs at the same time on one machine: give each run its own database with
+`DB_DATABASE=hr_test_<n>` (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/API.md`](docs/API.md) | Using the API: authentication, conventions, errors, every screen's endpoints, exports, imports, notifications |
+| [`docs/openapi.json`](docs/openapi.json) | OpenAPI 3.1 contract of every endpoint (316 paths) |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Server setup, configuration, queue and scheduler, backups, upgrades, the go-live checklist |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Register of the business decisions referenced in code and docs (V29, LV-R17, …) |
+| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | The original business requirements and the reason for each rule |
+| [`docs/ERD.md`](docs/ERD.md) | Database diagrams per module and the full table list |
+| [`CHANGELOG.md`](CHANGELOG.md) | Changes to the API contract, newest first |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, commits, the gate, testing and coding conventions |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Security design, testing, operator duties, reporting a vulnerability |
 
 ## License
 
-Proprietary: internal use by the company only.
+Proprietary. All rights reserved.

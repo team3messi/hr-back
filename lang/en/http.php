@@ -5,4 +5,8 @@ return [
     'not_found' => 'The requested item was not found.',
     // BE-03: the default 403 (a denial without a message of its own).
     'forbidden' => 'You are not allowed to do this.',
+    // V28: the default 401 (no or expired access token).
+    'unauthenticated' => 'Unauthenticated.',
+    // V28: the default 429 (a rate limit; Retry-After says when to try again).
+    'too_many_attempts' => 'Too Many Attempts.',
 ];

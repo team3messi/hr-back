@@ -48,7 +48,7 @@ it('H-04: an HR member cannot change their own job, department or hire date', fu
 })->with(['job_title_id', 'department_id', 'hire_date']);
 
 it('H-04: an HR member cannot write off custody they hold', function () {
-    $record = w3Custody($this->w->hr->employee, '2');
+    $record = makeCustody($this->w->hr->employee, '2');
     Sanctum::actingAs($this->w->hr);
 
     $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1', 'reason' => 'lost'])->assertForbidden();

@@ -17,7 +17,7 @@ use Modules\Requests\Models\FaultReport;
 use Modules\Store\Models\ItemRequest;
 use Modules\Store\Models\ItemRequestLine;
 
-require_once __DIR__.'/w3_needs_helpers.php';
+require_once __DIR__.'/needs_helpers.php';
 
 /*
 | One request of every type for $w->employee, one day apart (oldest first):
@@ -26,7 +26,7 @@ require_once __DIR__.'/w3_needs_helpers.php';
 */
 beforeEach(function (): void {
     $this->travelTo('2026-11-10 09:00:00');
-    $this->w = w3NeedsWorld();
+    $this->w = needsWorld();
     $w = $this->w;
     $e = $w->employee->employee;
     $at = fn (int $day): string => sprintf('2026-11-%02d 09:00:00', $day);
@@ -43,18 +43,18 @@ beforeEach(function (): void {
     ]);
 
     $this->travelTo($at(3));
-    $this->need = w3SubmitNeed($w->employee, ['title' => 'طلب قرطاسية']);
-    w3ActingAs($w->manager);
-    test()->postJson('/api/v1/approval-steps/'.w3PendingStep($this->need)->id.'/approve')->assertOk();
-    w3ActingAs($w->admin);
-    test()->postJson('/api/v1/approval-steps/'.w3PendingStep($this->need)->id.'/approve', ['note' => 'تمت الموافقة'])->assertOk();
+    $this->need = submitNeed($w->employee, ['title' => 'طلب قرطاسية']);
+    actingAsUser($w->manager);
+    test()->postJson('/api/v1/approval-steps/'.pendingNeedStep($this->need)->id.'/approve')->assertOk();
+    actingAsUser($w->admin);
+    test()->postJson('/api/v1/approval-steps/'.pendingNeedStep($this->need)->id.'/approve', ['note' => 'تمت الموافقة'])->assertOk();
 
     $this->item = ItemRequest::factory()->create(['employee_id' => $e->id, 'submitted_by_user_id' => $w->manager->id, 'created_at' => $at(4)]);
     ItemRequestLine::factory()->count(2)->create(['item_request_id' => $this->item->id]);
     $this->fingerprint = FingerprintCorrection::factory()->create(['employee_id' => $e->id, 'date' => '2026-11-04', 'submitted_by_user_id' => $w->employee->id, 'created_at' => $at(5)]);
 
     $this->travelTo($at(6));
-    w3ActingAs($w->employee);
+    actingAsUser($w->employee);
     $this->memo = Memo::query()->findOrFail(test()->postJson('/api/v1/memos', ['type' => 'problem', 'subject' => 'تعطل التكييف', 'body' => 'x'])->assertCreated()->json('data.id'));
 
     $this->fault = FaultReport::factory()->create([
@@ -69,37 +69,37 @@ const W3_ALL_TYPES = ['fault_report', 'memo', 'fingerprint_correction', 'item_re
 
 it('lists all 7 types newest first, for the employee, their managers and Administration', function (): void {
     foreach ([$this->w->employee, $this->w->manager, $this->w->topManager, $this->w->admin] as $viewer) {
-        w3ActingAs($viewer);
+        actingAsUser($viewer);
         expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(W3_ALL_TYPES);
     }
 });
 
 it('returns 404 to anyone else, and for an unknown employee', function (): void {
-    $plain = w3InDepartment(w3User(), $this->w->ops);
-    $systemAdmin = w3InDepartment(w3User(Role::SystemAdmin), $this->w->ops);
+    $plain = moveUserToDepartment(userWithRoleList(), $this->w->ops);
+    $systemAdmin = moveUserToDepartment(userWithRoleList(Role::SystemAdmin), $this->w->ops);
     foreach ([$this->w->colleague, $plain, $systemAdmin] as $viewer) {
-        w3ActingAs($viewer);
+        actingAsUser($viewer);
         $this->getJson($this->url)->assertNotFound();
     }
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->getJson('/api/v1/employees/'.fake()->uuid().'/request-history')->assertNotFound();
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $this->getJson("{$this->url}?type[]=nope")->assertNotFound(); // authorized before validation
 });
 
 it('keeps each type\'s own visibility: HR sees everything (incl. fault reports), managers only fault reports filed in their departments', function (): void {
-    w3ActingAs($this->w->hr);
+    actingAsUser($this->w->hr);
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(W3_ALL_TYPES);
 
     FaultReport::factory()->create(['reporter_employee_id' => $this->w->employee->employee_id, 'department_id' => $this->w->ops->id]);
-    w3ActingAs($this->w->manager);
+    actingAsUser($this->w->manager);
     expect(collect($this->getJson($this->url)->json('data'))->where('type', 'fault_report'))->toHaveCount(1);
-    w3ActingAs($this->w->employee);
+    actingAsUser($this->w->employee);
     expect(collect($this->getJson($this->url)->json('data'))->where('type', 'fault_report'))->toHaveCount(2);
 });
 
 it('describes each row: status, pending step, submitter, decision, outcome, link; never reasons', function (): void {
-    w3ActingAs($this->w->manager);
+    actingAsUser($this->w->manager);
     $rows = collect($this->getJson($this->url)->assertOk()->json('data'))->keyBy('type');
 
     expect($rows['memo'])->toMatchArray(['number' => $this->memo->number, 'title' => 'تعطل التكييف', 'status' => 'pending', 'decision' => null, 'path' => "/requests/memo/{$this->memo->id}"])
@@ -121,7 +121,7 @@ it('describes each row: status, pending step, submitter, decision, outcome, link
 });
 
 it('filters by type, status and dates', function (): void {
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     expect($this->getJson("{$this->url}?type[]=memo&type[]=leave")->json('data.*.type'))->toBe(['memo', 'leave'])
         ->and($this->getJson("{$this->url}?status=pending")->json('data.*.type'))->toBe(['memo', 'fingerprint_correction', 'item_request', 'hourly_leave'])
         ->and($this->getJson("{$this->url}?from=2026-11-03&to=2026-11-05")->json('data.*.type'))->toBe(['fingerprint_correction', 'item_request', 'administrative_need']);
@@ -130,7 +130,7 @@ it('filters by type, status and dates', function (): void {
 });
 
 it('pages with a cursor without gaps or duplicates', function (): void {
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $seen = [];
     $url = "{$this->url}?per_page=3";
 
@@ -145,7 +145,7 @@ it('pages with a cursor without gaps or duplicates', function (): void {
 });
 
 it('runs a fixed number of queries whatever the number of rows', function (): void {
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -167,12 +167,12 @@ it('runs a fixed number of queries whatever the number of rows', function (): vo
 });
 
 it('shows org-wide viewers only the types of the permissions they hold', function (): void {
-    $storekeeper = w3InDepartment(w3User(Role::Storekeeper), $this->w->ops); // store.view_all
-    $ceo = w3InDepartment(w3User(Role::Ceo), $this->w->ops); // attendance.view_all
+    $storekeeper = moveUserToDepartment(userWithRoleList(Role::Storekeeper), $this->w->ops); // store.view_all
+    $ceo = moveUserToDepartment(userWithRoleList(Role::Ceo), $this->w->ops); // attendance.view_all
 
-    w3ActingAs($storekeeper);
+    actingAsUser($storekeeper);
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(['item_request']);
-    w3ActingAs($ceo);
+    actingAsUser($ceo);
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(['fingerprint_correction'])
         ->and($this->getJson("{$this->url}?type[]=memo")->assertOk()->json('data'))->toBe([]);
 });
@@ -180,27 +180,27 @@ it('shows org-wide viewers only the types of the permissions they hold', functio
 it('keeps a terminated (soft-deleted) employee\'s history for org-wide viewers only', function (): void {
     $this->w->employee->employee->delete();
 
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(W3_ALL_TYPES);
-    w3ActingAs($this->w->colleague);
+    actingAsUser($this->w->colleague);
     $this->getJson($this->url)->assertNotFound();
 });
 
 it('follows the CURRENT manager after a transfer', function (): void {
     $sales = Department::factory()->create();
-    $salesManager = w3ManagerOf($sales);
+    $salesManager = managerUserOf($sales);
     $this->w->employee->employee->update(['department_id' => $sales->id]);
 
-    w3ActingAs($salesManager); // everything except the fault report filed in IT
+    actingAsUser($salesManager); // everything except the fault report filed in IT
     expect($this->getJson($this->url)->assertOk()->json('data.*.type'))->toBe(array_values(array_diff(W3_ALL_TYPES, ['fault_report'])));
-    w3ActingAs($this->w->manager);
+    actingAsUser($this->w->manager);
     $this->getJson($this->url)->assertNotFound();
 });
 
 it('shows a rejection and its note to the manager, as the request\'s own timeline does', function (): void {
-    $need = w3SubmitNeed($this->w->employee, ['title' => 'شاشة']);
-    w3ActingAs($this->w->manager);
-    $this->postJson('/api/v1/approval-steps/'.w3PendingStep($need)->id.'/reject', ['reason' => 'غير ضروري'])->assertOk();
+    $need = submitNeed($this->w->employee, ['title' => 'شاشة']);
+    actingAsUser($this->w->manager);
+    $this->postJson('/api/v1/approval-steps/'.pendingNeedStep($need)->id.'/reject', ['reason' => 'غير ضروري'])->assertOk();
     $own = $this->getJson("/api/v1/administrative-needs/{$need->id}")->assertOk()->json('data.approval.steps.0.note');
 
     $row = collect($this->getJson($this->url)->assertOk()->json('data'))->firstWhere('id', $need->id);
@@ -211,7 +211,7 @@ it('shows a rejection and its note to the manager, as the request\'s own timelin
 
 it('never lists complaints', function (): void {
     expect(array_column(RequestHistoryType::cases(), 'value'))->not->toContain('complaint');
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $this->getJson("{$this->url}?type[]=complaint")->assertUnprocessable();
 });
 
@@ -226,7 +226,7 @@ it('pages ties on submitted_at by id across types, and caps per_page at 100', fu
     ];
     rsort($ids);
 
-    w3ActingAs($this->w->admin);
+    actingAsUser($this->w->admin);
     $seen = [];
     $url = "{$this->url}?per_page=2";
     while ($url !== null) {

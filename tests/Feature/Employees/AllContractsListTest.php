@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->active = Contract::factory()->create(['employee_id' => $e->id, 'type' => 'fixed_term', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'salary' => '900000.00']);
     $this->ended = Contract::factory()->create(['employee_id' => $e->id, 'type' => 'fixed_term', 'starts_on' => '2025-01-01', 'ends_on' => '2025-12-31', 'salary' => '800000.00']);
     $this->upcoming = Contract::factory()->create(['employee_id' => Employee::factory()->create()->id, 'type' => 'permanent', 'starts_on' => '2027-01-01', 'ends_on' => null, 'salary' => null]);
-    Sanctum::actingAs(w2User([Role::Hr]));
+    Sanctum::actingAs(userWithRoles([Role::Hr]));
 });
 
 it('filters by status, ends_before and employment type, soonest end first', function () {

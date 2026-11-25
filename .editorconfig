@@ -1,5 +1,6 @@
 root = true
 
+# Everything: UTF-8, LF line endings, a final newline, no trailing whitespace, 4-space indents.
 [*]
 charset = utf-8
 end_of_line = lf
@@ -8,11 +9,18 @@ indent_style = space
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.md]
-trim_trailing_whitespace = false
+# PHP (Pint, PSR-12 / Laravel preset), XML (phpunit.xml), NEON (phpstan.neon): 4 spaces.
+[*.{php,xml,neon}]
+indent_size = 4
 
+# JSON: 4 spaces, as Composer and the OpenAPI export write it.
+[*.json]
+indent_size = 4
+
+# YAML (compose.yaml, CI workflows): 2 spaces.
 [*.{yml,yaml}]
 indent_size = 2
 
-[{compose,docker-compose}.{yml,yaml}]
-indent_size = 4
+# Markdown: two trailing spaces are a line break.
+[*.md]
+trim_trailing_whitespace = false

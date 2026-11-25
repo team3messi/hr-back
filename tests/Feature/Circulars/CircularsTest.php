@@ -12,22 +12,22 @@ use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
 
-require_once __DIR__.'/../Requests/w3_needs_helpers.php';
+require_once __DIR__.'/../Requests/needs_helpers.php';
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-01 09:00:00'); // Tuesday
-    $this->w = w3NeedsWorld();
+    $this->w = needsWorld();
 });
 
-function w3Publish(array $payload): TestResponse
+function publishCircular(array $payload): TestResponse
 {
     return test()->postJson('/api/v1/circulars', ['title' => 'تعميم الدوام', 'body' => 'يبدأ الدوام الساعة الثامنة.', ...$payload]);
 }
 
 describe('publishing', function (): void {
     it('lets a manager publish to their department subtree, numbered, recipients frozen and notified', function (): void {
-        w3ActingAs($this->w->manager);
-        $id = w3Publish(['scope' => 'department', 'department_id' => $this->w->it->id])
+        actingAsUser($this->w->manager);
+        $id = publishCircular(['scope' => 'department', 'department_id' => $this->w->it->id])
             ->assertCreated()
             ->assertJsonPath('data.number', 'CR-2026-0001')
             ->assertJsonPath('data.requires_acknowledgment', false)
@@ -40,16 +40,16 @@ describe('publishing', function (): void {
     });
 
     it('forbids a manager from publishing to another department or organization-wide', function (): void {
-        w3ActingAs($this->w->manager);
-        w3Publish(['scope' => 'department', 'department_id' => $this->w->ops->id])->assertForbidden();
-        w3Publish(['scope' => 'all_employees'])->assertForbidden();
-        w3ActingAs($this->w->employee);
-        w3Publish(['scope' => 'department', 'department_id' => $this->w->it->id])->assertForbidden();
+        actingAsUser($this->w->manager);
+        publishCircular(['scope' => 'department', 'department_id' => $this->w->ops->id])->assertForbidden();
+        publishCircular(['scope' => 'all_employees'])->assertForbidden();
+        actingAsUser($this->w->employee);
+        publishCircular(['scope' => 'department', 'department_id' => $this->w->it->id])->assertForbidden();
     });
 
     it('sends Administration circulars to department heads with mandatory acknowledgment', function (): void {
-        w3ActingAs($this->w->admin);
-        $id = w3Publish(['scope' => 'department_heads', 'requires_acknowledgment' => false])
+        actingAsUser($this->w->admin);
+        $id = publishCircular(['scope' => 'department_heads', 'requires_acknowledgment' => false])
             ->assertCreated()
             ->assertJsonPath('data.requires_acknowledgment', true)
             ->json('data.id');
@@ -60,9 +60,9 @@ describe('publishing', function (): void {
 
     it('sends to all active employees except the author, and to chosen departments subtrees', function (): void {
         $this->w->colleague->employee->update(['status' => EmployeeStatus::Terminated]);
-        w3ActingAs($this->w->admin);
-        $all = w3Publish(['scope' => 'all_employees'])->assertCreated()->json('data.id');
-        $chosen = w3Publish(['scope' => 'departments', 'department_ids' => [$this->w->gm->id]])->assertCreated()->json('data.id');
+        actingAsUser($this->w->admin);
+        $all = publishCircular(['scope' => 'all_employees'])->assertCreated()->json('data.id');
+        $chosen = publishCircular(['scope' => 'departments', 'department_ids' => [$this->w->gm->id]])->assertCreated()->json('data.id');
 
         $allIds = CircularRecipient::query()->where('circular_id', $all)->pluck('employee_id')->all();
         expect($allIds)->not->toContain($this->w->admin->employee_id)
@@ -73,20 +73,20 @@ describe('publishing', function (): void {
     });
 
     it('validates the payload for an organizational publisher', function (): void {
-        w3ActingAs($this->w->admin);
-        w3Publish(['scope' => 'departments'])->assertUnprocessable()->assertJsonValidationErrors('department_ids');
-        w3Publish(['scope' => 'nope'])->assertUnprocessable()->assertJsonValidationErrors('scope');
+        actingAsUser($this->w->admin);
+        publishCircular(['scope' => 'departments'])->assertUnprocessable()->assertJsonValidationErrors('department_ids');
+        publishCircular(['scope' => 'nope'])->assertUnprocessable()->assertJsonValidationErrors('scope');
     });
 });
 
 describe('reading and acknowledging', function (): void {
     beforeEach(function (): void {
-        w3ActingAs($this->w->admin);
-        $this->circular = Circular::query()->findOrFail(w3Publish(['scope' => 'departments', 'department_ids' => [$this->w->it->id], 'requires_acknowledgment' => true])->json('data.id'));
+        actingAsUser($this->w->admin);
+        $this->circular = Circular::query()->findOrFail(publishCircular(['scope' => 'departments', 'department_ids' => [$this->w->it->id], 'requires_acknowledgment' => true])->json('data.id'));
     });
 
     it('records the first read and the acknowledgment, idempotently', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson("/api/v1/circulars/{$this->circular->id}")->assertOk()->assertJsonPath('data.my_receipt.acknowledged_at', null);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
         $first = CircularRecipient::query()->where('employee_id', $this->w->employee->employee_id)->firstOrFail();
@@ -98,16 +98,16 @@ describe('reading and acknowledging', function (): void {
     });
 
     it('hides a circular from non-recipients', function (): void {
-        w3ActingAs($this->w->hr); // circulars.view_all
+        actingAsUser($this->w->hr); // circulars.view_all
         $this->getJson("/api/v1/circulars/{$this->circular->id}")->assertOk();
-        w3ActingAs($this->w->topManager); // not a recipient (GM is not under IT)
+        actingAsUser($this->w->topManager); // not a recipient (GM is not under IT)
         $this->getJson("/api/v1/circulars/{$this->circular->id}")->assertForbidden();
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertForbidden();
         $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients")->assertForbidden();
     });
 
     it('lists received circulars pending my acknowledgment', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->getJson('/api/v1/circulars?pending_acknowledgment=1')->assertOk()->assertJsonCount(1, 'data');
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
         $this->getJson('/api/v1/circulars?pending_acknowledgment=1')->assertOk()->assertJsonCount(0, 'data');
@@ -115,20 +115,20 @@ describe('reading and acknowledging', function (): void {
     });
 
     it('shows the recipients view to the author with an acknowledged filter', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=0")->assertOk()->assertJsonCount(2, 'data'); // manager + colleague
         $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=1")->assertOk()->assertJsonCount(1, 'data');
     });
 
     it('gives each recipient row its department at publication and circular-wide counts (W-8)', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
         $this->w->colleague->employee->update(['department_id' => $this->w->ops->id]); // moved after publication
         $frozen = CircularRecipient::query()->where('circular_id', $this->circular->id)->where('employee_id', $this->w->colleague->employee_id)->firstOrFail();
 
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $response = $this->getJson("/api/v1/circulars/{$this->circular->id}/recipients?acknowledged=0")->assertOk()
             ->assertJsonPath('meta.total', 2) // Laravel's row count for the filter
             ->assertJsonPath('meta.acknowledged', 1) // the whole circular, filter ignored
@@ -141,20 +141,20 @@ describe('reading and acknowledging', function (): void {
     });
 
     it('withdraws with a reason, notifies recipients, and blocks acknowledgment', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-        w3ActingAs($this->w->admin);
+        actingAsUser($this->w->admin);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/withdraw")->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->postJson("/api/v1/circulars/{$this->circular->id}/withdraw", ['reason' => 'صدر خطأ'])->assertOk()->assertJsonPath('data.withdraw_reason', 'صدر خطأ');
         $this->postJson("/api/v1/circulars/{$this->circular->id}/withdraw", ['reason' => 'again'])->assertUnprocessable();
 
         expect(DatabaseNotification::query()->where('type', 'circular.withdrawn')->where('notifiable_id', $this->w->employee->id)->exists())->toBeTrue();
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertUnprocessable();
     });
 
     it('reminds pending recipients after 2 working days, then every 2 working days', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
         $action = app(SendAcknowledgmentReminders::class);
 
@@ -189,7 +189,7 @@ describe('reading and acknowledging', function (): void {
     });
 
     it('feeds the monthly acknowledgment stats per department', function (): void {
-        w3ActingAs($this->w->employee);
+        actingAsUser($this->w->employee);
         $this->postJson("/api/v1/circulars/{$this->circular->id}/acknowledge")->assertOk();
         $stats = app(AcknowledgmentStats::class)->forDepartment($this->w->it, 2026, 12);
 
@@ -200,11 +200,11 @@ describe('reading and acknowledging', function (): void {
 
 it('names the author in the request language (their employee name), on create, show and list', function (): void {
     $this->w->manager->employee->update(['full_name_ar' => 'حيدر الزبيدي', 'full_name_en' => 'Haidar Al-Zubaidi']);
-    w3ActingAs($this->w->manager);
+    actingAsUser($this->w->manager);
     $id = $this->withHeader('Accept-Language', 'en')->postJson('/api/v1/circulars', ['scope' => 'department', 'department_id' => $this->w->it->id, 'title' => 'Hours', 'body' => 'From 8.'])
         ->assertCreated()->assertJsonPath('data.author.name', 'Haidar Al-Zubaidi')->json('data.id');
 
-    w3ActingAs($this->w->employee);
+    actingAsUser($this->w->employee);
     $this->withHeader('Accept-Language', 'en')->getJson("/api/v1/circulars/{$id}")->assertOk()->assertJsonPath('data.author.name', 'Haidar Al-Zubaidi');
     $this->withHeader('Accept-Language', 'ar')->getJson('/api/v1/circulars')->assertOk()->assertJsonPath('data.0.author.name', 'حيدر الزبيدي');
 });

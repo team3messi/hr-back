@@ -10,7 +10,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Organization\Models\Department;
 
-require_once __DIR__.'/w3_helpers.php';
+require_once __DIR__.'/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -22,7 +22,7 @@ describe('GET schedule-assignments', function () {
         $department = Department::factory()->create();
         ScheduleAssignment::factory()->create(['work_schedule_id' => $this->schedule->id]);
         ScheduleAssignment::factory()->forDepartment($department)->create(['work_schedule_id' => $this->schedule->id]);
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedule-assignments')
             ->assertOk()
@@ -37,7 +37,7 @@ describe('GET schedule-assignments', function () {
         ScheduleAssignment::factory()->create(['effective_from' => '2026-01-01', 'effective_to' => '2026-06-30']);
         $deptAssignment = ScheduleAssignment::factory()->forDepartment($department)->create();
         $empAssignment = ScheduleAssignment::factory()->forEmployee($employee)->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedule-assignments?scope=department')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $deptAssignment->id);
         $this->getJson("/api/v1/schedule-assignments?department_id={$department->id}")->assertJsonCount(1, 'data')->assertJsonPath('data.0.department.id', $department->id);
@@ -47,20 +47,20 @@ describe('GET schedule-assignments', function () {
     });
 
     it('validates filters', function () {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->getJson('/api/v1/schedule-assignments?scope=team&active_on=19-11-2026')
             ->assertUnprocessable()->assertJsonValidationErrors(['scope', 'active_on']);
     });
 
     it('is forbidden without schedules.view_all', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->getJson('/api/v1/schedule-assignments')->assertForbidden();
-    })->with(w3PlainRoles());
+    })->with(plainRoles());
 
     it('is forbidden for a department manager', function () {
-        w3ActingAs(w3ManagerOf(Department::factory()->create()));
+        actingAsUser(managerUserOf(Department::factory()->create()));
 
         $this->getJson('/api/v1/schedule-assignments')->assertForbidden();
     });
@@ -74,7 +74,7 @@ describe('POST schedule-assignments', function () {
     it('creates company, department and employee assignments', function () {
         $department = Department::factory()->create();
         $employee = Employee::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', [
             'work_schedule_id' => $this->schedule->id, 'scope' => 'company', 'effective_from' => '2026-01-01',
@@ -93,7 +93,7 @@ describe('POST schedule-assignments', function () {
     });
 
     it('requires scope and target to be consistent', function (array $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
         $payload = array_map(fn ($value) => match ($value) {
             'DEPT' => Department::factory()->create()->id,
             'EMP' => Employee::factory()->create()->id,
@@ -111,7 +111,7 @@ describe('POST schedule-assignments', function () {
     ]);
 
     it('validates the payload', function (array $payload, string $error) {
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', ['work_schedule_id' => $this->schedule->id, 'scope' => 'company', 'effective_from' => '2026-01-01', ...$payload])
             ->assertUnprocessable()->assertJsonValidationErrors($error);
@@ -126,7 +126,7 @@ describe('POST schedule-assignments', function () {
 
     it('rejects an inactive schedule', function () {
         $inactive = WorkSchedule::factory()->create(['is_active' => false]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', ['work_schedule_id' => $inactive->id, 'scope' => 'company', 'effective_from' => '2026-01-01'])
             ->assertUnprocessable()->assertJsonValidationErrors('work_schedule_id');
@@ -135,7 +135,7 @@ describe('POST schedule-assignments', function () {
     it('rejects overlapping ranges for the same target', function (?string $existingTo, string $from, ?string $to) {
         $department = Department::factory()->create();
         ScheduleAssignment::factory()->forDepartment($department)->create(['effective_from' => '2026-03-01', 'effective_to' => $existingTo]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', [
             'work_schedule_id' => $this->schedule->id, 'scope' => 'department', 'department_id' => $department->id,
@@ -152,7 +152,7 @@ describe('POST schedule-assignments', function () {
     it('allows adjacent ranges and other targets', function () {
         $department = Department::factory()->create();
         ScheduleAssignment::factory()->forDepartment($department)->create(['effective_from' => '2026-03-01', 'effective_to' => '2026-06-30']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', [
             'work_schedule_id' => $this->schedule->id, 'scope' => 'department', 'department_id' => $department->id, 'effective_from' => '2026-07-01',
@@ -167,7 +167,7 @@ describe('POST schedule-assignments', function () {
 
     it('rejects two overlapping company assignments', function () {
         ScheduleAssignment::factory()->create(['effective_from' => '2020-01-01']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', ['work_schedule_id' => $this->schedule->id, 'scope' => 'company', 'effective_from' => '2026-01-01'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_from');
@@ -175,7 +175,7 @@ describe('POST schedule-assignments', function () {
 
     it('allows assigning a terminated employee', function () {
         $employee = Employee::factory()->terminated()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->postJson('/api/v1/schedule-assignments', [
             'work_schedule_id' => $this->schedule->id, 'scope' => 'employee', 'employee_id' => $employee->id, 'effective_from' => '2026-01-01',
@@ -183,11 +183,11 @@ describe('POST schedule-assignments', function () {
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->postJson('/api/v1/schedule-assignments', ['work_schedule_id' => $this->schedule->id, 'scope' => 'company', 'effective_from' => '2026-01-01'])
             ->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->postJson('/api/v1/schedule-assignments', [])->assertUnauthorized();
@@ -197,7 +197,7 @@ describe('POST schedule-assignments', function () {
 describe('PATCH schedule-assignments/{id}', function () {
     it('updates dates without conflicting with itself', function () {
         $assignment = ScheduleAssignment::factory()->create(['effective_from' => '2026-01-01']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-assignments/{$assignment->id}", ['effective_to' => '2026-12-31'])
             ->assertOk()->assertJsonPath('data.effective_to', '2026-12-31');
@@ -206,7 +206,7 @@ describe('PATCH schedule-assignments/{id}', function () {
     it('changes the scope when the target is changed consistently', function () {
         $assignment = ScheduleAssignment::factory()->create();
         $employee = Employee::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-assignments/{$assignment->id}", ['scope' => 'department'])
             ->assertUnprocessable()->assertJsonValidationErrors('department_id');
@@ -218,7 +218,7 @@ describe('PATCH schedule-assignments/{id}', function () {
         $department = Department::factory()->create();
         ScheduleAssignment::factory()->forDepartment($department)->create(['effective_from' => '2026-07-01']);
         $first = ScheduleAssignment::factory()->forDepartment($department)->create(['effective_from' => '2026-01-01', 'effective_to' => '2026-06-30']);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-assignments/{$first->id}", ['effective_to' => '2026-07-15'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_from');
@@ -228,7 +228,7 @@ describe('PATCH schedule-assignments/{id}', function () {
         $assignment = ScheduleAssignment::factory()->create(['effective_from' => '2026-01-01']);
         $assignment->schedule->update(['is_active' => false]);
         $inactive = WorkSchedule::factory()->create(['is_active' => false]);
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->patchJson("/api/v1/schedule-assignments/{$assignment->id}", ['effective_to' => '2026-12-31'])->assertOk();
         $this->patchJson("/api/v1/schedule-assignments/{$assignment->id}", ['work_schedule_id' => $inactive->id])
@@ -236,7 +236,7 @@ describe('PATCH schedule-assignments/{id}', function () {
     });
 
     it('is forbidden for a role without calendar rights (storekeeper)', function () {
-        w3ActingAs(w3User(Role::Storekeeper));
+        actingAsUser(userWithRoleList(Role::Storekeeper));
 
         $this->patchJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id, ['effective_to' => '2030-01-01'])->assertForbidden();
     });
@@ -245,7 +245,7 @@ describe('PATCH schedule-assignments/{id}', function () {
 describe('DELETE schedule-assignments/{id}', function () {
     it('deletes an assignment', function () {
         $assignment = ScheduleAssignment::factory()->create();
-        w3ActingAs(w3User(Role::Hr));
+        actingAsUser(userWithRoleList(Role::Hr));
 
         $this->deleteJson("/api/v1/schedule-assignments/{$assignment->id}")->assertNoContent();
 
@@ -253,10 +253,10 @@ describe('DELETE schedule-assignments/{id}', function () {
     });
 
     it('is forbidden without schedules.manage', function (Role $role) {
-        w3ActingAs(w3User($role));
+        actingAsUser(userWithRoleList($role));
 
         $this->deleteJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id)->assertForbidden();
-    })->with([...w3PlainRoles()]);
+    })->with([...plainRoles()]);
 
     it('requires authentication', function () {
         $this->deleteJson('/api/v1/schedule-assignments/'.ScheduleAssignment::factory()->create()->id)->assertUnauthorized();

@@ -17,20 +17,20 @@ use Modules\Requests\Services\AttachmentStore;
 use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
-require_once __DIR__.'/../Calendar/w3_helpers.php';
+require_once __DIR__.'/../Calendar/helpers.php';
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     Storage::fake('local');
 
     $this->department = Department::factory()->create();
-    $this->reporter = w3User();
+    $this->reporter = userWithRoleList();
     $this->reporter->employee->update(['department_id' => $this->department->id]);
     $this->report = FaultReport::factory()->forReporter($this->reporter->employee()->firstOrFail())->create();
     $this->store = app(AttachmentStore::class);
 });
 
-function w3Attach(FaultReport $report, bool $restricted = false): RequestAttachment
+function attachToFaultReport(FaultReport $report, bool $restricted = false): RequestAttachment
 {
     return app(AttachmentStore::class)->store($report, UploadedFile::fake()->create('scan.pdf', 20, 'application/pdf'), null, $restricted);
 }
@@ -69,11 +69,11 @@ describe('AttachmentStore::store', function () {
 describe('GET attachments/{id}/download', function () {
     it('returns a 5-minute signed link to whoever may see the request', function (string $who) {
         $this->travelTo('2026-11-19 10:00:00');
-        $attachment = w3Attach($this->report);
-        w3ActingAs(match ($who) {
+        $attachment = attachToFaultReport($this->report);
+        actingAsUser(match ($who) {
             'reporter' => $this->reporter,
-            'manager' => w3ManagerOf($this->department),
-            'hr' => w3User(Role::Hr),
+            'manager' => managerUserOf($this->department),
+            'hr' => userWithRoleList(Role::Hr),
         });
 
         $response = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertOk();
@@ -84,47 +84,47 @@ describe('GET attachments/{id}/download', function () {
     })->with(['reporter', 'manager', 'hr']);
 
     it('refuses users who cannot see the request', function (string $who) {
-        $attachment = w3Attach($this->report);
-        w3ActingAs(match ($who) {
-            'colleague' => w3User(),
-            'other manager' => w3ManagerOf(Department::factory()->create()),
+        $attachment = attachToFaultReport($this->report);
+        actingAsUser(match ($who) {
+            'colleague' => userWithRoleList(),
+            'other manager' => managerUserOf(Department::factory()->create()),
         });
 
         $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertNotFound();
     })->with(['colleague', 'other manager']);
 
     it('opens a restricted attachment only for the requester and HR, never for managers', function () {
-        $attachment = w3Attach($this->report, restricted: true);
+        $attachment = attachToFaultReport($this->report, restricted: true);
         $url = "/api/v1/attachments/{$attachment->id}/download";
 
-        foreach ([$this->reporter, w3User(Role::Hr)] as $allowed) {
-            w3ActingAs($allowed);
+        foreach ([$this->reporter, userWithRoleList(Role::Hr)] as $allowed) {
+            actingAsUser($allowed);
             $this->getJson($url)->assertOk();
         }
 
-        foreach ([w3ManagerOf($this->department), w3User()] as $refused) {
-            w3ActingAs($refused);
+        foreach ([managerUserOf($this->department), userWithRoleList()] as $refused) {
+            actingAsUser($refused);
             $this->getJson($url)->assertNotFound(); // Forbidden answers like unknown
         }
     });
 
     it('returns 404 for a deleted attachment', function () {
-        $attachment = w3Attach($this->report);
+        $attachment = attachToFaultReport($this->report);
         $attachment->delete();
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
 
         $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertNotFound();
     });
 
     it('requires authentication', function () {
-        $this->getJson('/api/v1/attachments/'.w3Attach($this->report)->id.'/download')->assertUnauthorized();
+        $this->getJson('/api/v1/attachments/'.attachToFaultReport($this->report)->id.'/download')->assertUnauthorized();
     });
 });
 
 describe('GET attachments/{id}/file (signed)', function () {
     it('streams the file with nosniff and audits the download against the requester', function () {
-        $attachment = w3Attach($this->report, restricted: true);
-        w3ActingAs($this->reporter);
+        $attachment = attachToFaultReport($this->report, restricted: true);
+        actingAsUser($this->reporter);
         $url = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->json('data.url');
         app('auth')->forgetGuards();
 
@@ -139,8 +139,8 @@ describe('GET attachments/{id}/file (signed)', function () {
 
     it('refuses a tampered or expired signature', function () {
         $this->travelTo('2026-11-19 10:00:00');
-        $attachment = w3Attach($this->report);
-        w3ActingAs($this->reporter);
+        $attachment = attachToFaultReport($this->report);
+        actingAsUser($this->reporter);
         $url = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->json('data.url');
 
         $this->get($url.'x')->assertForbidden();
@@ -149,9 +149,9 @@ describe('GET attachments/{id}/file (signed)', function () {
     });
 
     it('returns 404 when the file is missing', function () {
-        $attachment = w3Attach($this->report);
+        $attachment = attachToFaultReport($this->report);
         Storage::disk('local')->delete($attachment->file_path);
-        w3ActingAs($this->reporter);
+        actingAsUser($this->reporter);
 
         $this->get($this->getJson("/api/v1/attachments/{$attachment->id}/download")->json('data.url'))->assertNotFound();
     });
@@ -160,8 +160,8 @@ describe('GET attachments/{id}/file (signed)', function () {
 describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
     it('copies the file into the requester documents with the given type, once', function () {
         $type = DocumentType::factory()->create();
-        $attachment = w3Attach($this->report);
-        $hr = w3User(Role::Hr);
+        $attachment = attachToFaultReport($this->report);
+        $hr = userWithRoleList(Role::Hr);
 
         $document = $this->store->copyToEmployeeDocuments($attachment, $type->id, $hr->id);
 
@@ -183,7 +183,7 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
     });
 
     it('refuses to copy a restricted (medical) file into a manager-visible document type, but allows a hidden one', function () {
-        $attachment = w3Attach($this->report, restricted: true);
+        $attachment = attachToFaultReport($this->report, restricted: true);
 
         expect(fn () => $this->store->copyToEmployeeDocuments($attachment, DocumentType::factory()->visibleToManager()->create()->id, null))
             ->toThrow(ValidationException::class)
@@ -197,7 +197,7 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
 
     it('returns the document of a copy made concurrently and drops its own file (idempotent under the lock)', function () {
         $type = DocumentType::factory()->create();
-        $attachment = w3Attach($this->report);
+        $attachment = attachToFaultReport($this->report);
         $stale = RequestAttachment::query()->findOrFail($attachment->id); // loaded before the other copy
         $first = $this->store->copyToEmployeeDocuments($attachment, $type->id, null);
 
@@ -209,7 +209,7 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
     });
 
     it('removes the copied file when the document cannot be created', function () {
-        $attachment = w3Attach($this->report);
+        $attachment = attachToFaultReport($this->report);
 
         $type = DocumentType::factory()->create();
         EmployeeDocument::creating(fn () => throw new RuntimeException('insert failed')); // the document insert fails
@@ -222,17 +222,17 @@ describe('AttachmentStore::copyToEmployeeDocuments (D5)', function () {
 
 describe('signed links re-check access at download', function () {
     it('answers 404 alike for unknown and forbidden ids', function () {
-        $attachment = w3Attach($this->report);
-        w3ActingAs(w3User());
+        $attachment = attachToFaultReport($this->report);
+        actingAsUser(userWithRoleList());
 
         $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertNotFound();
         $this->getJson('/api/v1/attachments/'.fake()->uuid().'/download')->assertNotFound();
     });
 
     it('refuses a valid signed URL once the signer lost access or was disabled', function (string $how) {
-        $attachment = w3Attach($this->report);
-        $viewer = w3ManagerOf($this->department);
-        w3ActingAs($viewer);
+        $attachment = attachToFaultReport($this->report);
+        $viewer = managerUserOf($this->department);
+        actingAsUser($viewer);
         $url = $this->getJson("/api/v1/attachments/{$attachment->id}/download")->assertOk()->json('data.url');
         $this->get($url)->assertOk();
 
@@ -245,7 +245,7 @@ describe('signed links re-check access at download', function () {
     })->with(['disabled', 'no longer manager']);
 
     it('answers a bad signature alike for a real and an unknown id (resolved after the signature check)', function () {
-        $attachment = w3Attach($this->report);
+        $attachment = attachToFaultReport($this->report);
 
         $this->get("/api/v1/attachments/{$attachment->id}/file?signature=bad")->assertForbidden();
         $this->get('/api/v1/attachments/'.fake()->uuid().'/file?signature=bad')->assertForbidden();

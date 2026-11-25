@@ -24,25 +24,25 @@ use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Models\LeaveType;
 
-require_once __DIR__.'/../Requests/w3_needs_helpers.php';
+require_once __DIR__.'/../Requests/needs_helpers.php';
 
-if (! function_exists('w3AttendanceWorld')) {
-    function w3AttendanceWorld(): stdClass
+if (! function_exists('attendanceCorrectionWorld')) {
+    function attendanceCorrectionWorld(): stdClass
     {
         test()->travelTo('2026-11-24 18:00:00');
-        $w = w3NeedsWorld();
+        $w = needsWorld();
         ScheduleAssignment::factory()->create(['work_schedule_id' => WorkSchedule::factory()->withHours('08:00', '16:00')->create()->id]);
 
         return $w;
     }
 
-    function w3Punch(User $user, string $at, array $attributes = []): AttendancePunch
+    function makePunch(User $user, string $at, array $attributes = []): AttendancePunch
     {
         return AttendancePunch::factory()->create(['employee_id' => $user->employee_id, 'punched_at' => $at, ...$attributes]);
     }
 
     /** Approved leave of $user on $date (full day by default, or a half day / hours). */
-    function w3ApprovedLeave(User $user, string $date, DayPart $part = DayPart::Full, ?string $from = null, ?string $to = null): LeaveRequest
+    function approvedLeaveOn(User $user, string $date, DayPart $part = DayPart::Full, ?string $from = null, ?string $to = null): LeaveRequest
     {
         $leave = LeaveRequest::factory()->approved()->create([
             'employee_id' => $user->employee_id,
@@ -59,17 +59,12 @@ if (! function_exists('w3AttendanceWorld')) {
     }
 
     /** @param  array<string, mixed>  $payload */
-    function w3Correct(User $as, array $payload = []): TestResponse
+    function submitCorrection(User $as, array $payload = []): TestResponse
     {
-        w3ActingAs($as);
+        actingAsUser($as);
 
         return test()->postJson('/api/v1/attendance/corrections', [
             'date' => '2026-11-23', 'requested_in' => '08:00', 'requested_out' => '16:00', 'reason' => 'نسيت البصمة', ...$payload,
         ]);
-    }
-
-    function w3EmployeeOf(User $user): Employee
-    {
-        return Employee::query()->findOrFail($user->employee_id);
     }
 }
