@@ -7,6 +7,7 @@ namespace Modules\Custody\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\InventoryCount;
+use Modules\Custody\Models\InventoryCountFile;
 use Modules\Custody\Models\InventoryCountLine;
 use Modules\Custody\Services\RoomCountDifferences;
 use Modules\Shared\Http\Resources\LoadsSummaries;
@@ -14,7 +15,7 @@ use Modules\Shared\Support\Summaries;
 use Modules\Store\Services\Decimal;
 
 /** @mixin InventoryCount */
-final class InventoryCountResource extends JsonResource
+class InventoryCountResource extends JsonResource
 {
     use LoadsSummaries;
 
@@ -57,6 +58,20 @@ final class InventoryCountResource extends JsonResource
             'discrepancy_count' => $this->whenLoaded('lines', fn (): int => $this->room_id !== null ? $this->roomDifferences() : $this->lines->filter(
                 fn (InventoryCountLine $line): bool => $line->counted_quantity !== null && Decimal::cmp($line->counted_quantity, $line->expected_quantity) !== 0,
             )->count()),
+            /**
+             * V49: the files the count was filled from (download: `GET inventory-counts/{id}/files/{file_id}`).
+             *
+             * @var list<array{id: string, name: string, format: string, size: int, rows_read: int, rows_matched: int, uploaded_at: string}>
+             */
+            'files' => $this->whenLoaded('files', fn (): array => $this->files->map(fn (InventoryCountFile $f): array => [
+                'id' => $f->id,
+                'name' => $f->file_name,
+                'format' => $f->format,
+                'size' => $f->file_size,
+                'rows_read' => $f->rows_read,
+                'rows_matched' => $f->rows_matched,
+                'uploaded_at' => $f->created_at->toIso8601String(),
+            ])->all()),
             'lines' => $this->whenLoaded('lines', fn (): array => $this->lineRows()),
         ];
     }

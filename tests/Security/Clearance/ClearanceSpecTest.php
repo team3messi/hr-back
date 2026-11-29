@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 /*
  * SECURITY SPEC (§3 Custody clearance; owner Q-C1, Q-CL2, Q-CL3; decided C1–C9, 2026-11-22).
  * Target: tests/Security/Clearance/.
@@ -25,10 +27,10 @@ declare(strict_types=1);
  * system admin (V11).
  */
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -88,7 +90,7 @@ function clrFinish(stdClass $x, User $hr, Employee $employee): void
             $record = DB::table('custody_records')->where('id', $item['subject_id'] ?? null)->first();
             expect($record)->not->toBeNull('setup: the custody item does not name its custody record (subject_id)');
             Sanctum::actingAs($x->sk->fresh());
-            test()->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => (string) $record->quantity, 'condition' => 'good'])->assertCreated();
+            test()->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => (string) $record->quantity, 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
 
             continue;
         }
@@ -313,3 +315,5 @@ it('CLR: abilities follow the rules (HR: add_item yes, issue_certificate only wh
     clrFinish($this->x, $this->w->hr, $this->subject);
     expect(clrOf($this->w->hr, $this->subject)['abilities']['issue_certificate'] ?? null)->toBeTrue();
 });
+
+beforeEach(fn () => Storage::fake('local'));

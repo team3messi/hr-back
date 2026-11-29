@@ -93,6 +93,11 @@ system content (evaluation criteria, system document types, one letter template 
 
 The database starts empty apart from this reference data: create departments, job titles and employees through the API, or load them with the HR go-live imports (see [`docs/API.md`](docs/API.md)). `php artisan hr:production-check` fails if any active account uses a known default password.
 
+**Demo data (local only, never in production).** `php artisan db:seed --class=DemoDataSeeder` adds six demo departments
+with heads, ~40 employees and three months of activity (attendance, leave, evaluations, warnings, circulars, store,
+custody, rooms, requests) through the real actions, on top of what is there; it runs once. Demo accounts
+`hr@`, `deputy@`, `head@`, `employee@` and `store@demo.test` share the password in `DemoDataSeeder::DEMO_PASSWORD`.
+
 The compose file starts PostgreSQL with `max_locks_per_transaction=256` and `max_connections=300`, which parallel test
 runs need. For an existing database: `ALTER SYSTEM SET max_locks_per_transaction = 256;` and restart PostgreSQL.
 

@@ -15,12 +15,12 @@ use Modules\Identity\Models\User;
 /**
  * Who may change which roles (V6):
  *
- * - SENSITIVE roles (ceo, deputy_ceo, hr, system_admin): granted / removed ONLY by an active CEO, and never on one's
- *   own account (the very first CEO is created on the server with `php artisan identity:grant-role`).
- * - storekeeper: HR (roles.grant_storekeeper) or the CEO (H-09); employee: roles.manage.
- * - The executive seats (ceo, deputy_ceo) never change through the API (H-02): server commands only.
+ * - SENSITIVE roles (ceo, deputy_ceo, hr, system_admin): granted / removed by an active CEO or an active system
+ *   admin (V48, owner decision: the system admin gives everything, supersedes V6/V8), never on one's own account.
+ * - storekeeper: HR (roles.grant_storekeeper), the CEO or the system admin; employee: roles.manage.
+ * - The executive seats (ceo, deputy_ceo) may now also be moved through the API by those two (V48); the seat rules
+ *   below (one holder each, never the same person) still hold.
  * - system_admin never together with hr, ceo or deputy_ceo (H-05, H-20).
- * - The system admin can no longer grant any sensitive role.
  * - Combination rule: nobody holds ceo or deputy_ceo together with hr (one account would see every complaint level).
  * - V20 seats: ONE CEO and ONE Deputy CEO, never the same person. The database enforces it (`executive_seats`, a
  *   trigger on model_has_roles); checkSeats() gives the friendly 422 first and assign() maps a lost race to the same.
@@ -46,6 +46,18 @@ final class RoleGrantGuard
         return $user->is_active && $user->hasRole(Role::Ceo->value);
     }
 
+    /** V48: whoever may change the protected roles and the sensitive permissions: an active CEO or system admin. */
+    public static function isPrivileged(User $user): bool
+    {
+        return self::isActiveCeo($user) || self::isActiveSystemAdmin($user);
+    }
+
+    /** V39: an active system admin may create other system admin accounts (POST users). */
+    public static function isActiveSystemAdmin(User $user): bool
+    {
+        return $user->is_active && $user->hasRole(Role::SystemAdmin->value);
+    }
+
     /**
      * @param  list<string>  $old
      * @param  list<string>  $new
@@ -66,16 +78,10 @@ final class RoleGrantGuard
             return;
         }
 
-        // H-02 / G-06: the executive seats move only on the server (identity:grant-role / identity:revoke-role), never
-        // through the API, not even by the CEO (who would otherwise pick their own overseer).
-        if (array_intersect($changed, self::SEATS) !== []) {
-            throw ValidationException::withMessages(['roles' => __('identity.seats_server_only')]);
-        }
-
         $sensitive = array_values(array_intersect($changed, self::values(self::PROTECTED)));
 
         if ($sensitive !== []) {
-            if (! self::isActiveCeo($actor)) {
+            if (! self::isPrivileged($actor)) {
                 throw ValidationException::withMessages(['roles' => __('identity.ceo_only_roles')]);
             }
         }
@@ -92,7 +98,7 @@ final class RoleGrantGuard
      */
     public static function grantableBy(User $actor): array
     {
-        $allowed = self::isActiveCeo($actor) ? [...self::values(self::PROTECTED), Role::Storekeeper->value] : [];
+        $allowed = self::isPrivileged($actor) ? [...self::values(self::PROTECTED), Role::Storekeeper->value] : [];
 
         // H-09: storekeeper only by HR (roles.grant_storekeeper) and the CEO; no longer by the system admin.
         if ($actor->can(Permission::RolesGrantStorekeeper->value)) {

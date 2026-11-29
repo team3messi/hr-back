@@ -111,14 +111,13 @@ it('P4 guard: a delegate who becomes the Deputy afterwards stops deciding the de
     expect(v29NeverDecides($this->w->colleague, $step))->toBeTrue('P4: a delegate promoted to Deputy still decides');
 });
 
-it('P4 guard: workflow:reroute-v29 leaves the Deputy on an HR member\'s own request when no other HR member is available', function () {
+it('P4 guard (V44): workflow:reroute-v29 has nothing to move on an HR member\'s own request (approved at once)', function () {
     $this->w->hr->forceFill(['is_active' => false])->save();
     $id = v29Submit($this->w->admin, 'administrative_need');
-    $before = v29Pending($id);
-    expect($before?->assigned_role ?? null)->toBe('deputy_ceo', 'setup: the HR-own fallback is not the Deputy');
+    expect(v29Pending($id))->toBeNull('setup (V44): an HR member\'s own request is still pending');
     $events = DB::table('approval_events')->count();
     Artisan::call('workflow:reroute-v29');
-    expect(v29Pending($id)?->assigned_role ?? null)->toBe('deputy_ceo')
+    expect(v29Pending($id))->toBeNull()
         ->and(DB::table('approval_events')->count())->toBe($events);
 });
 

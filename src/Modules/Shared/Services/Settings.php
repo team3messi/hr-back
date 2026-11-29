@@ -62,10 +62,13 @@ final class Settings
 
         Cache::forget(self::CACHE_KEY);
 
+        // The logo is a large data URI: the audit log only says that it was set or removed.
+        $shown = fn (mixed $v): mixed => $key === 'print_logo' && $v !== null ? '[image]' : $v;
+
         $this->audit->record(
             AuditAction::SettingChanged,
-            old: [$key => $old],
-            new: [$key => $value],
+            old: [$key => $shown($old)],
+            new: [$key => $shown($value)],
             meta: ['key' => $key],
         );
 

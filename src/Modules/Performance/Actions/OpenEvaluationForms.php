@@ -34,9 +34,7 @@ final readonly class OpenEvaluationForms
         return DB::transaction(function () use ($cycle): array {
             $cycle = PerformanceCycle::query()->lockForUpdate()->findOrFail($cycle->id);
 
-            if ($cycle->criteria_snapshot === null || $cycle->criteria_snapshot === []) {
-                $cycle->forceFill(['criteria_snapshot' => $this->criteriaSnapshot()])->save();
-            }
+            $this->freezeCriteria($cycle);
 
             if ($cycle->opened_at === null) {
                 $cycle->forceFill(['opened_at' => now()])->save();
@@ -80,6 +78,14 @@ final readonly class OpenEvaluationForms
 
             return $counts;
         });
+    }
+
+    /** M4: freezes the active criteria into the cycle once (also used by AddEvaluation, V41). */
+    public function freezeCriteria(PerformanceCycle $cycle): void
+    {
+        if ($cycle->criteria_snapshot === null || $cycle->criteria_snapshot === []) {
+            $cycle->forceFill(['criteria_snapshot' => $this->criteriaSnapshot()])->save();
+        }
     }
 
     /** @return list<array{id: string, code: string, name_ar: string, name_en: string|null, position: int}> */

@@ -13,6 +13,7 @@ use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Performance\Services\PerformanceFlags;
 
 /**
  * Employee list, scoped to what the viewer may see: everyone with `employees.view_all`,
@@ -38,7 +39,7 @@ final class ListEmployees
             $query->whereIn('department_id', $viewer->employee?->managedDepartmentSubtreeIds() ?? []);
         }
 
-        return $query
+        $page = $query
             ->when($filters['department_id'], fn (Builder $q, string $id) => $q->where('department_id', $id))
             ->when($filters['status'], fn (Builder $q, EmployeeStatus $status) => $q->where('status', $status))
             ->when($filters['employment_type'], fn (Builder $q, EmploymentType $type) => $q->where('employment_type', $type))
@@ -57,6 +58,13 @@ final class ListEmployees
                 ->orderBy($this->activeSalary()->orderByDesc('starts_on')->limit(1)->select('salary'), $filters['sort'] === '-salary' ? 'desc' : 'asc'))
             ->orderBy('employee_number')
             ->paginate($perPage);
+
+        // V46: the page's performance indicators in one query (the resource reads them).
+        /** @var list<string> $ids */
+        $ids = $page->getCollection()->pluck('id')->values()->all();
+        app(PerformanceFlags::class)->preload($ids);
+
+        return $page;
     }
 
     /** F6: the outer employee's contract in force today that carries a salary. */

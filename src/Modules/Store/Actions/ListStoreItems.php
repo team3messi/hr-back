@@ -17,6 +17,7 @@ final class ListStoreItems
     public function handle(User $viewer, ?string $categoryId, ?string $kind, ?bool $active, ?string $search, bool $belowMin, int $perPage): LengthAwarePaginator
     {
         return StoreItem::query()
+            ->withDelivered()
             ->with('category')
             ->when($categoryId !== null, fn (Builder $q) => $q->where('category_id', $categoryId))
             ->when($kind !== null, fn (Builder $q) => $q->where('kind', $kind))

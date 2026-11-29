@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Custody\Http\Controllers;
 
-use Dedoc\Scramble\Attributes\Response as ResponseAttribute;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Modules\Custody\Actions\AppointCustodyFollower;
 use Modules\Custody\Actions\DecideDamagedReturn;
 use Modules\Custody\Actions\GetTerminationChecks;
 use Modules\Custody\Actions\ListHolderCustody;
@@ -17,7 +15,6 @@ use Modules\Custody\Actions\ReturnCustody;
 use Modules\Custody\Actions\TransferCustody;
 use Modules\Custody\Actions\WriteOffCustody;
 use Modules\Custody\Enums\HolderType;
-use Modules\Custody\Http\Requests\AppointFollowerRequest;
 use Modules\Custody\Http\Requests\CustodyListRequest;
 use Modules\Custody\Http\Requests\DecideReturnRequest;
 use Modules\Custody\Http\Requests\ReturnCustodyRequest;
@@ -25,7 +22,6 @@ use Modules\Custody\Http\Requests\TransferCustodyRequest;
 use Modules\Custody\Http\Requests\WriteOffCustodyRequest;
 use Modules\Custody\Http\Resources\CustodyRecordResource;
 use Modules\Custody\Http\Resources\CustodyReturnResource;
-use Modules\Custody\Http\Resources\FollowerResource;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyReturn;
 use Modules\Custody\Policies\CustodyPolicy;
@@ -35,7 +31,7 @@ use Modules\Organization\Models\Department;
 
 /**
  * Custody (ST3/ST4, K2–K10): personal and shared custody, returns, damaged-return decisions, write-offs, transfers,
- * follow-up persons and the termination check.
+ * and the termination check.
  *
  * @tags Custody
  */
@@ -54,7 +50,7 @@ final class CustodyController
     /**
      * A department's shared custody.
      *
-     * Its managers (subtree), its follow-up person, `custody.view_all`.
+     * Its managers (subtree), `custody.view_all`.
      */
     public function department(CustodyListRequest $request, Department $department, ListHolderCustody $action): AnonymousResourceCollection
     {
@@ -69,9 +65,9 @@ final class CustodyController
      */
     public function return(ReturnCustodyRequest $request, CustodyRecord $custody, ReturnCustody $action): JsonResponse
     {
-        $return = $action->handle($custody, $this->user($request), $request->quantity(), $request->condition(), $request->notes());
+        $return = $action->handle($custody, $this->user($request), $request->quantity(), $request->condition(), $request->notes(), $request->uploadedFile());
 
-        return (new CustodyReturnResource($return))->response()->setStatusCode(201);
+        return (new CustodyReturnResource($return->load('attachments')))->response()->setStatusCode(201);
     }
 
     /**
@@ -124,18 +120,6 @@ final class CustodyController
          * @body array{data: array{handover_id: string, number: string}}
          */
         return response()->json(['data' => ['handover_id' => $handover->id, 'number' => $handover->number]], 201);
-    }
-
-    /**
-     * Appoint the department's custody follow-up person.
-     *
-     * The department manager (subtree) or `inventory.manage`: an active employee of the department (K7). 201 when the
-     * department had no follow-up person yet, 200 when it replaces one.
-     */
-    #[ResponseAttribute(201, 'A first follow-up person appointed', type: 'array{data: array{department_id: string, employee?: array{id: string, name: string}, appointed_by_user_id: string|null, appointed_at: string}}')]
-    public function appointFollower(AppointFollowerRequest $request, Department $department, AppointCustodyFollower $action): FollowerResource
-    {
-        return new FollowerResource($action->handle($department, $request->employee(), $this->user($request)));
     }
 
     /**

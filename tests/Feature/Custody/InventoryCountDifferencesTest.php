@@ -53,7 +53,7 @@ function icdDocx(string $bytes): string
 
 beforeEach(function () {
     $this->w = rmWorld();
-    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة الاختبار', 'responsible_employee_id' => $this->w->colleague->employee_id]);
+    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة الاختبار']);
     $chair = StoreItem::factory()->returnable()->create(['name_ar' => 'كرسي']);
     rmRegister($this->w->hr, $this->room, [['item_id' => $chair->id, 'quantity' => 4, 'condition' => 'used']])->assertCreated();
     icdOpen($this->w, ['room_id' => $this->room]);
@@ -62,10 +62,10 @@ beforeEach(function () {
 });
 
 it('records and reports a room count\'s differences, tells HR (never the signer), and changes no stock or custody', function () {
-    rmCall($this->w->colleague, 'PUT', "/api/v1/inventory-counts/{$this->count}/lines", ['lines' => [['id' => $this->line, 'counted_quantity' => '3', 'condition' => 'damaged']]])->assertOk();
+    rmCall($this->w->storekeeper, 'PUT', "/api/v1/inventory-counts/{$this->count}/lines", ['lines' => [['id' => $this->line, 'counted_quantity' => '3', 'condition' => 'damaged']]])->assertOk();
     $before = icdSnapshot();
 
-    rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
+    rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
 
     expect(icdSnapshot())->toBe($before) // a count never changes stock or custody
         ->and(DB::table('inventory_counts')->where('id', $this->count)->value('has_differences'))->toBeTrue();
@@ -76,11 +76,11 @@ it('records and reports a room count\'s differences, tells HR (never the signer)
         ->and((float) $line['difference'])->toBe(-1.0);
 
     expect(icdKinds($this->w->hr))->toContain('custody.room_count_differences')
-        ->and(icdKinds($this->w->colleague))->not->toContain('custody.room_count_differences');
+        ->and(icdKinds($this->w->storekeeper))->not->toContain('custody.room_count_differences');
 });
 
 it('flags nothing and tells nobody when the room count matches the records', function () {
-    rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
+    rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
 
     expect(DB::table('inventory_counts')->where('id', $this->count)->value('has_differences'))->toBeFalse()
         ->and(DB::table('notifications')->where('type', 'custody.room_count_differences')->count())->toBe(0);
@@ -91,7 +91,7 @@ it('records a department count\'s differences, tells HR (never the counter), and
     icdOpen($this->w, ['department_id' => $this->w->it->id]);
     $count = (string) DB::table('inventory_counts')->where('department_id', $this->w->it->id)->whereNull('room_id')->value('id');
     $lines = DB::table('inventory_count_lines')->where('inventory_count_id', $count)->pluck('id')->all();
-    $counter = $this->w->manager;
+    $counter = $this->w->storekeeper;
 
     rmCall($counter, 'PUT', "/api/v1/inventory-counts/{$count}/lines", ['lines' => array_map(fn (string $id): array => ['id' => $id, 'counted_quantity' => '1'], $lines)])->assertOk();
     $before = icdSnapshot();
@@ -104,8 +104,8 @@ it('records a department count\'s differences, tells HR (never the counter), and
 });
 
 it('prints the differences column and summary on the signed room form (Word and PDF)', function () {
-    rmCall($this->w->colleague, 'PUT', "/api/v1/inventory-counts/{$this->count}/lines", ['lines' => [['id' => $this->line, 'counted_quantity' => '3', 'condition' => 'used']]])->assertOk();
-    rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
+    rmCall($this->w->storekeeper, 'PUT', "/api/v1/inventory-counts/{$this->count}/lines", ['lines' => [['id' => $this->line, 'counted_quantity' => '3', 'condition' => 'used']]])->assertOk();
+    rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$this->count}/submit", ['password' => 'password1'])->assertOk();
 
     $file = function (string $kind): string {
         $url = (string) rmCall($this->w->hr, 'GET', "/api/v1/inventory-counts/{$this->count}/{$kind}-link")->assertOk()->json('data.url');

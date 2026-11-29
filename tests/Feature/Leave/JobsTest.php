@@ -80,6 +80,7 @@ describe('leave:carry-over', function () {
         $this->travelTo('2026-01-01 00:30:00');
         $employee = lvEmployee();
         $type = lvType('annual');
+        $type->update(['carry_over_max' => 10]); // the seeded type carries everything (V48); this tests the cap itself
         $request = lvRequest($employee, $type, ['2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05', '2025-03-08']);
         $calc = app(BalanceCalculator::class);
 
@@ -106,7 +107,9 @@ describe('leave:carry-over', function () {
         $this->travelTo('2026-01-01 00:30:00');
         $employee = lvEmployee();
         $dates = ['2025-02-01', '2025-02-02', '2025-02-03', '2025-02-04', '2025-02-05', '2025-02-07', '2025-02-08', '2025-02-09', '2025-02-10', '2025-02-11', '2025-02-12', '2025-02-14'];
-        $request = lvRequest($employee, lvType('annual'), $dates); // 12 used → remaining 9
+        $type = lvType('annual');
+        $type->update(['carry_over_max' => 10]); // the seeded type carries everything (V48); this tests the cap itself
+        $request = lvRequest($employee, $type, $dates); // 12 used → remaining 9
 
         $this->artisan('leave:carry-over')->assertSuccessful();
         $request->days()->whereIn('date', ['2025-02-01', '2025-02-02'])->update(['is_active' => false]); // remaining 11
@@ -114,6 +117,20 @@ describe('leave:carry-over', function () {
 
         expect(lvEntries($employee->id, LedgerKind::CarryOver)->pluck('amount')->all())->toBe([9.0, 1.0])
             ->and(lvEntries($employee->id, LedgerKind::CarryOverForfeit)->pluck('amount')->all())->toBe([-1.0]);
+    });
+
+    it('carries every unused day of the seeded annual type (V48), forfeiting nothing', function () {
+        $this->travelTo('2026-01-01 00:30:00');
+        $employee = lvEmployee();
+        $type = lvType('annual');
+        $type->update(['carry_over_max' => 366]);
+        lvRequest($employee, $type, ['2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05', '2025-03-08']);
+
+        $this->artisan('leave:carry-over')->assertSuccessful(); // remaining 16 → carry all 16
+
+        expect(lvEntries($employee->id, LedgerKind::CarryOver)->sole())->year->toBe(2026)->amount->toBe(16.0)
+            ->and(lvEntries($employee->id, LedgerKind::CarryOverForfeit))->toBeEmpty()
+            ->and(app(BalanceCalculator::class)->balance($employee, $type, CarbonImmutable::parse('2025-12-31'))->available)->toBe(0.0);
     });
 
     it('refuses to close a year that is not over', function () {

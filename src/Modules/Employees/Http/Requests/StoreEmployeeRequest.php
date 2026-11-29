@@ -61,8 +61,8 @@ final class StoreEmployeeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Never contains "@" (G-24: a login is an email or an employee number; they must never collide). */
-            'employee_number' => ['required', 'string', 'max:32', 'not_regex:/@/', Rule::unique('employees', 'employee_number')],
+            /** Leave it out: the system numbers every new employee `emp-0001`, `emp-0002`, … Never contains "@" (G-24: a login is an email or an employee number; they must never collide). */
+            'employee_number' => ['nullable', 'string', 'max:32', 'not_regex:/@/', Rule::unique('employees', 'employee_number')],
             /** ID of the employee on the fingerprint device. */
             'fingerprint_id' => ['nullable', 'string', 'max:32', Rule::unique('employees', 'fingerprint_id')],
             'full_name_ar' => ['required', 'string', 'max:255'],

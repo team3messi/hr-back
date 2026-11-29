@@ -65,13 +65,39 @@ final readonly class InventoryCountOpener
             ]);
 
             foreach ($records as $record) {
-                $expected = $this->records->openQuantity($record);
-                $count->lines()->create($roomId === null
-                    ? ['custody_record_id' => $record->id, 'expected_quantity' => $expected]
-                    : ['custody_record_id' => $record->id, 'expected_quantity' => $expected, 'counted_quantity' => $expected, 'condition' => $record->condition?->value]);
+                $this->addLine($count, $record);
             }
 
             return $count;
         });
+    }
+
+    /**
+     * V49: shared custody that reaches a target while its count is open (a room registration, a handover, a transfer,
+     * an import) joins that count, so a count opened on an empty room is not left empty for good.
+     */
+    public function join(CustodyRecord $record): void
+    {
+        if ($record->status !== CustodyStatus::Open || $record->holder_type !== HolderType::Department || $record->holder_department_id === null) {
+            return;
+        }
+
+        $count = InventoryCount::query()->where('status', CountStatus::Open)
+            ->when($record->room_id === null, fn (Builder $q) => $q->where('department_id', $record->holder_department_id)->whereNull('room_id'))
+            ->when($record->room_id !== null, fn (Builder $q) => $q->where('room_id', $record->room_id))
+            ->first();
+
+        if ($count instanceof InventoryCount && ! $count->lines()->where('custody_record_id', $record->id)->exists()) {
+            $this->addLine($count, $record);
+        }
+    }
+
+    /** Expected = the open quantity; a room line starts as the room's record (quantity and condition), R6. */
+    private function addLine(InventoryCount $count, CustodyRecord $record): void
+    {
+        $expected = $this->records->openQuantity($record);
+        $count->lines()->create($count->room_id === null
+            ? ['custody_record_id' => $record->id, 'expected_quantity' => $expected]
+            : ['custody_record_id' => $record->id, 'expected_quantity' => $expected, 'counted_quantity' => $expected, 'condition' => $record->condition?->value]);
     }
 }

@@ -116,6 +116,24 @@ final class ClearanceController
         return (new ClearanceResource($clearance->refresh()->load(['employee', 'items', 'certificates'])))->response()->setStatusCode(201);
     }
 
+    /**
+     * Reissue the certificate.
+     *
+     * Only for a complete clearance: a new PDF in the current print layout (logo, header, font, signature) is archived
+     * and supersedes the previous certificate, which stays. The clearance stays complete; nobody is notified again.
+     *
+     * @throws AuthorizationException without clearance access (403)
+     * @throws ValidationException when the clearance is not complete (422)
+     */
+    public function reissue(Request $request, Clearance $clearance, IssueClearanceCertificate $action): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $this->access->authorizeAct($user, $clearance);
+        $action->handle($clearance, $user, reissue: true);
+
+        return (new ClearanceResource($clearance->refresh()->load(['employee', 'items', 'certificates'])))->response()->setStatusCode(201);
+    }
+
     private function viewer(Request $request): User
     {
         $user = $request->user();

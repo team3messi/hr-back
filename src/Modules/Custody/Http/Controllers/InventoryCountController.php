@@ -8,6 +8,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Modules\Custody\Actions\ImportInventoryCountFile;
 use Modules\Custody\Actions\ListInventoryCounts;
 use Modules\Custody\Actions\OpenInventoryCount;
 use Modules\Custody\Actions\SaveCountSchedule;
@@ -18,12 +20,15 @@ use Modules\Custody\Http\Requests\ListCountsRequest;
 use Modules\Custody\Http\Requests\OpenInventoryCountRequest;
 use Modules\Custody\Http\Requests\SaveCountScheduleRequest;
 use Modules\Custody\Http\Resources\CountScheduleResource;
+use Modules\Custody\Http\Resources\InventoryCountImportResource;
 use Modules\Custody\Http\Resources\InventoryCountResource;
 use Modules\Custody\Models\InventoryCount;
+use Modules\Custody\Models\InventoryCountFile;
 use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Policies\CustodyPolicy;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -37,7 +42,7 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  */
 final class InventoryCountController
 {
-    private const array WITH = ['department', 'room', 'signedBy', 'lines.record.item'];
+    private const array WITH = ['department', 'room', 'signedBy', 'lines.record.item', 'files'];
 
     /** List count schedules (`inventory.manage`). */
     public function schedules(Request $request): AnonymousResourceCollection
@@ -82,6 +87,35 @@ final class InventoryCountController
     public function saveLines(CountActionRequest $request, InventoryCount $count, SaveInventoryCountLines $action): InventoryCountResource
     {
         return new InventoryCountResource($action->handle($count, $request->lines())->load(self::WITH));
+    }
+
+    /**
+     * Fill an open count from a file (V49, `inventory.conduct`): `file` is an Excel (.xlsx), Word (.docx) or PDF file (up
+     * to 10 MB; read by content). Its table needs an item column (اسم المادة / الغرض ...) and a quantity column (العدد /
+     * الكمية), optionally condition and notes. Each row fills the line of the same item; the file is kept with the count.
+     * `meta.import` lists the rows that matched nothing, the warnings and the lines the file did not mention. The count
+     * stays open: review, then submit as usual. `422` when the count is closed, the file cannot be read (a scanned PDF
+     * has no text) or no row matched.
+     */
+    public function import(CountActionRequest $request, InventoryCount $count, ImportInventoryCountFile $action): InventoryCountImportResource
+    {
+        $result = $action->handle($count, $this->user($request), $request->sheet());
+
+        return new InventoryCountImportResource($result['count'], $result['report']);
+    }
+
+    /** Download the file a count was filled from (whoever may see the count; a room count the viewer may not see: 404). */
+    public function file(Request $request, InventoryCount $count, InventoryCountFile $file): StreamedResponse
+    {
+        abort_unless($file->inventory_count_id === $count->id, 404);
+
+        if ($count->room_id !== null && ! Gate::allows(CustodyPolicy::VIEW_COUNT, [$count])) {
+            throw new NotFoundHttpException;
+        }
+
+        Gate::authorize(CustodyPolicy::VIEW_COUNT, [$count]);
+
+        return Storage::disk('local')->download($file->file_path, $file->file_name);
     }
 
     /**

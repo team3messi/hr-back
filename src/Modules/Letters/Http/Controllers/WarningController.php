@@ -120,7 +120,7 @@ final class WarningController
     /**
      * Propose a level.
      *
-     * Requires `warnings.manage` (HR), after the response or once the window ended. The Deputy CEO is notified.
+     * Requires `warnings.manage` (HR), after the response or once the window ended. HR issues the warning itself, with no approval: it is numbered and its letter frozen at once (status `approved`), then HR informs the employee.
      */
     #[BodyParameter('level', 'note | warning | final_warning', required: true, type: 'string')]
     #[BodyParameter('proposal_text', 'The proposal of HR (max 10000).', required: true, type: 'string')]

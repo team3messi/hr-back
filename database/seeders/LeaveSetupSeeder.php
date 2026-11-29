@@ -18,7 +18,7 @@ class LeaveSetupSeeder extends Seeder
             'annual' => [
                 'name_ar' => 'إجازة اعتيادية', 'name_en' => 'Annual leave',
                 'unit' => 'days', 'counting' => 'working_days', 'balance_mode' => 'accrual_monthly',
-                'carry_over_max' => 10, 'min_notice_working_days' => 1,
+                'carry_over_max' => 366, 'min_notice_working_days' => 1, // V48: all unused days carry over (366 = never caps)
             ],
             'sick' => [
                 'name_ar' => 'إجازة مرضية', 'name_en' => 'Sick leave',

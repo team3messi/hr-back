@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * V38: `inventory.conduct` (hr by default, not sensitive) opens a count of any room or department (POST
- * inventory-counts), sees it and fills / submits it; the follow-up person, the heads and the room's responsible keep
- * counting their own. One open count per room / per department's room-less custody.
+ * V38 / V44: `inventory.conduct` (HR and the storekeeper, not sensitive) opens a count of any room or department (POST
+ * inventory-counts), sees it and fills / submits it; heads only see. One open count per room / per department's
+ * room-less custody.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -19,9 +19,9 @@ require_once dirname(__DIR__, 2).'/Security/Rooms/RoomsSupport.php';
 
 beforeEach(function () {
     $this->w = rmWorld();
-    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة الجرد', 'responsible_employee_id' => $this->w->colleague->employee_id]);
+    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة الجرد']);
     rmRegister($this->w->hr, $this->room, [['item_id' => StoreItem::factory()->returnable()->create()->id, 'quantity' => 4, 'condition' => 'used']])->assertCreated();
-    // A conductor who is nothing else: an ops employee, not the room's responsible nor any department's follower / head.
+    // A conductor who is nothing else: an ops employee, not a department head.
     $this->conductor = $this->w->opsWorker;
     $this->conductor->givePermissionTo(Permission::InventoryConduct->value);
 });
@@ -33,8 +33,8 @@ it('gives inventory.conduct to the hr role by default, as a non-sensitive permis
         ->and(__('labels.permissions.inventory.conduct', [], 'en'))->toBe('Conduct inventory counts');
 });
 
-it('lets only a conductor open a count (403 for the room responsible, heads, the storekeeper, employees)', function () {
-    foreach (['colleague', 'manager', 'opsHead', 'storekeeper', 'employee', 'ceo', 'sysadmin'] as $who) {
+it('lets only a conductor (HR, the storekeeper) open a count (403 for heads, other employees, the CEO, the system admin)', function () {
+    foreach (['colleague', 'manager', 'opsHead', 'employee', 'ceo', 'sysadmin'] as $who) {
         rmCall($this->w->{$who}, 'POST', '/api/v1/inventory-counts', ['room_id' => $this->room])->assertForbidden();
         rmCall($this->w->{$who}, 'POST', '/api/v1/inventory-counts', [])->assertForbidden(); // authorized before validation
     }
@@ -43,6 +43,8 @@ it('lets only a conductor open a count (403 for the room responsible, heads, the
 
     rmCall($this->w->hr, 'POST', '/api/v1/inventory-counts', ['room_id' => $this->room])->assertCreated()
         ->assertJsonPath('data.status', 'open');
+    // The storekeeper conducts too (V44): authorized, so only the open-count rule answers.
+    rmCall($this->w->storekeeper, 'POST', '/api/v1/inventory-counts', ['room_id' => $this->room])->assertStatus(409);
 });
 
 it('opens a room count due today with lines pre-filled from the room, then a conductor fills and signs it', function () {
@@ -65,10 +67,20 @@ it('opens a room count due today with lines pre-filled from the room, then a con
     expect($count->fresh()?->signed_by_employee_id)->toBe($this->conductor->employee_id);
 });
 
-it('keeps the room responsible counting their own room (fill and submit), without opening counts', function () {
+it('lets only HR and the storekeeper fill and submit a count: not the department head, not the old room responsible (V44)', function () {
     $id = (string) rmCall($this->w->hr, 'POST', '/api/v1/inventory-counts', ['room_id' => $this->room])->assertCreated()->json('data.id');
 
-    rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$id}/submit", ['password' => 'password1'])->assertOk()
+    // The head of the room's department sees the count (403 on the action), anyone else does not know it exists (404).
+    rmCall($this->w->manager, 'GET', "/api/v1/inventory-counts/{$id}")->assertOk();
+    rmCall($this->w->manager, 'POST', "/api/v1/inventory-counts/{$id}/submit", ['password' => 'password1'])->assertForbidden();
+    rmCall($this->w->manager, 'PUT', "/api/v1/inventory-counts/{$id}/lines", ['lines' => []])->assertForbidden();
+
+    foreach (['colleague', 'opsHead', 'employee'] as $who) {
+        rmCall($this->w->{$who}, 'POST', "/api/v1/inventory-counts/{$id}/submit", ['password' => 'password1'])->assertNotFound();
+        rmCall($this->w->{$who}, 'PUT', "/api/v1/inventory-counts/{$id}/lines", ['lines' => []])->assertNotFound();
+    }
+
+    rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$id}/submit", ['password' => 'password1'])->assertOk()
         ->assertJsonPath('data.status', 'completed');
     // Someone who neither sees the room nor conducts: 404 (R11), not 403.
     rmCall($this->w->employee, 'GET', "/api/v1/inventory-counts/{$id}")->assertNotFound();

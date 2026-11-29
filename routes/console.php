@@ -1,5 +1,7 @@
 <?php
 
+use Carbon\CarbonImmutable;
+use Database\Seeders\Demo\DemoAttendance;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -57,3 +59,24 @@ Schedule::command('hr:imports-prune')->everyFiveMinutes()->withoutOverlapping(10
 Schedule::command('store:handover-reminders')->dailyAt('09:00')->withoutOverlapping(60); // K2: receivers of handovers unacknowledged after 2 days (once a day each)
 Schedule::command('correspondence:remind')->dailyAt('08:30')->withoutOverlapping(60);
 Schedule::command('recruitment:purge')->dailyAt('03:30')->withoutOverlapping(60); // R7: purges the personal data of candidates rejected more than 6 months ago
+
+// Demo data only (never in production): the demo employees punch in and out as the day goes, so attendance looks
+// live. Catches up from the last demo punch; does nothing without demo employees (DemoDataSeeder).
+Artisan::command('demo:attendance {--from= : First day (Y-m-d); default the day of the last demo punch} {--to= : Last day (Y-m-d); default today}', function (DemoAttendance $demo) {
+    if (app()->isProduction()) {
+        $this->error('Demo attendance is never written in production.');
+
+        return 1;
+    }
+
+    $from = is_string($this->option('from')) ? CarbonImmutable::parse($this->option('from')) : $demo->resumeFrom();
+    $to = is_string($this->option('to')) ? CarbonImmutable::parse($this->option('to')) : CarbonImmutable::today();
+    $result = $demo->fill($from, $to);
+    $this->info("Demo attendance {$from->toDateString()} → {$to->toDateString()}: {$result['punches']} punches for {$result['employees']} employees, {$result['days']} days calculated.");
+
+    return 0;
+})->purpose('Add the demo employees\' punches up to now (local demo data only)');
+
+if (! app()->isProduction()) {
+    Schedule::command('demo:attendance')->everyThirtyMinutes()->withoutOverlapping(10);
+}

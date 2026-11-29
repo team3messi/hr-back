@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Custody\Enums\CountStatus;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountLine;
 
@@ -66,7 +67,7 @@ describe('GET custody', function (): void {
 describe('GET custody/{custody}', function (): void {
     it('shows the record with handover, returns, write-offs and count history', function (): void {
         actingAsUser($this->w->storekeeper);
-        $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated();
+        $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
         actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody/{$this->personal->id}/write-off", ['quantity' => '1', 'reason' => 'مفقود'])->assertCreated();
 
@@ -89,15 +90,14 @@ describe('GET custody/{custody}', function (): void {
             ->assertJsonPath('data.counts.0.counted_quantity', '2.000');
     });
 
-    it('is visible to the holder, their managers, the department follower and custody.view_all only', function (): void {
-        $follower = moveUserToDepartment(userWithRoleList(), $this->w->it);
-        DepartmentCustodyFollower::query()->create(['department_id' => $this->w->it->id, 'employee_id' => $follower->employee_id, 'appointed_at' => now()]);
+    it('is visible to the holder, their managers and custody.view_all only', function (): void {
+        $member = moveUserToDepartment(userWithRoleList(), $this->w->it); // a department member is nobody's follower any more (V45)
 
         $cases = [
             [$this->personal, $this->w->employee, 200], [$this->personal, $this->w->manager, 200], [$this->personal, $this->w->topManager, 200],
             // M-1 / A.18: a record the viewer may not see answers 404 (a 403 would confirm it exists).
-            [$this->personal, $this->w->hr, 200], [$this->personal, $this->w->colleague, 404], [$this->personal, $follower, 404],
-            [$this->shared, $this->w->manager, 200], [$this->shared, $follower, 200], [$this->shared, $this->w->storekeeper, 200],
+            [$this->personal, $this->w->hr, 200], [$this->personal, $this->w->colleague, 404], [$this->personal, $member, 404],
+            [$this->shared, $this->w->manager, 200], [$this->shared, $member, 404], [$this->shared, $this->w->storekeeper, 200],
             [$this->shared, $this->w->employee, 404], [$this->other, $this->w->manager, 404],
         ];
 
@@ -113,10 +113,10 @@ describe('GET custody/{custody}', function (): void {
 describe('GET custody-returns', function (): void {
     beforeEach(function (): void {
         actingAsUser($this->w->storekeeper);
-        $this->damaged = $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated()->json('data.id');
+        $this->damaged = $this->postJson("/api/v1/custody/{$this->personal->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated()->json('data.id');
         $this->travel(1)->hours();
-        $this->damaged2 = $this->postJson("/api/v1/custody/{$this->other->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->assertCreated()->json('data.id');
-        $this->good = $this->postJson("/api/v1/custody/{$this->shared->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated()->json('data.id');
+        $this->damaged2 = $this->postJson("/api/v1/custody/{$this->other->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated()->json('data.id');
+        $this->good = $this->postJson("/api/v1/custody/{$this->shared->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated()->json('data.id');
     });
 
     it('gives Administration the queue of damaged returns awaiting a decision, oldest first', function (): void {
@@ -144,3 +144,5 @@ describe('GET custody-returns', function (): void {
         }
     });
 });
+
+beforeEach(fn () => Storage::fake('local'));

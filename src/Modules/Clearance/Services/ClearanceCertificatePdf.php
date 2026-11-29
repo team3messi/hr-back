@@ -7,6 +7,7 @@ namespace Modules\Clearance\Services;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\File;
 use Modules\Employees\Models\Employee;
+use Modules\Shared\Services\PrintLayout;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
@@ -17,6 +18,8 @@ use Mpdf\Output\Destination;
 final class ClearanceCertificatePdf
 {
     public const string FONT = 'dejavusans';
+
+    public function __construct(private readonly PrintLayout $layout) {}
 
     public function render(Employee $employee, CarbonInterface $terminatedAt, CarbonInterface $issuedAt, ?CarbonInterface $supersedes): string
     {
@@ -30,22 +33,17 @@ final class ClearanceCertificatePdf
         $issuedLabel = e(__('clearance.certificate.issued_on', [], 'ar'));
         $supersedesLine = $supersedes === null ? '' : '<p class="meta">'.e(__('clearance.certificate.supersedes', ['date' => $supersedes->toDateString()], 'ar')).'</p>';
 
-        $mpdf = new Mpdf([
-            'mode' => 'utf-8',
-            'format' => 'A4',
-            'tempDir' => $this->tempDir(),
-            'default_font' => self::FONT,
-            'directionality' => 'rtl',
-            'autoScriptToLang' => false,
-            'autoLangToFont' => false,
-            'margin_top' => 25,
-            'margin_bottom' => 20,
-        ]);
+        $fontSize = $this->layout->fontSize();
+        $fontFamily = $this->layout->fontFamily();
+        $signature = $this->layout->signatureHtml();
+
+        $mpdf = new Mpdf($this->layout->mpdfConfig($this->tempDir()));
+        $this->layout->apply($mpdf);
         $mpdf->SetTitle(__('clearance.certificate.title', [], 'ar'));
         $mpdf->SetCreator((string) config('app.name'));
         $mpdf->WriteHTML(<<<HTML
             <html dir="rtl"><head><style>
-                body { font-family: dejavusans; font-size: 13pt; line-height: 1.8; }
+                body { font-family: {$fontFamily}; font-size: {$fontSize}pt; line-height: 1.8; }
                 h1 { text-align: center; font-size: 18pt; margin-bottom: 6mm; }
                 .meta { font-size: 11pt; color: #444; }
             </style></head><body>
@@ -53,6 +51,7 @@ final class ClearanceCertificatePdf
                 <h1>{$title}</h1>
                 <p>{$body}</p>
                 {$supersedesLine}
+                {$signature}
             </body></html>
             HTML);
 

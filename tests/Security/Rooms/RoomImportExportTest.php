@@ -85,10 +85,10 @@ beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     Storage::fake('local');
     $this->w = rmWorld();
-    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 1', 'code' => 'SW-1', 'responsible_employee_id' => $this->w->colleague->employee_id]);
+    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 1', 'code' => 'SW-1']);
     $this->opsRoom = rmRoom($this->w->hr, $this->w->ops, ['name_ar' => 'مخزن العمليات']);
     $this->ac = StoreItem::factory()->returnable()->create(['name_ar' => 'مكيف هواء']);
-    $this->resp = (string) $this->w->colleague->employee->full_name_ar;
+    $this->resp = (string) $this->w->manager->employee->full_name_ar; // the room's department head receives (V45)
 });
 
 it('ROOMS-IMPORT (7): the rooms template is HR only; the storekeeper and everyone else get 403', function () {
@@ -121,7 +121,7 @@ it('ROOMS-IMPORT (3, 6): an exact active room matches; a department-only or unkn
     expect(siConfirm($hr, $id)->status())->toBe(200)->and(DB::table('rooms')->count())->toBe($rooms);
 });
 
-it('ROOMS-IMPORT (4, 5, 1): a responsible mismatch only warns; conditions are required and a mixed one is split; a sheet without labels is an error', function () {
+it('ROOMS-IMPORT (4, 5, 1): a head-name mismatch only warns; conditions are required and a mixed one is split; a sheet without labels is an error', function () {
     $id = riImport($this->w->hr, riXlsx([
         ['غرفة البرمجة 1', 'شخص آخر تماماً', [['مكيف هواء', 2, '1مستعمل+1جديد'], ['مكيف هواء', 1, 'damaged'], ['مكيف هواء', 1, '']]],
         ['غرفة البرمجة 1', $this->resp, [['مكيف هواء', 1, 'جديد']], false],
@@ -132,7 +132,6 @@ it('ROOMS-IMPORT (4, 5, 1): a responsible mismatch only warns; conditions are re
         ->and(in_array('error', $rows->pluck('status')->all(), true))->toBeTrue('R10 (5): an empty condition is not an error');
     expect(in_array('error', riStatuses($hr, $id, '2'), true))->toBeTrue('R10 (1): a sheet without the form\'s labels is not an error');
     expect(siConfirm($hr, $id)->status())->toBe(422, 'R10: the import with error rows was applied');
-    expect(DB::table('rooms')->where('id', $this->room)->value('responsible_employee_id'))->toBe($this->w->colleague->employee_id, 'R10 (4): the import set the responsible');
 
     $ok = riImport($hr, riXlsx([['غرفة البرمجة 1', $this->resp, [['مكيف هواء', 2, '1مستعمل+1جديد'], ['مكيف هواء', 1, 'damaged']]]]));
     $movements = DB::table('stock_movements')->count();

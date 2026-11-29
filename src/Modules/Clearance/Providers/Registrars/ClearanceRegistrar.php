@@ -19,7 +19,6 @@ use Modules\Clearance\Services\ClearanceAccess;
 use Modules\Clearance\Services\ClearanceItems;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Identity\Models\User;
 use Modules\Performance\Enums\EvaluationStatus;
@@ -28,8 +27,7 @@ use Modules\Shared\Providers\Registrars\Registrar;
 
 /**
  * Clearance reactions: the clearance:remind command (scheduled daily); the termination opens the clearance; the custody flows close (or, for a custody
- * found later, add) custody items inside their own transaction; appointing another custody follower / reassigning an
- * evaluation closes those items; notifications.
+ * found later, add) custody items inside their own transaction; reassigning an evaluation closes those items; notifications.
  */
 final class ClearanceRegistrar implements Registrar
 {
@@ -58,14 +56,6 @@ final class ClearanceRegistrar implements Registrar
 
         CustodyRecord::created(function (CustodyRecord $record): void {
             app(ClearanceItems::class)->custodyOpened($record);
-        });
-        DepartmentCustodyFollower::updated(function (DepartmentCustodyFollower $follower): void {
-            if ($follower->wasChanged('employee_id')) {
-                app(ClearanceItems::class)->released($follower, Auth::id() === null ? null : (string) Auth::id());
-            }
-        });
-        DepartmentCustodyFollower::deleted(function (DepartmentCustodyFollower $follower): void {
-            app(ClearanceItems::class)->released($follower, Auth::id() === null ? null : (string) Auth::id());
         });
         EmployeeEvaluation::updated(function (EmployeeEvaluation $evaluation): void {
             if ($evaluation->wasChanged('evaluator_employee_id') || ($evaluation->wasChanged('status') && $evaluation->status !== EvaluationStatus::Draft)) {

@@ -170,7 +170,7 @@ final readonly class RequestExport
         ksort($filters);
         $errors = [];
 
-        foreach ($list->requiredFilters() as $key) {
+        foreach ($list->requiredFiltersFor($filters) as $key) {
             if (! array_key_exists($key, $filters)) {
                 $errors["filters.{$key}"] = __('validation.required', ['attribute' => $key]);
             }

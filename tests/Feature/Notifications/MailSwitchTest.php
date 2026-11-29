@@ -127,7 +127,7 @@ describe('password resets', function () {
         Notification::assertNothingSentTo($deputy);
     });
 
-    it('with email off: granting a sensitive role still rotates the password and revokes sessions, but sends no link', function () {
+    it('with email off: granting a sensitive role keeps the password (V40) and revokes sessions, and sends no link', function () {
         config(['hr.mail.enabled' => false]);
         Notification::fake();
         $hash = $this->staff->password;
@@ -135,7 +135,7 @@ describe('password resets', function () {
 
         $this->artisan('identity:grant-role', ['email' => $this->staff->email, 'role' => 'hr'])->assertSuccessful();
 
-        expect($this->staff->fresh()->password)->not->toBe($hash)->and($this->staff->tokens()->count())->toBe(0);
+        expect($this->staff->fresh()->password)->toBe($hash)->and($this->staff->tokens()->count())->toBe(0);
         Notification::assertNotSentTo($this->staff, ResetPassword::class);
     });
 

@@ -6,7 +6,9 @@ namespace Modules\Custody\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Modules\Custody\Services\RoomAccess;
+use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Identity\Models\User;
 
 /** R1: HR creates a room (inventory.manage; authorized before validation). */
@@ -27,11 +29,12 @@ final class StoreRoomRequest extends FormRequest
             'name_ar' => ['required', 'string', 'max:150'],
             'name_en' => ['sometimes', 'nullable', 'string', 'max:150'],
             'code' => ['sometimes', 'nullable', 'string', 'max:32', 'unique:rooms,code'],
-            /** A general room (meeting room, kitchen, reception): of the HR department, with a responsible. */
+            /** A general room (meeting room, kitchen, reception): of the HR department. */
             'general' => ['sometimes', 'boolean'],
-            /** Empty = the department's custody follower, else its head. A general room needs one (any active employee); otherwise an active employee of the room's department. */
-            'responsible_employee_id' => ['sometimes', 'nullable', 'uuid'],
             'is_active' => ['sometimes', 'boolean'],
+            /** Optional: the room's members, active employees (replaces the list; each employee has one room at most). */
+            'member_ids' => ['sometimes', 'array', 'max:200'],
+            'member_ids.*' => ['uuid', 'distinct:ignore_case', Rule::exists('employees', 'id')->where('status', EmployeeStatus::Active->value)],
         ];
     }
 

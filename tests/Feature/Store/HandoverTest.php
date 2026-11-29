@@ -11,7 +11,6 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Actions\TerminateEmployee;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
@@ -151,36 +150,34 @@ describe('handing over a request (K2, K5)', function () {
 });
 
 describe('direct handovers, acknowledgment, scan, print', function () {
-    it('hands over without a request with a reason; a department defaults to its follow-up person', function () {
+    it('hands over without a request with a reason; a department defaults to its manager', function () {
         Sanctum::actingAs($this->s['keeper']);
         $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])
             ->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'reason' => 'New-hire kit', 'lines' => [['item_id' => $this->paper->id, 'quantity' => 2]]])
             ->assertCreated()->assertJsonPath('data.reason', 'New-hire kit')->assertJsonPath('data.item_request_id', null);
 
-        DepartmentCustodyFollower::query()->create(['department_id' => $this->s['department']->id, 'employee_id' => $this->s['employee']->id, 'appointed_at' => now()]);
-        $this->postJson('/api/v1/handovers', ['recipient_type' => 'department', 'recipient_id' => $this->s['department']->id, 'reason' => 'Meeting room', 'lines' => [['item_id' => $this->chair->id, 'quantity' => 1]]])
-            ->assertCreated()->assertJsonPath('data.received_by.id', $this->s['employee']->id);
-        $this->postJson('/api/v1/handovers', ['recipient_type' => 'department', 'recipient_id' => $this->s['department']->id, 'received_by_employee_id' => Employee::factory()->create()->id, 'reason' => 'x', 'lines' => [['item_id' => $this->chair->id, 'quantity' => 1]]])
-            ->assertUnprocessable()->assertJsonValidationErrors('received_by_employee_id');
-
-        // A terminated follow-up person is skipped: the manager receives.
-        $this->s['employee']->update(['status' => 'terminated', 'terminated_at' => '2026-11-19', 'termination_reason' => 'x']);
         $this->postJson('/api/v1/handovers', ['recipient_type' => 'department', 'recipient_id' => $this->s['department']->id, 'reason' => 'Meeting room', 'lines' => [['item_id' => $this->chair->id, 'quantity' => 1]]])
             ->assertCreated()->assertJsonPath('data.received_by.id', $this->s['manager']->id);
+        $this->postJson('/api/v1/handovers', ['recipient_type' => 'department', 'recipient_id' => $this->s['department']->id, 'received_by_employee_id' => Employee::factory()->create()->id, 'reason' => 'x', 'lines' => [['item_id' => $this->chair->id, 'quantity' => 1]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('received_by_employee_id');
 
         Sanctum::actingAs($this->s['admin']);
         $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'reason' => 'x', 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])->assertForbidden();
     });
 
-    it('is acknowledged once, only by the receiving employee (K2)', function () {
+    it('is acknowledged at creation: the employee confirms nothing (K2, revised 2026-11-25)', function () {
         $handover = app(HandoverService::class)->direct(RecipientType::Employee, $this->s['employee']->id, null, [['item_id' => $this->chair->id, 'quantity' => '1', 'unit_ids' => []]], $this->s['keeper'], 'Kit', null);
+
+        expect($handover->refresh()->acknowledged_at)->not->toBeNull();
 
         Sanctum::actingAs($this->s['managerUser']);
         $this->postJson("/api/v1/handovers/{$handover->id}/acknowledge")->assertForbidden();
 
         Sanctum::actingAs($this->s['user']);
-        $this->postJson("/api/v1/handovers/{$handover->id}/acknowledge")->assertOk()->assertJsonPath('data.acknowledged_at', now()->toIso8601String());
+        $this->getJson("/api/v1/handovers/{$handover->id}")->assertOk()
+            ->assertJsonPath('data.acknowledged_at', $handover->acknowledged_at->toIso8601String())
+            ->assertJsonPath('data.abilities.acknowledge', false);
         $this->postJson("/api/v1/handovers/{$handover->id}/acknowledge")->assertUnprocessable();
     });
 
@@ -300,4 +297,32 @@ it('lets HR read but not act (K11)', function () {
     $this->getJson('/api/v1/handovers')->assertOk();
     $this->postJson('/api/v1/handovers', ['recipient_type' => 'employee', 'recipient_id' => $this->s['employee']->id, 'reason' => 'x', 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]])->assertForbidden();
     $this->postJson('/api/v1/store/receipts', ['item_id' => $this->paper->id, 'quantity' => 1])->assertForbidden();
+});
+
+describe('turning a consumable item into a returnable one (after handovers)', function () {
+    it('is refused without confirmation, and with it everything handed out becomes custody, all or nothing', function () {
+        $laptop = StoreItem::factory()->create(['name_ar' => 'لابتوب']); // consumable
+        stStock($laptop, '5');
+        $handover = app(HandoverService::class)->direct(RecipientType::Employee, $this->s['employee']->id, null, [['item_id' => $laptop->id, 'quantity' => '2', 'unit_ids' => []]], $this->s['keeper'], 'Kit', null);
+        expect(CustodyRecord::query()->count())->toBe(0);
+
+        Sanctum::actingAs($this->s['keeper']);
+        $this->patchJson("/api/v1/store/items/{$laptop->id}", ['kind' => 'returnable'])
+            ->assertUnprocessable()->assertJsonValidationErrors('kind');
+        expect($laptop->refresh()->isReturnable())->toBeFalse()->and(CustodyRecord::query()->count())->toBe(0);
+
+        $this->patchJson("/api/v1/store/items/{$laptop->id}", ['kind' => 'returnable', 'convert_to_custody' => true])
+            ->assertOk()->assertJsonPath('data.kind', 'returnable');
+
+        $record = CustodyRecord::query()->sole();
+        expect($laptop->refresh()->isReturnable())->toBeTrue()
+            ->and($record->holder_employee_id)->toBe($this->s['employee']->id)
+            ->and($record->status)->toBe(CustodyStatus::Open)
+            ->and((float) $record->quantity)->toBe(2.0)
+            ->and($record->handover_line_id)->toBe($handover->lines->first()->id);
+
+        // Other locked fields stay locked, with or without the confirmation.
+        $this->patchJson("/api/v1/store/items/{$laptop->id}", ['unit' => 'box', 'convert_to_custody' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('unit');
+    });
 });

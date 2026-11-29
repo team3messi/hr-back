@@ -40,7 +40,7 @@ final readonly class ListRooms
             $query->where(fn (Builder $q) => $q->where('name_ar', 'ilike', $like)->orWhere('name_en', 'ilike', $like)->orWhere('code', 'ilike', $like));
         }
 
-        return $query->with(['department', 'responsible'])
+        return $query->with('department')->withCount('members')
             ->orderBy('department_id')->orderBy('name_ar')->orderBy('id')
             ->paginate($perPage);
     }

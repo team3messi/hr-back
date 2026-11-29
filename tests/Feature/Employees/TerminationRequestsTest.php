@@ -151,8 +151,8 @@ it('V20 end to end: the Deputy terminates the CEO → sessions gone → CEO deci
     ProtectedRolesChanged::dispatch($boss->id, ['ceo'], [], null);
     expect($backlog())->toHaveCount(1);
 
-    // G-22: the grant rotated the password to an unknown one (V36: no flag; the old password simply stops working).
-    expect(Hash::check('password1', (string) $boss->fresh()?->password))->toBeFalse();
+    // V40: the grant signs the holder out but keeps the password.
+    expect(Hash::check('password1', (string) $boss->fresh()?->password))->toBeTrue();
 
     Sanctum::actingAs($boss->fresh());
     $this->postJson("/api/v1/termination-requests/{$deputyId}/approve")->assertOk();

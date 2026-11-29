@@ -114,7 +114,8 @@ it('V24: search and filters never widen the CEO\'s or the Deputy\'s list', funct
 
 it('V24 (decided): CEO / Deputy rows have exactly the executive shape, cover every account, own abilities all false, the Deputy never `roles`', function () {
     $fail = [];
-    foreach (['ceo', 'deputy'] as $who) {
+    // V48: the CEO manages accounts, so it reads the full view; the Deputy keeps the executive shape.
+    foreach (['deputy'] as $who) {
         $u = $this->w->{$who};
         $rows = collect((array) v24Get($u)->json('data'));
         if ($rows->count() !== DB::table('users')->count()) {
@@ -148,7 +149,7 @@ it('V24 (decided): CEO / Deputy rows have exactly the executive shape, cover eve
 
 it('V24 probes: no query parameter switches an executive to the full view; a revoked executive loses the list at once; the page is capped', function () {
     foreach ([['view' => 'full'], ['include' => 'employee,sessions'], ['fields' => 'password,must_change_password']] as $q) {
-        foreach ((array) v24Get($this->w->ceo, $q)->json('data') as $row) {
+        foreach ((array) v24Get($this->w->deputy, $q)->json('data') as $row) {
             expect($row['view'] ?? null)->toBe('executive', 'V24: '.json_encode($q).' switched the view')
                 ->and(array_key_exists('must_change_password', $row) || array_key_exists('created_at', $row))->toBeFalse('V24: '.json_encode($q).' widened the row');
         }

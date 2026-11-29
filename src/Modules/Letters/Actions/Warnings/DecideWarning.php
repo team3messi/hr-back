@@ -54,16 +54,7 @@ final readonly class DecideWarning
             ];
 
             if ($decision === WarningDecision::Approved) {
-                $level = $warning->proposed_level ?? WarningLevel::Warning;
-                $letter = $this->renderer->render($level->letterKind(), [
-                    ...$this->values->for($warning->employee),
-                    'incident_date' => $warning->incident_date->toDateString(),
-                    'incident_description' => $warning->description,
-                    'decision_note' => $note,
-                ]);
-
-                $changes['number'] = $this->numbers->next('warning', 'WR');
-                $changes['body'] = $letter->bodyHtml;
+                $changes += $this->issuedLetter($warning, $note);
             }
 
             $warning->update($changes);
@@ -71,5 +62,38 @@ final readonly class DecideWarning
 
             return $warning;
         });
+    }
+
+    /**
+     * HR issues the warning itself, with no one's approval (owner decision, 2026-11-28; supersedes V3): the level and
+     * text HR chose are final, the warning is numbered and its letter frozen, ready for HR to inform the employee.
+     */
+    public function issue(Warning $warning, User $hr): Warning
+    {
+        $warning->loadMissing('employee');
+
+        $warning->update([
+            'status' => WarningStatus::Approved,
+            'decision' => WarningDecision::Approved,
+            'decided_by_user_id' => $hr->id,
+            'decided_at' => now(),
+            ...$this->issuedLetter($warning, null),
+        ]);
+
+        return $warning;
+    }
+
+    /** @return array{number: string, body: string} */
+    private function issuedLetter(Warning $warning, ?string $note): array
+    {
+        $level = $warning->proposed_level ?? WarningLevel::Warning;
+        $letter = $this->renderer->render($level->letterKind(), [
+            ...$this->values->for($warning->employee),
+            'incident_date' => $warning->incident_date->toDateString(),
+            'incident_description' => $warning->description,
+            'decision_note' => $note,
+        ]);
+
+        return ['number' => $this->numbers->next('warning', 'WR'), 'body' => $letter->bodyHtml];
     }
 }

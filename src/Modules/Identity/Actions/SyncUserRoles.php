@@ -70,7 +70,7 @@ final readonly class SyncUserRoles
                     ProtectedRolesChanged::dispatch($user->id, $protected['added'], $protected['removed'], $actor?->id);
                 }
 
-                // G-22 / G-41: a newly granted sensitive role never rides on credentials someone else may hold.
+                // V40: a newly granted sensitive role signs the holder out everywhere (password kept); G-41: no pending email change.
                 if ($protected['added'] !== []) {
                     $this->sensitiveGrant->secure($user);
                 }

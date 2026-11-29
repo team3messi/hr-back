@@ -25,6 +25,8 @@ use RuntimeException;
  * write takes the same lock); the PDF is archived in the employee file as a clearance_certificate document; a later
  * certificate supersedes the previous one, which stays (Q-CL3). The pending check is repeated after the archive, just
  * before the clearance turns complete, so nothing written meanwhile in this transaction can slip through (race).
+ * Reissue: an already complete clearance gets a fresh certificate in the CURRENT print layout (it supersedes the
+ * previous one, which stays); the clearance stays complete and nobody is notified again.
  */
 final readonly class IssueClearanceCertificate
 {
@@ -37,12 +39,16 @@ final readonly class IssueClearanceCertificate
         private AuditLogger $audit,
     ) {}
 
-    public function handle(Clearance $clearance, User $actor): ClearanceCertificate
+    public function handle(Clearance $clearance, User $actor, bool $reissue = false): ClearanceCertificate
     {
-        $certificate = DB::transaction(function () use ($clearance, $actor): ClearanceCertificate {
+        $certificate = DB::transaction(function () use ($clearance, $actor, $reissue): ClearanceCertificate {
             $clearance = $this->items->lock($clearance);
 
-            if ($clearance->status === ClearanceStatus::Complete) {
+            if ($reissue && $clearance->status !== ClearanceStatus::Complete) {
+                throw ValidationException::withMessages(['clearance' => __('clearance.not_complete')]);
+            }
+
+            if (! $reissue && $clearance->status === ClearanceStatus::Complete) {
                 throw ValidationException::withMessages(['clearance' => __('clearance.already_complete')]);
             }
 
@@ -64,14 +70,18 @@ final readonly class IssueClearanceCertificate
                 'issued_by_user_id' => $actor->id,
                 'supersedes_id' => $previous?->id,
             ]);
-            $clearance->forceFill(['status' => ClearanceStatus::Complete, 'completed_at' => $now, 'completed_by_user_id' => $actor->id])->save();
+            if (! $reissue) {
+                $clearance->forceFill(['status' => ClearanceStatus::Complete, 'completed_at' => $now, 'completed_by_user_id' => $actor->id])->save();
+            }
 
             $this->audit->record(AuditAction::Created, $certificate, new: [
                 'clearance_id' => $clearance->id, 'document_id' => $document->id, 'supersedes_id' => $previous?->id,
-            ], meta: ['operation' => 'clearance_certificate_issued'], actorUserId: $actor->id);
+            ], meta: ['operation' => $reissue ? 'clearance_certificate_reissued' : 'clearance_certificate_issued'], actorUserId: $actor->id);
 
-            $id = $clearance->id;
-            DB::afterCommit(fn () => Event::dispatch(new ClearanceCompleted($id)));
+            if (! $reissue) {
+                $id = $clearance->id;
+                DB::afterCommit(fn () => Event::dispatch(new ClearanceCompleted($id)));
+            }
 
             return $certificate;
         });

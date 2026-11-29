@@ -48,6 +48,10 @@ final class StoreItemResource extends JsonResource
             /** store.view_all only. Decimal string. */
             'current_stock' => $this->when($seesStock, fn (): string => Decimal::display($this->current_stock)),
             'min_stock' => $this->when($seesStock, fn (): string => Decimal::display($this->min_stock)),
+            /** Handed over and not returned (المسلّم). Decimal string, store.view_all only. */
+            'delivered_quantity' => $this->when($seesStock, fn (): string => Decimal::display($this->deliveredQuantity())),
+            /** current_stock + delivered_quantity: everything the store owns (the available plus the delivered). */
+            'total_quantity' => $this->when($seesStock, fn (): string => Decimal::display(Decimal::add($this->current_stock, $this->deliveredQuantity()))),
             'below_min' => $this->when($seesStock, fn (): bool => Decimal::cmp($this->current_stock, $this->min_stock) < 0),
         ];
     }

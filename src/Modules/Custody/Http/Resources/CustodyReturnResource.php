@@ -7,6 +7,7 @@ namespace Modules\Custody\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Custody\Models\CustodyReturn;
+use Modules\Requests\Http\Resources\AttachmentResource;
 use Modules\Shared\Http\Resources\LoadsSummaries;
 use Modules\Shared\Support\Summaries;
 
@@ -45,6 +46,8 @@ final class CustodyReturnResource extends JsonResource
             'decided_by' => Summaries::user($this->resource->decidedBy, self::viewerOf($request)),
             'decided_at' => $this->decided_at?->toIso8601String(),
             'notes' => $this->notes,
+            /** The proof of receipt (open each through GET attachments/{id}/download). */
+            'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             /** Lists: the custody record (item, serial, holder). */
             'custody' => $this->whenLoaded('record', fn (): CustodyRecordResource => new CustodyRecordResource($this->record)),
         ];

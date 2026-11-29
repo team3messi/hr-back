@@ -81,7 +81,8 @@ it('OVERDUE: HR (requests.view_all) sees every overdue step except its own reque
     $hr = (string) ovdList($this->w->admin)->assertOk()->getContent();
     expect($hr)->toContain($this->itLeave)->toContain($this->opsLeave)->toContain($this->headOwn)
         ->not->toContain($this->hrOwn)->not->toContain($this->fresh);
-    expect((string) ovdList($this->w->hr)->assertOk()->getContent())->toContain($this->hrOwn);
+    // V44: an HR member's own request is approved at once, so it is overdue for nobody, the other HR member included.
+    expect((string) ovdList($this->w->hr)->assertOk()->getContent())->not->toContain($this->hrOwn);
 });
 
 it('OVERDUE: without overdue=1 the not-yet-due step is listed too; overdue=1 only narrows', function () {

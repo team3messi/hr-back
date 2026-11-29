@@ -6,10 +6,10 @@ declare(strict_types=1);
  * BYPASS PROBES (rooms FULL review: S1 the developer, S2 the developer, S3 the developer, S4 the developer; security review, 2026-11-23).
  * Untagged probes that pass are guards; a failing one is a finding and stays tagged.
  * (1) RM-R11 through other doors: a plain IT employee reads no room name / id via department or record custody endpoints;
- * (2) a FORMER responsible (replaced) loses the room, the signing and the file links at once (a link minted before
- * the change no longer opens);
+ * (2) a FORMER head (replaced) loses the room and the file links at once (a link minted before the change no longer
+ * opens);
  * (3) a transfer never leaves custody in a room of another department than its holder department;
- * (4) the head cannot make an inactive or terminated employee responsible;
+ * (4) (removed with V45: no room responsible any more);
  * (5) a filter never widens the room list (scope first);
  * (6) an item name with XML / HTML markup is escaped in the .docx (valid XML, the text kept literally, no injection).
  */
@@ -23,7 +23,7 @@ require_once __DIR__.'/RoomsSupport.php';
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->w = rmWorld();
-    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'RMSECRETROOM غرفة', 'responsible_employee_id' => $this->w->colleague->employee_id]);
+    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'RMSECRETROOM غرفة']);
     $this->opsRoom = rmRoom($this->w->hr, $this->w->ops);
     $this->ac = StoreItem::factory()->returnable()->create(['name_ar' => 'مكيف هواء']);
     rmRegister($this->w->hr, $this->room, [['item_id' => $this->ac->id, 'quantity' => 1, 'condition' => 'used']])->assertCreated();
@@ -41,16 +41,16 @@ it('PROBE (1): a plain IT employee reads no room name or id through the departme
     expect($leak)->toBe([], "R11 leak:\n".implode("\n", $leak));
 });
 
-it('PROBE (2): a replaced responsible loses the room, the signing and the links at once', function () {
+it('PROBE (2): a replaced department head loses the room and the links at once', function () {
     InventoryCountScheduleProbe::open($this->w, $this->room);
     $count = (string) DB::table('inventory_counts')->where('room_id', $this->room)->value('id');
-    $url = (string) rmCall($this->w->colleague, 'GET', "/api/v1/inventory-counts/{$count}/pdf-link")->assertOk()->json('data.url');
-    rmCall($this->w->manager, 'PATCH', "/api/v1/rooms/{$this->room}", ['responsible_employee_id' => $this->w->employee->employee_id])->assertOk();
-    expect(rmCall($this->w->colleague, 'GET', "/api/v1/rooms/{$this->room}")->status())->toBe(404)
-        ->and(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBeIn([403, 404], 'PROBE (2): the former responsible signed')
-        ->and(rmCall($this->w->colleague, 'GET', "/api/v1/inventory-counts/{$count}/pdf-link")->status())->toBe(404);
+    $url = (string) rmCall($this->w->manager, 'GET', "/api/v1/inventory-counts/{$count}/pdf-link")->assertOk()->json('data.url');
+    DB::table('departments')->where('id', $this->w->it->id)->update(['manager_employee_id' => $this->w->opsHead->employee_id]);
+    expect(rmCall($this->w->manager, 'GET', "/api/v1/rooms/{$this->room}")->status())->toBe(404)
+        ->and(rmCall($this->w->manager, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBeIn([403, 404], 'PROBE (2): the former head signed')
+        ->and(rmCall($this->w->manager, 'GET', "/api/v1/inventory-counts/{$count}/pdf-link")->status())->toBe(404);
     app('auth')->forgetGuards();
-    expect(test()->get($url)->status())->toBeIn([403, 404], 'PROBE (2): a link minted by the former responsible still opens');
+    expect(test()->get($url)->status())->toBeIn([403, 404], 'PROBE (2): a link minted by the former head still opens');
 });
 
 it('PROBE (3): a transfer never leaves custody in a room of another department than its holder', function () {
@@ -61,10 +61,7 @@ it('PROBE (3): a transfer never leaves custody in a room of another department t
         ->toBeTrue("PROBE (3): after {$r->status()} the custody sits in a room of another department than its holder");
 });
 
-it('PROBE (4, 5): no inactive responsible; a filter never widens the room list', function () {
-    $this->w->employee->employee->forceFill(['status' => 'terminated', 'terminated_at' => '2026-11-01'])->save();
-    expect(rmCall($this->w->manager, 'PATCH', "/api/v1/rooms/{$this->room}", ['responsible_employee_id' => $this->w->employee->employee_id])->status())->toBe(422, 'PROBE (4): a terminated employee was made responsible');
-    $this->w->employee->forceFill(['is_active' => false])->save();
+it('PROBE (5): a filter never widens the room list', function () {
     foreach ([['department_id' => $this->w->ops->id], ['q' => 'غرفة'], ['general' => 1]] as $q) {
         $ids = collect((array) rmCall($this->w->manager, 'GET', '/api/v1/rooms?'.http_build_query([...$q, 'per_page' => 100]))->json('data'))->pluck('id')->all();
         expect(in_array($this->opsRoom, $ids, true))->toBeFalse('PROBE (5): the IT head lists the OPS room with '.json_encode($q));
@@ -105,9 +102,9 @@ it('PROBE (7): the signing password check is throttled (no password-guessing ora
     $count = (string) DB::table('inventory_counts')->where('room_id', $this->room)->value('id');
     $statuses = [];
     for ($i = 0; $i < 12; $i++) {
-        $statuses[] = rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => "wrong-{$i}"])->status();
+        $statuses[] = rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => "wrong-{$i}"])->status();
     }
     expect(in_array(429, $statuses, true))->toBeTrue('PROBE (7): 12 wrong passwords in a minute were never throttled')
-        ->and(rmCall($this->w->colleague, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBe(429, 'PROBE (7): the right password works while throttled (the oracle stays open)')
+        ->and(rmCall($this->w->storekeeper, 'POST', "/api/v1/inventory-counts/{$count}/submit", ['password' => 'password1'])->status())->toBe(429, 'PROBE (7): the right password works while throttled (the oracle stays open)')
         ->and(DB::table('inventory_counts')->where('id', $count)->value('signed_at'))->toBeNull();
 });

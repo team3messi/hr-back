@@ -11,7 +11,6 @@ use Modules\Custody\Events\InventoryCountDue;
 use Modules\Custody\Events\InventoryCountOverdue;
 use Modules\Custody\Events\InventoryCountReminder;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Employees\Models\Employee;
@@ -26,23 +25,19 @@ use Modules\Store\Models\Handover;
 use Modules\Store\Models\ItemRequest;
 use Modules\Store\Models\StoreItem;
 use Modules\Store\Services\Decimal;
-use Modules\Workflow\Services\ApproverResolver;
 
 /**
  * Store and custody notifications ( K2, K6, K7, K9):
  *  - ItemRequestReadyForHandover → active storekeepers;
  *  - HandoverRecorded → the person who must acknowledge receipt (and the requester when different);
  *  - StockBelowMinimum → storekeepers + HR;
- *  - InventoryCountDue / InventoryCountReminder → the department's follow-up person, else its manager;
+ *  - InventoryCountDue / InventoryCountReminder → HR and the storekeeper (they conduct the counts, V44);
  *  - InventoryCountOverdue → HR, once per count;
  *  - EmployeeTerminated with open personal custody → storekeepers + HR (a warning, not a block).
  */
 final readonly class SendStoreNotifications
 {
-    public function __construct(
-        private Notifier $notifier,
-        private ApproverResolver $resolver,
-    ) {}
+    public function __construct(private Notifier $notifier) {}
 
     public function readyForHandover(ItemRequestReadyForHandover $event): void
     {
@@ -144,8 +139,6 @@ final readonly class SendStoreNotifications
 
     public function employeeTerminated(EmployeeTerminated $event): void
     {
-        $this->followerVacant($event->employeeId);
-
         $employee = Employee::query()->withTrashed()->find($event->employeeId);
         $open = CustodyRecord::query()
             ->where('holder_type', HolderType::Employee)
@@ -169,64 +162,28 @@ final readonly class SendStoreNotifications
         ));
     }
 
-    /** K7/K9: a terminated follow-up person leaves the role vacant → tell each department's manager to appoint another. */
-    private function followerVacant(string $employeeId): void
-    {
-        $followings = DepartmentCustodyFollower::query()->with(['employee', 'department.manager.user'])->where('employee_id', $employeeId)->get();
-
-        foreach ($followings as $following) {
-            $manager = $following->department->manager;
-
-            if (! $manager instanceof Employee || ! $manager->user instanceof User) {
-                continue;
-            }
-
-            $this->notifier->send([$manager->user], new NotificationMessage(
-                kind: 'custody.follower_vacant',
-                titleKey: 'notifications.custody.follower_vacant.title',
-                bodyKey: 'notifications.custody.follower_vacant.body',
-                localizedParams: [
-                    'employee' => $this->names($following->employee),
-                    'department' => ['ar' => $following->department->name_ar, 'en' => $following->department->name_en],
-                ],
-                subjectType: 'department',
-                subjectId: $following->department_id,
-                urlPath: "/custody/departments/{$following->department_id}",
-            ));
-        }
-    }
-
-    /**
-     * The count's counter: the department's follow-up person, else its manager (when usable). A room count (R6): the
-     * room's responsible (Room::responsibleEmployeeId: its own responsible, else the follower, else the head).
-     */
+    /** V44: counts are conducted by HR and the storekeeper (`inventory.conduct`) only: they are the ones told. */
     private function notifyCounter(string $countId, string $kind): void
     {
-        $count = InventoryCount::query()->with(['department.manager.user', 'room'])->find($countId);
+        $count = InventoryCount::query()->with('department')->find($countId);
 
         if (! $count instanceof InventoryCount) {
             return;
         }
 
-        if ($count->room !== null) {
-            $responsibleId = $count->room->responsibleEmployeeId();
-            $responsible = $responsibleId === null ? null : Employee::query()->with('user')->find($responsibleId);
+        $this->notifier->send($this->conductors(), $this->countMessage($count, $kind));
+    }
 
-            if ($responsible instanceof Employee && $responsible->user instanceof User) {
-                $this->notifier->send([$responsible->user], $this->countMessage($count, $kind));
-            }
+    /** @return list<User> active HR and storekeeper accounts, each once */
+    private function conductors(): array
+    {
+        $users = [];
 
-            return;
+        foreach ([...$this->usersWithRole(Role::Hr), ...$this->usersWithRole(Role::Storekeeper)] as $user) {
+            $users[$user->id] = $user;
         }
 
-        $follower = DepartmentCustodyFollower::query()->with('employee.user')->where('department_id', $count->department_id)->first();
-        $counter = $follower instanceof DepartmentCustodyFollower && $this->resolver->isUsable($follower->employee)
-            ? $follower->employee
-            : $count->department->manager;
-
-        if ($counter instanceof Employee && $counter->user instanceof User) {
-            $this->notifier->send([$counter->user], $this->countMessage($count, $kind));
-        }
+        return array_values($users);
     }
 
     private function countMessage(InventoryCount $count, string $kind): NotificationMessage

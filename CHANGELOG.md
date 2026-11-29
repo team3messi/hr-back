@@ -3,6 +3,95 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+## 2026-11-29: The G-41 refusal says why (no contract change)
+
+- `PATCH employees/{id}` changing the email of a sensitive account (CEO, Deputy, HR, system admin) still answers 403,
+  now with the reason in `message` (`identity.sensitive_email_server_only`) instead of the generic refusal.
+
+## 2026-11-29: A terminated employee's contract ends (V51, no contract change)
+
+- Terminating an employee sets `ends_on` of their contract in force to the termination date, so it no longer reads as
+  in force in `contracts` lists. Earlier terminations were fixed by a migration. Fields and shapes are unchanged.
+
+## 2026-11-28: HR registers their own room (V50, no contract change)
+
+- `POST rooms/{id}/registrations` no longer answers 422 `room` (handover to self) when the HR member registering
+  heads the room's department. Other handovers are unchanged.
+
+## 2026-11-28: An open count picks up new custody (V49, no contract change)
+
+- Shared custody added to a room or department while its count is open now joins that count as a line; a count
+  opened on an empty room is no longer stuck empty. Fields and shapes are unchanged.
+
+## 2026-11-28: More exportable lists (V50, additive)
+
+- `GET exports/catalog` and `POST exports` accept 18 new `list` keys: `trainings`, `warnings`, `memos`, `circulars`,
+  `thank_you_letters`, `fault_reports`, `administrative_needs`, `termination_requests`, `clearances`,
+  `contract_renewals`, `evaluations`, `store_items`, `handovers`, `custody_records`, `custody_returns`,
+  `inventory_counts`, `holidays`, `departments`. Same formats, filters and limits as the other lists; the catalog shows
+  each viewer only the lists their own route answers.
+
+## 2026-11-28: Fill an inventory count from a file (V49, additive)
+
+- **New `POST inventory-counts/{id}/import`** (`inventory.conduct`, multipart `file`: .xlsx, .docx or a text PDF, up to
+  10 MB). Fills the lines of an OPEN count from the file's table; the count stays open. Response: the count plus
+  `meta.import` = `{file, rows_read, rows_matched, unmatched[], warnings[], not_in_file[]}` (each unmatched / warning:
+  `{row, item, reason, message}`). `422` on `file` (unreadable, scanned PDF, no matching row) or `count` (not open).
+- **`files`** on the count (`id, name, format, size, rows_read, rows_matched, uploaded_at`) and **`GET
+  inventory-counts/{id}/files/{file_id}`** to download the original file.
+
+## 2026-11-28: Annual leave carries over in full (V48, no contract change)
+
+- On 1 January every unused annual-leave day moves to the new year, even one or two; nothing is forfeited. The annual
+  type's `carry_over_max` is now `366` instead of `10`. Fields and shapes are unchanged.
+
+## 2026-11-28: My home in one call (V45, additive)
+
+- **New `GET me/home`**: the signed-in employee's home. `data` holds parts, each exactly the `data` of its own endpoint
+  for you and absent when that endpoint refuses you: `profile`, `leave_balances`, `attendance_month`, `schedule`,
+  `evaluations`, `evaluation_summary`, `warnings`, `thank_you_letters`, `circulars`, `circulars_pending`, `memos`,
+  `leave_requests`, `trainings`, `custody`, `contracts`, `unread_notifications`. `meta.totals` gives each list part's
+  full count. `404` for an account without an employee record.
+
+## 2026-11-25: HR members' own requests are approved at once (V44)
+
+- ⚠ A leave request, administrative need, fingerprint correction, item request or memo of an active HR member is
+  `approved` as soon as it is submitted: the earlier steps are `skipped` with `skip_reason: "hr_auto_approved"`, the
+  last step is `approved` with the HR member as `decided_by`. Nothing waits in another HR member's or the Deputy's
+  inbox. Show such requests as approved; no other contract change.
+
+## 2026-11-25: Opening quantity when adding a store item (V43, additive)
+
+- **`POST store/items`** accepts optional `initial_quantity` (and `initial_serial_numbers` for serial-tracked items):
+  the item is created and the quantity put in stock in one step, or nothing is saved (`422` on
+  `initial_quantity` / `initial_serial_numbers`). A receipt for the storekeeper, an adjustment in for HR. Sending a
+  quantity also needs `store.receive_stock` or `store.adjust_stock` (`403`).
+
+## 2026-11-25: Evaluation average (V42, additive)
+
+- **`average`** on every evaluation (list rows and detail): the mean of the grades (1–5, two decimals) once
+  `submitted` or `acknowledged`; `null` for a draft or an excluded form. The employee record shows the mean of these
+  as a star rating.
+
+## 2026-11-25: Add an evaluation at any time (V41, additive)
+
+- **New `POST employees/{id}/evaluations {year, month}`**: HR (`performance.manage`) or one of the employee's managers
+  opens the employee's draft form for that month (this month or earlier). `201` with the evaluation (same shape as
+  `GET evaluations/{id}`); `422` when it already exists, for a future month, a final year, no criteria, the CEO / Deputy
+  CEO; `403` for oneself or without the right; `404` outside your scope. Show an "add evaluation" button on the
+  employee record to HR and the employee's managers.
+
+## 2026-11-25: A sensitive role grant keeps the password (V40)
+
+- **`PUT users/{id}/roles`** (and `identity:grant-role`): granting `ceo`, `deputy_ceo`, `hr` or `system_admin` now only
+  signs the account out on every device. The password is no longer replaced and no reset link is sent: the holder
+  signs in again with the same password.
+
+## 2026-11-25: The system admin creates system admin accounts (V39, additive)
+
+- **`POST users`** now also accepts an active system admin (before: the active CEO only). Still `roles: ["system_admin"]`
+  only (`422` otherwise), no password in the answer. Show the "add user" button to `system_admin` as well as `ceo`.
+
 ## 2026-11-25: Inventory counts without review (V38)
 
 - ⚠ **No review step:** submitting a count (`POST inventory-counts/{id}/submit`) is final; the status goes

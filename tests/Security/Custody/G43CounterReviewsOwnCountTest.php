@@ -10,7 +10,6 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Modules\Custody\Actions\ProcessInventoryCounts;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountSchedule;
 
@@ -30,22 +29,20 @@ it('V38: a submitted count with a missing item is final, changes no custody or s
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $w = custodyWorld();
     makeCustody($w->it, '4');
-    DepartmentCustodyFollower::factory()->create(['department_id' => $w->it->id, 'employee_id' => $w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
     $count = InventoryCount::query()->sole();
     $before = v38Footprint();
     $notices = DB::table('notifications')->count();
 
-    $w->colleague->assignRole('hr'); // the follower is (also) an HR member
-    actingAsUser($w->colleague->fresh());
+    actingAsUser($w->storekeeper->fresh());
     $this->putJson("/api/v1/inventory-counts/{$count->id}/lines", ['lines' => [['id' => $count->lines()->sole()->id, 'counted_quantity' => '3', 'condition' => 'good', 'note' => 'one missing']]])->assertOk();
     $this->postJson("/api/v1/inventory-counts/{$count->id}/submit")->assertOk();
 
     expect($count->fresh()->status->value)->toBe('completed', 'V38: a submitted count is not final')
         ->and(v38Footprint())->toBe($before, 'V38: the count changed custody or stock')
         ->and(DB::table('notifications')->count())->toBeGreaterThan($notices, 'V38: HR is not told of the difference');
-    foreach ([$w->colleague, $w->hr] as $u) {
+    foreach ([$w->storekeeper, $w->hr] as $u) {
         actingAsUser($u->fresh());
         expect($this->postJson("/api/v1/inventory-counts/{$count->id}/review", ['notes' => 'ok'])->status())->toBe(410, 'V38: the removed review step still answers');
     }

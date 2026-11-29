@@ -10,6 +10,7 @@ use Laravel\Sanctum\Sanctum;
 use Modules\Calendar\Exceptions\NoWorkingDayFound;
 use Modules\Employees\Events\EmployeeTerminated;
 use Modules\Employees\Models\Employee;
+use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Services\Settings;
 use Modules\Workflow\Actions\RerouteIneligibleApprovers;
@@ -63,12 +64,22 @@ describe('#1 last resort: nobody is ever stranded', function () {
     });
 
     it('still never lets the requester decide its own request (D3)', function () {
-        $this->opsEmployee = World::employee($this->ops, ['hr']);
         $instance = World::submit($this->opsEmployee);
 
         expect(fn () => World::engine()->approve(stepOf($instance, 2), World::user($this->opsEmployee)))
             ->toThrow(AuthorizationException::class)
             ->and(World::engine()->approve(stepOf($instance, 2), $this->w->admin)->status->value)->toBe('approved');
+    });
+
+    it('V44: approves an HR member\'s own request at once, with nobody else asked', function () {
+        $hrEmployee = World::employee($this->ops, ['hr']);
+        $instance = World::submit($hrEmployee);
+
+        expect($instance->status->value)->toBe('approved')
+            ->and(stepOf($instance, 1)->status->value)->toBe('skipped')
+            ->and(stepOf($instance, 1)->skip_reason)->toBe('hr_auto_approved')
+            ->and(stepOf($instance, 2)->status->value)->toBe('approved')
+            ->and(stepOf($instance, 2)->decided_by_user_id)->toBe(World::user($hrEmployee)->id);
     });
 
     it('assigns HR and reports it when even the last resort finds nobody', function () {
@@ -92,8 +103,9 @@ describe('#1 last resort: nobody is ever stranded', function () {
     });
 
     it('refuses the submission (422) only when not even the last resort has anyone but the requester', function () {
-        $requester = World::employee($this->ops, ['hr']);
-        $this->w->admin->delete();
+        // V44: an HR requester is approved at once, so the requester here is the only HR-less case left.
+        $requester = World::employee($this->ops);
+        User::query()->role('hr')->get()->each->delete();
         $this->w->ceo->delete();
 
         expect(fn () => World::submit($requester))

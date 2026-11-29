@@ -21,6 +21,7 @@ enum AuditAction: string
     case RolePermissionsChanged = 'role_permissions_changed';
     case DocumentDownloaded = 'document_downloaded';
     case SettingChanged = 'setting_changed';
+    case PageViewed = 'page_viewed';
 
     // Leave, approvals and delegation
     case ApprovalDecided = 'approval_decided';

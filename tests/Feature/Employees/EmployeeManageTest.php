@@ -108,7 +108,34 @@ describe('POST employees', function () {
 
         $this->postJson('/api/v1/employees', [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['employee_number', 'full_name_ar', 'department_id', 'job_title_id', 'hire_date', 'employment_type', 'gender', 'email']);
+            ->assertJsonValidationErrors(['full_name_ar', 'department_id', 'job_title_id', 'hire_date', 'employment_type', 'gender', 'email'])
+            ->assertJsonMissingValidationErrors('employee_number');
+    });
+
+    it('numbers every new employee emp-0001, emp-0002, … when no number is sent', function () {
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
+        $without = fn (array $o = []) => collect(newEmployeePayload($o))->except('employee_number')->all();
+
+        $first = $this->postJson('/api/v1/employees', $without())->assertCreated()->assertJsonPath('data.employee_number', 'emp-0001');
+        $this->postJson('/api/v1/employees', $without(['email' => 'two@example.com']))->assertCreated()->assertJsonPath('data.employee_number', 'emp-0002');
+
+        // A number of another shape (imported, or typed by hand) is ignored; a gap is never refilled.
+        Employee::factory()->create(['employee_number' => 'E-9500']);
+        Employee::factory()->create(['employee_number' => 'emp-0010']);
+        $this->postJson('/api/v1/employees', $without(['email' => 'three@example.com']))->assertCreated()->assertJsonPath('data.employee_number', 'emp-0011');
+
+        // Deleting the newest employee never hands its number to somebody else.
+        Employee::query()->where('employee_number', 'emp-0011')->first()?->delete();
+        $this->postJson('/api/v1/employees', $without(['email' => 'four@example.com']))->assertCreated()->assertJsonPath('data.employee_number', 'emp-0012');
+        expect($first->json('data.id'))->not->toBeNull();
+    });
+
+    it('still accepts a number given by hand (an import file) and refuses a duplicate', function () {
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
+
+        $this->postJson('/api/v1/employees', newEmployeePayload(['employee_number' => 'HAND-1']))->assertCreated()->assertJsonPath('data.employee_number', 'HAND-1');
+        $this->postJson('/api/v1/employees', newEmployeePayload(['employee_number' => 'HAND-1', 'email' => 'dup@example.com']))
+            ->assertUnprocessable()->assertJsonValidationErrors('employee_number');
     });
 
     it('rejects duplicate employee number, fingerprint ID, national ID and email (also an account email)', function () {

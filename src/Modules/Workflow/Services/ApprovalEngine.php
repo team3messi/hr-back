@@ -60,6 +60,8 @@ final readonly class ApprovalEngine
     /**
      * Starts the approval of $subject with a snapshot of the active chain for its request type (D1).
      * When the submitter has manager rights over the requester, department-manager steps are skipped (D4, E9).
+     * V44: the request of an active HR member is approved at once (earlier steps skipped, the last approved by the
+     * HR member themself; reason hr_auto_approved).
      *
      * @throws ValidationException 422: inactive (terminated) requester, no active chain, already submitted, or nobody can approve a step (E2)
      */
@@ -92,7 +94,13 @@ final readonly class ApprovalEngine
             $onBehalf = $submitter->employee_id !== $requester->id;
             $skipManagerSteps = $onBehalf && $submitterEmployee !== null && $submitterEmployee->isManagerOf($requester);
 
-            $this->ensureEveryStepHasAnApprover($chain, $requester, $skipManagerSteps ? $submitter : null);
+            // V44 (client decision, supersedes V29 (4)): an active HR member's own request is approved at once.
+            $autoApprove = User::query()->where('employee_id', $requester->id)->where('is_active', true)
+                ->role(Role::Hr->value)->exists();
+
+            if (! $autoApprove) {
+                $this->ensureEveryStepHasAnApprover($chain, $requester, $skipManagerSteps ? $submitter : null);
+            }
 
             $instance = ApprovalInstance::query()->create([
                 'subject_type' => $subject->getMorphClass(),
@@ -122,6 +130,38 @@ final readonly class ApprovalEngine
                 'submitted_by_employee_id' => $submitter->employee_id,
                 'manager_rights' => $skipManagerSteps,
             ] : null);
+
+            if ($autoApprove) {
+                // V44: the earlier steps are skipped and the last one is approved by the HR member themself (request
+                // modules read the final approver, e.g. memos, fingerprint corrections); advance() then approves
+                // through the same final path.
+                $requesterUser = User::query()->where('employee_id', $requester->id)->where('is_active', true)
+                    ->role(Role::Hr->value)->firstOrFail();
+                $steps = $instance->steps()->get();
+                $last = $steps->last();
+
+                foreach ($steps as $step) {
+                    if ($step->is($last)) {
+                        $step->forceFill([
+                            'status' => StepStatus::Approved,
+                            'decided_by_user_id' => $requesterUser->id,
+                            'decided_at' => now(),
+                        ])->save();
+                        $this->event($instance, $step, ApprovalEventType::Approved, $requesterUser->id, meta: ['reason' => 'hr_auto_approved']);
+
+                        continue;
+                    }
+
+                    $step->forceFill(['status' => StepStatus::Skipped, 'skip_reason' => 'hr_auto_approved'])->save();
+                    $this->event($instance, $step, ApprovalEventType::Skipped, null, meta: ['reason' => 'hr_auto_approved']);
+                }
+
+                $this->audit->record(AuditAction::ApprovalDecided, $instance, meta: [
+                    'decision' => 'auto_approved',
+                    'reason' => 'hr_auto_approved',
+                    'request_type' => $instance->request_type->value,
+                ], actorUserId: $submitter->id);
+            }
 
             $this->advance($instance, $requester, $skipManagerSteps);
 

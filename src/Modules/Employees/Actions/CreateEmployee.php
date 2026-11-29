@@ -17,6 +17,7 @@ use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Models\EmployeeJobHistory;
 use Modules\Employees\Services\AssignmentRules;
+use Modules\Employees\Services\EmployeeNumbers;
 use Modules\Identity\Actions\CreateEmployeeAccount;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
@@ -35,6 +36,7 @@ final readonly class CreateEmployee
         private CreateEmployeeAccount $createAccount,
         private DepartmentRules $departments,
         private CreateContract $createContract,
+        private EmployeeNumbers $numbers,
     ) {}
 
     /**
@@ -73,6 +75,10 @@ final readonly class CreateEmployee
     /** @param  array<string, mixed>  $data */
     private function record(array $data): Employee
     {
+        // The number is the system's: given only by an import file (HR go-live), otherwise the next emp-NNNN.
+        $number = $data['employee_number'] ?? null;
+        $data['employee_number'] = is_string($number) && trim($number) !== '' ? trim($number) : $this->numbers->next();
+
         $employee = new Employee(['status' => EmployeeStatus::Active]);
         $employee->fill($data);
 

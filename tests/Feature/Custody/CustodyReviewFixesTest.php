@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Custody\Actions\ProcessInventoryCounts;
 use Modules\Custody\Enums\CountStatus;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyWriteOff;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Services\CustodyRecords;
@@ -30,7 +31,7 @@ function openCustodyQuantity(string $employeeId): ?string
 it('(HIGH) does not subtract a written-off damaged return twice: 3 held, 1 damaged + written off → 2 still held', function () {
     $record = makeCustody($this->w->employee->employee, '3');
     actingAsUser($this->w->storekeeper);
-    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
+    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->json('data.id');
     actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'تالف'])->assertOk();
 
@@ -40,14 +41,14 @@ it('(HIGH) does not subtract a written-off damaged return twice: 3 held, 1 damag
 
     // The holder can still give back the 2 they hold.
     actingAsUser($this->w->storekeeper);
-    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good'])->assertCreated();
+    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
     expect($record->refresh()->status)->toBe(CustodyStatus::Returned);
 });
 
 it('(HIGH) never goes negative: a single item returned damaged and written off', function () {
     $record = makeCustody($this->w->employee->employee, '1');
     actingAsUser($this->w->storekeeper);
-    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
+    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->json('data.id');
     actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'تالف'])->assertOk();
 
@@ -59,7 +60,7 @@ it('(MEDIUM) refuses fractions of a counted unit on damaged returns and write-of
     $record = makeCustody($this->w->employee->employee, '3', $chair);
 
     actingAsUser($this->w->storekeeper);
-    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '0.5', 'condition' => 'damaged'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
+    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '0.5', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertUnprocessable()->assertJsonValidationErrors('quantity');
     actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody/{$record->id}/write-off", ['quantity' => '1.5', 'reason' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
 
@@ -69,7 +70,7 @@ it('(MEDIUM) refuses fractions of a counted unit on damaged returns and write-of
 it('(MEDIUM) locks the custody record during a damaged-return decision', function () {
     $record = makeCustody($this->w->employee->employee, '2');
     actingAsUser($this->w->storekeeper);
-    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
+    $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->json('data.id');
     actingAsUser($this->w->admin);
 
     DB::enableQueryLog();
@@ -80,13 +81,7 @@ it('(MEDIUM) locks the custody record during a damaged-return decision', functio
     expect($queries->contains(fn (string $q) => str_contains($q, 'from "custody_records"') && str_contains($q, 'for update')))->toBeTrue();
 });
 
-it('(MEDIUM) never picks a terminated follow-up person as receiver, and tells the manager the role is vacant', function () {
-    DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
-    actingAsUser($this->w->hr);
-    $this->postJson("/api/v1/employees/{$this->w->colleague->employee_id}/terminate", ['terminated_at' => '2026-11-24', 'termination_reason' => 'x'])->assertOk();
-
-    expect($this->w->manager->notifications()->pluck('type')->all())->toBe(['custody.follower_vacant']);
-
+it('(MEDIUM) a department transfer is received by its manager only (V45: no follow-up person)', function () {
     $record = makeCustody($this->w->employee->employee);
     actingAsUser($this->w->storekeeper);
     $handoverId = $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id])->assertCreated()->json('data.handover_id');
@@ -97,7 +92,7 @@ it('(MEDIUM) never picks a terminated follow-up person as receiver, and tells th
         ->assertUnprocessable()->assertJsonValidationErrors('received_by_employee_id');
 });
 
-it('(LOW) reminds a counter at most once per day, however often the job runs', function () {
+it('(LOW) reminds the counters (HR, the storekeeper) at most once per day, however often the job runs', function () {
     makeCustody($this->w->it);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
@@ -107,7 +102,8 @@ it('(LOW) reminds a counter at most once per day, however often the job runs', f
     $this->travelTo('2026-11-25 15:00:00');
     app(ProcessInventoryCounts::class)->handle();
 
-    expect($this->w->manager->notifications()->where('type', 'custody.count_reminder')->count())->toBe(1);
+    expect($this->w->storekeeper->notifications()->where('type', 'custody.count_reminder')->count())->toBe(1)
+        ->and($this->w->manager->notifications()->where('type', 'custody.count_reminder')->count())->toBe(0);
 });
 
 it('(LOW) opens one count per department even when another run opened one meanwhile (unique index)', function () {
@@ -131,12 +127,11 @@ it('(LOW) opens one count per department even when another run opened one meanwh
 
 it('(LOW) shows count discrepancies clearly in the completed count (flag only; V38: no review)', function () {
     $record = makeCustody($this->w->it, '4');
-    DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
     $count = InventoryCount::query()->sole();
 
-    actingAsUser($this->w->colleague);
+    actingAsUser($this->w->storekeeper);
     $this->putJson("/api/v1/inventory-counts/{$count->id}/lines", ['lines' => [['id' => $count->lines()->sole()->id, 'counted_quantity' => '3']]])->assertOk();
     $this->postJson("/api/v1/inventory-counts/{$count->id}/submit")->assertOk();
 
@@ -150,3 +145,5 @@ it('(LOW) shows count discrepancies clearly in the completed count (flag only; V
 
     expect($record->refresh()->status)->toBe(CustodyStatus::Open); // nothing automatic
 });
+
+beforeEach(fn () => Storage::fake('local'));

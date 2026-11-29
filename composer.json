@@ -19,6 +19,7 @@
         "minishlink/web-push": "^11.0",
         "mpdf/mpdf": "^8.3",
         "openspout/openspout": "^5.15",
+        "smalot/pdfparser": "^2.14",
         "spatie/laravel-permission": "^8.5"
     },
     "require-dev": {

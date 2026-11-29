@@ -6,7 +6,6 @@ namespace Modules\Store\Actions;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -21,7 +20,7 @@ use Modules\Workflow\Services\ApprovalEngine;
 /**
  * Submits an item request (K1, K5) on the approval engine (department manager → HR).
  *  - Personal: for oneself, or by a manager on behalf of staff of their subtree (the manager step is skipped, D4).
- *  - Shared (for_department_id): only by the department's manager or its custody follow-up person, for that
+ *  - Shared (for_department_id): only by the department's manager, for that
  *    department.
  * Lines: active items, one line per item, quantities valid for the item's unit. Nothing leaves the stock until a
  * handover.
@@ -83,14 +82,13 @@ final readonly class SubmitItemRequest
         return $request->refresh()->load(ShowItemRequest::RELATIONS);
     }
 
-    /** K1: shared custody is requested by the department's manager or its follow-up person, for themselves. */
+    /** K1: shared custody is requested by the department's manager, for themselves. */
     private function assertMaySubmitShared(User $submitter, Employee $employee, string $departmentId): void
     {
         $department = Department::query()->find($departmentId);
-        $follower = DepartmentCustodyFollower::query()->where('department_id', $departmentId)->value('employee_id');
         $allowed = $department instanceof Department
             && $submitter->employee_id === $employee->id
-            && ($department->manager_employee_id === $employee->id || $follower === $employee->id);
+            && $department->manager_employee_id === $employee->id;
 
         if (! $allowed) {
             throw ValidationException::withMessages(['for_department_id' => __('store.shared_not_allowed')]);

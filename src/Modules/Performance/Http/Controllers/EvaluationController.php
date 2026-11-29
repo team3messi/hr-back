@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Modules\Performance\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Performance\Actions\AcknowledgeEvaluation;
+use Modules\Performance\Actions\AddEvaluation;
 use Modules\Performance\Actions\CommentOnEvaluation;
 use Modules\Performance\Actions\ExcludeEvaluation;
 use Modules\Performance\Actions\ListEvaluations;
@@ -21,6 +23,7 @@ use Modules\Performance\Actions\ShowEvaluation;
 use Modules\Performance\Actions\SubmitEvaluation;
 use Modules\Performance\Enums\Grade;
 use Modules\Performance\Http\Requests\AcknowledgeEvaluationRequest;
+use Modules\Performance\Http\Requests\AddEvaluationRequest;
 use Modules\Performance\Http\Requests\CommentEvaluationRequest;
 use Modules\Performance\Http\Requests\ExcludeEvaluationRequest;
 use Modules\Performance\Http\Requests\ListEvaluationsRequest;
@@ -63,6 +66,23 @@ final class EvaluationController extends Controller
     public function show(Request $request, string $evaluation, ShowEvaluation $action): EvaluationResource
     {
         return new EvaluationResource($action->handle($evaluation, $this->user($request)));
+    }
+
+    /**
+     * Add an evaluation.
+     *
+     * V41: HR (`performance.manage`) or one of the employee's managers adds the employee's form for a month (this month
+     * or earlier) without waiting for the monthly opening. Added by a manager: that manager evaluates it; by HR: the
+     * usual evaluator, or Administration when there is none. Then it is filled and submitted as usual. One form per
+     * employee per month (422); never for the CEO / Deputy CEO, oneself (403), a future month or a final year (422).
+     *
+     * @status 201
+     */
+    public function store(AddEvaluationRequest $request, Employee $employee, AddEvaluation $action): JsonResponse
+    {
+        $evaluation = $action->handle($this->user($request), $employee, $request->integer('year'), $request->integer('month'));
+
+        return $this->detail($evaluation, $request)->response()->setStatusCode(201);
     }
 
     /**

@@ -11,5 +11,6 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('clearances/{clearance}/items', [ClearanceController::class, 'addItem'])->whereUuid('clearance')->middleware('visible:clearance,clearances.view')->name('clearances.items.store');
     Route::post('clearances/{clearance}/items/{item}/resolve', [ClearanceController::class, 'resolve'])->whereUuid(['clearance', 'item'])->middleware('visible:clearance,clearances.view')->name('clearances.items.resolve');
     Route::post('clearances/{clearance}/certificate', [ClearanceController::class, 'certificate'])->whereUuid('clearance')->middleware('visible:clearance,clearances.view')->name('clearances.certificate');
+    Route::post('clearances/{clearance}/certificate/reissue', [ClearanceController::class, 'reissue'])->whereUuid('clearance')->middleware('visible:clearance,clearances.view')->name('clearances.certificate.reissue');
     Route::get('employees/{employee}/clearance', [ClearanceController::class, 'forEmployee'])->whereUuid('employee')->middleware('visible:employee')->name('employees.clearance');
 });

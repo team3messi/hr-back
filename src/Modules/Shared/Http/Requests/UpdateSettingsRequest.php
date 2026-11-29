@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
+use Modules\Shared\Services\PrintLayout;
 
 /**
  * Per-key authorization (decision T6): weekend_days needs settings.manage; the attendance settings need
@@ -35,7 +36,29 @@ final class UpdateSettingsRequest extends FormRequest
         // HR (clearance.manage is HR-only) or the system admin, as the owner decided.
         'store_import_max_mb' => [Permission::SettingsManage, Permission::ClearanceManage],
         'store_import_max_rows' => [Permission::SettingsManage, Permission::ClearanceManage],
+        // The shared print layout: the system admin or HR.
+        'print_organization_name' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_header_text' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_footer_text' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_signer_name' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_signer_title' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_show_page_numbers' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_font_size' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_font_family' => [Permission::SettingsManage, Permission::ClearanceManage],
+        'print_logo' => [Permission::SettingsManage, Permission::ClearanceManage],
     ];
+
+    /** Text settings of the print layout and their maximum length. */
+    private const array PRINT_TEXTS = [
+        'print_organization_name' => 120,
+        'print_header_text' => 200,
+        'print_footer_text' => 200,
+        'print_signer_name' => 100,
+        'print_signer_title' => 100,
+    ];
+
+    /** The largest logo, decoded (the data URI is stored in the settings). */
+    public const int MAX_LOGO_BYTES = 300 * 1024;
 
     /** Time-of-day settings (HH:MM, 24h). */
     private const array TIME_KEYS = ['performance_alert_time', 'performance_reminder_time', 'performance_escalation_time'];
@@ -61,6 +84,7 @@ final class UpdateSettingsRequest extends FormRequest
         'clearance_reminder_working_days' => [1, 30],
         'store_import_max_mb' => [1, 50],
         'store_import_max_rows' => [100, 100000],
+        'print_font_size' => [10, 16],
     ];
 
     public function authorize(): bool
@@ -151,6 +175,37 @@ final class UpdateSettingsRequest extends FormRequest
             'contract_renewal_inform_working_days' => ['sometimes', 'integer', 'between:1,30'],
             /** Working days before an open complaint is overdue, 1–60. The HR role only. */
             'complaints_overdue_working_days' => ['sometimes', 'integer', 'between:1,60'],
+            /** Printed documents: the organization name at the top of every page (≤ 120). `settings.manage` or HR. */
+            'print_organization_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            /** A line under the name (address, phone; ≤ 200). */
+            'print_header_text' => ['sometimes', 'nullable', 'string', 'max:200'],
+            /** The line at the bottom of every page (≤ 200). */
+            'print_footer_text' => ['sometimes', 'nullable', 'string', 'max:200'],
+            /** The signer's name at the end of a document (≤ 100). */
+            'print_signer_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            /** The signer's title (≤ 100). */
+            'print_signer_title' => ['sometimes', 'nullable', 'string', 'max:100'],
+            /** Number the pages ("1 / 2"). */
+            'print_show_page_numbers' => ['sometimes', 'boolean'],
+            /** Body font size in points, 10–16. */
+            'print_font_size' => ['sometimes', 'integer', 'between:10,16'],
+            /** Body font: tajawal | dejavusans | dejavuserif | freeserif | freesans. */
+            'print_font_family' => ['sometimes', 'string', Rule::in(PrintLayout::FONTS)],
+            /** The logo as a data URI (`data:image/png;base64,…` or jpeg, at most 300 KB decoded); null removes it. */
+            'print_logo' => ['sometimes', 'nullable', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! is_string($value) || ! preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)$#', $value, $m)) {
+                    $fail(__('settings.print_logo_invalid'));
+
+                    return;
+                }
+
+                $bytes = base64_decode($m[2], true);
+                $info = $bytes === false ? false : @getimagesizefromstring($bytes);
+
+                if ($bytes === false || $info === false || ! in_array($info['mime'], ['image/png', 'image/jpeg'], true) || strlen($bytes) > self::MAX_LOGO_BYTES) {
+                    $fail(__('settings.print_logo_invalid'));
+                }
+            }],
         ];
     }
 
@@ -174,6 +229,25 @@ final class UpdateSettingsRequest extends FormRequest
             if ($this->has($key)) {
                 $changes[$key] = $this->string($key)->toString();
             }
+        }
+
+        foreach (self::PRINT_TEXTS as $key => $max) {
+            if ($this->exists($key)) {
+                $changes[$key] = trim($this->string($key)->toString());
+            }
+        }
+
+        if ($this->exists('print_show_page_numbers')) {
+            $changes['print_show_page_numbers'] = $this->boolean('print_show_page_numbers');
+        }
+
+        if ($this->has('print_font_family')) {
+            $changes['print_font_family'] = $this->string('print_font_family')->toString();
+        }
+
+        if ($this->exists('print_logo')) {
+            $logo = $this->input('print_logo');
+            $changes['print_logo'] = is_string($logo) ? $logo : null;
         }
 
         foreach (array_keys(self::INTEGER_RANGES) as $key) {

@@ -151,3 +151,15 @@ it('writes only the approved columns in the contracts-ending report', function (
         ->and(json_encode($rows, JSON_UNESCAPED_UNICODE))->not->toContain('ZZNOTE')
         ->and(Storage::disk('local')->get($export->file_path.'.keys'))->toBe(json_encode([$contract->id])); // the source rows' own ids
 });
+
+it('asks for a department when exporting attendance, instead of refusing with 403', function () {
+    $catalog = collect(tap(Sanctum::actingAs($this->w->hr), fn () => null) ? test()->getJson('/api/v1/exports/catalog')->assertOk()->json('data') : []);
+    expect($catalog->firstWhere('key', 'attendance_daily')['required_filters'] ?? null)->toBe(['department_id'])
+        ->and($catalog->firstWhere('key', 'attendance_monthly')['required_filters'] ?? null)->toBe(['department_id']);
+
+    exportAs($this->w->hr, 'attendance_daily')->assertUnprocessable()->assertJsonValidationErrors('filters.department_id');
+    exportAs($this->w->hr, 'attendance_monthly', ['department_id' => 'not-a-uuid'])->assertUnprocessable()->assertJsonValidationErrors('filters.department_id');
+
+    $department = $this->w->hr->employee->department_id;
+    exportAs($this->w->hr, 'attendance_monthly', ['department_id' => $department, 'year' => 2026, 'month' => 11])->assertStatus(202);
+});

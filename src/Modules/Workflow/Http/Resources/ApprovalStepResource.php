@@ -54,7 +54,7 @@ final class ApprovalStepResource extends JsonResource
             /** Approval note or rejection reason. */
             'note' => $this->maskNote && ($this->noteAuthorId === null || $this->decided_by_user_id !== $this->noteAuthorId) ? null : $this->note,
             'decided_at' => $this->decided_at?->toIso8601String(),
-            /** submitted_on_behalf | rejected | cancelled */
+            /** submitted_on_behalf | no_department_manager | hr_auto_approved (V44) | rejected | cancelled */
             'skip_reason' => $this->skip_reason,
         ];
     }

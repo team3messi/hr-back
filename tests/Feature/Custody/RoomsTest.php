@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\Room;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -12,8 +11,7 @@ use Modules\Organization\Models\Department;
 require_once __DIR__.'/CustodyFixtures.php';
 
 /*
-| Rooms (RM-R1, RM-R2, RM-R3, RM-R8, RM-R11): CRUD, the responsible rules, the effective responsible, the room's
-| contents view. The security specs (tests/Security/Rooms) cover the access matrix; these cover the rest.
+| Rooms (RM-R1, RM-R3, RM-R8, RM-R11, V45): CRUD, the department head in charge, the room's contents view. The security specs (tests/Security/Rooms) cover the access matrix; these cover the rest.
 */
 
 function rtAs(User $u): void
@@ -30,52 +28,42 @@ beforeEach(function () {
     $this->room = (string) $this->postJson('/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'غرفة البرمجة 1', 'name_en' => 'Dev 1', 'code' => 'IT-R1'])
         ->assertCreated()
         ->assertJsonPath('data.general', false)
-        ->assertJsonPath('data.responsible', null)
-        ->assertJsonPath('data.abilities', ['update' => true, 'set_responsible' => true])
+        ->assertJsonPath('data.abilities', ['update' => true])
         ->json('data.id');
 });
 
-it('validates rooms on their final state: department, code, responsible of the department, general rules', function () {
+it('validates rooms on their final state: department, code, general rules', function () {
     $this->postJson('/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'x', 'code' => 'IT-R1'])->assertUnprocessable()->assertJsonValidationErrors('code');
     $this->postJson('/api/v1/rooms', ['department_id' => (string) str()->uuid7(), 'name_ar' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('department_id');
-    $this->postJson('/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'x', 'responsible_employee_id' => $this->w->admin->employee_id])
-        ->assertUnprocessable()->assertJsonValidationErrors('responsible_employee_id');
 
-    // HR turns the room into a general one: refused outside the HR department, and without a responsible.
+    // HR turns the room into a general one: refused outside the HR department.
     $this->patchJson("/api/v1/rooms/{$this->room}", ['general' => true])->assertUnprocessable()->assertJsonValidationErrors('general');
-    $this->patchJson("/api/v1/rooms/{$this->room}", ['department_id' => $this->hrd->id, 'general' => true])->assertUnprocessable()->assertJsonValidationErrors('responsible_employee_id');
-    $this->patchJson('/api/v1/rooms/'.strtoupper($this->room), ['department_id' => strtoupper($this->hrd->id), 'general' => true, 'responsible_employee_id' => $this->w->employee->employee_id, 'name_en' => 'Kitchen'])
+    $this->patchJson('/api/v1/rooms/'.strtoupper($this->room), ['department_id' => strtoupper($this->hrd->id), 'general' => true, 'name_en' => 'Kitchen'])
         ->assertOk()->assertJsonPath('data.general', true)->assertJsonPath('data.department_id', $this->hrd->id)
-        ->assertJsonPath('data.responsible.id', $this->w->employee->employee_id);
+        ->assertJsonMissingPath('data.responsible');
 
     // A room holding custody keeps its department.
     $record = makeCustody($this->hrd);
     DB::table('custody_records')->where('id', $record->id)->update(['room_id' => $this->room]);
-    $this->patchJson("/api/v1/rooms/{$this->room}", ['department_id' => $this->w->it->id, 'general' => false, 'responsible_employee_id' => null])
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['department_id' => $this->w->it->id, 'general' => false])
         ->assertUnprocessable()->assertJsonValidationErrors('department_id');
     expect(DB::table('audit_logs')->where('subject_id', $this->room)->where('actor_user_id', $this->w->hr->id)->count())->toBeGreaterThanOrEqual(2);
 });
 
-it('resolves the effective responsible (own, else follower, else head) and lets the follower open the room', function () {
+it('is in the charge of the department head only (V45: no room responsible, no follower)', function () {
     $room = Room::query()->findOrFail($this->room);
-    expect($room->responsibleEmployeeId())->toBe($this->w->manager->employee_id);
+    expect($room->headEmployeeId())->toBe($this->w->manager->employee_id);
 
     rtAs($this->w->colleague);
     $this->getJson("/api/v1/rooms/{$this->room}")->assertNotFound();
     $this->getJson('/api/v1/rooms')->assertOk()->assertJsonCount(0, 'data');
 
-    DepartmentCustodyFollower::query()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id, 'appointed_at' => now()]);
-    expect($room->responsibleEmployeeId())->toBe($this->w->colleague->employee_id);
-    $this->getJson("/api/v1/rooms/{$this->room}")->assertOk()->assertJsonPath('data.abilities', ['update' => false, 'set_responsible' => false]);
-    $this->getJson('/api/v1/rooms')->assertOk()->assertJsonCount(1, 'data');
-
-    // Once the head names another responsible, the follower no longer sees the room.
     rtAs($this->w->manager);
-    $this->getJson("/api/v1/rooms/{$this->room}")->assertOk()->assertJsonPath('data.abilities', ['update' => false, 'set_responsible' => true]);
-    $this->patchJson("/api/v1/rooms/{$this->room}", ['responsible_employee_id' => $this->w->employee->employee_id])->assertOk();
-    expect($room->refresh()->responsibleEmployeeId())->toBe($this->w->employee->employee_id);
-    rtAs($this->w->colleague);
-    $this->getJson("/api/v1/rooms/{$this->room}")->assertNotFound();
+    $this->getJson("/api/v1/rooms/{$this->room}")->assertOk()->assertJsonPath('data.abilities', ['update' => false]);
+    $this->getJson('/api/v1/rooms')->assertOk()->assertJsonCount(1, 'data');
+    // Only HR edits a room: the head may not even name a responsible any more.
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['name_ar' => 'x'])->assertForbidden();
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['responsible_employee_id' => $this->w->employee->employee_id])->assertForbidden();
 });
 
 it('lists with filters inside the scope only', function () {
@@ -109,4 +97,52 @@ it('shows the room lines and, apart and read-only, the personal custody of its e
 
     rtAs($this->w->employee);
     $this->getJson("/api/v1/rooms/{$this->room}/custody")->assertNotFound();
+});
+
+it('takes optional members when a room is created or edited: they get the room, the list is replaced (R8)', function () {
+    // The room of the beforeEach has no members yet.
+    $this->getJson("/api/v1/rooms/{$this->room}")->assertOk()->assertJsonPath('data.members', []);
+
+    $created = $this->postJson('/api/v1/rooms', [
+        'department_id' => $this->w->it->id, 'name_ar' => 'غرفة الفريق',
+        'member_ids' => [$this->w->employee->employee_id, strtoupper($this->w->colleague->employee_id)],
+    ])->assertCreated()->assertJsonCount(2, 'data.members');
+    $id = (string) $created->json('data.id');
+
+    expect(DB::table('employees')->where('room_id', $id)->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$this->w->employee->employee_id, $this->w->colleague->employee_id])->sort()->values()->all());
+    expect(DB::table('audit_logs')->where('subject_id', $this->w->employee->employee_id)->where('actor_user_id', $this->w->hr->id)->exists())->toBeTrue();
+
+    // Replacing: the colleague leaves, the manager joins (and leaves no other room behind).
+    $this->patchJson("/api/v1/rooms/{$id}", ['member_ids' => [$this->w->employee->employee_id, $this->w->manager->employee_id]])
+        ->assertOk()->assertJsonCount(2, 'data.members');
+    expect(DB::table('employees')->where('id', $this->w->colleague->employee_id)->value('room_id'))->toBeNull()
+        ->and(DB::table('employees')->where('id', $this->w->manager->employee_id)->value('room_id'))->toBe($id);
+
+    // An employee has one room: adding them to another room moves them.
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['member_ids' => [$this->w->employee->employee_id]])->assertOk();
+    expect(DB::table('employees')->where('id', $this->w->employee->employee_id)->value('room_id'))->toBe($this->room);
+
+    // Without member_ids nothing changes; an empty list clears the room.
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['name_en' => 'Dev 1 renamed'])->assertOk()->assertJsonCount(1, 'data.members');
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['member_ids' => []])->assertOk()->assertJsonCount(0, 'data.members');
+
+    // The list shows how many (the employee moved away, so the manager is left); its rows carry no member names.
+    $row = collect($this->getJson('/api/v1/rooms?per_page=50')->assertOk()->json('data'))->firstWhere('id', $id);
+    expect($row['members_count'])->toBe(1)->and($row)->not->toHaveKey('members');
+});
+
+it('refuses a member who is not an active employee, and the head cannot set members (HR only)', function () {
+    $terminated = $this->w->colleague;
+    $terminated->employee->forceFill(['status' => 'terminated', 'terminated_at' => '2026-11-01'])->save();
+
+    $this->postJson('/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'x', 'member_ids' => [$terminated->employee_id]])
+        ->assertUnprocessable()->assertJsonValidationErrors('member_ids.0');
+    $this->postJson('/api/v1/rooms', ['department_id' => $this->w->it->id, 'name_ar' => 'x', 'member_ids' => [(string) str()->uuid7()]])
+        ->assertUnprocessable()->assertJsonValidationErrors('member_ids.0');
+    expect(DB::table('rooms')->where('name_ar', 'x')->count())->toBe(0);
+
+    rtAs($this->w->manager);
+    $this->patchJson("/api/v1/rooms/{$this->room}", ['member_ids' => [$this->w->employee->employee_id]])->assertForbidden();
+    expect(DB::table('employees')->where('room_id', $this->room)->count())->toBe(0);
 });

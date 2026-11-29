@@ -33,6 +33,15 @@ it('shows the settings to system_admin and HR', function (string $role) {
         'clearance_reminder_working_days' => 3,
         'store_import_max_mb' => 10,
         'store_import_max_rows' => 10000,
+        'print_organization_name' => '',
+        'print_header_text' => '',
+        'print_footer_text' => '',
+        'print_signer_name' => '',
+        'print_signer_title' => '',
+        'print_show_page_numbers' => true,
+        'print_font_size' => 13,
+        'print_font_family' => 'tajawal',
+        'print_logo' => null,
     ]]);
 })->with(['system_admin', 'hr']);
 

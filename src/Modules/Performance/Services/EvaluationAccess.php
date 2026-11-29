@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Performance\Services;
 
 use Illuminate\Database\Eloquent\Builder;
+use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
@@ -17,7 +18,8 @@ use Modules\Performance\Models\EmployeeEvaluation;
  *  - fill / submit / exclude a draft: the evaluator; a form evaluated by Administration: performance.manage. Never
  *    one's own form;
  *  - reopen / reassign: performance.manage (never one's own form);
- *  - acknowledge / comment: the employee; HR response: evaluations.respond.
+ *  - acknowledge / comment: the employee; HR response: evaluations.respond;
+ *  - add a form outside the monthly opening (V41): performance.manage or one of the employee's managers.
  */
 final class EvaluationAccess
 {
@@ -61,6 +63,20 @@ final class EvaluationAccess
         // G-12: the stored evaluator must STILL be one of the employee's managers or an HR member.
         return $user->employee_id !== null && $user->employee_id === $evaluation->evaluator_employee_id
             && ($user->hasRole(Role::Hr->value) || ($user->employee?->isManagerOf($evaluation->employee) ?? false));
+    }
+
+    /**
+     * V41: add an evaluation for an employee outside the monthly opening: HR (performance.manage) or one of the
+     * employee's managers; never for oneself.
+     */
+    public function canAdd(User $user, Employee $employee): bool
+    {
+        if (! $user->is_active || $user->employee_id === $employee->id) {
+            return false;
+        }
+
+        return $user->can(Permission::PerformanceManage->value)
+            || ($user->employee?->isManagerOf($employee) ?? false);
     }
 
     public function canManage(User $user, EmployeeEvaluation $evaluation): bool

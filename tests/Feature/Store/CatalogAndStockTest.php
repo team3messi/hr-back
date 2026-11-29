@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Modules\Custody\Models\CustodyWriteOff;
+use Modules\Store\Enums\StockMovementType;
 use Modules\Store\Enums\StoreUnitStatus;
 use Modules\Store\Models\StoreCategory;
 use Modules\Store\Models\StoreItem;
 use Modules\Store\Models\StoreItemUnit;
+use Modules\Store\Services\StockLedger;
 
 require_once __DIR__.'/StoreHelpers.php';
 
@@ -32,6 +35,24 @@ describe('catalog (K4, K11)', function () {
 
         $this->getJson('/api/v1/store/items?below_min=1')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/store/items?search=A4')->assertOk()->assertJsonCount(1, 'data');
+    });
+
+    it('shows the delivered quantity (handed over, not returned) and the total to store.view_all only', function () {
+        $item = StoreItem::factory()->create(['name_ar' => 'ورق A4']);
+        stStock($item, '15');
+        DB::transaction(function () use ($item): void {
+            app(StockLedger::class)->post($item, StockMovementType::Handover, '10', null);
+            app(StockLedger::class)->post($item, StockMovementType::Return, '2', null);
+        });
+
+        Sanctum::actingAs($this->s['keeper']);
+        $this->getJson("/api/v1/store/items/{$item->id}")->assertOk()
+            ->assertJsonPath('data.current_stock', '7')->assertJsonPath('data.delivered_quantity', '8')->assertJsonPath('data.total_quantity', '15');
+        $row = collect($this->getJson('/api/v1/store/items')->assertOk()->json('data'))->firstWhere('id', $item->id);
+        expect($row['delivered_quantity'])->toBe('8');
+
+        Sanctum::actingAs($this->s['user']);
+        $this->getJson("/api/v1/store/items/{$item->id}")->assertOk()->assertJsonMissingPath('data.delivered_quantity')->assertJsonMissingPath('data.total_quantity');
     });
 
     it('lets the storekeeper and administration manage the catalog, nobody else', function () {

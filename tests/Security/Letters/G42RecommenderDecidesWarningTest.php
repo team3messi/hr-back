@@ -13,6 +13,7 @@ declare(strict_types=1);
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Modules\Letters\Models\Warning;
 use Modules\Organization\Models\Department;
 
 require_once dirname(__DIR__, 2).'/Feature/Letters/LetterHelpers.php';
@@ -42,6 +43,8 @@ it('G-42: a Deputy CEO cannot decide a warning they recommended themselves', fun
     $this->postJson("/api/v1/warnings/{$id}/respond", ['response' => 'I had an emergency'])->assertOk();
     ltrAs($u['H']);
     $this->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'note', 'proposal_text' => 'First note'])->assertOk();
+    // V47: HR issues alone now; the rule still guards a case left waiting in `proposed` from before.
+    Warning::query()->whereKey($id)->update(['status' => 'proposed', 'number' => null, 'decision' => null, 'decided_at' => null]);
 
     ltrAs($u['A']);
     $this->postJson("/api/v1/warnings/{$id}/decide", ['decision' => 'approved'])->assertForbidden();

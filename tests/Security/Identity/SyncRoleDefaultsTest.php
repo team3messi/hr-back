@@ -108,9 +108,9 @@ it('SYNC probes: an unauthorized re-grant never clears a removal; --dry-run writ
     $without = array_values(array_diff(srdHrPermissions(), [$this->sensitive]));
     srdPutHr($this->w, $without); // the CEO's recorded removal
 
-    // the system admin may not edit HR's sensitive permissions: the attempt is refused and the record stays
+    // HR may not edit its own role's permissions: the attempt is refused and the record stays
     app('auth')->forgetGuards();
-    Sanctum::actingAs($this->w->sysadmin->fresh());
+    Sanctum::actingAs($this->w->hr->fresh());
     $hrId = DB::table('roles')->where('name', Role::Hr->value)->value('id');
     DB::beginTransaction();
     try {
@@ -121,7 +121,7 @@ it('SYNC probes: an unauthorized re-grant never clears a removal; --dry-run writ
 
         throw $e;
     }
-    expect($s)->toBeIn([403, 404, 422], 'SYNC probe: the system admin re-granted a sensitive HR permission');
+    expect($s)->toBeIn([403, 404, 422], 'SYNC probe: HR re-granted a sensitive permission to its own role');
     Artisan::call('identity:sync-role-defaults');
     expect(srdHas(Role::Hr->value, $this->sensitive))->toBeFalse('SYNC probe: a refused re-grant cleared the removal record');
 

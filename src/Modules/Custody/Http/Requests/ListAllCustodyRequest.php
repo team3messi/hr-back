@@ -31,12 +31,14 @@ final class ListAllCustodyRequest extends FormRequest
             'employee_id' => ['sometimes', 'uuid'],
             'department_id' => ['sometimes', 'uuid'],
             'item_id' => ['sometimes', 'uuid'],
+            /** 1: only open personal custody of employees who left (to be received back at clearance). */
+            'clearance' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];
     }
 
-    /** @return array{status: CustodyStatus|null, holder_type: HolderType|null, employee_id: string|null, department_id: string|null, item_id: string|null} */
+    /** @return array{status: CustodyStatus|null, holder_type: HolderType|null, employee_id: string|null, department_id: string|null, item_id: string|null, clearance: bool} */
     public function filters(): array
     {
         $status = $this->string('status', 'all')->toString();
@@ -48,6 +50,7 @@ final class ListAllCustodyRequest extends FormRequest
             'employee_id' => $id('employee_id'),
             'department_id' => $id('department_id'),
             'item_id' => $id('item_id'),
+            'clearance' => $this->boolean('clearance'),
         ];
     }
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Validation\ValidationException;
 use Modules\Custody\Contracts\CustodyRegistry;
 use Modules\Custody\Enums\CustodyStatus;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Organization\Models\Department;
 
 require_once __DIR__.'/CustodyFixtures.php';
@@ -79,17 +78,16 @@ describe('GET employees/{id}/custody', function () {
 });
 
 describe('GET departments/{id}/custody', function () {
-    it('is visible to the department managers, its follow-up person and custody.view_all', function () {
+    it('is visible to the department managers and custody.view_all only (no follow-up person, V45)', function () {
         makeCustody($this->w->it);
-        DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
         $url = "/api/v1/departments/{$this->w->it->id}/custody";
 
-        foreach ([$this->w->manager, $this->w->topManager, $this->w->colleague, $this->w->storekeeper, $this->w->hr] as $allowed) {
+        foreach ([$this->w->manager, $this->w->topManager, $this->w->storekeeper, $this->w->hr] as $allowed) {
             actingAsUser($allowed);
             $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
         }
 
-        foreach ([$this->w->employee, managerUserOf(Department::factory()->create())] as $refused) {
+        foreach ([$this->w->colleague, $this->w->employee, managerUserOf(Department::factory()->create())] as $refused) {
             actingAsUser($refused);
             $this->getJson($url)->assertForbidden();
         }

@@ -24,7 +24,7 @@ return [
     'account_employee_terminated' => 'This account belongs to a terminated employee and cannot be activated.',
     'cannot_change_own_status' => 'You cannot close or change your own account (including by terminating your own employee record).',
     'last_system_admin_deactivate' => 'The last active system administrator cannot be deactivated.',
-    'ceo_only_roles' => 'Only the CEO can grant or remove the CEO, Deputy CEO, HR and system admin roles.',
+    'ceo_only_roles' => 'Only the CEO or the system admin can grant or remove the CEO, Deputy CEO, HR and system admin roles.',
     'ceo_seat_taken' => 'Another account already holds the :role role. Remove it there first (one holder per seat).',
     'executive_roles_combined' => 'One account cannot hold both the CEO and the Deputy CEO role.',
     'grantable_role_permissions_ceo_only' => 'Only the CEO can change the permissions of a role you may grant.',
@@ -52,7 +52,7 @@ return [
     'sensitive_reset_on_server' => 'Email is switched off: a CEO, Deputy CEO, HR or system admin password is reset on the server only (php artisan identity:reset-password).',
     'roles_combination' => 'The CEO and Deputy CEO roles can not be combined with HR.',
     'sensitive_account_rule' => 'You can not act on this account: the CEO\'s account belongs to the Deputy CEO, the Deputy CEO\'s to the CEO, HR and system admin accounts to the CEO or Deputy CEO.',
-    'sensitive_permissions_ceo_only' => 'Only the CEO can change sensitive permissions or the system admin role.',
+    'sensitive_permissions_ceo_only' => 'Only the CEO or the system admin can change sensitive permissions or the system admin role.',
     'notifications' => [
         'sensitive_permissions_changed' => [
             'title' => 'Sensitive permissions changed',

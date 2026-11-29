@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class SettingsResource extends JsonResource
 {
-    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed, performance_reminder_time: mixed, performance_escalation_time: mixed, performance_comment_window_working_days: mixed, performance_acknowledgment_reminder_working_days: mixed, circular_reminder_interval_working_days: mixed, contract_renewal_inform_working_days: mixed, clearance_reminder_working_days: mixed, store_import_max_mb: mixed, store_import_max_rows: mixed} */
+    /** @return array{weekend_days: mixed, attendance_grace_minutes: mixed, attendance_lateness_warning_minutes: mixed, attendance_correction_window_working_days: mixed, attendance_overtime_threshold_minutes: mixed, complaints_escalation_user_id: mixed, complaints_overdue_working_days: mixed, performance_deadline_working_days: mixed, performance_alert_time: mixed, performance_reminder_time: mixed, performance_escalation_time: mixed, performance_comment_window_working_days: mixed, performance_acknowledgment_reminder_working_days: mixed, circular_reminder_interval_working_days: mixed, contract_renewal_inform_working_days: mixed, clearance_reminder_working_days: mixed, store_import_max_mb: mixed, store_import_max_rows: mixed, print_organization_name: mixed, print_header_text: mixed, print_footer_text: mixed, print_signer_name: mixed, print_signer_title: mixed, print_show_page_numbers: mixed, print_font_size: mixed, print_font_family: mixed, print_logo: mixed} */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;
@@ -128,6 +128,60 @@ final class SettingsResource extends JsonResource
              * @var int
              */
             'store_import_max_rows' => $settings['store_import_max_rows'] ?? null,
+            /**
+             * Printed documents: the organization name at the top of every page.
+             *
+             * @var string
+             */
+            'print_organization_name' => $settings['print_organization_name'] ?? '',
+            /**
+             * Printed documents: the line under the name (address, phone).
+             *
+             * @var string
+             */
+            'print_header_text' => $settings['print_header_text'] ?? '',
+            /**
+             * Printed documents: the line at the bottom of every page.
+             *
+             * @var string
+             */
+            'print_footer_text' => $settings['print_footer_text'] ?? '',
+            /**
+             * Printed documents: the signer's name.
+             *
+             * @var string
+             */
+            'print_signer_name' => $settings['print_signer_name'] ?? '',
+            /**
+             * Printed documents: the signer's title.
+             *
+             * @var string
+             */
+            'print_signer_title' => $settings['print_signer_title'] ?? '',
+            /**
+             * Printed documents: number the pages.
+             *
+             * @var bool
+             */
+            'print_show_page_numbers' => $settings['print_show_page_numbers'] ?? true,
+            /**
+             * Printed documents: body font size in points (10–16).
+             *
+             * @var int
+             */
+            'print_font_size' => $settings['print_font_size'] ?? 13,
+            /**
+             * Printed documents: the body font (tajawal | dejavusans | dejavuserif | freeserif | freesans).
+             *
+             * @var string
+             */
+            'print_font_family' => $settings['print_font_family'] ?? 'tajawal',
+            /**
+             * Printed documents: the logo as a data URI (png / jpeg), or null.
+             *
+             * @var string|null
+             */
+            'print_logo' => $settings['print_logo'] ?? null,
         ];
     }
 }

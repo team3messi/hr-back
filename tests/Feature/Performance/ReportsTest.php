@@ -58,8 +58,8 @@ it('summarizes the year per criterion (rounded .5 up), ignores excluded forms an
     $first = collect($summary->criteria_averages)->firstWhere('criterion_id', $c1);
 
     expect($summary->months_evaluated)->toBe(2)
-        ->and($first['average'])->toEqual(4.0)->and($first['grade'])->toBe(4)   // (5 + 3) / 2
-        ->and((float) $summary->overall_average)->toBe(3.2)->and($summary->overall_grade)->toBe(3)
+        ->and($first['average'])->toEqual(8.0)->and($first['grade'])->toBe(8)   // (10 + 6) / 2
+        ->and((float) $summary->overall_average)->toBe(6.4)->and($summary->overall_grade)->toBe(6)
         ->and($summary->locked_at)->toBeNull()
         ->and(AnnualEvaluationSummary::query()->where('employee_id', $this->w->bob->employee_id)->exists())->toBeFalse();
 
@@ -86,7 +86,7 @@ it('shows the year summary to the employee, their managers and Admin/HR only', f
     }
 
     Sanctum::actingAs($this->w->alice);
-    $this->getJson($uri)->assertJsonPath('data.overall_grade', 5)->assertJsonPath('data.overall_grade_label', 'Excellent');
+    $this->getJson($uri)->assertJsonPath('data.overall_grade', 10)->assertJsonPath('data.overall_grade_label', 'Excellent');
 });
 
 it('flags an evaluator who gave 3+ employees identical grades, without any grade distribution (performance.monitor, G-13)', function () {
@@ -176,18 +176,18 @@ it('computes the overall average and grade across criteria and months', function
         $months[$m] = PerfWorld::open(PerfWorld::cycle(2026, $m));
     }
     [$c1, $c2, $c3, $c4, $c5] = $months[1]->criterionIds();
-    // c1..c3: 3,2,2 → 2.33; c4..c5: 3,3,2 → 2.67 → overall 2.47 → grade 2.
+    // c1..c3: 6,4,4 → 4.67; c4..c5: 6,6,4 → 5.33 → overall 4.93 → grade 5.
     foreach ($months as $m => $cycle) {
         $g = fn (int $first, int $rest) => $m === 1 ? Grade::from($first) : Grade::from($rest);
         gradeAndSubmit($this->w, $cycle, $this->w->alice, $this->w->itManager, [
-            $c1 => $g(3, 2), $c2 => $g(3, 2), $c3 => $g(3, 2), $c4 => $m === 3 ? Grade::Acceptable : Grade::Good, $c5 => $m === 3 ? Grade::Acceptable : Grade::Good,
+            $c1 => $g(6, 4), $c2 => $g(6, 4), $c3 => $g(6, 4), $c4 => $m === 3 ? Grade::Acceptable : Grade::Good, $c5 => $m === 3 ? Grade::Acceptable : Grade::Good,
         ]);
     }
 
     app(GenerateYearEndSummaries::class)->handle(2026);
     $summary = AnnualEvaluationSummary::query()->where('employee_id', $this->w->alice->employee_id)->sole();
 
-    expect($summary->overall_average)->toBe('2.47')->and($summary->overall_grade)->toBe(2);
+    expect($summary->overall_average)->toBe('4.93')->and($summary->overall_grade)->toBe(5);
 });
 
 it('freezes on 31 January at the latest even when December is incomplete', function () {

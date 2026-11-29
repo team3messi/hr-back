@@ -6,6 +6,7 @@ namespace Modules\Custody\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -56,6 +57,13 @@ final class CountActionRequest extends FormRequest
                 'lines.*.conditions.*.condition' => ['required', Rule::enum(CustodyCondition::class), 'distinct'],
                 'lines.*.conditions.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
                 'lines.*.note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            ];
+        }
+
+        if ($this->routeIs('custody.counts.import')) {
+            return [
+                /** V49: an Excel (.xlsx), Word (.docx) or PDF file, up to 10 MB; its kind is read from its content. */
+                'file' => ['required', 'file', 'max:10240'],
             ];
         }
 
@@ -121,6 +129,15 @@ final class CountActionRequest extends FormRequest
         }
 
         return $lines;
+    }
+
+    public function sheet(): UploadedFile
+    {
+        $file = $this->file('file');
+
+        abort_unless($file instanceof UploadedFile, 422);
+
+        return $file;
     }
 
     public function notes(): ?string

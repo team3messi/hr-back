@@ -88,6 +88,9 @@ enum Role: string
                 Permission::TrainingManage,
             ],
             self::Ceo => [
+                // V48: the CEO creates accounts and gives roles and permissions to every employee.
+                Permission::AccountsManage,
+                Permission::RolesManage,
                 Permission::EmployeesViewAll,
                 Permission::AttendanceViewAll,
                 Permission::ThankYouDraft,
@@ -114,6 +117,7 @@ enum Role: string
                 Permission::CustodyViewAll,
                 Permission::CustodyManage,
                 Permission::StoreImport,
+                Permission::InventoryConduct,
             ],
             self::Employee => [],
         };

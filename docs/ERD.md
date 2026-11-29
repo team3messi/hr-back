@@ -839,12 +839,6 @@ erDiagram
         uuid stock_movement_id FK
         uuid custody_return_id FK,UK
     }
-    department_custody_followers {
-        uuid id PK
-        uuid department_id FK,UK
-        uuid employee_id FK
-        uuid appointed_by_user_id FK
-    }
     inventory_count_lines {
         uuid id PK
         uuid inventory_count_id FK
@@ -874,7 +868,6 @@ erDiagram
         string name_ar
         string code UK
         bool general
-        uuid responsible_employee_id FK
         bool is_active
     }
     departments {
@@ -915,8 +908,6 @@ erDiagram
     custody_returns |o--o| custody_write_offs : "custody_return_id"
     store_items ||--o{ custody_write_offs : "item_id"
     stock_movements |o--o{ custody_write_offs : "stock_movement_id"
-    departments ||--o| department_custody_followers : "department_id"
-    employees ||--o{ department_custody_followers : "employee_id"
     custody_records ||--o{ inventory_count_lines : "custody_record_id"
     inventory_counts ||--o{ inventory_count_lines : "inventory_count_id"
     departments |o--o{ inventory_count_schedules : "department_id"
@@ -927,7 +918,6 @@ erDiagram
     inventory_count_schedules |o--o{ inventory_counts : "schedule_id"
     employees |o--o{ inventory_counts : "signed_by_employee_id"
     departments ||--o{ rooms : "department_id"
-    employees |o--o{ rooms : "responsible_employee_id"
 ```
 
 ### 2.14 Clearance
@@ -1544,7 +1534,6 @@ roles and permissions): `migrations`, `cache`, `cache_locks`, `jobs`, `job_batch
 | `custody_returns` | Custody | Items given back to the store |
 | `custody_write_offs` | Custody | Write-offs of custody |
 | `delegations` | Workflow | A manager delegates approval steps to an employee for a date range |
-| `department_custody_followers` | Custody | A department's custody follow-up person |
 | `department_cycles` | DepartmentReports | A department's duties in a monthly cycle |
 | `department_reports` | DepartmentReports | Monthly department reports |
 | `departments` | Organization | Department tree (parent, manager, code, admin/HR flags) |

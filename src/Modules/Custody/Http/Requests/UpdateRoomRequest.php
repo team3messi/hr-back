@@ -9,11 +9,11 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Custody\Models\Room;
 use Modules\Custody\Services\RoomAccess;
+use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Identity\Models\User;
 
 /**
- * R1 / R2: HR edits any field; the head of the room's exact department sets ONLY `responsible_employee_id` of a
- * non-general room (other keys are ignored). Not visible → 404; visible but not allowed → 403 (before validation).
+ * R1: HR edits any field. Not visible → 404; visible but not allowed → 403 (before validation).
  */
 final class UpdateRoomRequest extends FormRequest
 {
@@ -29,7 +29,7 @@ final class UpdateRoomRequest extends FormRequest
         $access = app(RoomAccess::class);
         $access->ensureVisible($user, $room);
 
-        return $access->maySetResponsible($user, $room);
+        return $access->mayManage($user);
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */
@@ -48,10 +48,11 @@ final class UpdateRoomRequest extends FormRequest
             'code' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('rooms', 'code')->ignore($room instanceof Room ? $room->id : null)],
             /** HR only. */
             'general' => ['sometimes', 'boolean'],
-            /** HR, or the head of the room's department (an active employee of that department). Null = the follower / head. */
-            'responsible_employee_id' => ['sometimes', 'nullable', 'uuid'],
             /** HR only. */
             'is_active' => ['sometimes', 'boolean'],
+            /** Optional: the room's members, active employees (replaces the list; each employee has one room at most). */
+            'member_ids' => ['sometimes', 'array', 'max:200'],
+            'member_ids.*' => ['uuid', 'distinct:ignore_case', Rule::exists('employees', 'id')->where('status', EmployeeStatus::Active->value)],
         ];
     }
 

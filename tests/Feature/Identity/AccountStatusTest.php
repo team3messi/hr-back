@@ -103,11 +103,12 @@ it('follows V7 for sensitive accounts: CEO ← Deputy, Deputy ← CEO, hr / syst
     $this->postJson("/api/v1/users/{$this->deputy->id}/deactivate")->assertOk();
     $this->postJson("/api/v1/users/{$this->deputy->id}/activate")->assertOk();
 
-    // HR and system admin accounts: the CEO or the Deputy CEO, never HR / the system admin.
+    // HR and system admin accounts: the CEO, the Deputy CEO or the system admin (V48), never HR.
     asUser($this->hr);
     $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertForbidden();
-    asUser($this->admin);
-    $this->postJson("/api/v1/users/{$admin2->id}/deactivate")->assertForbidden();
+    asUser($this->admin); // V48: the system admin may act on HR and system admin accounts too
+    $this->postJson("/api/v1/users/{$admin2->id}/deactivate")->assertOk();
+    $this->postJson("/api/v1/users/{$admin2->id}/activate")->assertOk();
     asUser($this->deputy);
     $this->postJson("/api/v1/users/{$hr2->id}/deactivate")->assertOk();
     asUser($this->ceo);

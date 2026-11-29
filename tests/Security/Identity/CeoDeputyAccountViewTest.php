@@ -46,7 +46,8 @@ function cdvView($test, User $viewer, User $target): ?array
 
 it('CEO/Deputy account view (V24, list = show): every account opens read-only in the executive shape; actions keep the V6 / V7 scope', function () {
     $fail = [];
-    foreach (['ceo' => ['deputy', 'hr', 'admin', 'sysadmin', 'employee', 'itManager', 'ceo'], 'deputy' => ['ceo', 'hr', 'admin', 'sysadmin', 'employee', 'itManager', 'deputy']] as $viewer => $targets) {
+    // V48: the CEO manages accounts and reads the full view, so only the Deputy keeps the executive shape.
+    foreach (['deputy' => ['ceo', 'hr', 'admin', 'sysadmin', 'employee', 'itManager', 'deputy']] as $viewer => $targets) {
         foreach ($targets as $target) {
             $data = cdvView($this, $this->w->{$viewer}, $this->w->{$target});
             if ($data === null || ($data['view'] ?? null) !== 'executive') {
@@ -70,7 +71,7 @@ it('CEO/Deputy account view (V24, list = show): every account opens read-only in
 });
 
 it('CEO/Deputy account view (V24 shape): login, name, roles, active flag, last login and {employee id, number} only', function () {
-    foreach ([['ceo', 'hr'], ['deputy', 'ceo'], ['ceo', 'employee']] as [$viewer, $target]) {
+    foreach ([['deputy', 'hr'], ['deputy', 'ceo'], ['deputy', 'employee']] as [$viewer, $target]) {
         $data = cdvView($this, $this->w->{$viewer}, $this->w->{$target});
         expect($data)->not->toBeNull("{$viewer} can't view {$target}")
             ->and(array_diff(array_keys((array) $data), CEO_DEPUTY_VIEW_KEYS))->toBe([], "{$viewer} → {$target}: extra keys")
@@ -82,7 +83,7 @@ it('CEO/Deputy account view (V24 shape): login, name, roles, active flag, last l
 });
 
 it('CEO/Deputy account view guard (V24): list rows use the same executive shape (the list scope is pinned by V24)', function () {
-    foreach (['ceo', 'deputy'] as $viewer) {
+    foreach (['deputy'] as $viewer) {
         Sanctum::actingAs($this->w->{$viewer}->fresh());
         $r = $this->getJson('/api/v1/users?per_page=100');
         expect($r->status())->toBe(200, "{$viewer} cannot list accounts (V24)");

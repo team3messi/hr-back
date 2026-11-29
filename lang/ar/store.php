@@ -28,6 +28,7 @@ return [
     'serials_count_mismatch' => 'أدخل رقماً تسلسلياً لكل وحدة.',
     'serials_exist' => 'هذه الأرقام التسلسلية موجودة مسبقاً: :serials.',
     'units_count_mismatch' => 'اختر وحدة واحدة لكل كمية.',
+    'initial_stock_reason' => 'الكمية الأولية عند إضافة المادة',
     'units_not_tracked' => 'هذه المادة لا تُتتبع بالأرقام التسلسلية.',
     'unit_not_of_item' => 'هذه الوحدة لا تعود لهذه المادة.',
     'unit_wrong_status' => 'الوحدة :serial غير متاحة لهذه العملية.',
@@ -35,7 +36,7 @@ return [
     'item_twice' => 'يمكن ذكر كل مادة مرة واحدة فقط.',
 
     // Requests
-    'shared_not_allowed' => 'يطلب العهدة المشتركة للقسم مديره أو مسؤول متابعة العهد فيه فقط.',
+    'shared_not_allowed' => 'يطلب العهدة المشتركة للقسم مديره فقط.',
     'request_not_pending' => 'هذا الطلب لم يعد قيد الانتظار.',
     'requester_inactive' => 'لم يعد مقدم الطلب على رأس العمل: لا يمكن تسليم ما تبقى من هذا الطلب.',
     'cancelled_terminated' => 'أُغلق تلقائياً: تم إنهاء خدمة مقدم الطلب.',
@@ -48,7 +49,7 @@ return [
 
     // Handovers
     'recipient_invalid' => 'الجهة المستلمة غير معروفة.',
-    'receiver_required' => 'اختر المستلم: لا يوجد للقسم مسؤول متابعة ولا مدير.',
+    'receiver_required' => 'اختر المستلم: ليس للقسم مدير فعّال.',
     'receiver_not_in_department' => 'يجب أن يكون المستلم من القسم.',
     'not_receiver' => 'يؤكد الاستلام الموظف المستلم فقط.',
     'already_acknowledged' => 'تم تأكيد استلام هذا المحضر مسبقاً.',

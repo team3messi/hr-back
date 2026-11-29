@@ -9,15 +9,17 @@ use Illuminate\Validation\ValidationException;
 use Modules\Identity\Models\User;
 use Modules\Letters\Enums\WarningLevel;
 use Modules\Letters\Enums\WarningStatus;
-use Modules\Letters\Events\WarningProposed;
 use Modules\Letters\Models\Warning;
 
 /**
- * G4 #8: HR proposes one of the three levels (no forced progression) once the employee responded or the window ended;
- * The Deputy CEO (warnings.decide) is notified to decide.
+ * G4 #8, changed by the owner (2026-11-28): HR chooses one of the three levels (no forced progression) once the employee
+ * responded or the window ended, and the warning is issued at once, with no approval step; HR then informs the employee.
+ * A case still waiting in `proposed` from before may be issued the same way.
  */
-final class ProposeWarningLevel
+final readonly class ProposeWarningLevel
 {
+    public function __construct(private DecideWarning $decide) {}
+
     public function handle(Warning $warning, User $hr, WarningLevel $level, string $text): Warning
     {
         return DB::transaction(function () use ($warning, $hr, $level, $text): Warning {
@@ -25,7 +27,7 @@ final class ProposeWarningLevel
             $windowOver = $warning->status === WarningStatus::Recorded
                 && $warning->response_due_on !== null && now()->startOfDay()->gt($warning->response_due_on);
 
-            if ($warning->status !== WarningStatus::AwaitingProposal && ! $windowOver) {
+            if (! in_array($warning->status, [WarningStatus::AwaitingProposal, WarningStatus::Proposed], true) && ! $windowOver) {
                 throw ValidationException::withMessages(['warning' => __('letters.wrong_status')]);
             }
 
@@ -41,9 +43,7 @@ final class ProposeWarningLevel
                 'proposed_at' => now(),
             ]);
 
-            WarningProposed::dispatch($warning->id);
-
-            return $warning;
+            return $this->decide->issue($warning, $hr);
         });
     }
 }

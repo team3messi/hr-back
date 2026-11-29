@@ -28,7 +28,8 @@ final readonly class CreateUserAccount
     ) {}
 
     /**
-     * Review fix: an account without an employee record holds ONLY system_admin, created by an active CEO (UserPolicy).
+     * Review fix: an account without an employee record holds ONLY system_admin, created by an active CEO or (V39) an
+     * active system admin (UserPolicy).
      * system_admin is sensitive, so no password is ever returned: the account gets an unknown random password and a
      * reset link is emailed to its own address (HIGH 1). Audited; the CEO and the Deputy CEO are told (V9).
      *
@@ -43,7 +44,12 @@ final readonly class CreateUserAccount
         }
 
         if ($actor !== null) {
-            $this->guard->check($actor, null, [], $roles);
+            if (! RoleGrantGuard::isActiveCeo($actor) && RoleGrantGuard::isActiveSystemAdmin($actor)) {
+                // V39: the system admin may create a system admin account (and nothing else: checked above).
+                RoleGrantGuard::checkCombination($roles);
+            } else {
+                $this->guard->check($actor, null, [], $roles);
+            }
         }
 
         if ($email === '') {

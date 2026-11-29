@@ -22,7 +22,7 @@ use Modules\Store\Services\Decimal;
  * The room inventory import rules (RM-R10 and its agreed details), on the stored rows + choices against the CURRENT
  * database. Per sheet, the ROOM row: the form's labels must be there; the room text matches exactly ONE ACTIVE room
  * (name_ar / name_en / code); a department-only or unknown text needs a choice ({sheet, room_id}); rooms are never
- * created; the room needs an active receiver (its responsible / follower / head) who is not the importer; the
+ * created; the room needs an active receiver (its department's head) who is not the importer; the
  * responsible's name on the form is informational (mismatch = warning). Per LINE: item, quantity, condition (جديد /
  * مستعمل / تالف or new / used / damaged; empty = error; "1مستعمل+1جديد" split), optional serial and notes.
  */
@@ -173,7 +173,7 @@ final class RoomImportValidator
             return null;
         }
 
-        $receiverId = $room->responsibleEmployeeId();
+        $receiverId = $room->headEmployeeId();
         $receiver = $receiverId === null ? null : Employee::query()->whereKey($receiverId)->where('status', EmployeeStatus::Active)->first();
 
         if (! $receiver instanceof Employee) {

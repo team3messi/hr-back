@@ -28,9 +28,9 @@ final readonly class SyncRolePermissions
     public function __construct(private AuditLogger $audit) {}
 
     /**
-     * V8: the system admin edits ORDINARY permissions; adding or removing a SENSITIVE permission (Permission::SENSITIVE),
-     * or any change to the system_admin role itself, needs an active CEO. V21: so does any change to a role the actor may
-     * grant (the system admin: storekeeper, employee). V9: sensitive changes notify the CEO and Deputy CEO.
+     * V48 (owner decision, supersedes V8/V21): an active CEO or an active system admin changes any permission of any
+     * role, sensitive ones, the CEO / Deputy CEO / HR roles and the seat-bound permissions included. Still locked: your
+     * own role's permissions and roles.manage on system_admin. V9: sensitive changes notify the CEO and Deputy CEO.
      *
      * @param  list<string>  $permissions
      *
@@ -51,7 +51,7 @@ final readonly class SyncRolePermissions
             $isSystemAdminRole = $role->name === RoleName::SystemAdmin->value;
 
             if (($sensitive !== [] || ($isSystemAdminRole && ($added !== [] || $removed !== [])))
-                && ! ($actor instanceof User && RoleGrantGuard::isActiveCeo($actor))) {
+                && ! ($actor instanceof User && RoleGrantGuard::isPrivileged($actor))) {
                 throw new AuthorizationException(__('identity.sensitive_permissions_ceo_only'));
             }
 
@@ -60,7 +60,7 @@ final readonly class SyncRolePermissions
             }
 
             // V21: nobody but the CEO edits a role they may grant (else: add powers to storekeeper, grant it to a puppet).
-            if (($added !== [] || $removed !== []) && $actor instanceof User && ! RoleGrantGuard::isActiveCeo($actor)
+            if (($added !== [] || $removed !== []) && $actor instanceof User && ! RoleGrantGuard::isPrivileged($actor)
                 && in_array($role->name, RoleGrantGuard::grantableBy($actor), true)) {
                 throw new AuthorizationException(__('identity.grantable_role_permissions_ceo_only'));
             }
@@ -89,10 +89,7 @@ final readonly class SyncRolePermissions
     }
 
     /**
-     * Review fix (two-person control):
-     * - the ceo and deputy_ceo roles' permissions never change through the API (migration / seeder only);
-     * - nobody edits the permissions of a role they hold;
-     * - the seat-bound permissions (Permission::SEAT_BOUND) are never added to or removed from any role here.
+     * Nobody edits the permissions of a role they hold (V48 lifted the other two-person locks).
      *
      * @param  list<string>  $changed
      *
@@ -100,19 +97,10 @@ final readonly class SyncRolePermissions
      */
     private function checkTwoPersonControl(Role $role, array $changed, ?User $actor): void
     {
-        if (in_array($role->name, [RoleName::Ceo->value, RoleName::DeputyCeo->value], true)) {
-            throw new AuthorizationException(__('identity.executive_role_permissions_locked'));
-        }
-
         if ($actor instanceof User && $actor->hasRole($role->name)) {
             throw new AuthorizationException(__('identity.own_role_permissions_locked'));
         }
 
-        $seatBound = array_values(array_intersect($changed, Permission::SEAT_BOUND));
-
-        if ($seatBound !== []) {
-            throw new AuthorizationException(__('identity.seat_permissions_locked', ['permissions' => implode(', ', $seatBound)]));
-        }
     }
 
     /**

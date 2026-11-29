@@ -23,10 +23,10 @@ final class SaveScoresRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** One grade per criterion of the cycle: 1 (weak) … 5 (excellent). Partial saves are allowed while a draft. */
+            /** One grade per criterion of the cycle: 1 (weak) … 10 (excellent). Partial saves are allowed while a draft. */
             'scores' => ['required', 'array', 'min:1', 'max:20'],
             'scores.*.criterion_id' => ['required', 'uuid', 'distinct'],
-            'scores.*.grade' => ['required', 'integer', 'between:1,5'],
+            'scores.*.grade' => ['required', 'integer', 'between:1,10'],
         ];
     }
 }

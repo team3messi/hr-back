@@ -192,11 +192,18 @@ it('lists notifications created in the same second in the order they were sent',
 });
 
 it('tells the other HR member once: a department without a manager skips the manager step (V29)', function () {
-    // hr is in OPS (no manager): the manager step is skipped; the HR step goes to the other HR member (admin).
-    $need = submitNeed($this->w->hr);
+    // An OPS employee (no manager): the manager step is skipped; the HR step goes to HR (each member told once).
+    $need = submitNeed(moveUserToDepartment(userWithRoleList(), $this->w->ops));
 
     expect(workflowNotificationKindsOf($this->w->admin))->toBe(['approval.step_activated'])
         ->and(pendingNeedStep($need)->assigned_role)->toBe('hr');
+});
+
+it('V44: an HR member\'s own request is approved at once, so no other HR member is asked', function () {
+    $need = submitNeed($this->w->hr);
+
+    expect(workflowNotificationKindsOf($this->w->admin))->not->toContain('approval.step_activated')
+        ->and(approvalInstanceOfNeed($need)->status->value)->toBe('approved');
 });
 
 it('sends the requester a receipt once, naming the waiting step, never to the approver; not again after an escalation', function () {

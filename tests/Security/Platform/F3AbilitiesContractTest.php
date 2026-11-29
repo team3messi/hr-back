@@ -58,6 +58,7 @@ use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Leave\Models\LeaveRequest;
+use Modules\Letters\Models\Warning;
 use Modules\Memos\Models\Memo;
 use Modules\Performance\Actions\AcknowledgeEvaluation;
 use Modules\Performance\Actions\CommentOnEvaluation;
@@ -243,7 +244,8 @@ it('F3: item requests, handovers, custody, attendance devices, quarantined punch
     $line = fn () => [['item_id' => $chair->id, 'quantity' => '1', 'unit_ids' => []]];
     $hOpen = app(HandoverService::class)->direct(RecipientType::Employee, $w->employee->employee_id, null, $line(), $keeper, 'Kit', null);
     $hAcked = app(HandoverService::class)->direct(RecipientType::Employee, $w->employee->employee_id, null, $line(), $keeper, 'Kit', null);
-    f3Do($this, $w->employee, 'POST', "/api/v1/handovers/{$hAcked->id}/acknowledge");
+    // Storekeeper handovers are acknowledged at creation (K2, 2026-11-25): the open one is made unacknowledged by hand.
+    $hOpen->forceFill(['acknowledged_at' => null])->save();
     $hoScenario = fn (string $state, string $id, array $ok, array $no) => [
         'family' => 'handovers', 'state' => $state, 'base' => "/api/v1/handovers/{$id}", 'show' => "/api/v1/handovers/{$id}",
         'list' => ['/api/v1/handovers?per_page=100', $id],
@@ -329,7 +331,11 @@ it('F3: warnings and thank-you letters: every flag matches its endpoint', functi
         $steps = [
             'recorded' => fn () => f3Do($this, $w->hr, 'POST', "/api/v1/warnings/{$id}/record"),
             'awaiting_proposal' => fn () => f3Do($this, $subject, 'POST', "/api/v1/warnings/{$id}/respond", ['response' => 'I was ill']),
-            'proposed' => fn () => f3Do($this, $w->hr, 'POST', "/api/v1/warnings/{$id}/propose", ['level' => 'warning', 'proposal_text' => 'A written warning']),
+            'proposed' => function () use ($w, $id) {
+                f3Do($this, $w->hr, 'POST', "/api/v1/warnings/{$id}/propose", ['level' => 'warning', 'proposal_text' => 'A written warning']);
+                // V47: HR issues alone now; the Deputy's decision still covers a case left in `proposed` from before.
+                Warning::query()->whereKey($id)->update(['status' => 'proposed', 'number' => null, 'decision' => null, 'decided_at' => null]);
+            },
             'approved' => fn () => f3Do($this, $w->deputy, 'POST', "/api/v1/warnings/{$id}/decide", ['decision' => 'approved']),
             'informed' => fn () => f3Do($this, $w->hr, 'POST', "/api/v1/warnings/{$id}/inform"),
         ];
@@ -561,11 +567,11 @@ it('F3: users and password-reset requests: every flag matches its endpoint', fun
 
     f3Assert($this, 'identity', [
         $uScenario('ordinary account, active', $w->employee, ['employee', 'storekeeper'], $all + ['self' => $w->employee],
-            ['activate' => ['hr'], 'deactivate' => ['hr', 'admin'], 'temporary_password' => ['hr'], 'roles' => ['hr']],
-            ['deactivate' => ['self', 'sysadmin', 'itManager', 'ceo'], 'roles' => ['self', 'itManager', 'deputy']]),
+            ['activate' => ['hr', 'ceo'], 'deactivate' => ['hr', 'admin', 'ceo'], 'temporary_password' => ['hr', 'ceo'], 'roles' => ['hr', 'ceo', 'sysadmin']],
+            ['deactivate' => ['self', 'sysadmin', 'itManager'], 'roles' => ['self', 'itManager', 'deputy']]),
         $uScenario('ordinary account, inactive', $inactive, ['employee', 'storekeeper'], $all, ['activate' => ['admin']], ['activate' => ['sysadmin', 'itManager']]),
         $uScenario('second HR member (sensitive)', $w->admin, ['employee'], $all + ['self' => $w->admin],
-            ['deactivate' => ['ceo', 'deputy'], 'roles' => ['ceo']], ['deactivate' => ['hr', 'self'], 'roles' => ['hr', 'self', 'sysadmin']]),
+            ['deactivate' => ['ceo', 'deputy', 'sysadmin'], 'roles' => ['ceo', 'sysadmin']], ['deactivate' => ['hr', 'self'], 'roles' => ['hr', 'self']]),
         $prScenario('pending', $prPending, $victim, ['approve' => ['ceo', 'deputy'], 'reject' => ['ceo'], 'cancel' => ['hr (requester)']], ['approve' => ['hr (requester)', 'admin', 'account'], 'cancel' => ['ceo']]),
         $prScenario('cancelled', $prCancelled, $victim2, [], ['approve' => ['ceo'], 'cancel' => ['hr (requester)']]),
     ], 100);

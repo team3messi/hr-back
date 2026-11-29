@@ -85,6 +85,12 @@ final class InventoryCount extends Model
         return $this->belongsTo(User::class, 'reviewed_by_user_id');
     }
 
+    /** @return HasMany<InventoryCountFile, $this> */
+    public function files(): HasMany
+    {
+        return $this->hasMany(InventoryCountFile::class)->orderBy('created_at')->orderBy('id');
+    }
+
     /** @return HasMany<InventoryCountLine, $this> */
     public function lines(): HasMany
     {

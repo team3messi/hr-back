@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Store\Services\Import;
 
 use Carbon\CarbonImmutable;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
@@ -50,9 +49,6 @@ final class ImportContext
 
     /** @var array<string, list<string>> */
     private array $departmentsByKey = [];
-
-    /** @var array<string, string> department id → its follow-up person */
-    private array $followers = [];
 
     public readonly CarbonImmutable $today;
 
@@ -112,10 +108,6 @@ final class ImportContext
             foreach (array_unique(array_filter([ImportText::key($department->name_ar), ImportText::key($department->name_en), ImportText::key($department->code)])) as $key) {
                 $this->departmentsByKey[$key][] = $department->id;
             }
-        }
-
-        foreach (DepartmentCustodyFollower::query()->get(['department_id', 'employee_id']) as $follower) {
-            $this->followers[$follower->department_id] = $follower->employee_id;
         }
     }
 
@@ -184,18 +176,13 @@ final class ImportContext
         return $this->departmentsByKey[ImportText::key($name)] ?? [];
     }
 
-    /** Who receives department custody: its active follow-up person, else its active manager (as on screen). */
+    /** Who receives department custody: its active manager (as on screen). */
     public function departmentReceiver(Department $department): ?string
     {
-        foreach ([$this->followers[$department->id] ?? null, $department->manager_employee_id] as $candidate) {
-            $employee = $candidate === null ? null : $this->employee($candidate);
+        $candidate = $department->manager_employee_id;
+        $employee = $candidate === null ? null : $this->employee($candidate);
 
-            if ($employee !== null && ! $this->isTerminated($employee)) {
-                return $employee->id;
-            }
-        }
-
-        return null;
+        return $employee !== null && ! $this->isTerminated($employee) ? $employee->id : null;
     }
 
     /**

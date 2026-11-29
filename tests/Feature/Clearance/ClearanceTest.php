@@ -15,12 +15,10 @@ use Modules\Clearance\Enums\ClearanceItemKind;
 use Modules\Clearance\Models\Clearance;
 use Modules\Clearance\Models\ClearanceItem;
 use Modules\Clearance\Services\ClearanceItems;
-use Modules\Custody\Actions\AppointCustodyFollower;
 use Modules\Custody\Actions\TransferCustody;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Actions\TerminateEmployee;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
@@ -143,6 +141,32 @@ it('resolve: not_applicable works, a resolved item is 422, and a complete cleara
     $this->getJson("/api/v1/clearances/{$clearance->id}")->assertJsonPath('data.abilities.issue_certificate', false);
 });
 
+it('reissues the certificate of a complete clearance: a new one supersedes the old, the clearance stays complete, nobody is told again', function () {
+    clrtTerminate($this->w->hr, $this->subject);
+    $clearance = clrtOf($this->subject);
+    Sanctum::actingAs($this->w->hr->fresh());
+
+    // Not complete yet: nothing to reissue.
+    $this->postJson("/api/v1/clearances/{$clearance->id}/certificate/reissue")->assertUnprocessable();
+
+    $this->postJson("/api/v1/clearances/{$clearance->id}/certificate")->assertCreated();
+    $this->getJson("/api/v1/clearances/{$clearance->id}")->assertJsonPath('data.abilities.reissue_certificate', true);
+
+    $before = DB::table('notifications')->count();
+    $this->postJson("/api/v1/clearances/{$clearance->id}/certificate/reissue")->assertCreated()
+        ->assertJsonPath('data.status', 'complete')->assertJsonCount(2, 'data.certificates');
+
+    $certificates = DB::table('clearance_certificates')->where('clearance_id', $clearance->id)->orderBy('issued_at')->get();
+    expect($certificates)->toHaveCount(2)
+        ->and($certificates[1]->supersedes_id)->toBe($certificates[0]->id)
+        ->and($certificates[1]->document_id)->not->toBe($certificates[0]->document_id)
+        ->and(DB::table('notifications')->count())->toBe($before);
+
+    // Somebody who may not act on it does not even see it.
+    Sanctum::actingAs($this->w->colleague);
+    $this->postJson("/api/v1/clearances/{$clearance->id}/certificate/reissue")->assertNotFound();
+});
+
 it('an item of another clearance is 404 on resolve', function () {
     clrtTerminate($this->w->hr, $this->subject);
     clrtTerminate($this->w->hr, $this->w->colleague->employee);
@@ -184,21 +208,6 @@ it('the custody item of a returned record cannot be closed by hand; abilities sa
         ->assertJsonPath('data.abilities.issue_certificate', false);
     $this->postJson("/api/v1/clearances/{$clearance->id}/items/{$custody->id}/resolve", ['status' => 'done'])->assertUnprocessable();
     expect(CustodyRecord::query()->find($custody->subject_id)?->status)->toBe(CustodyStatus::Open);
-});
-
-it('a custody follower (not a manager) gets a pending item, closed only when someone else is appointed', function () {
-    $follower = DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->subject->id]);
-    clrtTerminate($this->w->hr, $this->subject);
-    $clearance = clrtOf($this->subject);
-    $item = $clearance->items->firstWhere('kind', ClearanceItemKind::CustodyFollower);
-    expect($item?->subject_id)->toBe($follower->id)->and($item?->status->value)->toBe('pending');
-
-    Sanctum::actingAs($this->w->hr->fresh());
-    $this->postJson("/api/v1/clearances/{$clearance->id}/items/{$item->id}/resolve", ['status' => 'done'])->assertUnprocessable();
-    $this->getJson("/api/v1/clearances/{$clearance->id}")->assertJsonPath('data.items.0.abilities.resolve', false);
-
-    app(AppointCustodyFollower::class)->handle($this->w->it, $this->w->colleague->employee, $this->w->itManager->fresh());
-    expect($item->refresh()->status->value)->toBe('done');
 });
 
 it('a draft evaluation reassigned to the former employee gets a pending item, closed when HR reassigns it', function () {

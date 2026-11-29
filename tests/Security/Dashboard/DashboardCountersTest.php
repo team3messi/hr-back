@@ -31,8 +31,8 @@ function dshKeys(): array
 {
     return [
         'employee' => ['my_leave_balance', 'my_pending_requests', 'my_attendance_today', 'my_unacknowledged_circulars'],
-        'dept_head' => ['team_present_today', 'team_absent_today', 'team_late_today', 'team_on_leave_today', 'approvals_waiting', 'team_overdue_requests', 'evaluations_due'],
-        'hr' => ['company_present_today', 'company_on_leave_today', 'hr_approvals_waiting', 'overdue_requests', 'contracts_ending_30d', 'renewal_cases_open', 'quarantined_punches', 'clearances_open', 'low_stock', 'letters_overdue'], // + X2
+        'dept_head' => ['team_present_today', 'team_absent_today', 'team_late_today', 'team_on_leave_today', 'approvals_waiting', 'team_overdue_requests', 'evaluations_due', 'performance_flags'], // + V46
+        'hr' => ['company_present_today', 'company_on_leave_today', 'hr_approvals_waiting', 'overdue_requests', 'contracts_ending_30d', 'renewal_cases_open', 'quarantined_punches', 'clearances_open', 'low_stock', 'performance_flags', 'letters_overdue'], // + X2, V46
         'ceo' => ['headcount', 'attendance_rate_today', 'decisions_waiting', 'complaints_open'],
         'deputy' => ['headcount', 'attendance_rate_today', 'decisions_waiting', 'complaint_monthly_counts'],
         'storekeeper' => ['ready_to_hand_over', 'low_stock', 'pending_custody_returns'],

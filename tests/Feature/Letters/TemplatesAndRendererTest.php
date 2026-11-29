@@ -8,6 +8,7 @@ use Modules\Letters\Contracts\RenderedLetter;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Letters\Models\LetterTemplate;
 use Modules\Shared\Models\AuditLog;
+use Modules\Shared\Services\Settings;
 
 require_once __DIR__.'/LetterHelpers.php';
 
@@ -83,8 +84,12 @@ it('produces an Arabic PDF with a font that has every Arabic glyph, watermarked 
     $draft = app(LetterRenderer::class)->pdf($letter);
 
     expect($issued)->toStartWith('%PDF')
-        ->and($issued)->toContain('DejaVuSans')
+        ->and($issued)->toContain('Tajawal') // the default print font (bundled, shaped for Arabic)
         ->and($issued)->not->toContain('XB Riyaz')
         ->and(strlen($draft))->toBeGreaterThan(1000)
         ->and($draft)->not->toBe($issued);
+
+    // The font is a setting: another bundled Arabic font changes the embedded one.
+    app(Settings::class)->set('print_font_family', 'dejavusans');
+    expect(app(LetterRenderer::class)->pdf($letter, 'TL-2026-0001', now()))->toContain('DejaVuSans');
 });

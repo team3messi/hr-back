@@ -7,6 +7,7 @@ namespace Modules\DepartmentReports\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\DepartmentReports\Models\DepartmentReport;
+use Modules\Identity\Models\User;
 use Modules\Shared\Http\Resources\LoadsSummaries;
 use Modules\Shared\Support\Summaries;
 
@@ -43,6 +44,13 @@ final class DepartmentReportResource extends JsonResource
             'department' => $this->whenLoaded('department', fn (): array => ['id' => $report->department->id, 'code' => $report->department->code, 'name' => $report->department->name]),
             /** draft | submitted */
             'status' => $report->status,
+            /**
+             * F3: what the viewer may do now. Only the department's CURRENT manager works on a draft (notes, refresh,
+             * submit); a parent manager or HR only reads.
+             *
+             * @var array{work: bool}
+             */
+            'abilities' => ['work' => $request->user() instanceof User && $request->user()->can('update', $report) && $report->status === 'draft'],
             /**
              * Sections: attendance, leave, pending_requests, evaluations, custody, circulars (snapshot at compile; `order`
              * lists them in report order). Restricted leave types appear as one plain "leave" entry (leave_type_id null).

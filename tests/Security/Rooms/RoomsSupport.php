@@ -7,10 +7,10 @@ declare(strict_types=1);
  * Every name / rule the plan leaves open is fixed HERE (the security review's picks, sent to the project); adjust only this file.
  *
  * PICKED CONTRACT (confirmed 2026-11-23; "own department" = the exact managed department, not the subtree):
- * - POST rooms {department_id, name_ar, name_en?, code?, general?, responsible_employee_id?} → 201 {data.id}: HR only;
- * PATCH rooms/{id}: HR any field; a department head ONLY `responsible_employee_id` of its own department's rooms
+ * - POST rooms {department_id, name_ar, name_en?, code?, general?} → 201 {data.id}: HR only;
+ * PATCH rooms/{id}: HR only (V45: no room responsible; the department head is in charge)
  * (other keys ignored or refused, never applied); GET rooms/{id} → data {id, department_id, name_ar, general,
- * responsible: {id, name} | null}.
+ * }.
  * - GET rooms → the rooms the viewer may open (an employee with no room access → 403 or an empty list).
  * - GET rooms/{id}/custody → data {lines: [custody rows with room_id, condition, serial], personal: [...]}.
  * - POST rooms/{id}/registrations {lines: [{item_id? | item_name?, quantity, condition, serial?, notes?}]} → 201 {data.id
@@ -18,7 +18,7 @@ declare(strict_types=1);
  * - POST custody/{id}/split {condition, quantity}: HR and the storekeeper.
  * - POST custody/{id}/transfer {room_id} moves department custody between rooms (existing transfer rights).
  * - POST inventory-schedules {room_id, …}; POST inventory-counts/{id}/submit {password} = the electronic signature, by the
- * room's responsible only; GET inventory-counts/{id}/pdf-link and …/docx-link → {url, expires_at} (5-minute signed).
+ * HR / the storekeeper (inventory.conduct) only; GET inventory-counts/{id}/pdf-link and …/docx-link → {url, expires_at} (5-minute signed).
  * - PUT inventory-counts/{id}/lines: a room line may split its counted quantity by condition:
  * lines.*.conditions = [{condition: new|used|damaged, quantity}] (2–10 entries) summing to counted_quantity, room counts
  * only (CONFIRMED).

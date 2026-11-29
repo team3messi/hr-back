@@ -12,7 +12,7 @@ use Modules\Identity\Models\User;
  * V7: who may act on an ACCOUNT (disable / enable, temporary password). Never one's own.
  *  - the CEO's account → only an active Deputy CEO;
  *  - the Deputy CEO's account → only an active CEO;
- *  - hr and system_admin accounts → an active CEO or Deputy CEO;
+ *  - hr and system_admin accounts → an active CEO, Deputy CEO or system admin (V48);
  *  - any other account → HR (accounts.manage) for employee accounts, the system admin (roles.manage) for accounts
  *    without an employee record.
  */
@@ -45,7 +45,7 @@ final class AccountAuthority
         return match (true) {
             $target->hasRole(Role::Ceo->value) => [Role::DeputyCeo],
             $target->hasRole(Role::DeputyCeo->value) => [Role::Ceo],
-            $target->hasRole([Role::Hr->value, Role::SystemAdmin->value]) => [Role::Ceo, Role::DeputyCeo],
+            $target->hasRole([Role::Hr->value, Role::SystemAdmin->value]) => [Role::Ceo, Role::DeputyCeo, Role::SystemAdmin],
             default => null,
         };
     }

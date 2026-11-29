@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Modules\Custody\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
 use Modules\Shared\Concerns\Auditable;
@@ -16,7 +19,8 @@ use Modules\Shared\Concerns\HasTranslatedName;
 
 /**
  * A room of a department (RM-R1): a place for department custody. General rooms (meeting room,
- * kitchen, reception) belong to the HR department (`is_admin_hr`) and always have a responsible. Audited.
+ * kitchen, reception) belong to the HR department (`is_admin_hr`). A room has no responsible of its own: its
+ * department's head is. Audited.
  *
  * @property string $id
  * @property string $department_id
@@ -25,14 +29,13 @@ use Modules\Shared\Concerns\HasTranslatedName;
  * @property-read string $name
  * @property string|null $code
  * @property bool $general
- * @property string|null $responsible_employee_id null = the department's custody follower, else its head (R2)
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Department $department
- * @property-read Employee|null $responsible
+ * @property-read Collection<int, Employee> $members
  */
-#[Fillable(['department_id', 'name_ar', 'name_en', 'code', 'general', 'responsible_employee_id', 'is_active'])]
+#[Fillable(['department_id', 'name_ar', 'name_en', 'code', 'general', 'is_active'])]
 final class Room extends Model
 {
     use Auditable;
@@ -45,28 +48,19 @@ final class Room extends Model
         return $this->belongsTo(Department::class, 'department_id');
     }
 
-    /** @return BelongsTo<Employee, $this> */
-    public function responsible(): BelongsTo
+    /**
+     * The employees whose room this is (R8): active ones only.
+     *
+     * @return HasMany<Employee, $this>
+     */
+    public function members(): HasMany
     {
-        return $this->belongsTo(Employee::class, 'responsible_employee_id')->withTrashed();
+        return $this->hasMany(Employee::class, 'room_id')->where('status', EmployeeStatus::Active)->orderBy('full_name_ar');
     }
 
-    /**
-     * R2: the employee responsible for the room: its own responsible, else the department's custody follower, else the
-     * department's head; null when none of them is set.
-     */
-    public function responsibleEmployeeId(): ?string
+    /** The employee in charge of the room: its department's head; null when the department has none. */
+    public function headEmployeeId(): ?string
     {
-        if ($this->responsible_employee_id !== null) {
-            return $this->responsible_employee_id;
-        }
-
-        $follower = DepartmentCustodyFollower::query()->where('department_id', $this->department_id)->value('employee_id');
-
-        if (is_string($follower)) {
-            return $follower;
-        }
-
         $head = Department::query()->whereKey($this->department_id)->value('manager_employee_id');
 
         return is_string($head) ? $head : null;

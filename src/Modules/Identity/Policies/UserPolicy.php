@@ -44,14 +44,13 @@ final class UserPolicy
         return AccountAuthority::may($actor, $target);
     }
 
-    /** S7: accounts without an employee record are created by system_admin only. */
     /**
-     * Review fix: accounts without an employee record hold only system_admin, a sensitive role granted only by the
-     * CEO (V6); so only an ACTIVE CEO creates them. The system admin has no account-creation path.
+     * Accounts without an employee record hold only system_admin. V39 (client decision): an ACTIVE CEO or an ACTIVE
+     * system admin creates them (the system admin was previously excluded; see V6).
      */
     public function create(User $actor): bool
     {
-        return RoleGrantGuard::isActiveCeo($actor);
+        return RoleGrantGuard::isActiveCeo($actor) || RoleGrantGuard::isActiveSystemAdmin($actor);
     }
 
     /** V7: temporary passwords follow exactly the account-status rule (closes the account-takeover hole). */

@@ -11,6 +11,7 @@ use Modules\Employees\Models\Employee;
 use Modules\Employees\Services\FinancialAttributeFilter;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Performance\Services\PerformanceFlags;
 
 /**
  * Employee profile. Financial attributes (Employee::FINANCIAL_ATTRIBUTES) are included for the employee
@@ -63,6 +64,14 @@ final class EmployeeResource extends JsonResource
                 'id' => $employee->room->id,
                 'name' => $employee->room->name,
             ]),
+            /**
+             * V46: the performance indicator from the monthly evaluations (out of 10): `low` = the latest month averaged 7
+             * or less, `repeated` = the month before did too. The key is absent unless you may see this employee's
+             * evaluations (HR or their manager, never the employee themself); null = no indicator.
+             *
+             * @var array{level: 'low'|'repeated', latest_average: float}|null
+             */
+            'performance_flag' => $this->when($this->mayViewPerformance($viewer, $employee), fn (): ?array => $this->performanceFlag($employee)),
             'job_title_id' => $employee->job_title_id,
             /** @var array{id: string, name: string} */
             'job_title' => $this->whenLoaded('jobTitle', fn (): array => [
@@ -101,5 +110,18 @@ final class EmployeeResource extends JsonResource
         $room = $this->resource->room;
 
         return $room === null ? $viewer->can(Permission::CustodyViewAll->value) : app(RoomAccess::class)->mayView($viewer, $room);
+    }
+
+    private function mayViewPerformance(?User $viewer, Employee $employee): bool
+    {
+        return $viewer instanceof User && app(PerformanceFlags::class)->mayView($viewer, $employee);
+    }
+
+    /** @return array{level: string, latest_average: float}|null */
+    private function performanceFlag(Employee $employee): ?array
+    {
+        $flag = app(PerformanceFlags::class)->flagOf($employee->id);
+
+        return $flag === null ? null : ['level' => $flag['level'], 'latest_average' => $flag['latest_average']];
     }
 }

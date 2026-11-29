@@ -6,9 +6,12 @@ namespace Modules\Custody\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Modules\Custody\Enums\ReturnCondition;
 use Modules\Identity\Enums\Permission;
+use Modules\Requests\Services\AttachmentStore;
+use RuntimeException;
 
 /** The storekeeper records a return (custody.manage). */
 final class ReturnCustodyRequest extends FormRequest
@@ -27,6 +30,8 @@ final class ReturnCustodyRequest extends FormRequest
             /** good (back to stock) | damaged (Administration decides) */
             'condition' => ['required', Rule::enum(ReturnCondition::class)],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            /** Proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB. Required. */
+            'file' => ['required', ...AttachmentStore::rules()],
         ];
     }
 
@@ -38,6 +43,17 @@ final class ReturnCustodyRequest extends FormRequest
     public function condition(): ReturnCondition
     {
         return ReturnCondition::from($this->string('condition')->toString());
+    }
+
+    public function uploadedFile(): UploadedFile
+    {
+        $file = $this->file('file');
+
+        if (! $file instanceof UploadedFile) {
+            throw new RuntimeException('The validated upload is missing.');
+        }
+
+        return $file;
     }
 
     public function notes(): ?string

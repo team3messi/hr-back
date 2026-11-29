@@ -35,7 +35,7 @@ final readonly class LetterAbilities
             'record' => $hr && $status === WarningStatus::Recommended,
             'dismiss' => $hr && $status === WarningStatus::Recommended && $warning->source === WarningSource::Manager,
             'respond' => $subject && $user->is_active && $status === WarningStatus::Recorded && $warning->responded_at === null && ! $windowOver,
-            'propose' => $hr && ($status === WarningStatus::AwaitingProposal || ($status === WarningStatus::Recorded && $windowOver)),
+            'propose' => $hr && ($status === WarningStatus::AwaitingProposal || $status === WarningStatus::Proposed || ($status === WarningStatus::Recorded && $windowOver)),
             'decide' => $status === WarningStatus::Proposed && $this->access->canDecideWarning($user, $warning),
             'inform' => $hr && in_array($status, [WarningStatus::Approved, WarningStatus::Rejected], true),
             'signed_copy' => $hr && $status === WarningStatus::Informed && $warning->decision === WarningDecision::Approved,

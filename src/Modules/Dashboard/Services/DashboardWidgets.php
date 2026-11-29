@@ -108,6 +108,11 @@ final readonly class DashboardWidgets
             // G3: the pending steps past their escalation time, in the head's subtree (never the head's own requests).
             $this->count($user, 'team_overdue_requests', 'approvals/pending', ['overdue' => 1]),
             $this->count($user, 'evaluations_due', 'evaluations', ['scope' => 'to_evaluate', 'status' => 'draft']),
+            // V46: employees with a performance indicator (<= 7 out of 10; repeated two months in a row).
+            $this->grouped('performance_flags', $this->entries($user, [
+                'low' => ['performance/flags', ['level' => 'low']],
+                'repeated' => ['performance/flags', ['level' => 'repeated']],
+            ])),
         ]);
     }
 
@@ -147,6 +152,11 @@ final readonly class DashboardWidgets
                 'reopened' => ['clearances', ['status' => 'reopened']],
             ])),
             $this->count($user, 'low_stock', 'store/items', ['below_min' => 1]),
+            // V46: employees with a performance indicator (<= 7 out of 10; repeated two months in a row).
+            $this->grouped('performance_flags', $this->entries($user, [
+                'low' => ['performance/flags', ['level' => 'low']],
+                'repeated' => ['performance/flags', ['level' => 'repeated']],
+            ])),
             // X2: the viewer's overdue letters (the list leaves out letters concerning the viewer, C4).
             $this->count($user, 'letters_overdue', 'correspondence', ['overdue' => 1]),
         ]);

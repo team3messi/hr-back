@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'end_of_service' => 'Cancelled at the end of service.',
+    'not_complete' => 'The certificate can only be reissued once the clearance is complete.',
     'already_complete' => 'The clearance is complete and its certificate was issued.',
     'items_pending' => 'The certificate cannot be issued while an item is pending.',
     'custody_item_by_custody_flows' => 'Custody items close only through the custody return or write-off.',

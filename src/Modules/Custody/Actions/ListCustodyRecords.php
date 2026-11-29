@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
+use Modules\Employees\Enums\EmployeeStatus;
 
 /** Every custody record (custody.view_all), newest first, with open quantities and holders. */
 final class ListCustodyRecords
 {
     /**
-     * @param  array{status: CustodyStatus|null, holder_type: HolderType|null, employee_id: string|null, department_id: string|null, item_id: string|null}  $filters
+     * @param  array{status: CustodyStatus|null, holder_type: HolderType|null, employee_id: string|null, department_id: string|null, item_id: string|null, clearance: bool}  $filters
      * @return LengthAwarePaginator<int, CustodyRecord>
      */
     public function handle(array $filters, int $perPage): LengthAwarePaginator
@@ -28,6 +29,9 @@ final class ListCustodyRecords
             ->when($filters['employee_id'] !== null, fn (Builder $q) => $q->where('holder_employee_id', $filters['employee_id']))
             ->when($filters['department_id'] !== null, fn (Builder $q) => $q->where('holder_department_id', $filters['department_id']))
             ->when($filters['item_id'] !== null, fn (Builder $q) => $q->where('item_id', $filters['item_id']))
+            ->when($filters['clearance'], fn (Builder $q) => $q->where('status', CustodyStatus::Open)
+                ->where('holder_type', HolderType::Employee)
+                ->whereHas('holderEmployee', fn (Builder $e) => $e->where('status', EmployeeStatus::Terminated->value)))
             ->orderByDesc('opened_at')
             ->orderByDesc('id')
             ->paginate($perPage);

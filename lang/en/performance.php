@@ -20,5 +20,11 @@ return [
     'response_required' => 'The response can not be empty.',
     'nothing_to_respond' => 'There is no comment or objection to respond to.',
     'already_responded' => 'HR has already responded to this evaluation.',
+    'add_future_month' => 'You can not add an evaluation for a future month.',
+    'add_year_frozen' => 'The :year evaluations are final; no evaluation can be added.',
+    'add_not_evaluable' => 'This employee can not be evaluated for that month.',
+    'add_executive' => 'The CEO and the Deputy CEO are not evaluated.',
+    'add_no_criteria' => 'Add evaluation criteria first.',
+    'add_already_exists' => 'This employee already has an evaluation for that month.',
     'year_frozen' => 'The :year evaluations are final; this evaluation can no longer be reopened.',
 ];

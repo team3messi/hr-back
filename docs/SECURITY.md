@@ -161,7 +161,7 @@ every other assertion is unchanged:
 | HR import, new accounts (`HrImportEmployeesTest`, accounts case) | a new account had `must_change_password` true | `must_change_password` is false; the one-time password still opens the account and is never stored, logged, audited or shown again |
 | Print link after a password reset (`A3PrintFileBypassProbeTest`) | set up by flagging a forced change; the old link answered 403 | set up by a real password reset; the old link still answers 403 |
 
-Granting a sensitive role still replaces the account's password and ends its sessions (G-22).
+Granting a sensitive role ends the account's sessions; since V40 (client decision) it no longer replaces the password (G-22, partly superseded).
 
 ## 3. Finding ids
 
@@ -191,7 +191,7 @@ rules; letter suffixes (`G-04a`, `G-10b`, …) are sub-cases of the same finding
 | G-19 | Low | Complaints | Complaint delegations were not logged and could be edited. | Fixed |
 | G-20 | Low | Files | A generic route could serve private storage. | Fixed |
 | G-21 | Low | Notifications | Some emails and push messages named the employee concerned. | Fixed |
-| G-22 | Low-Medium | Accounts | Granting a sensitive role kept existing credentials and sessions. | Fixed |
+| G-22 | Low-Medium | Accounts | Granting a sensitive role kept existing credentials and sessions. | Sessions fixed; password kept by V40 (accepted) |
 | G-23 | Low | Audit log | The attempted login and contract file names were visible to the system admin. | Fixed |
 | G-24 | Low | Sign-in | Emails differing only in letter case could collide. | Fixed |
 | G-25 | Low | API | Some requests checked permission after validating input. | Partly fixed |

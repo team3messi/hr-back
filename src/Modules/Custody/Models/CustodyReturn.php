@@ -11,9 +11,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 use Modules\Custody\Enums\ReturnCondition;
+use Modules\Employees\Models\Employee;
+use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
+use Modules\Requests\Contracts\HasAttachments;
+use Modules\Requests\Models\RequestAttachment;
 use Modules\Shared\Concerns\Auditable;
 
 /**
@@ -37,7 +42,7 @@ use Modules\Shared\Concerns\Auditable;
  */
 #[Fillable(['custody_record_id', 'quantity', 'condition', 'returned_at', 'received_by_user_id', 'stock_movement_id', 'notes', 'decision', 'decided_by_user_id', 'decided_at'])]
 #[UseFactory(CustodyReturnFactory::class)]
-final class CustodyReturn extends Model
+final class CustodyReturn extends Model implements HasAttachments
 {
     use Auditable;
 
@@ -50,6 +55,32 @@ final class CustodyReturn extends Model
     public function record(): BelongsTo
     {
         return $this->belongsTo(CustodyRecord::class, 'custody_record_id');
+    }
+
+    /**
+     * The proof of receipt (a scan / photo, required when the storekeeper records the return).
+     *
+     * @return MorphMany<RequestAttachment, $this>
+     */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(RequestAttachment::class, 'attachable');
+    }
+
+    public function attachmentOwner(): Employee
+    {
+        $owner = $this->record->holderEmployee ?? $this->receivedBy?->employee;
+
+        return $owner instanceof Employee ? $owner : throw new \LogicException('A custody return has no employee owner.');
+    }
+
+    /** The people who handle custody (storekeeper, administration, HR) and the holder themselves. */
+    public function attachmentsVisibleTo(User $user): bool
+    {
+        return $user->can(Permission::CustodyManage->value)
+            || $user->can(Permission::CustodyViewAll->value)
+            || $user->can(Permission::StoreViewAll->value)
+            || ($user->employee_id !== null && $user->employee_id === $this->record->holder_employee_id);
     }
 
     /** @return BelongsTo<User, $this> */

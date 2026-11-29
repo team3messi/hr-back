@@ -51,7 +51,7 @@ it('without carry-over: remaining is the accrual alone and the identity holds', 
     be07AssertIdentity($b);
 });
 
-it('with carry-over: last year\'s leftover arrives capped at 10 days (LV-R7) and shows as carried_over', function () {
+it('with carry-over: all of last year\'s leftover arrives (V48, no cap) and shows as carried_over', function () {
     $before = be07Annual($this->employee);
     $this->travelTo('2026-01-01 00:30:00');
     app(RunCarryOver::class)->handle(2025);
@@ -59,8 +59,8 @@ it('with carry-over: last year\'s leftover arrives capped at 10 days (LV-R7) and
 
     $b = be07Annual($this->employee);
 
-    expect((float) $b['carried_over'])->toBe(10.0)
-        ->and(round((float) $b['remaining'], 2))->toBe(round((float) $before['remaining'] + 10, 2));
+    expect((float) $b['carried_over'])->toBe(21.0)
+        ->and(round((float) $b['remaining'], 2))->toBe(round((float) $before['remaining'] + 21, 2));
     be07AssertIdentity($b);
 });
 

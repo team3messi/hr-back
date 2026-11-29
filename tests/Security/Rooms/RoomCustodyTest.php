@@ -24,7 +24,7 @@ require_once __DIR__.'/RoomsSupport.php';
 beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->w = rmWorld();
-    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 1', 'responsible_employee_id' => $this->w->colleague->employee_id]);
+    $this->room = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 1']);
     $this->room2 = rmRoom($this->w->hr, $this->w->it, ['name_ar' => 'غرفة البرمجة 2']);
     $this->opsRoom = rmRoom($this->w->hr, $this->w->ops);
     $this->ac = StoreItem::factory()->returnable()->create(['name_ar' => 'مكيف هواء']);

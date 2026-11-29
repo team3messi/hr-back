@@ -141,22 +141,19 @@ it('keeps the manager step when someone without manager rights submits on behalf
         ->and(eventTypes($instance)[0])->toBe(ApprovalEventType::SubmittedOnBehalf->value);
 });
 
-it('gives an HR member’s own request to another available HR member, else the Deputy CEO, never the CEO (V29)', function () {
+it('approves an HR member’s own request at once, even with another HR member or the Deputy available (V44)', function () {
     TestRequest::$type = RequestType::Leave; // manager → hr
+    World::user(World::employee($this->w->hrd, ['deputy_ceo']));
     $hrEmployee = Employee::query()->findOrFail($this->w->hr->employee_id);
 
-    // HRD has no manager: the manager step is skipped; the HR step goes to HR (the other HR member may decide).
     $instance = World::submit($hrEmployee);
-    expect($instance->steps[0]->status)->toBe(StepStatus::Skipped)
-        ->and($instance->steps[1]->assigned_role)->toBe('hr');
 
-    // The other HR member is on approved leave today: the Deputy CEO decides, never the CEO.
-    $deputy = World::user(World::employee($this->w->hrd, ['deputy_ceo']));
-    FakeAbsence::install()->absent = [$this->w->admin->employee_id];
-    $second = World::submit(Employee::query()->findOrFail($this->w->hr->employee_id));
-    expect($second->steps[1]->assigned_role)->toBe('deputy_ceo')
-        ->and(World::engine()->approve($second->steps[1], $deputy)->status->value)->toBe('approved');
-    expect(fn () => World::engine()->approve($instance->steps[1], $this->w->ceo))->toThrow(AuthorizationException::class);
+    expect($instance->status->value)->toBe('approved')
+        ->and($instance->steps[0]->status)->toBe(StepStatus::Skipped)
+        ->and($instance->steps[0]->skip_reason)->toBe('hr_auto_approved')
+        ->and($instance->steps[1]->status)->toBe(StepStatus::Approved)
+        ->and($instance->steps[1]->decided_by_user_id)->toBe($this->w->hr->id)
+        ->and(eventTypes($instance))->toBe(['submitted', 'skipped', 'approved']);
 });
 
 it('refuses the submission when nobody but the requester could approve a step (E2)', function () {

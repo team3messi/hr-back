@@ -51,11 +51,14 @@ if (! function_exists('expWorld')) {
     /** The 7 account types of the plan's matrices. */
     define('EXP_VIEWERS', ['employee', 'dept_head', 'hr', 'ceo', 'deputy', 'storekeeper', 'sysadmin']);
 
-    /** The 13 list keys of the API contract (docs/DECISIONS.md). */
+    /** The list keys of the API contract (docs/DECISIONS.md): the first 13, plus the 18 of V50. */
     define('EXP_LIST_KEYS', [
         'employees', 'attendance_daily', 'attendance_monthly', 'leave_requests', 'leave_balances', 'contracts', 'requests',
         'item_requests', 'custody_employee', 'custody_department', 'evaluation_summaries', 'department_reports',
         'circular_acknowledgments',
+        'trainings', 'warnings', 'memos', 'circulars', 'thank_you_letters', 'fault_reports', 'administrative_needs',
+        'termination_requests', 'clearances', 'contract_renewals', 'evaluations', 'store_items', 'handovers',
+        'custody_records', 'custody_returns', 'inventory_counts', 'holidays', 'departments',
     ]);
 
     function expWorld(): stdClass

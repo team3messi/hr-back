@@ -6,7 +6,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Enums\Role;
 use Modules\Store\Enums\ItemRequestStatus;
@@ -52,7 +51,7 @@ it('validates lines: active items, once each, whole numbers for counted units', 
     stSubmit(['lines' => [['item_id' => StoreItem::factory()->create(['is_active' => false])->id, 'quantity' => 1]]])->assertUnprocessable()->assertJsonValidationErrors('lines.0.item_id');
 });
 
-it('allows shared (department) requests only to the department manager or its follow-up person (K1)', function () {
+it('allows shared (department) requests only to the department manager (K1, V45)', function () {
     $payload = ['for_department_id' => $this->s['department']->id, 'lines' => [['item_id' => $this->paper->id, 'quantity' => 1]]];
 
     Sanctum::actingAs($this->s['user']);
@@ -61,9 +60,9 @@ it('allows shared (department) requests only to the department manager or its fo
     Sanctum::actingAs($this->s['managerUser']);
     stSubmit($payload)->assertCreated()->assertJsonPath('data.for_department.id', $this->s['department']->id);
 
-    DepartmentCustodyFollower::query()->create(['department_id' => $this->s['department']->id, 'employee_id' => $this->s['employee']->id, 'appointed_at' => now()]);
+    // A department member is nobody's follower any more: still refused.
     Sanctum::actingAs($this->s['user']);
-    stSubmit($payload)->assertCreated();
+    stSubmit($payload)->assertUnprocessable()->assertJsonValidationErrors('for_department_id');
 });
 
 it('lets a manager submit on behalf of staff (manager step skipped), not of others', function () {

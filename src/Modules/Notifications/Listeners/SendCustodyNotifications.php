@@ -9,7 +9,6 @@ use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Events\DamagedReturnDecided;
 use Modules\Custody\Events\DamagedReturnRecorded;
 use Modules\Custody\Models\CustodyReturn;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Notifications\NotificationMessage;
@@ -21,7 +20,7 @@ use Modules\Store\Models\Handover;
  * Custody and handover notifications (notifications build, 2026-11-24). Recipients follow each endpoint's own rule;
  * the person who acted is never told about their own action:
  *  - a DAMAGED return recorded → the users who may decide it (custody.write_off, as POST custody-returns/{id}/decision);
- *  - the decision (repaired / written off) → the holder: the employee, or the department's follow-up person and head;
+ *  - the decision (repaired / written off) → the holder: the employee, or the department's head;
  *  - a department (non-room) count submitted → its reviewers (inventory.manage, as POST inventory-counts/{id}/review:
  *    never whoever counted, signed or follows the department);
  *  - a handover still unacknowledged after the reminder delay → its receiver, at most once a day.
@@ -55,10 +54,7 @@ final readonly class SendCustodyNotifications
         $record = $return->record;
         $holders = $record->holder_type === HolderType::Employee
             ? collect([$record->holderEmployee?->user])
-            : collect([
-                DepartmentCustodyFollower::query()->with('employee.user')->where('department_id', $record->holder_department_id)->first()?->employee->user,
-                $record->holderDepartment?->manager?->user,
-            ]);
+            : collect([$record->holderDepartment?->manager?->user]);
         $recipients = $holders->filter(fn (?User $u): bool => $u instanceof User && $u->id !== $event->actorUserId);
         $path = $record->holder_type === HolderType::Employee
             ? '/custody/employees/'.$record->holder_employee_id

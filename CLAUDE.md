@@ -88,10 +88,10 @@ password-reset requests. Follow `Calendar\Actions` (schedule overrides) for a ne
 administrative needs, fingerprint corrections, item requests, memos). Request models implement
 `Workflow\Contracts\Approvable`; the engine locks the instance, calls the model's hooks inside the transaction, writes
 the timeline and dispatches events after commit. Routing follows decision V29: employee → department manager → HR; a
-manager's own request or a department without a manager → straight to HR; an HR member's own request → another active
-HR member, and the Deputy CEO only when no other HR member is available. The CEO and the Deputy are never in these
-chains. Reminders after 2 working days and escalation after 3 (LV-R17) run from `workflow:process-deadlines`; a
-manager on leave keeps their approvals (V12); delegations let a manager hand their steps to one person for a period.
+manager's own request or a department without a manager → straight to HR; an active HR member's own request is approved
+at once (V44, reason `hr_auto_approved`). The CEO and the Deputy are never in these chains. Reminders after 2 working
+days and escalation after 3 (LV-R17) run from `workflow:process-deadlines`; a manager on leave keeps their approvals
+(V12); delegations let a manager hand their steps to one person for a period.
 
 **Exports.** Lists become exportable only through the Exports module, which runs the list's own query as the
 requester (same scope and masking). Excel / PDF files are queued (202, poll, 5-minute signed download link, deleted

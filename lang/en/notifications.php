@@ -160,8 +160,8 @@ return [
             'body' => 'The item request of :requester is approved and ready to hand over.',
         ],
         'handover_recorded' => [
-            'title' => 'Please acknowledge receipt',
-            'body' => 'Handover :number was recorded. Please check the items and acknowledge receipt.',
+            'title' => 'Custody handed over to you',
+            'body' => 'Handover :number was recorded and the items are now in your custody.',
         ],
         'stock_below_minimum' => [
             'title' => 'Low stock',
@@ -192,10 +192,6 @@ return [
         'count_overdue' => [
             'title' => 'Inventory count overdue',
             'body' => 'The inventory count of :department (due :due) was not submitted within 3 working days.',
-        ],
-        'follower_vacant' => [
-            'title' => 'Custody follow-up person needed',
-            'body' => ':employee was terminated and was the custody follow-up person of :department. Please appoint another.',
         ],
         'terminated_with_custody' => [
             'title' => 'Terminated employee holds custody',

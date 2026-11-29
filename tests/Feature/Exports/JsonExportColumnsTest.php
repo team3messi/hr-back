@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
@@ -50,4 +51,22 @@ it('labels the same columns in Arabic when asked, keeping keys and order', funct
     $i = array_search('employee_number', array_column($ar, 'key'), true);
     expect($ar[$i]['label'])->toBe(__('exports.columns.employee_number', [], 'ar'))
         ->and($ar[$i]['label'])->not->toBe($en[$i]['label']);
+});
+
+it('exports every V50 list as JSON for HR with the same column count in each row, or keeps it out of the catalog', function () {
+    Sanctum::actingAs($this->w->hr);
+    $catalog = collect(test()->getJson('/api/v1/exports/catalog')->assertOk()->json('data'))->pluck('key')->all();
+    $v50 = ['trainings', 'warnings', 'memos', 'circulars', 'thank_you_letters', 'fault_reports', 'administrative_needs', 'termination_requests',
+        'clearances', 'contract_renewals', 'evaluations', 'store_items', 'handovers', 'custody_records', 'custody_returns', 'inventory_counts',
+        'holidays', 'departments'];
+
+    fwrite(STDERR, 'V50 in the HR catalog: '.implode(',', array_intersect($v50, $catalog)).' | missing: '.implode(',', array_diff($v50, $catalog)).PHP_EOL);
+    expect(array_intersect($v50, $catalog))->not->toBeEmpty();
+
+    foreach (array_intersect($v50, $catalog) as $list) {
+        Cache::flush(); // the 5-per-10-minutes export limit is not under test here
+        $r = jsonExport($this->w->hr, $list)->assertOk();
+        $columns = $r->json('columns');
+        expect($columns)->toBeArray()->and(collect($r->json('data'))->every(fn (array $row): bool => count($row) === count($columns)))->toBeTrue("{$list} rows match its columns");
+    }
 });

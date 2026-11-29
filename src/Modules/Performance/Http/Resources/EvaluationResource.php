@@ -31,9 +31,15 @@ final class EvaluationResource extends JsonResource
         $data = [
             'id' => $evaluation->id,
             /**
-             * @var array{id: string, year: int, month: int}
+             * The month's cycle: `deadline_on` is the last working day to submit the forms (Y-m-d); `escalation_on` the
+             * day after, when an incomplete department is escalated.
+             *
+             * @var array{id: string, year: int, month: int, deadline_on: string, escalation_on: string}
              */
-            'cycle' => ['id' => $cycle->id, 'year' => $cycle->year, 'month' => $cycle->month],
+            'cycle' => [
+                'id' => $cycle->id, 'year' => $cycle->year, 'month' => $cycle->month,
+                'deadline_on' => $cycle->deadline_on->toDateString(), 'escalation_on' => $cycle->escalation_on->toDateString(),
+            ],
             'employee' => ['id' => $evaluation->employee->id, 'employee_number' => $evaluation->employee->employee_number, 'name' => $evaluation->employee->translatedName()],
             'department' => ['id' => $evaluation->department->id, 'name' => $evaluation->department->name],
             /** Null = evaluated by Administration (top-level manager). */
@@ -51,6 +57,11 @@ final class EvaluationResource extends JsonResource
             'has_comment' => $evaluation->commented_at !== null,
             /** @var bool */
             'is_objection' => $evaluation->is_objection,
+            /**
+             * V42: the mean of the form's grades (1 … 10, two decimals), once submitted or acknowledged; null for a draft
+             * or an excluded form. The employee's star rating is the mean of these.
+             */
+            'average' => self::average($evaluation),
             /**
              * F3: what this viewer may do on it now (UX only; every endpoint still checks). Same on the list row.
              *
@@ -111,6 +122,18 @@ final class EvaluationResource extends JsonResource
         return $flags ?? array_fill_keys(['scores', 'submit', 'exclude', 'reopen', 'reassign', 'acknowledge', 'comment', 'hr_response'], false);
     }
 
+    /** V42: mean of the grades of a submitted / acknowledged form. */
+    private static function average(EmployeeEvaluation $evaluation): ?float
+    {
+        if (! in_array($evaluation->status, [EvaluationStatus::Submitted, EvaluationStatus::Acknowledged], true)) {
+            return null;
+        }
+
+        $grades = $evaluation->scores->map(fn (EmployeeEvaluationScore $s): int => $s->grade->value);
+
+        return $grades->isEmpty() ? null : round((float) $grades->avg(), 2);
+    }
+
     /**
      * The criteria with the grade given (a foreach body, so the OpenAPI document gets the item shape).
      *
@@ -130,7 +153,7 @@ final class EvaluationResource extends JsonResource
                 /** In the request language. */
                 'name' => app()->getLocale() === 'en' && $criterion['name_en'] !== null && $criterion['name_en'] !== '' ? $criterion['name_en'] : $criterion['name_ar'],
                 /**
-                 * 1 (weak) … 5 (excellent), null = not graded yet.
+                 * 1 (weak) … 10 (excellent), null = not graded yet.
                  *
                  * @var int|null
                  */

@@ -73,8 +73,9 @@ it('V24: the CEO and the Deputy read the whole list, in the executive view (read
     $rows = collect($this->getJson('/api/v1/users?per_page=100')->assertOk()->json('data'));
 
     expect($rows->pluck('id')->all())->toContain($others[0]->id, $others[1]->id)
-        ->and($rows->pluck('view')->unique()->values()->all())->toBe(['executive']);
-    foreach ($rows as $row) {
+        // V48: the CEO manages accounts (full view); the Deputy keeps the read-only executive view.
+        ->and($rows->pluck('view')->unique()->values()->all())->toBe([$role === 'ceo' ? 'full' : 'executive']);
+    foreach ($role === 'ceo' ? [] : $rows as $row) {
         expect($row)->not->toHaveKeys(['must_change_password', 'created_at'])
             ->and($row)->toHaveKeys(['name', 'employee']);
     }

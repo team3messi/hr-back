@@ -163,13 +163,14 @@ final class ImportText
         return false;
     }
 
-    /** The kind: "مستردة" / "مستهلكة" (also returnable / consumable); null when empty, false when unknown. */
+    /** The kind: "مستردة" / "مستهلكة" (also returnable / consumable and the app's words); null when empty, false when unknown. */
     public static function kind(mixed $value): StoreItemKind|false|null
     {
         return match (self::key($value)) {
             '' => null,
-            'مستردة', 'مسترده', 'مسترجعة', 'returnable', 'عهدة' => StoreItemKind::Returnable,
-            'مستهلكة', 'مستهلكه', 'consumable' => StoreItemKind::Consumable,
+            // The app's own words too ("قابلة للإرجاع" / "استهلاكية"), so a value copied from a screen is accepted.
+            'مستردة', 'مسترده', 'مسترجعة', 'returnable', 'عهدة', 'قابلة للإرجاع', 'قابله للارجاع' => StoreItemKind::Returnable,
+            'مستهلكة', 'مستهلكه', 'consumable', 'استهلاكية', 'استهلاكيه' => StoreItemKind::Consumable,
             default => false,
         };
     }

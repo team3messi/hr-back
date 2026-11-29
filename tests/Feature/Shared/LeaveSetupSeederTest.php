@@ -18,7 +18,7 @@ it('seeds the 5 system leave types with the agreed rules', function () {
         'maternity' => 'none', 'hourly' => 'monthly_quota',
     ])
         ->and(DB::table('leave_types')->where('code', 'maternity')->value('fixed_per_request'))->toEqual('98.00')
-        ->and(DB::table('leave_types')->where('code', 'annual')->value('carry_over_max'))->toEqual('10.00')
+        ->and(DB::table('leave_types')->where('code', 'annual')->value('carry_over_max'))->toEqual('366.00')
         ->and((bool) DB::table('leave_types')->where('code', 'sick')->value('attachment_restricted'))->toBeTrue();
 });
 

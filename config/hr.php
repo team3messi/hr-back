@@ -40,6 +40,18 @@ return [
         // Store workbook import (owner 2026-11-23): limits per upload (HR / system admin).
         'store_import_max_mb' => 10,
         'store_import_max_rows' => 10000,
+        // Printed documents (clearance certificate, letters, warnings): one shared layout, editable in the settings.
+        'print_organization_name' => '',
+        'print_header_text' => '',
+        'print_footer_text' => '',
+        'print_signer_name' => '',
+        'print_signer_title' => '',
+        'print_show_page_numbers' => true,
+        'print_font_size' => 13,
+        // tajawal (bundled in resources/fonts) | dejavusans | dejavuserif | freeserif | freesans.
+        'print_font_family' => 'tajawal',
+        // The logo as a data URI (png / jpeg, max 300 KB) or null.
+        'print_logo' => null,
     ],
 
     /*

@@ -51,6 +51,19 @@ it('shows a report to view_all and managers above it, never to staff or a sub-ma
     $this->actingAs($this->s['user'])->getJson("/api/v1/department-reports/{$this->report->id}")->assertForbidden();
 });
 
+it('tells each viewer whether they may work on a report: only its own manager, only while it is a draft', function () {
+    $url = "/api/v1/department-reports/{$this->report->id}";
+    $subUrl = "/api/v1/department-reports/{$this->subReport->id}";
+
+    $this->actingAs($this->s['managerUser'])->getJson($url)->assertJsonPath('abilities.work', true);
+    $this->actingAs($this->s['managerUser'])->getJson($subUrl)->assertOk()->assertJsonPath('abilities.work', false);
+    $this->actingAs($this->s['hr'])->getJson($url)->assertJsonPath('abilities.work', false);
+    $this->actingAs($this->subManagerUser)->getJson($subUrl)->assertJsonPath('abilities.work', true);
+
+    $this->actingAs($this->s['managerUser'])->postJson("$url/submit")->assertOk();
+    $this->actingAs($this->s['managerUser'])->getJson($url)->assertJsonPath('abilities.work', false);
+});
+
 it('lets only the department\'s own manager save notes, refresh and submit; a submitted report is frozen', function () {
     $url = "/api/v1/department-reports/{$this->report->id}";
 

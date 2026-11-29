@@ -26,8 +26,10 @@ return [
         'custody_record' => 'Item in custody', 'item_request' => 'Store request', 'leave_request' => 'Leave request',
         'administrative_need' => 'Administrative request', 'fingerprint_correction' => 'Fingerprint correction', 'memo' => 'Memo',
         'schedule_override' => 'Special schedule', 'delegation' => 'Approval delegation', 'evaluation_as_evaluator' => 'Evaluation to complete',
-        'custody_follower' => 'Department custody follow-up', 'manual' => 'Other item',
+        'manual' => 'Other item',
     ],
+    // V46: the performance indicator of an employee.
+    'performance_flag' => ['low' => 'Low rating', 'repeated' => 'Repeated low rating'],
     'clearance_item_status' => ['pending' => 'Outstanding', 'done' => 'Settled', 'written_off' => 'Written off', 'not_applicable' => 'Not applicable'],
     'clearance_status' => ['open' => 'In progress', 'complete' => 'Complete', 'reopened' => 'Reopened'],
 
@@ -169,7 +171,7 @@ return [
         'created' => 'Created', 'updated' => 'Changed', 'deleted' => 'Deleted', 'restored' => 'Restored',
         'login_succeeded' => 'Signed in', 'login_failed' => 'Failed sign-in', 'login_throttled' => 'Sign-in blocked for a while', 'logout' => 'Signed out',
         'password_changed' => 'Password changed', 'password_reset' => 'Password reset', 'temporary_password_issued' => 'Temporary password given',
-        'roles_changed' => 'Roles changed', 'role_permissions_changed' => 'Role permissions changed', 'document_downloaded' => 'Document downloaded',
+        'roles_changed' => 'Roles changed', 'role_permissions_changed' => 'Role permissions changed', 'page_viewed' => 'Viewed a page', 'document_downloaded' => 'Document downloaded',
         'setting_changed' => 'Setting changed', 'approval_decided' => 'Approval decided', 'delegation_created' => 'Delegation given',
         'delegation_revoked' => 'Delegation withdrawn', 'balance_adjusted' => 'Balance adjusted', 'leave_recorded' => 'Leave recorded by HR',
         'leave_shortened' => 'Leave shortened', 'salary_viewed' => 'Salary viewed',

@@ -30,8 +30,7 @@ final class RoomController
     /**
      * List rooms.
      *
-     * R11: only the rooms you may open: HR and the storekeeper all; a department head its own department's rooms; a
-     * room's responsible that room. Employees get an empty list. Scoped first, then the filters.
+     * R11: only the rooms you may open: HR and the storekeeper all; a department head its own department's rooms. Employees get an empty list. Scoped first, then the filters.
      */
     public function index(ListRoomsRequest $request, ListRooms $action): AnonymousResourceCollection
     {
@@ -41,36 +40,34 @@ final class RoomController
     /**
      * Create a room.
      *
-     * R1: HR (`inventory.manage`). A general room belongs to an HR department and needs a responsible (any active
-     * employee); another room's optional responsible is an active employee of its department. Audited.
+     * R1: HR (`inventory.manage`). A general room belongs to an HR department. Audited.
      */
     public function store(StoreRoomRequest $request, CreateRoom $action): JsonResponse
     {
-        return (new RoomResource($action->handle($request->validated())->load(['department', 'responsible'])))->response()->setStatusCode(201);
+        return (new RoomResource($action->handle($request->validated())->load(['department', 'members'])))->response()->setStatusCode(201);
     }
 
     /**
      * Show a room.
      *
-     * R11: HR, the storekeeper, the head of the room's department, the room's responsible; anyone else 404.
+     * R11: HR, the storekeeper, the head of the room's department; anyone else 404.
      */
     public function show(Request $request, Room $room, RoomAccess $access): RoomResource
     {
         $access->ensureVisible($this->user($request), $room);
 
-        return new RoomResource($room->load(['department', 'responsible']));
+        return new RoomResource($room->load(['department', 'members']));
     }
 
     /**
      * Update a room.
      *
-     * R1 / R2: HR any field (the department only while the room holds no open custody); the head of the room's
-     * department ONLY `responsible_employee_id` of a non-general room (an active employee of the department; other keys
-     * ignored). Not visible → 404; not allowed → 403. Audited.
+     * R1: HR only, any field (the department only while the room holds no open custody). Not visible → 404; not
+     * allowed → 403. Audited.
      */
     public function update(UpdateRoomRequest $request, Room $room, UpdateRoom $action): RoomResource
     {
-        return new RoomResource($action->handle($request->viewer(), $room, $request->validated())->load(['department', 'responsible']));
+        return new RoomResource($action->handle($request->viewer(), $room, $request->validated())->load(['department', 'members']));
     }
 
     /**
@@ -83,7 +80,7 @@ final class RoomController
     {
         $access->ensureVisible($this->user($request), $room);
 
-        return new RoomCustodyResource(['room' => $room->load(['department', 'responsible']), ...$action->handle($room)]);
+        return new RoomCustodyResource(['room' => $room->load(['department', 'members']), ...$action->handle($room)]);
     }
 
     private function user(Request $request): User

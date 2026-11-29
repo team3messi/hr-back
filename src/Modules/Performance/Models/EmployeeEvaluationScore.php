@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Modules\Performance\Enums\Grade;
 
 /**
- * One criterion's grade on an evaluation (EV1: 1 = weak … 5 = excellent). Not Auditable (see EmployeeEvaluation).
+ * One criterion's grade on an evaluation (EV1: 1 = weak … 10 = excellent). Not Auditable (see EmployeeEvaluation).
  *
  * @property string $id
  * @property string $evaluation_id

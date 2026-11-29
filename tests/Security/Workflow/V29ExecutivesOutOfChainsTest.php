@@ -63,17 +63,15 @@ describe('V29 pin (c): escalation of an overdue manager step', function () {
             ->and(v29NeverDecides($this->w->deputy, $after))->toBeTrue("V29 (c) {$type}: the Deputy decides");
     })->with(fn () => v29Types());
 
-    it('an HR member\'s escalated request with no other HR member available goes to the Deputy, never the CEO', function () {
+    it('V44 (supersedes this pin): an HR member\'s own request is approved at once, so nothing is left to escalate', function () {
         $hrInIt = moveUserToDepartment(userWithRoleList(Role::Hr), $this->w->it);
         foreach ([$this->w->admin, $this->w->hr] as $member) {
             lvRequest($member->employee, lvType('annual'), ['2026-12-01']);
         }
         $id = v29Submit($hrInIt, 'administrative_need');
-        v29Overdue(v29Pending($id));
-        $after = v29Pending($id);
-        expect($after !== null && v29IsDeputy($after, $this->w))->toBeTrue('V29 (c): the HR-own fallback did not reach the Deputy')
-            ->and(v29NeverDecides($this->w->ceo, $after))->toBeTrue('V29 (c): the CEO decides')
-            ->and(v29NeverDecides($hrInIt, $after))->toBeTrue('V29 (c): the requester decides its own request');
+        expect(v29Pending($id))->toBeNull('V44: an HR member\'s own request is still pending')
+            ->and(array_values(array_intersect(v29Assignees($id), [$this->w->ceo->employee_id, $this->w->deputy->employee_id, 'role:ceo', 'role:deputy_ceo'])))
+            ->toBe([], 'V44: a step went to the CEO or the Deputy');
     });
 });
 
@@ -116,13 +114,12 @@ describe('V29 pin (d) and (6): delegations', function () {
         expect(v29NeverDecides($this->w->employee, v29Pending($id)))->toBeTrue("V29 (6) {$type}: the requester decides as its manager's delegate");
     })->with(fn () => v29Types());
 
-    it('V29 (6): an HR member never approves its own request, also when delegated by its manager', function () {
+    it('V44 (supersedes V29 (6) for HR): an HR member\'s own request needs no decision, also when delegated by its manager', function () {
         $hrInIt = moveUserToDepartment(userWithRoleList(Role::Hr), $this->w->it);
         Delegation::factory()->create(['delegator_employee_id' => $this->w->manager->employee_id, 'delegate_employee_id' => $hrInIt->employee_id]);
         $id = v29Submit($hrInIt, 'leave');
-        expect(v29NeverDecides($hrInIt, v29Pending($id)))->toBeTrue('V29 (6): the HR requester decides its manager step as delegate');
-        v29Act($this->w->manager, v29Pending($id)->id)->assertOk();
-        expect(v29NeverDecides($hrInIt, v29Pending($id)))->toBeTrue('V29 (6): the HR requester decides its own HR step');
+        expect(v29Pending($id))->toBeNull('V44: an HR member\'s own request waits for a decision')
+            ->and(DB::table('approval_instances')->where('subject_id', $id)->value('status'))->toBe('approved');
     });
 });
 

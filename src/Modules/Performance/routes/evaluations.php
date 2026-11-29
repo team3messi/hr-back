@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Performance\Http\Controllers\EvaluationController;
 use Modules\Performance\Http\Controllers\PerformanceController;
+use Modules\Performance\Http\Controllers\PerformanceFlagController;
 
 // Performance: criteria, monthly evaluations, year-end summary, consistency report.
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
@@ -26,6 +27,10 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('evaluations/{evaluation}/hr-response', [EvaluationController::class, 'respond'])->name('evaluations.hr-response');
     });
 
+    // V41: add a form outside the monthly opening (outside your scope → 404).
+    Route::post('employees/{employee}/evaluations', [EvaluationController::class, 'store'])->whereUuid('employee')->middleware('visible:employee')->name('employees.evaluations.store');
     Route::get('employees/{employee}/evaluations/summary', [PerformanceController::class, 'yearSummary'])->whereUuid('employee')->middleware('visible:employee')->name('employees.evaluations.summary');
+    // V46: employees with a performance indicator (<= 7 out of 10, repeated two months in a row).
+    Route::get('performance/flags', [PerformanceFlagController::class, 'index'])->name('performance.flags');
     Route::get('performance/consistency', [PerformanceController::class, 'consistency'])->name('performance.consistency');
 });

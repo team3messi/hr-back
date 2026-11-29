@@ -17,7 +17,6 @@ use Modules\Clearance\Models\ClearanceItem;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
@@ -57,8 +56,8 @@ final readonly class ClearanceItems
     }
 
     /**
-     * Opens the clearance of the employee's current termination (once) with a pending item per open personal custody,
-     * custody follow-up role and draft evaluation they must fill.
+     * Opens the clearance of the employee's current termination (once) with a pending item per open personal custody
+     * and draft evaluation they must fill.
      * Null when the employee is not terminated.
      */
     public function open(string $employeeId): ?Clearance
@@ -112,12 +111,12 @@ final readonly class ClearanceItems
     }
 
     /**
-     * The subject of a custody-follower / evaluator item no longer involves the former employee (another follower was
-     * appointed, the evaluation was reassigned or left the draft state) → its pending items are done.
+     * The subject of an evaluator item no longer involves the former employee (the evaluation was reassigned or left the
+     * draft state) → its pending items are done.
      */
     public function released(Model $subject, ?string $userId): void
     {
-        $items = ClearanceItem::query()->whereIn('kind', [ClearanceItemKind::CustodyFollower, ClearanceItemKind::EvaluationAsEvaluator])
+        $items = ClearanceItem::query()->where('kind', ClearanceItemKind::EvaluationAsEvaluator)
             ->where('subject_type', $subject->getMorphClass())->where('subject_id', (string) $subject->getKey())
             ->where('status', ClearanceItemStatus::Pending)->get();
 
@@ -187,10 +186,7 @@ final readonly class ClearanceItems
                 ->where('status', CustodyStatus::Open)->orderBy('opened_at')->orderBy('id')->get()
                 ->each(fn (CustodyRecord $record) => $this->addPending($clearance, ClearanceItemKind::CustodyRecord, $record, null, null));
 
-            // Not managers (P4 blocks them): the custody follow-up role of a department, and draft evaluations
-            // reassigned to them (H-08). Closed when someone else is appointed / the evaluation is reassigned.
-            DepartmentCustodyFollower::query()->where('employee_id', $employeeId)->orderBy('id')->get()
-                ->each(fn (DepartmentCustodyFollower $follower) => $this->addPending($clearance, ClearanceItemKind::CustodyFollower, $follower, null, null));
+            // Draft evaluations reassigned to them (H-08); closed when the evaluation is reassigned.
             EmployeeEvaluation::query()->where('evaluator_employee_id', $employeeId)->where('status', EvaluationStatus::Draft)
                 ->orderBy('id')->get()
                 ->each(fn (EmployeeEvaluation $evaluation) => $this->addPending($clearance, ClearanceItemKind::EvaluationAsEvaluator, $evaluation, null, null));

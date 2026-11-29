@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Employees\Http\Requests;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -39,7 +40,9 @@ final class UpdateEmployeeRequest extends FormRequest
 
         if ($account instanceof User && $this->has('email') && $this->input('email') !== $employee->email
             && AccountAuthority::sensitiveRequirement($account) !== null) {
-            return false; // G-41 / decision (e): a sensitive account's email changes on the server only, whoever asks
+            // G-41 / decision (e): a sensitive account's email changes on the server only, whoever asks. Still a 403,
+            // with the reason, so HR knows to put the email back instead of seeing the generic refusal.
+            throw new AuthorizationException(__('identity.sensitive_email_server_only'));
         }
 
         return true;

@@ -27,7 +27,7 @@ beforeEach(function () {
     $this->form = PerfWorld::formOf($this->w->alice, $this->cycle);
 });
 
-function scoresBody($cycle, int $grade = 4): array
+function scoresBody($cycle, int $grade = 8): array
 {
     return ['scores' => array_map(fn ($id) => ['criterion_id' => $id, 'grade' => $grade], $cycle->criterionIds())];
 }
@@ -39,8 +39,8 @@ it('lets the evaluator grade and submit; freezes the attendance; the employee se
     $this->getJson("/api/v1/evaluations/{$this->form->id}")->assertNotFound();
 
     Sanctum::actingAs($this->w->itManager);
-    $this->putJson("/api/v1/evaluations/{$this->form->id}/scores", ['scores' => [['criterion_id' => $this->cycle->criterionIds()[0], 'grade' => 5]]])
-        ->assertOk()->assertJsonPath('data.scores.0.grade', 5)->assertJsonPath('data.scores.1.grade', null);
+    $this->putJson("/api/v1/evaluations/{$this->form->id}/scores", ['scores' => [['criterion_id' => $this->cycle->criterionIds()[0], 'grade' => 10]]])
+        ->assertOk()->assertJsonPath('data.scores.0.grade', 10)->assertJsonPath('data.scores.1.grade', null);
 
     $this->postJson("/api/v1/evaluations/{$this->form->id}/submit")->assertUnprocessable()->assertJsonValidationErrors('scores');
 
@@ -128,7 +128,7 @@ it('lets the employee acknowledge and comment / object once within 5 working day
 
     Sanctum::actingAs($this->w->itManager);
     $this->getJson("/api/v1/evaluations/{$this->form->id}")->assertOk()->assertJsonPath('data.hr_response', 'Reviewed with your manager')
-        ->assertJsonPath('data.scores.0.grade', 2);
+        ->assertJsonPath('data.scores.0.grade', 4); // Grade::Acceptable (2 of 5 was 4 of 10)
 });
 
 it('closes the comment window after 5 working days', function () {

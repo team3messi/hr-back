@@ -27,6 +27,8 @@ function seatProposedAbout(array $u, string $subject): string
     test()->travelTo('2026-11-26 08:00:00');
     ltrAs($u['H']);
     test()->postJson("/api/v1/warnings/{$id}/propose", ['level' => 'warning', 'proposal_text' => 'x'])->assertOk();
+    // V47: HR now issues alone; these seat rules still cover a case left waiting in `proposed` from before.
+    Warning::query()->whereKey($id)->update(['status' => 'proposed', 'number' => null, 'decision' => null, 'decided_at' => null]);
     test()->travelTo('2026-11-21 09:00:00');
 
     return $id;

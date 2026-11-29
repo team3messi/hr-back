@@ -11,6 +11,7 @@ use Modules\Letters\Contracts\LetterRenderer;
 use Modules\Letters\Contracts\RenderedLetter;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Letters\Models\LetterTemplate;
+use Modules\Shared\Services\PrintLayout;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
@@ -24,6 +25,8 @@ final class MpdfLetterRenderer implements LetterRenderer
 
     /** Filled by pdf(), left in place by render(). */
     private const array PDF_PLACEHOLDERS = ['number', 'date'];
+
+    public function __construct(private readonly PrintLayout $layout) {}
 
     public function render(LetterKind $kind, array $values): RenderedLetter
     {
@@ -62,19 +65,12 @@ final class MpdfLetterRenderer implements LetterRenderer
         $dateText = $date === null ? '—' : e($date->toDateString());
         $body = str_replace(['{{number}}', '{{date}}'], [$numberText, $dateText], $letter->bodyHtml);
         $title = e($letter->title);
+        $fontSize = $this->layout->fontSize();
+        $fontFamily = $this->layout->fontFamily();
+        $signature = $this->layout->signatureHtml();
 
-        $mpdf = new Mpdf([
-            'mode' => 'utf-8',
-            'format' => 'A4',
-            'tempDir' => $this->tempDir(),
-            'default_font' => self::FONT,
-            'directionality' => 'rtl',
-            // No automatic font switching: mPDF would swap Arabic text to XB Riyaz, which lacks Arabic glyphs.
-            'autoScriptToLang' => false,
-            'autoLangToFont' => false,
-            'margin_top' => 25,
-            'margin_bottom' => 20,
-        ]);
+        $mpdf = new Mpdf($this->layout->mpdfConfig($this->tempDir()));
+        $this->layout->apply($mpdf);
         $mpdf->SetTitle($letter->title);
         $mpdf->SetCreator((string) config('app.name'));
 
@@ -85,13 +81,14 @@ final class MpdfLetterRenderer implements LetterRenderer
 
         $mpdf->WriteHTML(<<<HTML
             <html dir="rtl"><head><style>
-                body { font-family: dejavusans; font-size: 13pt; line-height: 1.8; }
+                body { font-family: {$fontFamily}; font-size: {$fontSize}pt; line-height: 1.8; }
                 h1 { text-align: center; font-size: 18pt; margin-bottom: 4mm; }
                 .meta { font-size: 11pt; color: #444; margin-bottom: 8mm; }
             </style></head><body>
                 <div class="meta">الرقم: {$numberText}<br>التاريخ: {$dateText}</div>
                 <h1>{$title}</h1>
                 <div>{$body}</div>
+                {$signature}
             </body></html>
             HTML);
 

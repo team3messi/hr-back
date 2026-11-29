@@ -44,6 +44,8 @@ final class AuthUserResource extends JsonResource
                 'employee_number' => $employee->employee_number,
                 'full_name_ar' => $employee->full_name_ar,
                 'full_name_en' => $employee->full_name_en,
+                /** Whether the account's employee has a photo: get its signed link from `GET employees/{id}/photo`. */
+                'has_photo' => $employee->photo_path !== null,
                 'department' => [
                     'id' => $employee->department->id,
                     'name' => $employee->department->name,

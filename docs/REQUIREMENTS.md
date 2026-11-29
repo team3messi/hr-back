@@ -125,7 +125,7 @@ templates; each import is previewed with row errors, then confirmed all-or-nothi
 
 - Store, stock balances and stock movements are under **HR**; the optional storekeeper runs them day to day (K11).
 - Item request path: employee → department head → HR (K1, V29). A department (shared) request may be filed only by the
-  department's head or its custody follower.
+  department's head.
 - The storekeeper records the **actual handover**; the recipient acknowledges receipt in the app (K2).
 - **Stock is deducted only at handover**, never on submission or approval, and never below zero (ST1–ST4, K6). The
   record holds item, quantity, recipient, date and request number.
@@ -164,8 +164,7 @@ templates; each import is previewed with row errors, then confirmed all-or-nothi
 - Sees only their department's files, **no financial data**.
 - First-level approval of requests before HR.
 - **Not involved in contract renewal.**
-- **Shared custody:** recorded under the department; the head (or the custody follower they appoint) follows periodic
-  inventory counts. Personal responsibility is established only by a **signed handover record** in the receiving
+- **Shared custody:** recorded under the department; periodic inventory counts are conducted by HR and the storekeeper. Personal responsibility is established only by a **signed handover record** in the receiving
   employee's name. Shared custody is **not** automatically charged to the head.
 
 ---
@@ -299,8 +298,7 @@ A warning is **never** issued on the department head's proposal alone. The head 
 
 - **Personal custody:** recorded in the employee's name; personal responsibility starts when the recipient
   acknowledges the handover (K2).
-- **Department custody:** the contents of the department's rooms (RM-R1–RM-R11); the head appoints one custody follower
-  (otherwise the head) for inventory counts, which follow a schedule set by HR (K7, RM-R7).
+- **Department custody:** the contents of the department's rooms (RM-R1–RM-R11); the head is in charge of the department's rooms; inventory counts, conducted by HR and the storekeeper, follow a schedule set by HR (K7, RM-R7, V44).
 - Counts follow the company's paper form, are signed electronically within 3 working days and reviewed by HR (K7,
   RM-R6).
 - Every individual handover is confirmed by a **handover record** in the recipient's name; transfers need a new

@@ -14,7 +14,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Models\AuditLog;
 
 /*
-| POST users (review fix): accounts without an employee record hold ONLY system_admin, created by an ACTIVE CEO;
+| POST users (review fix): accounts without an employee record hold ONLY system_admin, created by an ACTIVE CEO or (V39) an ACTIVE system admin;
 | no password in the answer, a reset link goes to the new account's own address.
 */
 
@@ -30,12 +30,11 @@ it('lets the CEO create a system admin account: 201, no password in the body, a 
 
     $response = $this->postJson('/api/v1/users', ['name' => 'Second Admin', 'email' => 'admin2@x.test', 'roles' => ['system_admin']])
         ->assertCreated()
-        // The CEO has no full-view right: the executive view (V24: name, login, roles, active flag, last login, HR record).
-        ->assertJsonPath('data.view', 'executive')
+        // V48: the CEO manages accounts, so it reads the full view.
+        ->assertJsonPath('data.view', 'full')
         ->assertJsonPath('data.email', 'admin2@x.test')
         ->assertJsonPath('data.roles', ['system_admin'])
         ->assertJsonPath('data.employee', null)
-        ->assertJsonMissingPath('data.must_change_password')
         ->assertJsonPath('meta.reset_link_sent', true);
 
     expect($response->json())->not->toHaveKey('data.temporary_password')
@@ -85,14 +84,38 @@ it('rejects an email already used by an employee, even one without an account', 
     expect(User::query()->where('email', 'staff@x.test')->exists())->toBeFalse();
 });
 
-it('is forbidden to everyone but an active CEO, the system admin included', function (string $role) {
+it('V39: lets an active system admin create a system admin account, and nothing else', function () {
+    Notification::fake();
+    $admin = tap(User::factory()->create())->assignRole('system_admin');
+    Sanctum::actingAs($admin);
+
+    $this->postJson('/api/v1/users', ['name' => 'Ops Admin', 'email' => 'ops@x.test', 'roles' => ['system_admin']])
+        ->assertCreated()
+        ->assertJsonPath('data.roles', ['system_admin'])
+        ->assertJsonPath('data.employee', null)
+        ->assertJsonPath('meta.reset_link_sent', true);
+
+    $this->postJson('/api/v1/users', ['name' => 'A', 'email' => 'a@x.test', 'roles' => ['hr']])
+        ->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.role_requires_employee'));
+
+    expect(User::query()->where('email', 'a@x.test')->exists())->toBeFalse();
+});
+
+it('V39: is forbidden to a disabled system admin', function () {
+    $admin = tap(User::factory()->create(['is_active' => false]))->assignRole('system_admin');
+    Sanctum::actingAs($admin);
+
+    $this->postJson('/api/v1/users', ['name' => 'A', 'email' => 'a@x.test', 'roles' => ['system_admin']])->assertForbidden();
+});
+
+it('is forbidden to everyone but an active CEO or system admin', function (string $role) {
     $actor = $role === 'deputy_ceo'
         ? User::factory()->forEmployee()->create()
         : User::factory()->create();
     Sanctum::actingAs(tap($actor)->assignRole($role));
 
     $this->postJson('/api/v1/users', ['name' => 'A', 'email' => 'a@x.test', 'roles' => ['system_admin']])->assertForbidden();
-})->with(['system_admin', 'employee', 'hr', 'deputy_ceo', 'storekeeper']);
+})->with(['employee', 'hr', 'deputy_ceo', 'storekeeper']);
 
 it('is forbidden to a disabled CEO', function () {
     $this->ceo->update(['is_active' => false]);

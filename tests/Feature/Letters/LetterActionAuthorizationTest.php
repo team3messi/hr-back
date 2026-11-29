@@ -39,8 +39,8 @@ function warningAt(array $u, WarningStatus $until): string
     $steps = [
         [WarningStatus::Recorded, 'H', 'record', []],
         [WarningStatus::AwaitingProposal, 'E', 'respond', ['response' => 'عذر']],
-        [WarningStatus::Proposed, 'H', 'propose', ['level' => 'warning', 'proposal_text' => 'إنذار']],
-        [WarningStatus::Approved, 'A', 'decide', ['decision' => 'approved']],
+        // V47: HR's proposal issues the warning at once, nobody approves it.
+        [WarningStatus::Approved, 'H', 'propose', ['level' => 'warning', 'proposal_text' => 'إنذار']],
         [WarningStatus::Informed, 'H', 'inform', []],
     ];
 

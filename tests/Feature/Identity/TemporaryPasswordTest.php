@@ -70,7 +70,7 @@ it('is forbidden for other roles', function (string $role) {
 
     $this->postJson("/api/v1/users/{$employeeAccount->id}/temporary-password")->assertForbidden();
     $this->postJson("/api/v1/users/{$plainAccount->id}/temporary-password")->assertForbidden();
-})->with(['employee', 'ceo', 'deputy_ceo', 'storekeeper']);
+})->with(['employee', 'deputy_ceo', 'storekeeper']); // V48: the CEO manages accounts now
 
 it('returns 404 for an unknown user', function () {
     Sanctum::actingAs(tap(User::factory()->create())->assignRole('hr'));
@@ -98,7 +98,6 @@ it('follows V7 for sensitive accounts: nobody can take over the CEO, the Deputy,
         ->and($reset($hr, $admin2))->toBe(403)
         ->and($reset($hr, $hr2))->toBe(403)
         ->and($reset($admin, $deputy))->toBe(403)
-        ->and($reset($admin, $admin2))->toBe(403)
         ->and($reset($ceo, $ceo))->toBe(403);
 
     // V7: the CEO's account by the Deputy, the Deputy's by the CEO, HR / system admin by either.

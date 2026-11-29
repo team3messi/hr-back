@@ -33,6 +33,7 @@ it('returns the user, roles, permissions, employee summary and managed departmen
         ->assertJsonPath('data.employee.full_name_ar', $employee->full_name_ar)
         ->assertJsonPath('data.employee.department.id', $root->id)
         ->assertJsonPath('data.employee.job_title.id', $jobTitle->id)
+        ->assertJsonPath('data.employee.has_photo', false)
         ->assertJsonMissingPath('data.password');
 
     expect($response->json('data.roles'))->toEqualCanonicalizing(['employee', 'hr'])

@@ -11,7 +11,6 @@ use Illuminate\Validation\ValidationException;
 use Modules\Custody\Contracts\CustodyRegistry;
 use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\Room;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
@@ -36,7 +35,7 @@ use Modules\Store\Models\StoreItemUnit;
  * Handovers (K2, K5, K8): the ONLY stock-out for requested items. In one transaction: every item row is locked
  * (id order), each line goes through StockLedger (≥ 0), the record gets the next HO-YYYY-NNNN number, a RETURNABLE
  * line opens custody (CustodyRegistry::open, one record per line; a serial unit is its own line), and
- * HandoverRecorded is dispatched after commit for the receiving employee to acknowledge.
+ * HandoverRecorded is dispatched after commit to tell the receiving employee (no acknowledgment is needed).
  *
  * Line input: ['item_id' => ..., 'quantity' => '2', 'unit_ids' => [...]] (unit_ids required for serial-tracked
  * items, their count = the quantity); for a request, 'line_id' instead of 'item_id'.
@@ -186,9 +185,9 @@ final readonly class HandoverService
 
     /**
      * R4-2 registration handover: records what is already in a room, WITHOUT stock. A numbered handover (kind
-     * registration) to the room's department, received by the room's responsible (R2), one line per input and one
+     * registration) to the room's department, received by the room's department head, one line per input and one
      * department custody record each, in the room, with its condition / serial / notes. Items are returnable and
-     * resolved by the caller (HR, RegisterRoomContents). The responsible acknowledges it as any handover (K2).
+     * resolved by the caller (HR, RegisterRoomContents). The head acknowledges it as any handover (K2).
      *
      * @param  list<array{item: StoreItem, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>  $lines
      */
@@ -199,17 +198,14 @@ final readonly class HandoverService
                 throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
             }
 
-            $receivedBy = $room->responsibleEmployeeId();
+            $receivedBy = $room->headEmployeeId();
 
             if ($receivedBy === null || ! $this->isActive($receivedBy)) {
                 throw ValidationException::withMessages(['room' => __('store.receiver_required')]);
             }
 
-            $own = $actor->employee_id;
-
-            if ($own !== null && OwnRecordGuard::same($receivedBy, $own)) {
-                throw ValidationException::withMessages(['room' => __('store.handover_to_self')]);
-            }
+            // V50: no self check here. A registration moves no stock, it records what is already in the room, so HR
+            // may register the room of a department they head (G-11 / H-04 still hold for every other handover).
 
             $handover = Handover::query()->create([
                 'number' => $this->numbers->next('handover', 'HO'),
@@ -378,7 +374,10 @@ final readonly class HandoverService
             'recipient_department_id' => $type === RecipientType::Department ? $recipientId : null,
             'received_by_employee_id' => $receivedBy,
             'handed_over_by_user_id' => $actor->id,
-            'handed_over_at' => now(),
+            'handed_over_at' => $now = now(),
+            // Decision K2 (revised 2026-11-25): the custody is the employee's from the moment the storekeeper hands it
+            // over; the employee has nothing to confirm, so the record is acknowledged at creation.
+            'acknowledged_at' => $now,
             'reason' => $reason,
             'notes' => $notes,
             'room_id' => $roomId,
@@ -458,8 +457,8 @@ final readonly class HandoverService
     }
 
     /**
-     * Who receives: the (active) employee themselves, or for an active department the chosen active member, its
-     * active follow-up person, or its (active) manager. Inactive people can never acknowledge (K2), so they are refused.
+     * Who receives: the (active) employee themselves, or for an active department the chosen active member or its
+     * (active) manager. Inactive people can never acknowledge (K2), so they are refused.
      */
     private function receiver(RecipientType $type, string $recipientId, ?string $chosen): string
     {
@@ -477,22 +476,20 @@ final readonly class HandoverService
             throw ValidationException::withMessages(['recipient_id' => __('store.recipient_invalid')]);
         }
 
-        // A follow-up person or manager who is no longer active (e.g. terminated) is skipped.
-        $followerId = DepartmentCustodyFollower::query()->where('department_id', $department->id)->value('employee_id');
-        $follower = is_string($followerId) && $this->isActive($followerId) ? $followerId : null;
+        // A manager who is no longer active (e.g. terminated) is skipped.
         $manager = $department->manager_employee_id !== null && $this->isActive($department->manager_employee_id) ? $department->manager_employee_id : null;
 
         if ($chosen !== null) {
             $inDepartment = Employee::query()->whereKey($chosen)->where('department_id', $department->id)->where('status', EmployeeStatus::Active)->exists();
 
-            if (! $inDepartment && ! in_array($chosen, array_filter([$manager, $follower]), true)) {
+            if (! $inDepartment && $chosen !== $manager) {
                 throw ValidationException::withMessages(['received_by_employee_id' => __('store.receiver_not_in_department')]);
             }
 
             return $chosen;
         }
 
-        $default = $follower ?? $manager;
+        $default = $manager;
 
         if ($default === null) {
             throw ValidationException::withMessages(['received_by_employee_id' => __('store.receiver_required')]);

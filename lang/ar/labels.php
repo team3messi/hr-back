@@ -26,8 +26,10 @@ return [
         'custody_record' => 'عهدة لدى الموظف', 'item_request' => 'طلب مواد من المخزن', 'leave_request' => 'طلب إجازة',
         'administrative_need' => 'طلب إداري', 'fingerprint_correction' => 'تصحيح بصمة', 'memo' => 'مذكرة',
         'schedule_override' => 'دوام خاص', 'delegation' => 'تفويض موافقات', 'evaluation_as_evaluator' => 'تقييم مطلوب منه',
-        'custody_follower' => 'متابعة عهدة القسم', 'manual' => 'بند آخر',
+        'manual' => 'بند آخر',
     ],
+    // V46: the performance indicator of an employee.
+    'performance_flag' => ['low' => 'تقييم منخفض', 'repeated' => 'تقييم منخفض متكرر'],
     'clearance_item_status' => ['pending' => 'غير مسدد', 'done' => 'مسدد', 'written_off' => 'مشطوب', 'not_applicable' => 'لا ينطبق'],
     'clearance_status' => ['open' => 'قيد الإنجاز', 'complete' => 'مكتملة', 'reopened' => 'أعيد فتحها'],
 
@@ -169,7 +171,7 @@ return [
         'created' => 'أُنشئ', 'updated' => 'عُدّل', 'deleted' => 'حُذف', 'restored' => 'استُرجع',
         'login_succeeded' => 'تسجيل دخول', 'login_failed' => 'محاولة دخول فاشلة', 'login_throttled' => 'إيقاف الدخول مؤقتاً', 'logout' => 'تسجيل خروج',
         'password_changed' => 'تغيير كلمة المرور', 'password_reset' => 'إعادة تعيين كلمة المرور', 'temporary_password_issued' => 'منح كلمة مرور مؤقتة',
-        'roles_changed' => 'تغيير الأدوار', 'role_permissions_changed' => 'تغيير صلاحيات دور', 'document_downloaded' => 'تنزيل مستند',
+        'roles_changed' => 'تغيير الأدوار', 'role_permissions_changed' => 'تغيير صلاحيات دور', 'document_downloaded' => 'تنزيل مستند', 'page_viewed' => 'الاطلاع على صفحة',
         'setting_changed' => 'تغيير إعداد', 'approval_decided' => 'البت في موافقة', 'delegation_created' => 'منح تفويض',
         'delegation_revoked' => 'سحب تفويض', 'balance_adjusted' => 'تعديل رصيد', 'leave_recorded' => 'تسجيل إجازة من الموارد البشرية',
         'leave_shortened' => 'تقصير إجازة', 'salary_viewed' => 'الاطلاع على الراتب',
@@ -374,7 +376,7 @@ return [
         ],
     ],
     'modules' => [
-        'employees' => 'الموظفون', 'accounts' => 'الحسابات', 'roles' => 'الأدوار', 'organization' => 'الهيكل التنظيمي', 'contracts' => 'العقود',
+        'employees' => 'الموظفون', 'accounts' => 'الحسابات', 'roles' => 'الأدوار', 'organization' => 'الأقسام', 'contracts' => 'العقود',
         'documents' => 'المستندات', 'document_types' => 'أنواع المستندات', 'schedules' => 'جداول الدوام', 'settings' => 'الإعدادات',
         'audit' => 'سجل التدقيق', 'leave_types' => 'أنواع الإجازات', 'leave' => 'الإجازات', 'leave_balances' => 'أرصدة الإجازات',
         'approval_chains' => 'خطوات الموافقة', 'delegations' => 'التفويضات', 'requests' => 'الطلبات', 'fault_reports' => 'بلاغات الأعطال',

@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Models\CustodyRecord;
 use Modules\Custody\Models\CustodyReturn;
 use Modules\Custody\Models\CustodyWriteOff;
-use Modules\Custody\Models\DepartmentCustodyFollower;
+use Modules\Employees\Enums\EmployeeStatus;
+use Modules\Employees\Models\Employee;
 use Modules\Store\Enums\StoreUnitStatus;
 use Modules\Store\Models\Handover;
 use Modules\Store\Models\StockMovement;
@@ -22,11 +25,11 @@ describe('POST custody/{id}/return', function () {
         $record = makeCustody($this->w->employee->employee, '3');
         actingAsUser($this->w->storekeeper);
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated()->assertJsonPath('data.condition', 'good');
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated()->assertJsonPath('data.condition', 'good');
         expect($record->refresh()->status)->toBe(CustodyStatus::Open)
             ->and((float) $record->item->refresh()->current_stock)->toBe(11.0);
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good'])->assertCreated();
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
 
         $movements = StockMovement::query()->where('custody_record_id', $record->id)->get();
         expect($record->refresh()->status)->toBe(CustodyStatus::Returned)
@@ -35,13 +38,38 @@ describe('POST custody/{id}/return', function () {
             ->and($movements->every(fn ($m) => $m->type->value === 'return'))->toBeTrue();
     });
 
+    it('requires a proof attachment to receive custody, and stores it with the return', function () {
+        $record = makeCustody($this->w->employee->employee, '2');
+        actingAsUser($this->w->storekeeper);
+
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.exe', 10, 'application/octet-stream')])->assertUnprocessable()->assertJsonValidationErrors('file');
+        expect(CustodyReturn::query()->count())->toBe(0);
+
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])
+            ->assertCreated()->assertJsonCount(1, 'data.attachments')->assertJsonPath('data.attachments.0.original_name', 'proof.pdf');
+        expect(CustodyReturn::query()->firstOrFail()->attachments()->count())->toBe(1);
+    });
+
+    it('lists, for the clearance, only the open personal custody of employees who left', function () {
+        $stays = makeCustody($this->w->employee->employee, '1');
+        $leaver = Employee::factory()->create();
+        $leaves = makeCustody($leaver, '1');
+        $leaver->forceFill(['status' => EmployeeStatus::Terminated, 'terminated_at' => now()->toDateString()])->save();
+        actingAsUser($this->w->storekeeper);
+
+        $ids = collect($this->getJson('/api/v1/custody?clearance=1')->assertOk()->json('data'))->pluck('id');
+
+        expect($ids->all())->toBe([$leaves->id])->and($ids->contains($stays->id))->toBeFalse();
+    });
+
     it('refuses more than the quantity still held, and a closed record', function () {
         $record = makeCustody($this->w->employee->employee, '2');
         actingAsUser($this->w->storekeeper);
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2.5', 'condition' => 'good'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good'])->assertCreated();
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertUnprocessable()->assertJsonValidationErrors('custody');
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2.5', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '2', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertUnprocessable()->assertJsonValidationErrors('custody');
     });
 
     it('puts a returned serial unit back in stock', function () {
@@ -49,7 +77,7 @@ describe('POST custody/{id}/return', function () {
         $record = makeCustody($this->w->employee->employee, '1', $item, $unit);
         actingAsUser($this->w->storekeeper);
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated();
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
 
         expect($unit->refresh()->status)->toBe(StoreUnitStatus::InStock);
     });
@@ -57,7 +85,7 @@ describe('POST custody/{id}/return', function () {
     it('keeps a damaged item out of stock until Administration decides (repaired → stock)', function () {
         $record = makeCustody($this->w->employee->employee, '1');
         actingAsUser($this->w->storekeeper);
-        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'notes' => 'شاشة مكسورة'])
+        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'), 'notes' => 'شاشة مكسورة'])
             ->assertCreated()->assertJsonPath('data.decision', null)->json('data.id');
 
         expect((float) $record->item->refresh()->current_stock)->toBe(10.0)
@@ -76,7 +104,7 @@ describe('POST custody/{id}/return', function () {
         [$item, $unit] = serialStoreItem();
         $record = makeCustody($this->w->employee->employee, '1', $item, $unit);
         actingAsUser($this->w->storekeeper);
-        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged'])->json('data.id');
+        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->json('data.id');
 
         actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'written_off', 'reason' => 'غير قابل للإصلاح'])->assertOk();
@@ -89,7 +117,7 @@ describe('POST custody/{id}/return', function () {
     it('refuses a decision on a good return', function () {
         $record = makeCustody($this->w->employee->employee, '1');
         actingAsUser($this->w->storekeeper);
-        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->json('data.id');
+        $returnId = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->json('data.id');
 
         actingAsUser($this->w->admin);
         $this->postJson("/api/v1/custody-returns/{$returnId}/decision", ['decision' => 'repaired', 'reason' => 'x'])->assertUnprocessable();
@@ -164,13 +192,12 @@ describe('POST custody/{id}/transfer', function () {
             ->and((float) $record->item->refresh()->current_stock)->toBe(10.0);
     });
 
-    it('transfers to a department, received by its follow-up person (default) or manager', function () {
-        DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
+    it('transfers to a department, received by its manager', function () {
         actingAsUser($this->w->storekeeper);
 
         $first = makeCustody($this->w->employee->employee);
         $handover = Handover::query()->findOrFail($this->postJson("/api/v1/custody/{$first->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id])->assertCreated()->json('data.handover_id'));
-        expect($handover->received_by_employee_id)->toBe($this->w->colleague->employee_id);
+        expect($handover->received_by_employee_id)->toBe($this->w->manager->employee_id);
 
         $second = makeCustody($this->w->employee->employee);
         $this->postJson("/api/v1/custody/{$second->id}/transfer", ['to_type' => 'department', 'to_id' => $this->w->it->id, 'received_by_employee_id' => $this->w->manager->employee_id])->assertCreated();
@@ -189,7 +216,7 @@ describe('POST custody/{id}/transfer', function () {
         $this->w->colleague->employee->update(['status' => 'terminated', 'terminated_at' => '2026-11-23']);
         $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'employee', 'to_id' => $this->w->colleague->employee_id])->assertUnprocessable()->assertJsonValidationErrors('to_id');
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertCreated();
+        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
         $this->postJson("/api/v1/custody/{$record->id}/transfer", ['to_type' => 'employee', 'to_id' => $this->w->manager->employee_id])->assertUnprocessable()->assertJsonValidationErrors('custody');
         expect($record->refresh()->status)->toBe(CustodyStatus::Open);
     });
@@ -201,3 +228,5 @@ describe('POST custody/{id}/transfer', function () {
         $this->postJson("/api/v1/custody/{$record->id}/transfer", [])->assertForbidden();
     });
 });
+
+beforeEach(fn () => Storage::fake('local'));

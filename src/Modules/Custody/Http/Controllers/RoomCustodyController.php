@@ -28,10 +28,9 @@ final class RoomCustodyController
      *
      * HR (`inventory.manage`); a room the caller may not see → 404. A registration handover (R4-2): numbered
      * (HO-YYYY-NNNN, `kind` registration), NO stock movement, to the room's department, received by the room's
-     * responsible (who acknowledges it). One department custody record per line, in the room, with its condition,
+     * department head (who acknowledges it). One department custody record per line, in the room, with its condition,
      * serial and notes. A line names an `item_id` (active, returnable) or an `item_name` (an exact name; unknown → a new
-     * returnable catalog item with zero stock, audited). 422 when the room has no active responsible / follow-up person /
-     * head, or that person is the caller.
+     * returnable catalog item with zero stock, audited). 422 when the room's department has no active head, or the head is the caller.
      *
      * @status 201
      */

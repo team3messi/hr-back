@@ -1175,7 +1175,7 @@
             },
             "post": {
                 "operationId": "users.store",
-                "description": "Only an active CEO, and only with `roles: [\"system_admin\"]` (422 otherwise; every other role needs an\nemployee-linked account, created together with the employee). No password is returned: a password-reset link\nis emailed to the new account's address. The CEO and the Deputy CEO are notified.",
+                "description": "Only an active CEO or (V39) an active system admin, and only with `roles: [\"system_admin\"]` (422 otherwise; every other role needs an\nemployee-linked account, created together with the employee). No password is returned: a password-reset link\nis emailed to the new account's address. The CEO and the Deputy CEO are notified.",
                 "summary": "Create an account without an employee record: a system admin account",
                 "tags": [
                     "Accounts & access"
@@ -1331,7 +1331,7 @@
         "/users/{user}/roles": {
             "put": {
                 "operationId": "users.roles",
-                "description": "`roles.manage`, or a narrow right: HR (`roles.grant_storekeeper`) may change only `storekeeper`. The sensitive\nroles (`ceo`, `deputy_ceo`, `hr`, `system_admin`) are granted or removed only by an active CEO, and every such\nchange notifies the CEO and the Deputy CEO (V6, V9); the executive seats (`ceo`, `deputy_ceo`: one holder each)\nmove only through the server commands. Nobody changes the roles of their own account (V21). Accounts linked to\nan employee must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot\nlose that role. Business-rule violations \u2192 422 on `roles`.",
+                "description": "`roles.manage`, or a narrow right: HR (`roles.grant_storekeeper`) may change only `storekeeper`. The sensitive\nroles (`ceo`, `deputy_ceo`, `hr`, `system_admin`) are granted or removed only by an active CEO, and every such\nchange notifies the CEO and the Deputy CEO (V6, V9); the executive seats (`ceo`, `deputy_ceo`: one holder each)\nmove only through the server commands. Nobody changes the roles of their own account (V21). Accounts linked to\nan employee must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot\nlose that role. A newly granted sensitive role signs the account out on every device; its password is kept\n(V40). Business-rule violations \u2192 422 on `roles`.",
                 "summary": "Replace a user's roles",
                 "tags": [
                     "Accounts & access"
@@ -6183,7 +6183,7 @@
                 }
             },
             "put": {
-                "operationId": "modules.calendar.workSchedule.update_77",
+                "operationId": "modules.calendar.workSchedule.update_78",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6256,7 +6256,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.workSchedule.update_78",
+                "operationId": "modules.calendar.workSchedule.update_79",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6658,7 +6658,7 @@
         },
         "/schedule-assignments/{assignment}": {
             "put": {
-                "operationId": "modules.calendar.scheduleAssignment.update_82",
+                "operationId": "modules.calendar.scheduleAssignment.update_83",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -6732,7 +6732,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleAssignment.update_83",
+                "operationId": "modules.calendar.scheduleAssignment.update_84",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -7131,7 +7131,7 @@
         },
         "/schedule-overrides/{override}": {
             "put": {
-                "operationId": "modules.calendar.scheduleOverride.update_87",
+                "operationId": "modules.calendar.scheduleOverride.update_88",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7235,7 +7235,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleOverride.update_88",
+                "operationId": "modules.calendar.scheduleOverride.update_89",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7899,7 +7899,7 @@
         },
         "/holidays/{holiday}": {
             "put": {
-                "operationId": "modules.calendar.holiday.update_95",
+                "operationId": "modules.calendar.holiday.update_96",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -7961,7 +7961,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.holiday.update_96",
+                "operationId": "modules.calendar.holiday.update_97",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -9242,6 +9242,60 @@
                 "operationId": "clearances.certificate",
                 "description": "422 while any item is pending. The PDF is archived in the employee file (document type `clearance_certificate`);\na later certificate supersedes the previous one, which stays.",
                 "summary": "Issue the clearance certificate",
+                "tags": [
+                    "Clearance"
+                ],
+                "parameters": [
+                    {
+                        "name": "clearance",
+                        "in": "path",
+                        "required": true,
+                        "description": "The clearance ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "`ClearanceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClearanceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/clearances/{clearance}/certificate/reissue": {
+            "post": {
+                "operationId": "clearances.certificate.reissue",
+                "description": "Only for a complete clearance: a new PDF in the current print layout (logo, header, font, signature) is archived\nand supersedes the previous certificate, which stays. The clearance stays complete; nobody is notified again.",
+                "summary": "Reissue the certificate",
                 "tags": [
                     "Clearance"
                 ],
@@ -13489,7 +13543,7 @@
         "/departments/{department}/custody": {
             "get": {
                 "operationId": "custody.department",
-                "description": "Its managers (subtree), its follow-up person, `custody.view_all`.",
+                "description": "Its managers (subtree), `custody.view_all`.",
                 "summary": "A department's shared custody",
                 "tags": [
                     "Custody"
@@ -13705,132 +13759,6 @@
                 }
             }
         },
-        "/departments/{department}/custody-follower": {
-            "put": {
-                "operationId": "custody.follower",
-                "description": "The department manager (subtree) or `inventory.manage`: an active employee of the department (K7). 201 when the\ndepartment had no follow-up person yet, 200 when it replaces one.",
-                "summary": "Appoint the department's custody follow-up person",
-                "tags": [
-                    "Custody"
-                ],
-                "parameters": [
-                    {
-                        "name": "department",
-                        "in": "path",
-                        "required": true,
-                        "description": "The department ID",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/AppointFollowerRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "`FollowerResource`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/FollowerResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "employee"
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/NotFoundHttpException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "201": {
-                        "description": "A first follow-up person appointed",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "object",
-                                            "properties": {
-                                                "department_id": {
-                                                    "type": "string"
-                                                },
-                                                "employee": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "id": {
-                                                            "type": "string"
-                                                        },
-                                                        "name": {
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "id",
-                                                        "name"
-                                                    ]
-                                                },
-                                                "appointed_by_user_id": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "appointed_at": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "department_id",
-                                                "appointed_by_user_id",
-                                                "appointed_at"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/custody": {
             "get": {
                 "operationId": "custody.index",
@@ -13885,6 +13813,14 @@
                         "schema": {
                             "type": "string",
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "clearance",
+                        "in": "query",
+                        "description": "1: only open personal custody of employees who left (to be received back at clearance).",
+                        "schema": {
+                            "type": "boolean"
                         }
                     },
                     {
@@ -14377,7 +14313,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application/json": {
+                        "multipart/form-data": {
                             "schema": {
                                 "$ref": "#/components/schemas/ReturnCustodyRequest"
                             }
@@ -14393,7 +14329,17 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/CustodyReturnResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CustodyReturnResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "attachments"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -15163,6 +15109,7 @@
                                                         "room",
                                                         "signed_by",
                                                         "discrepancy_count",
+                                                        "files",
                                                         "lines"
                                                     ]
                                                 }
@@ -15246,6 +15193,7 @@
                                                         "room",
                                                         "signed_by",
                                                         "discrepancy_count",
+                                                        "files",
                                                         "lines"
                                                     ]
                                                 }
@@ -15319,6 +15267,7 @@
                                                         "room",
                                                         "signed_by",
                                                         "discrepancy_count",
+                                                        "files",
                                                         "lines"
                                                     ]
                                                 }
@@ -15343,6 +15292,213 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/inventory-counts/{count}/import": {
+            "post": {
+                "operationId": "custody.counts.import",
+                "summary": "Fill an open count from a file (V49, `inventory.conduct`): `file` is an Excel (.xlsx), Word (.docx) or PDF file (up\nto 10 MB; read by content). Its table needs an item column (\u0627\u0633\u0645 \u0627\u0644\u0645\u0627\u062f\u0629 / \u0627\u0644\u063a\u0631\u0636 ...) and a quantity column (\u0627\u0644\u0639\u062f\u062f /\n\u0627\u0644\u0643\u0645\u064a\u0629), optionally condition and notes. Each row fills the line of the same item; the file is kept with the count.\n`meta.import` lists the rows that matched nothing, the warnings and the lines the file did not mention. The count\nstays open: review, then submit as usual. `422` when the count is closed, the file cannot be read (a scanned PDF\nhas no text) or no row matched",
+                "tags": [
+                    "Custody"
+                ],
+                "parameters": [
+                    {
+                        "name": "count",
+                        "in": "path",
+                        "required": true,
+                        "description": "The count ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CountActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`InventoryCountImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/InventoryCountImportResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "department",
+                                                        "room",
+                                                        "signed_by",
+                                                        "discrepancy_count",
+                                                        "files",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "import": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "file": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "format": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "xlsx",
+                                                                        "docx",
+                                                                        "pdf"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name",
+                                                                "format"
+                                                            ]
+                                                        },
+                                                        "rows_read": {
+                                                            "type": "integer"
+                                                        },
+                                                        "rows_matched": {
+                                                            "type": "number"
+                                                        },
+                                                        "unmatched": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "warnings": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "not_in_file": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "file",
+                                                        "rows_read",
+                                                        "rows_matched",
+                                                        "unmatched",
+                                                        "warnings",
+                                                        "not_in_file"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "import"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/inventory-counts/{count}/files/{file}": {
+            "get": {
+                "operationId": "custody.counts.file",
+                "summary": "Download the file a count was filled from (whoever may see the count; a room count the viewer may not see: 404)",
+                "tags": [
+                    "Custody"
+                ],
+                "parameters": [
+                    {
+                        "name": "count",
+                        "in": "path",
+                        "required": true,
+                        "description": "The count ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "file",
+                        "in": "path",
+                        "required": true,
+                        "description": "The file ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -15395,6 +15551,7 @@
                                                         "room",
                                                         "signed_by",
                                                         "discrepancy_count",
+                                                        "files",
                                                         "lines"
                                                     ]
                                                 }
@@ -16179,7 +16336,7 @@
         "/rooms/{room}/registrations": {
             "post": {
                 "operationId": "rooms.registrations.store",
-                "description": "HR (`inventory.manage`); a room the caller may not see \u2192 404. A registration handover (R4-2): numbered\n(HO-YYYY-NNNN, `kind` registration), NO stock movement, to the room's department, received by the room's\nresponsible (who acknowledges it). One department custody record per line, in the room, with its condition,\nserial and notes. A line names an `item_id` (active, returnable) or an `item_name` (an exact name; unknown \u2192 a new\nreturnable catalog item with zero stock, audited). 422 when the room has no active responsible / follow-up person /\nhead, or that person is the caller.",
+                "description": "HR (`inventory.manage`); a room the caller may not see \u2192 404. A registration handover (R4-2): numbered\n(HO-YYYY-NNNN, `kind` registration), NO stock movement, to the room's department, received by the room's\ndepartment head (who acknowledges it). One department custody record per line, in the room, with its condition,\nserial and notes. A line names an `item_id` (active, returnable) or an `item_name` (an exact name; unknown \u2192 a new\nreturnable catalog item with zero stock, audited). 422 when the room's department has no active head, or the head is the caller.",
                 "summary": "Register a room's contents",
                 "tags": [
                     "Custody"
@@ -16337,7 +16494,7 @@
         "/rooms": {
             "get": {
                 "operationId": "rooms.index",
-                "description": "R11: only the rooms you may open: HR and the storekeeper all; a department head its own department's rooms; a\nroom's responsible that room. Employees get an empty list. Scoped first, then the filters.",
+                "description": "R11: only the rooms you may open: HR and the storekeeper all; a department head its own department's rooms. Employees get an empty list. Scoped first, then the filters.",
                 "summary": "List rooms",
                 "tags": [
                     "Custody"
@@ -16413,8 +16570,7 @@
                                                     {
                                                         "type": "object",
                                                         "required": [
-                                                            "department",
-                                                            "responsible"
+                                                            "department"
                                                         ]
                                                     }
                                                 ]
@@ -16559,7 +16715,7 @@
             },
             "post": {
                 "operationId": "rooms.store",
-                "description": "R1: HR (`inventory.manage`). A general room belongs to an HR department and needs a responsible (any active\nemployee); another room's optional responsible is an active employee of its department. Audited.",
+                "description": "R1: HR (`inventory.manage`). A general room belongs to an HR department. Audited.",
                 "summary": "Create a room",
                 "tags": [
                     "Custody"
@@ -16591,7 +16747,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "department",
-                                                        "responsible"
+                                                        "members"
                                                     ]
                                                 }
                                             ]
@@ -16619,7 +16775,7 @@
         "/rooms/{room}": {
             "get": {
                 "operationId": "rooms.show",
-                "description": "R11: HR, the storekeeper, the head of the room's department, the room's responsible; anyone else 404.",
+                "description": "R11: HR, the storekeeper, the head of the room's department; anyone else 404.",
                 "summary": "Show a room",
                 "tags": [
                     "Custody"
@@ -16653,7 +16809,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "department",
-                                                        "responsible"
+                                                        "members"
                                                     ]
                                                 }
                                             ]
@@ -16676,7 +16832,7 @@
             },
             "patch": {
                 "operationId": "rooms.update",
-                "description": "R1 / R2: HR any field (the department only while the room holds no open custody); the head of the room's\ndepartment ONLY `responsible_employee_id` of a non-general room (an active employee of the department; other keys\nignored). Not visible \u2192 404; not allowed \u2192 403. Audited.",
+                "description": "R1: HR only, any field (the department only while the room holds no open custody). Not visible \u2192 404; not\nallowed \u2192 403. Audited.",
                 "summary": "Update a room",
                 "tags": [
                     "Custody"
@@ -16719,7 +16875,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "department",
-                                                        "responsible"
+                                                        "members"
                                                     ]
                                                 }
                                             ]
@@ -16840,6 +16996,285 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/home": {
+            "get": {
+                "operationId": "me.home",
+                "description": "V45: everything about you in one call. Each part is exactly the `data` of its own endpoint for you (same\npermissions and masking) and is ABSENT when that endpoint refuses you: profile (me/profile), leave_balances,\nattendance_month (this month's totals), schedule (today, with the week's hours in `version.days`), evaluations\n(scope=mine, 6 newest), evaluation_summary, warnings, thank_you_letters, circulars, circulars_pending (awaiting\nyour acknowledgment), memos (mine), leave_requests, trainings (5 newest each), custody, contracts and\nunread_notifications. `meta.totals` holds each list part's full count. 404 for an account without an employee\nrecord (e.g. the system admin).",
+                "summary": "My home (employee dashboard)",
+                "tags": [
+                    "Dashboard"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The parts you may see, each the `data` of its own endpoint, and each list's full count",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "profile": {
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/EmployeeResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "department",
+                                                                "job_title"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "leave_balances": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/BalanceResource"
+                                                    }
+                                                },
+                                                "attendance_month": {
+                                                    "$ref": "#/components/schemas/MonthTotalsResource"
+                                                },
+                                                "schedule": {
+                                                    "$ref": "#/components/schemas/EmployeeScheduleResource"
+                                                },
+                                                "evaluations": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/EvaluationResource"
+                                                    }
+                                                },
+                                                "evaluation_summary": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/YearSummaryResource"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "warnings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/WarningResource"
+                                                    }
+                                                },
+                                                "thank_you_letters": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ThankYouLetterResource"
+                                                    }
+                                                },
+                                                "circulars": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CircularResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "department",
+                                                                    "author"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "circulars_pending": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CircularResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "department",
+                                                                    "author"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "memos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/MemoResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "employee",
+                                                                    "awaiting"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "leave_requests": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/LeaveRequestResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "employee",
+                                                                    "leave_type",
+                                                                    "awaiting",
+                                                                    "has_attachment",
+                                                                    "attachment_required",
+                                                                    "attachments"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "trainings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/TrainingResource"
+                                                    }
+                                                },
+                                                "custody": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CustodyRecordResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "item",
+                                                                    "unit",
+                                                                    "handover"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "contracts": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/ContractResource"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "employee",
+                                                                    "created_by"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "unread_notifications": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "unread": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "unread"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "evaluations": {
+                                                            "type": "integer"
+                                                        },
+                                                        "warnings": {
+                                                            "type": "integer"
+                                                        },
+                                                        "thank_you_letters": {
+                                                            "type": "integer"
+                                                        },
+                                                        "circulars": {
+                                                            "type": "integer"
+                                                        },
+                                                        "circulars_pending": {
+                                                            "type": "integer"
+                                                        },
+                                                        "memos": {
+                                                            "type": "integer"
+                                                        },
+                                                        "leave_requests": {
+                                                            "type": "integer"
+                                                        },
+                                                        "trainings": {
+                                                            "type": "integer"
+                                                        },
+                                                        "custody": {
+                                                            "type": "integer"
+                                                        },
+                                                        "contracts": {
+                                                            "type": "integer"
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "totals"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -22067,6 +22502,70 @@
                 }
             }
         },
+        "/employees/{employee}/evaluations": {
+            "post": {
+                "operationId": "employees.evaluations.store",
+                "description": "V41: HR (`performance.manage`) or one of the employee's managers adds the employee's form for a month (this month\nor earlier) without waiting for the monthly opening. Added by a manager: that manager evaluates it; by HR: the\nusual evaluator, or Administration when there is none. Then it is filled and submitted as usual. One form per\nemployee per month (422); never for the CEO / Deputy CEO, oneself (403), a future month or a final year (422).",
+                "summary": "Add an evaluation",
+                "tags": [
+                    "Evaluations"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddEvaluationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`EvaluationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/EvaluationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/employees/{employee}/evaluations/summary": {
             "get": {
                 "operationId": "employees.evaluations.summary",
@@ -22131,6 +22630,160 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/performance/flags": {
+            "get": {
+                "operationId": "performance.flags",
+                "description": "V46: from the monthly evaluation averages (out of 10): `low` = the latest evaluated month averaged 7 or less;\n`repeated` = the month right before it did too. `evaluations.view_all` (HR) sees every employee, a department\nmanager the employees of their departments (an employee without either gets an empty list); never yourself.\nFilter `level` = low | repeated. Repeated first, then the lowest average.",
+                "summary": "Employees with a performance indicator",
+                "tags": [
+                    "Evaluations"
+                ],
+                "parameters": [
+                    {
+                        "name": "level",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "employee": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "employee_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "department": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "employee_number",
+                                                            "name",
+                                                            "department"
+                                                        ]
+                                                    },
+                                                    "level": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "low",
+                                                            "repeated"
+                                                        ]
+                                                    },
+                                                    "latest_average": {
+                                                        "type": "number"
+                                                    },
+                                                    "months": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "year": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "month": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "average": {
+                                                                    "type": "number"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "year",
+                                                                "month",
+                                                                "average"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "employee",
+                                                    "level",
+                                                    "latest_average",
+                                                    "months"
+                                                ]
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -32426,6 +33079,56 @@
                 }
             }
         },
+        "/page-views": {
+            "post": {
+                "operationId": "page-views.store",
+                "description": "The app reports each page the signed-in user opens; the audit log shows it as `page_viewed` with the page's\n`path` (no query string). Pages about complaints keep only their area. Any signed-in account; 240 a minute.",
+                "summary": "Record a page view",
+                "tags": [
+                    "Settings & audit"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecordPageViewRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/labels": {
             "get": {
                 "operationId": "labels.index",
@@ -32990,7 +33693,7 @@
             },
             "post": {
                 "operationId": "store.items.store",
-                "description": "`store.manage_catalog`. Serial tracking only for returnable items. Stock starts at 0: use a receipt.",
+                "description": "`store.manage_catalog`. Serial tracking only for returnable items. V43: an optional `initial_quantity` (with\n`initial_serial_numbers` for serial-tracked items) is put in stock in the same step, all or nothing: a receipt\nfor the storekeeper, an adjustment in for HR. It also needs `store.receive_stock` or `store.adjust_stock` (403).",
                 "summary": "Create an item",
                 "tags": [
                     "Store"
@@ -33105,7 +33808,7 @@
             },
             "patch": {
                 "operationId": "store.items.update",
-                "description": "`store.manage_catalog`. Unit, kind and serial tracking are locked once the item has stock movements.\nNever deleted: deactivate it.",
+                "description": "`store.manage_catalog`. Unit, kind and serial tracking are locked once the item has stock movements, except consumable \u2192 returnable with\n`convert_to_custody: true` (all or nothing: everything already handed out becomes custody of its recipients).\nNever deleted: deactivate it.",
                 "summary": "Update an item",
                 "tags": [
                     "Store"
@@ -36191,6 +36894,26 @@
                 ],
                 "title": "AddClearanceItemRequest"
             },
+            "AddEvaluationRequest": {
+                "type": "object",
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                    }
+                },
+                "required": [
+                    "year",
+                    "month"
+                ],
+                "title": "AddEvaluationRequest"
+            },
             "AddLeaveAttachmentRequest": {
                 "type": "object",
                 "properties": {
@@ -36428,21 +37151,6 @@
                     "completed"
                 ],
                 "title": "AdministrativeNeedStatus"
-            },
-            "AppointFollowerRequest": {
-                "type": "object",
-                "description": "The department manager (subtree) or inventory.manage appoints the follow-up person (K7).",
-                "properties": {
-                    "employee_id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "An active employee of this department."
-                    }
-                },
-                "required": [
-                    "employee_id"
-                ],
-                "title": "AppointFollowerRequest"
             },
             "ApprovalChainResource": {
                 "type": "object",
@@ -37120,7 +37828,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "submitted_on_behalf | rejected | cancelled"
+                        "description": "submitted_on_behalf | no_department_manager | hr_auto_approved (V44) | rejected | cancelled"
                     }
                 },
                 "required": [
@@ -37930,6 +38638,7 @@
                     "role_permissions_changed",
                     "document_downloaded",
                     "setting_changed",
+                    "page_viewed",
                     "approval_decided",
                     "delegation_created",
                     "delegation_revoked",
@@ -37994,6 +38703,7 @@
                             "role_permissions_changed",
                             "document_downloaded",
                             "setting_changed",
+                            "page_viewed",
                             "approval_decided",
                             "delegation_created",
                             "delegation_revoked",
@@ -38262,6 +38972,10 @@
                                     "null"
                                 ]
                             },
+                            "has_photo": {
+                                "type": "boolean",
+                                "description": "Whether the account's employee has a photo: get its signed link from `GET employees/{id}/photo`."
+                            },
                             "department": {
                                 "type": "object",
                                 "properties": {
@@ -38298,6 +39012,7 @@
                             "employee_number",
                             "full_name_ar",
                             "full_name_en",
+                            "has_photo",
                             "department",
                             "job_title"
                         ]
@@ -39268,7 +39983,6 @@
                             "schedule_override",
                             "delegation",
                             "evaluation_as_evaluator",
-                            "custody_follower",
                             "manual"
                         ]
                     },
@@ -39334,11 +40048,15 @@
                             },
                             "issue_certificate": {
                                 "type": "boolean"
+                            },
+                            "reissue_certificate": {
+                                "type": "boolean"
                             }
                         },
                         "required": [
                             "add_item",
-                            "issue_certificate"
+                            "issue_certificate",
+                            "reissue_certificate"
                         ]
                     },
                     "employee_id": {
@@ -39392,7 +40110,6 @@
                                         "schedule_override",
                                         "delegation",
                                         "evaluation_as_evaluator",
-                                        "custody_follower",
                                         "manual"
                                     ]
                                 },
@@ -42137,6 +42854,13 @@
                             "null"
                         ]
                     },
+                    "attachments": {
+                        "type": "array",
+                        "description": "The proof of receipt (open each through GET attachments/{id}/download).",
+                        "items": {
+                            "$ref": "#/components/schemas/AttachmentResource"
+                        }
+                    },
                     "custody": {
                         "description": "Lists: the custody record (item, serial, holder).",
                         "$ref": "#/components/schemas/CustodyRecordResource"
@@ -42598,6 +43322,18 @@
                     "status": {
                         "type": "string",
                         "description": "draft | submitted"
+                    },
+                    "abilities": {
+                        "type": "object",
+                        "description": "F3: what the viewer may do now. Only the department's CURRENT manager works on a draft (notes, refresh,\nsubmit); a parent manager or HR only reads.",
+                        "properties": {
+                            "work": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "work"
+                        ]
                     },
                     "data": {
                         "type": [
@@ -43083,6 +43819,7 @@
                 "required": [
                     "id",
                     "status",
+                    "abilities",
                     "data",
                     "compiled_at",
                     "manager_notes",
@@ -43647,6 +44384,29 @@
                             "name"
                         ]
                     },
+                    "performance_flag": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "V46: the performance indicator from the monthly evaluations (out of 10): `low` = the latest month averaged 7\nor less, `repeated` = the month before did too. The key is absent unless you may see this employee's\nevaluations (HR or their manager, never the employee themself); null = no indicator.",
+                        "properties": {
+                            "level": {
+                                "type": "string",
+                                "enum": [
+                                    "low",
+                                    "repeated"
+                                ]
+                            },
+                            "latest_average": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "level",
+                            "latest_average"
+                        ]
+                    },
                     "job_title_id": {
                         "type": "string"
                     },
@@ -44150,6 +44910,7 @@
                     },
                     "cycle": {
                         "type": "object",
+                        "description": "The month's cycle: `deadline_on` is the last working day to submit the forms (Y-m-d); `escalation_on` the\nday after, when an incomplete department is escalated.",
                         "properties": {
                             "id": {
                                 "type": "string"
@@ -44159,12 +44920,20 @@
                             },
                             "month": {
                                 "type": "integer"
+                            },
+                            "deadline_on": {
+                                "type": "string"
+                            },
+                            "escalation_on": {
+                                "type": "string"
                             }
                         },
                         "required": [
                             "id",
                             "year",
-                            "month"
+                            "month",
+                            "deadline_on",
+                            "escalation_on"
                         ]
                     },
                     "employee": {
@@ -44246,6 +45015,13 @@
                     "is_objection": {
                         "type": "boolean"
                     },
+                    "average": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "V42: the mean of the form's grades (1 \u2026 10, two decimals), once submitted or acknowledged; null for a draft\nor an excluded form. The employee's star rating is the mean of these."
+                    },
                     "abilities": {
                         "type": "object",
                         "description": "F3: what this viewer may do on it now (UX only; every endpoint still checks). Same on the list row.",
@@ -44313,7 +45089,7 @@
                                         "integer",
                                         "null"
                                     ],
-                                    "description": "1 (weak) \u2026 5 (excellent), null = not graded yet."
+                                    "description": "1 (weak) \u2026 10 (excellent), null = not graded yet."
                                 },
                                 "grade_label": {
                                     "type": [
@@ -44440,6 +45216,7 @@
                     "acknowledged_at",
                     "has_comment",
                     "is_objection",
+                    "average",
                     "abilities"
                 ],
                 "title": "EvaluationResource"
@@ -44480,7 +45257,7 @@
             },
             "ExportList": {
                 "type": "string",
-                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
+                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `trainings` <br/> V50: more lists, each its own list route as the requester (scope and masking are the list's own). |\n| `warnings` <br/>  |\n| `memos` <br/>  |\n| `circulars` <br/>  |\n| `thank_you_letters` <br/>  |\n| `fault_reports` <br/>  |\n| `administrative_needs` <br/>  |\n| `termination_requests` <br/>  |\n| `clearances` <br/>  |\n| `contract_renewals` <br/>  |\n| `evaluations` <br/>  |\n| `store_items` <br/>  |\n| `handovers` <br/>  |\n| `custody_records` <br/>  |\n| `custody_returns` <br/>  |\n| `inventory_counts` <br/>  |\n| `holidays` <br/>  |\n| `departments` <br/>  |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
                 "enum": [
                     "employees",
                     "attendance_daily",
@@ -44505,6 +45282,24 @@
                     "report_evaluation_completion",
                     "report_complaint_counts",
                     "correspondence",
+                    "trainings",
+                    "warnings",
+                    "memos",
+                    "circulars",
+                    "thank_you_letters",
+                    "fault_reports",
+                    "administrative_needs",
+                    "termination_requests",
+                    "clearances",
+                    "contract_renewals",
+                    "evaluations",
+                    "store_items",
+                    "handovers",
+                    "custody_records",
+                    "custody_returns",
+                    "inventory_counts",
+                    "holidays",
+                    "departments",
                     "store_workbook",
                     "room_inventory"
                 ],
@@ -44543,6 +45338,24 @@
                             "report_evaluation_completion",
                             "report_complaint_counts",
                             "correspondence",
+                            "trainings",
+                            "warnings",
+                            "memos",
+                            "circulars",
+                            "thank_you_letters",
+                            "fault_reports",
+                            "administrative_needs",
+                            "termination_requests",
+                            "clearances",
+                            "contract_renewals",
+                            "evaluations",
+                            "store_items",
+                            "handovers",
+                            "custody_records",
+                            "custody_returns",
+                            "inventory_counts",
+                            "holidays",
+                            "departments",
                             "store_workbook",
                             "room_inventory"
                         ]
@@ -45135,84 +45948,6 @@
                     "created_at"
                 ],
                 "title": "FingerprintCorrectionResource"
-            },
-            "FollowerResource": {
-                "type": "object",
-                "properties": {
-                    "department_id": {
-                        "type": "string"
-                    },
-                    "department": {
-                        "type": [
-                            "object",
-                            "null"
-                        ],
-                        "description": "Summary (display fields only; null when you may not open it).",
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "name": {
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "name"
-                        ]
-                    },
-                    "employee": {
-                        "type": "object",
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "name": {
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "name"
-                        ]
-                    },
-                    "appointed_by_user_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "appointed_by": {
-                        "type": [
-                            "object",
-                            "null"
-                        ],
-                        "description": "Summary (display fields only; null when you may not open it).",
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "name": {
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "name"
-                        ]
-                    },
-                    "appointed_at": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "department_id",
-                    "department",
-                    "appointed_by_user_id",
-                    "appointed_by",
-                    "appointed_at"
-                ],
-                "title": "FollowerResource"
             },
             "ForgotPasswordRequest": {
                 "type": "object",
@@ -46366,7 +47101,7 @@
                                     "string",
                                     "null"
                                 ],
-                                "description": "submitted_on_behalf | rejected | cancelled"
+                                "description": "submitted_on_behalf | no_department_manager | hr_auto_approved (V44) | rejected | cancelled"
                             },
                             "kind": {
                                 "type": "string"
@@ -46510,6 +47245,293 @@
                     "completed"
                 ],
                 "title": "InstanceStatus"
+            },
+            "InventoryCountImportResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "room": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "R7: the room counted; null = the department's room-less shared custody.",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "signed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "R6: a room count's electronic signature (the room's responsible, at submit); null until signed.",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "signed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "due_on": {
+                        "type": "string",
+                        "description": "Y-m-d"
+                    },
+                    "status": {
+                        "description": "open | completed (V38: a submitted count is final)\n| |\n|---|\n| `open` <br/>  |\n| `completed` <br/> V38: submitted = final; there is no review step (old submitted / reviewed counts were migrated to it). |",
+                        "$ref": "#/components/schemas/CountStatus"
+                    },
+                    "counted_by_employee_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "counted_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "employee_number"
+                        ]
+                    },
+                    "submitted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reviewed_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reviewed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Summary (display fields only; null when you may not open it).",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "reviewed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "discrepancy_count": {
+                        "description": "Lines whose counted quantity differs from the expected one (flag only, C4: Administration then writes off /\nadjusts). A room count: the RECORDS whose counted quantity or condition differs from the room's record.",
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "integer",
+                                "minimum": 0
+                            }
+                        ]
+                    },
+                    "files": {
+                        "type": "array",
+                        "description": "V49: the files the count was filled from (download: `GET inventory-counts/{id}/files/{file_id}`).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "format": {
+                                    "type": "string"
+                                },
+                                "size": {
+                                    "type": "integer"
+                                },
+                                "rows_read": {
+                                    "type": "integer"
+                                },
+                                "rows_matched": {
+                                    "type": "integer"
+                                },
+                                "uploaded_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name",
+                                "format",
+                                "size",
+                                "rows_read",
+                                "rows_matched",
+                                "uploaded_at"
+                            ]
+                        }
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "custody_record_id": {
+                                    "type": "string"
+                                },
+                                "item": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name"
+                                    ]
+                                },
+                                "expected_quantity": {
+                                    "type": "string"
+                                },
+                                "counted_quantity": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "difference": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "counted \u2212 expected; null until counted."
+                                },
+                                "has_discrepancy": {
+                                    "type": "boolean"
+                                },
+                                "condition": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "good | damaged; a room count: new | used | damaged (a record split by condition has several lines)."
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "custody_record_id",
+                                "item",
+                                "expected_quantity",
+                                "counted_quantity",
+                                "difference",
+                                "has_discrepancy",
+                                "condition",
+                                "note"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "signed_at",
+                    "due_on",
+                    "status",
+                    "counted_by_employee_id",
+                    "counted_by",
+                    "submitted_at",
+                    "reviewed_by_user_id",
+                    "reviewed_by",
+                    "reviewed_at",
+                    "notes"
+                ],
+                "title": "InventoryCountImportResource"
             },
             "InventoryCountResource": {
                 "type": "object",
@@ -46667,6 +47689,45 @@
                                 "minimum": 0
                             }
                         ]
+                    },
+                    "files": {
+                        "type": "array",
+                        "description": "V49: the files the count was filled from (download: `GET inventory-counts/{id}/files/{file_id}`).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "format": {
+                                    "type": "string"
+                                },
+                                "size": {
+                                    "type": "integer"
+                                },
+                                "rows_read": {
+                                    "type": "integer"
+                                },
+                                "rows_matched": {
+                                    "type": "integer"
+                                },
+                                "uploaded_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name",
+                                "format",
+                                "size",
+                                "rows_read",
+                                "rows_matched",
+                                "uploaded_at"
+                            ]
+                        }
                     },
                     "lines": {
                         "type": "array",
@@ -49335,6 +50396,22 @@
                 ],
                 "title": "RecipientType"
             },
+            "RecordPageViewRequest": {
+                "type": "object",
+                "description": "Any signed-in, usable account may report the page it opened (the route's middleware already checked that).",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The page's path in the app, e.g. `/employees/0195\u2026` (query string and fragment are dropped).",
+                        "pattern": "#^/[^\\s]*$#u",
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "path"
+                ],
+                "title": "RecordPageViewRequest"
+            },
             "RegisterRoomContentsRequest": {
                 "type": "object",
                 "description": "R4-2: a room the caller may not see \u2192 404 (R11); seen but not HR (`inventory.manage`) \u2192 403; then validation.",
@@ -50064,11 +51141,18 @@
                             "null"
                         ],
                         "maxLength": 2000
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB. Required."
                     }
                 },
                 "required": [
                     "quantity",
-                    "condition"
+                    "condition",
+                    "file"
                 ],
                 "title": "ReturnCustodyRequest"
             },
@@ -50371,18 +51455,14 @@
                     },
                     "abilities": {
                         "type": "object",
-                        "description": "update: PATCH rooms/{id} with any field (HR); set_responsible: PATCH rooms/{id} with responsible_employee_id\n(HR, or the head of the room's department for a non-general room).",
+                        "description": "update: PATCH rooms/{id} with any field (HR).",
                         "properties": {
                             "update": {
-                                "type": "boolean"
-                            },
-                            "set_responsible": {
                                 "type": "boolean"
                             }
                         },
                         "required": [
-                            "update",
-                            "set_responsible"
+                            "update"
                         ]
                     },
                     "department_id": {
@@ -50423,36 +51503,33 @@
                     },
                     "general": {
                         "type": "boolean",
-                        "description": "Meeting room, kitchen, reception: a room of the HR department, always with a responsible."
+                        "description": "Meeting room, kitchen, reception: a room of the HR department."
                     },
-                    "responsible_employee_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
+                    "members": {
+                        "type": "array",
+                        "description": "Active employees whose room this is (R8); present on a single room, `members_count` on the list.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "employee_number": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "employee_number",
+                                "name"
+                            ]
+                        }
                     },
-                    "responsible": {
-                        "type": [
-                            "object",
-                            "null"
-                        ],
-                        "description": "The room's own responsible; null = the department's custody follower, else its head (R2).",
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "employee_number": {
-                                "type": "string"
-                            },
-                            "name": {
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "employee_number",
-                            "name"
-                        ]
+                    "members_count": {
+                        "type": "integer"
                     },
                     "is_active": {
                         "type": "boolean"
@@ -50479,7 +51556,6 @@
                     "name",
                     "code",
                     "general",
-                    "responsible_employee_id",
                     "is_active",
                     "created_at",
                     "updated_at"
@@ -50871,6 +51947,28 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "convert_to_custody": {
+                        "type": "boolean",
+                        "description": "Updates only: confirms turning a consumable item with stock movements into a returnable one; what was handed out becomes custody."
+                    },
+                    "initial_quantity": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "V43, creation only: opening quantity (a receipt, or an adjustment in for HR). Omit or 0 for none.",
+                        "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                    },
+                    "initial_serial_numbers": {
+                        "type": "array",
+                        "description": "V43, creation only: one new serial per unit for serial-tracked items.",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 128
+                        },
+                        "maxItems": 500,
+                        "uniqueItems": true
                     }
                 },
                 "required": [
@@ -51200,7 +52298,7 @@
                 "properties": {
                     "scores": {
                         "type": "array",
-                        "description": "One grade per criterion of the cycle: 1 (weak) \u2026 5 (excellent). Partial saves are allowed while a draft.",
+                        "description": "One grade per criterion of the cycle: 1 (weak) \u2026 10 (excellent). Partial saves are allowed while a draft.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -51211,7 +52309,7 @@
                                 "grade": {
                                     "type": "integer",
                                     "minimum": 1,
-                                    "maximum": 5
+                                    "maximum": 10
                                 }
                             },
                             "required": [
@@ -51698,6 +52796,45 @@
                     "store_import_max_rows": {
                         "type": "integer",
                         "description": "Store-workbook import: the most rows per sheet."
+                    },
+                    "print_organization_name": {
+                        "type": "string",
+                        "description": "Printed documents: the organization name at the top of every page."
+                    },
+                    "print_header_text": {
+                        "type": "string",
+                        "description": "Printed documents: the line under the name (address, phone)."
+                    },
+                    "print_footer_text": {
+                        "type": "string",
+                        "description": "Printed documents: the line at the bottom of every page."
+                    },
+                    "print_signer_name": {
+                        "type": "string",
+                        "description": "Printed documents: the signer's name."
+                    },
+                    "print_signer_title": {
+                        "type": "string",
+                        "description": "Printed documents: the signer's title."
+                    },
+                    "print_show_page_numbers": {
+                        "type": "boolean",
+                        "description": "Printed documents: number the pages."
+                    },
+                    "print_font_size": {
+                        "type": "integer",
+                        "description": "Printed documents: body font size in points (10\u201316)."
+                    },
+                    "print_font_family": {
+                        "type": "string",
+                        "description": "Printed documents: the body font (tajawal | dejavusans | dejavuserif | freeserif | freesans)."
+                    },
+                    "print_logo": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Printed documents: the logo as a data URI (png / jpeg), or null."
                     }
                 },
                 "required": [
@@ -51718,7 +52855,16 @@
                     "contract_renewal_inform_working_days",
                     "clearance_reminder_working_days",
                     "store_import_max_mb",
-                    "store_import_max_rows"
+                    "store_import_max_rows",
+                    "print_organization_name",
+                    "print_header_text",
+                    "print_footer_text",
+                    "print_signer_name",
+                    "print_signer_title",
+                    "print_show_page_numbers",
+                    "print_font_size",
+                    "print_font_family",
+                    "print_logo"
                 ],
                 "title": "SettingsResource"
             },
@@ -52237,8 +53383,11 @@
                 "description": "Required fields per S1: employee number, Arabic full name, department, job title, hire date,\nemployment type, gender. Everything else optional.\n\nW-10: an optional `contract` block creates the first contract in the same transaction, with exactly the rules and\nrights of POST employees/{id}/contracts (StoreContractRequest's rules under `contract.*`; `contracts.manage`\nthrough OwnRecordGuard, checked again on the saved employee).",
                 "properties": {
                     "employee_number": {
-                        "type": "string",
-                        "description": "Never contains \"@\" (G-24: a login is an email or an employee number; they must never collide).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Leave it out: the system numbers every new employee `emp-0001`, `emp-0002`, \u2026 Never contains \"@\" (G-24: a login is an email or an employee number; they must never collide).",
                         "maxLength": 32
                     },
                     "fingerprint_id": {
@@ -52360,7 +53509,6 @@
                     }
                 },
                 "required": [
-                    "employee_number",
                     "full_name_ar",
                     "gender",
                     "email",
@@ -52883,6 +54031,14 @@
                     "min_stock": {
                         "type": "string"
                     },
+                    "delivered_quantity": {
+                        "type": "string",
+                        "description": "Handed over and not returned (\u0627\u0644\u0645\u0633\u0644\u0651\u0645). Decimal string, store.view_all only."
+                    },
+                    "total_quantity": {
+                        "type": "string",
+                        "description": "current_stock + delivered_quantity: everything the store owns (the available plus the delivered)."
+                    },
                     "below_min": {
                         "type": "boolean"
                     }
@@ -53075,18 +54231,20 @@
                     },
                     "general": {
                         "type": "boolean",
-                        "description": "A general room (meeting room, kitchen, reception): of the HR department, with a responsible."
-                    },
-                    "responsible_employee_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid",
-                        "description": "Empty = the department's custody follower, else its head. A general room needs one (any active employee); otherwise an active employee of the room's department."
+                        "description": "A general room (meeting room, kitchen, reception): of the HR department."
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "member_ids": {
+                        "type": "array",
+                        "description": "Optional: the room's members, active employees (replaces the list; each employee has one room at most).",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 200,
+                        "uniqueItems": true
                     }
                 },
                 "required": [
@@ -54725,7 +55883,7 @@
             },
             "UpdateRoomRequest": {
                 "type": "object",
-                "description": "R1 / R2: HR edits any field; the head of the room's exact department sets ONLY `responsible_employee_id` of a\nnon-general room (other keys are ignored). Not visible \u2192 404; visible but not allowed \u2192 403 (before validation).",
+                "description": "R1: HR edits any field. Not visible \u2192 404; visible but not allowed \u2192 403 (before validation).",
                 "properties": {
                     "department_id": {
                         "type": "string",
@@ -54757,17 +55915,19 @@
                         "type": "boolean",
                         "description": "HR only."
                     },
-                    "responsible_employee_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid",
-                        "description": "HR, or the head of the room's department (an active employee of that department). Null = the follower / head."
-                    },
                     "is_active": {
                         "type": "boolean",
                         "description": "HR only."
+                    },
+                    "member_ids": {
+                        "type": "array",
+                        "description": "Optional: the room's members, active employees (replaces the list; each employee has one room at most).",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 200,
+                        "uniqueItems": true
                     }
                 },
                 "title": "UpdateRoomRequest"
@@ -54867,6 +56027,74 @@
                         "description": "Working days before an open complaint is overdue, 1\u201360. The HR role only.",
                         "minimum": 1,
                         "maximum": 60
+                    },
+                    "print_organization_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Printed documents: the organization name at the top of every page (\u2264 120). `settings.manage` or HR.",
+                        "maxLength": 120
+                    },
+                    "print_header_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A line under the name (address, phone; \u2264 200).",
+                        "maxLength": 200
+                    },
+                    "print_footer_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The line at the bottom of every page (\u2264 200).",
+                        "maxLength": 200
+                    },
+                    "print_signer_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The signer's name at the end of a document (\u2264 100).",
+                        "maxLength": 100
+                    },
+                    "print_signer_title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The signer's title (\u2264 100).",
+                        "maxLength": 100
+                    },
+                    "print_show_page_numbers": {
+                        "type": "boolean",
+                        "description": "Number the pages (\"1 / 2\")."
+                    },
+                    "print_font_size": {
+                        "type": "integer",
+                        "description": "Body font size in points, 10\u201316.",
+                        "minimum": 10,
+                        "maximum": 16
+                    },
+                    "print_font_family": {
+                        "type": "string",
+                        "description": "Body font: tajawal | dejavusans | dejavuserif | freeserif | freesans.",
+                        "enum": [
+                            "tajawal",
+                            "dejavusans",
+                            "dejavuserif",
+                            "freeserif",
+                            "freesans"
+                        ]
+                    },
+                    "print_logo": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The logo as a data URI (`data:image/png;base64,\u2026` or jpeg, at most 300 KB decoded); null removes it."
                     }
                 },
                 "title": "UpdateSettingsRequest"

@@ -455,13 +455,13 @@ it('INBOX (6): counts_by_type covers the whole inbox, equals the filtered totals
         ->and(isvTotal($this->w->hr, ['approver_kind' => 'role:hr']))->toBe(2)
         ->and(isvWidget($this->w->hr, 'hr_approvals_waiting'))->toBe(array_sum($hr), 'INBOX (6): HR\'s hr_approvals_waiting differs from its counts_by_type');
 
-    // The requester's own requests are never counted (D3), even for an HR requester.
-    $own = v29Submit($this->w->hr, 'administrative_need');
+    // The requester's own requests are never counted (D3); V44: an HR member's own request is approved at once, so it
+    // waits in nobody's inbox, the other HR member's included.
+    v29Submit($this->w->hr, 'administrative_need');
     $this->travel(61)->seconds();
     expect($consistent($this->w->hr, 'HR')['administrative_need'])->toBe(0, 'INBOX (6): HR counts its own request')
         ->and(isvWidget($this->w->hr, 'hr_approvals_waiting'))->toBe(2, 'INBOX (6): HR\'s counter counts its own request')
-        ->and($consistent($this->w->admin, 'the other HR member')['administrative_need'])->toBe(1)
-        ->and(isvSubjectIds(isvRows($this->w->admin, ['request_type' => 'administrative_need'])))->toBe([$own]);
+        ->and($consistent($this->w->admin, 'the other HR member')['administrative_need'])->toBe(0, 'INBOX (6) V44: an HR member\'s own request waits for another HR member');
 });
 
 it('INBOX (7) V28: the requester, department, step label and title follow Accept-Language', function () {

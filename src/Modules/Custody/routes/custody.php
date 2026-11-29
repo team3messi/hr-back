@@ -13,7 +13,6 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('employees/{employee}/custody', [CustodyController::class, 'employee'])->whereUuid('employee')->middleware('visible:employee,view|'.CustodyPolicy::VIEW_EMPLOYEE)->name('custody.employee');
     Route::get('employees/{employee}/termination-checks', [CustodyController::class, 'terminationChecks'])->whereUuid('employee')->middleware('visible:employee,view|'.CustodyPolicy::TERMINATION_CHECKS)->name('custody.termination-checks');
     Route::get('departments/{department}/custody', [CustodyController::class, 'department'])->whereUuid('department')->name('custody.department');
-    Route::put('departments/{department}/custody-follower', [CustodyController::class, 'appointFollower'])->whereUuid('department')->name('custody.follower');
 
     Route::get('custody', [CustodyRecordController::class, 'index'])->name('custody.index');
     Route::get('custody/{custody}', [CustodyRecordController::class, 'show'])->whereUuid('custody')->name('custody.show');
@@ -30,6 +29,8 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::post('inventory-counts', [InventoryCountController::class, 'store'])->name('custody.counts.store');
     Route::get('inventory-counts/{count}', [InventoryCountController::class, 'show'])->whereUuid('count')->name('custody.counts.show');
     Route::put('inventory-counts/{count}/lines', [InventoryCountController::class, 'saveLines'])->whereUuid('count')->name('custody.counts.lines');
+    Route::post('inventory-counts/{count}/import', [InventoryCountController::class, 'import'])->whereUuid('count')->name('custody.counts.import');
+    Route::get('inventory-counts/{count}/files/{file}', [InventoryCountController::class, 'file'])->whereUuid(['count', 'file'])->name('custody.counts.file');
     Route::post('inventory-counts/{count}/submit', [InventoryCountController::class, 'submit'])->whereUuid('count')->name('custody.counts.submit');
     Route::post('inventory-counts/{count}/review', [InventoryCountController::class, 'review'])->whereUuid('count')->name('custody.counts.review');
 });

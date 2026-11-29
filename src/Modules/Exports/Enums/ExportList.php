@@ -39,6 +39,26 @@ enum ExportList: string
     /** X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. */
     case Correspondence = 'correspondence';
 
+    /** V50: more lists, each its own list route as the requester (scope and masking are the list's own). */
+    case Trainings = 'trainings';
+    case Warnings = 'warnings';
+    case Memos = 'memos';
+    case Circulars = 'circulars';
+    case ThankYouLetters = 'thank_you_letters';
+    case FaultReports = 'fault_reports';
+    case AdministrativeNeeds = 'administrative_needs';
+    case TerminationRequests = 'termination_requests';
+    case Clearances = 'clearances';
+    case ContractRenewals = 'contract_renewals';
+    case Evaluations = 'evaluations';
+    case StoreItems = 'store_items';
+    case Handovers = 'handovers';
+    case CustodyRecords = 'custody_records';
+    case CustodyReturns = 'custody_returns';
+    case InventoryCounts = 'inventory_counts';
+    case Holidays = 'holidays';
+    case Departments = 'departments';
+
     /** SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. */
     case StoreWorkbook = 'store_workbook';
 
@@ -99,9 +119,25 @@ enum ExportList: string
         return match ($this) {
             self::CustodyEmployee, self::EvaluationSummaries => ['employee_id'],
             self::CustodyDepartment => ['department_id'],
+            // The department's attendance (HR / its managers); one employee's attendance names `employee_id` instead.
+            self::AttendanceDaily, self::AttendanceMonthly => ['department_id'],
             self::CircularAcknowledgments => ['circular_id'],
             default => [],
         };
+    }
+
+    /**
+     * The record filters this request must carry: the list's own, except that an employee's attendance (`employee_id`)
+     * does not need the department the department-wide attendance is asked for.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<string>
+     */
+    public function requiredFiltersFor(array $filters): array
+    {
+        $needsDepartment = in_array($this, [self::AttendanceDaily, self::AttendanceMonthly], true);
+
+        return $needsDepartment && array_key_exists('employee_id', $filters) ? [] : $this->requiredFilters();
     }
 
     /**
@@ -112,7 +148,8 @@ enum ExportList: string
     public function pathFilters(): array
     {
         return match ($this) {
-            self::AttendanceDaily, self::AttendanceMonthly, self::LeaveBalances, self::Contracts => ['employee_id'],
+            self::AttendanceDaily, self::AttendanceMonthly => ['employee_id', 'department_id'],
+            self::LeaveBalances, self::Contracts => ['employee_id'],
             default => $this->requiredFilters(),
         };
     }
@@ -126,7 +163,8 @@ enum ExportList: string
     {
         return match ($this) {
             self::Employees, self::LeaveRequests, self::LeaveBalances, self::Contracts, self::ItemRequests,
-            self::DepartmentReports, self::Correspondence => [],
+            self::DepartmentReports, self::Correspondence,
+            self::Trainings, self::Warnings, self::Memos, self::Circulars, self::ThankYouLetters, self::FaultReports, self::AdministrativeNeeds, self::TerminationRequests, self::Clearances, self::ContractRenewals, self::Evaluations, self::StoreItems, self::Handovers, self::CustodyRecords, self::CustodyReturns, self::InventoryCounts, self::Holidays, self::Departments => [],
             self::Requests => ['scope' => 'mine'],
             self::ReportAttendanceMonthly, self::ReportLateness, self::ReportEvaluationCompletion, self::ReportComplaintCounts => [
                 'year' => (int) now()->format('Y'), 'month' => (int) now()->format('n'),
@@ -171,6 +209,24 @@ enum ExportList: string
             self::EvaluationSummaries => ["employees/{$this->segment($filters, 'employee_id')}/evaluations/summary", $without('employee_id')],
             self::DepartmentReports => ['department-reports', $filters],
             self::Correspondence => ['correspondence', $filters],
+            self::Trainings => ['trainings', $filters],
+            self::Warnings => ['warnings', $filters],
+            self::Memos => ['memos', $filters],
+            self::Circulars => ['circulars', $filters],
+            self::ThankYouLetters => ['thank-you-letters', $filters],
+            self::FaultReports => ['fault-reports', $filters],
+            self::AdministrativeNeeds => ['administrative-needs', $filters],
+            self::TerminationRequests => ['termination-requests', $filters],
+            self::Clearances => ['clearances', $filters],
+            self::ContractRenewals => ['contract-renewals', $filters],
+            self::Evaluations => ['evaluations', $filters],
+            self::StoreItems => ['store/items', $filters],
+            self::Handovers => ['handovers', $filters],
+            self::CustodyRecords => ['custody', $filters],
+            self::CustodyReturns => ['custody-returns', $filters],
+            self::InventoryCounts => ['inventory-counts', $filters],
+            self::Holidays => ['holidays', $filters],
+            self::Departments => ['departments', $filters],
             self::CircularAcknowledgments => ["circulars/{$this->segment($filters, 'circular_id')}/recipients", $without('circular_id')],
             default => throw new LogicException("{$this->value} is a report or the store workbook: see ReportSource / StoreWorkbookSource."),
         };

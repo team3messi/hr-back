@@ -15,6 +15,9 @@ declare(strict_types=1);
  * behaviour in docs/SECURITY.md (finding ids) (G-22) is "revokes tokens and sessions AND sends a reset link", i.e. the
  * credential itself is rotated (unknown random password + link to the holder's own address).
  * Safe: after the sensitive grant the previously known password no longer logs in.
+ *
+ * V40 (client decision, 2026-11-25) supersedes this: a sensitive grant only signs the holder out everywhere; the
+ * password is kept. The probe now asserts V40: existing tokens are gone, the known password still logs in.
  */
 
 use Illuminate\Support\Facades\DB;
@@ -29,7 +32,7 @@ beforeEach(function () {
     $this->w = CoreWorld::build();
 });
 
-it('G-22 bypass: a password known before a sensitive grant does not log in afterwards', function () {
+it('V40 (supersedes G-22): a sensitive grant signs the account out everywhere and keeps its password', function () {
     $employee = Employee::factory()->inDepartment($this->w->ops)->create();
     $target = tap(User::factory()->forEmployee($employee)->mustChangePassword()->create())->assignRole('employee')->refresh();
 
@@ -37,11 +40,15 @@ it('G-22 bypass: a password known before a sensitive grant does not log in after
     $known = $this->postJson("/api/v1/users/{$target->id}/temporary-password")->assertOk()->json('data.temporary_password');
     expect($known)->toBeString('setup: the brand-new account did not get a readable temporary password');
 
+    $target->createToken('before-grant');
+
     Sanctum::actingAs($this->w->ceo);
     $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', 'hr']])->assertOk();
+
+    expect($target->fresh()->tokens()->count())->toBe(0, 'V40: a session survived the hr grant');
 
     app('auth')->forgetGuards();
     $status = $this->postJson('/api/v1/auth/login', ['login' => $target->email, 'password' => $known])->status();
 
-    expect($status)->not->toBe(200, 'G-22: HR logged into the newly granted hr account with the password it already knew');
+    expect($status)->toBe(200, 'V40: the grant changed the password');
 });

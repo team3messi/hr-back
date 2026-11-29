@@ -16,17 +16,15 @@ enum ClearanceItemKind: string
     case ScheduleOverride = 'schedule_override';
     case Delegation = 'delegation';
     case EvaluationAsEvaluator = 'evaluation_as_evaluator';
-    case CustodyFollower = 'custody_follower';
     case Manual = 'manual';
 
     /**
      * Closed only by the flow that owns the subject, never by hand: custody by the return / write-off / transfer;
-     * the custody-follower and evaluator items when another person is appointed / the evaluation is reassigned (the
-     * clearance itself never reassigns anything).
+     * the evaluator items when the evaluation is reassigned (the clearance itself never reassigns anything).
      */
     public function closedByOwnFlow(): bool
     {
-        return in_array($this, [self::CustodyRecord, self::CustodyFollower, self::EvaluationAsEvaluator], true);
+        return in_array($this, [self::CustodyRecord, self::EvaluationAsEvaluator], true);
     }
 
     /** The lang key of the 422 answer to a manual resolve of a closedByOwnFlow() item. */

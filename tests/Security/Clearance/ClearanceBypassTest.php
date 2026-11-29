@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 /*
  * BYPASS PROBES (clearance, FULL review, security review, 2026-11-22). Target: tests/Security/Clearance/.
  * Written from the plan's rules (V11 audit redaction, P-B11 "who is terminated" hidden from the system admin, the
@@ -10,7 +12,7 @@ declare(strict_types=1);
  * guards; a failing one is a finding and stays tagged.
  */
 
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Modules\Documents\Models\DocumentType;
 use Modules\Documents\Models\EmployeeDocument;
@@ -54,7 +56,7 @@ function clbComplete(stdClass $x, User $hr, Employee $e): array
         if ($item['kind'] === 'custody_record') {
             $rec = DB::table('custody_records')->where('id', $item['subject_id'])->first();
             clbAs($x->sk);
-            test()->postJson("/api/v1/custody/{$rec->id}/return", ['quantity' => (string) $rec->quantity, 'condition' => 'good'])->assertCreated();
+            test()->postJson("/api/v1/custody/{$rec->id}/return", ['quantity' => (string) $rec->quantity, 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertCreated();
 
             continue;
         }
@@ -215,3 +217,5 @@ it('CLR bypass (L-CL1): HR cannot strip a coded type\'s code (or rename it) to u
     }
     expect($status)->toBe(422)->and(DB::table('employee_documents')->where('id', $doc->id)->value('deleted_at'))->toBeNull();
 });
+
+beforeEach(fn () => Storage::fake('local'));

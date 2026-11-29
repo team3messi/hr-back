@@ -209,6 +209,8 @@ final class LabelCatalog
         'evaluator_type' => ['administration', 'manager'],
         'store_import_row_kind' => ['room', 'line'],
         'store_item_availability' => ['available', 'out_of_stock'],
+        // V46: the performance indicator of an employee (PerformanceFlags::LOW / REPEATED).
+        'performance_flag' => ['low', 'repeated'],
     ];
 
     /** @var array<string, list<string>> codes a resource returns beyond its enum (e.g. a status shown to some viewers) */

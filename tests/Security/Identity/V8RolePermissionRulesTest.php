@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 /*
  * SECURITY SPEC / GUARDS (decision V8, with V1, V6, V20, V21, V26; security review, 2026-11-24, V8 mapping task).
- * V8: the system admin edits ORDINARY permissions; SENSITIVE permissions and the system admin role only by the CEO.
- * V21: nobody changes their own roles; the system admin can't edit the permissions of roles it grants.
- * Review fixes: the executive seats (ceo, deputy_ceo) move on the server only; their roles' permissions never change
- * through the API; nobody edits a role they hold; the SEAT_BOUND permissions never move through the API.
+ * V48 (client decision) superseded V8 / V21 / H-02: the active CEO AND the active system admin change every permission and
+ * every protected role, the executive roles and the seat-bound permissions included. Still pinned here: nobody changes
+ * their own roles, nobody edits the permissions of a role they hold, roles.manage stays on system_admin, one holder per
+ * seat, and nobody else (HR, the Deputy, employees) reaches any of it.
  * This file fills the gaps found when mapping V8 to tests/Security (other V8 rules are pinned in Identity/*, Correspondence,
  * Recruitment and StoreImport access tests). Every check asserts both the status and that nothing changed.
  * World: tests/Feature/Complaints/Core/Support/CoreWorld.php (+ a storekeeper).
@@ -106,7 +106,7 @@ describe('V8 (2): sensitive permissions are CEO-only to add or remove', function
         }
     });
 
-    it('the system admin can neither add nor remove ANY sensitive permission (every one, on the hr role); the CEO can', function () {
+    it('the system admin AND the CEO can add and remove ANY sensitive permission (every one, on the hr role)', function () {
         $sensitive = array_values(array_filter(Permission::cases(), fn (Permission $p): bool => $p->isSensitive() && ! in_array($p->value, Permission::SEAT_BOUND, true)));
         expect(count($sensitive))->toBeGreaterThan(30, 'setup: too few sensitive permissions');
         $bad = [];
@@ -114,26 +114,25 @@ describe('V8 (2): sensitive permissions are CEO-only to add or remove', function
             $before = v8Perms('hr');
             $has = in_array($p->value, $before, true);
             $changed = $has ? array_values(array_diff($before, [$p->value])) : [...$before, $p->value];
-            $status = v8Put($this->w->sysadmin, 'hr', $changed);
-            if ($status !== 403 || v8Perms('hr') !== $before) {
-                $bad[] = "{$p->value}: the system admin ".($has ? 'removed' : 'added')." it ({$status})";
+            foreach (['system admin' => $this->w->sysadmin, 'CEO' => $this->w->ceo] as $label => $actor) {
+                $status = v8Put($actor, 'hr', $changed);
+                if ($status !== 200) {
+                    $bad[] = "{$p->value}: the {$label} could not ".($has ? 'remove' : 'add')." it ({$status})";
+                }
+                v8Put($actor, 'hr', $before); // restore
             }
-            $status = v8Put($this->w->ceo, 'hr', $changed);
-            if ($status !== 200) {
-                $bad[] = "{$p->value}: the CEO could not ".($has ? 'remove' : 'add')." it ({$status})";
-            }
-            v8Put($this->w->ceo, 'hr', $before); // restore
         }
-        expect($bad)->toBe([], "V8 (2):\n".implode("\n", $bad));
+        expect($bad)->toBe([], "V48:\n".implode("\n", $bad));
     });
 
-    it('the system admin role: no permission change by the system admin (ordinary ones included); roles.manage always stays', function () {
+    it('the system admin role: its own holder cannot edit it, the CEO can, and roles.manage always stays', function () {
         $before = v8Perms('system_admin');
         $extra = v8OrdinaryMissing('system_admin');
-        expect(v8Put($this->w->sysadmin, 'system_admin', [...$before, $extra]))->toBe(403, 'V8 (2): the system admin edited the system_admin role')
+        expect(v8Put($this->w->sysadmin, 'system_admin', [...$before, $extra]))->toBe(403, 'V48: a holder edited their own role')
             ->and(v8Perms('system_admin'))->toBe($before);
         expect(v8Put($this->w->ceo, 'system_admin', array_values(array_diff($before, ['roles.manage']))))->toBeIn([403, 422], 'V8 (2): roles.manage was removed from system_admin')
             ->and(v8Perms('system_admin'))->toBe($before);
+        expect(v8Put($this->w->ceo, 'system_admin', [...$before, $extra]))->toBe(200);
     });
 });
 
@@ -154,73 +153,66 @@ describe('V8 (3): nobody changes their own roles', function () {
     });
 });
 
-describe('V8 (4): protected roles only by the CEO; the seats only on the server', function () {
-    it('hr and system_admin are granted and revoked by the CEO only', function () {
+describe('V48 (4): protected roles by the CEO and the system admin; one holder per seat', function () {
+    it('hr and system_admin are granted and revoked by the CEO and the system admin, nobody else', function () {
         $target = $this->w->opsWorker;
-        foreach (['system admin' => $this->w->sysadmin, 'hr' => $this->w->hr, 'deputy' => $this->w->deputy] as $label => $actor) {
+        foreach (['hr' => $this->w->hr, 'deputy' => $this->w->deputy] as $label => $actor) {
             foreach (['hr', 'system_admin'] as $role) {
                 $before = v8UserRoles($target);
-                expect(v8Roles($actor, $target, [...$before, $role]))->toBeIn([403, 422], "V8 (4): {$label} granted {$role}")
+                expect(v8Roles($actor, $target, [...$before, $role]))->toBeIn([403, 422], "V48 (4): {$label} granted {$role}")
                     ->and(v8UserRoles($target))->toBe($before);
             }
-            $before = v8UserRoles($this->w->admin);
-            expect($before)->toContain('hr'); // setup: CoreWorld's admin holds hr
-
-            expect(v8Roles($actor, $this->w->admin, array_values(array_diff($before, ['hr']))))->toBeIn([403, 422], "V8 (4): {$label} revoked hr")
-                ->and(v8UserRoles($this->w->admin))->toBe($before);
-
         }
         $before = v8UserRoles($target);
-        expect(v8Roles($this->w->ceo, $target, [...$before, 'hr']))->toBe(200, 'V8 (4): the CEO cannot grant hr')
+        expect(v8Roles($this->w->sysadmin, $target, [...$before, 'hr']))->toBe(200, 'V48 (4): the system admin cannot grant hr')
             ->and(v8UserRoles($target))->toContain('hr');
+        expect(v8Roles($this->w->ceo, $target, $before))->toBe(200, 'V48 (4): the CEO cannot revoke hr')
+            ->and(v8UserRoles($target))->not->toContain('hr');
     });
 
-    it('nobody, the CEO included, moves the ceo or deputy_ceo seat through the API', function () {
+    it('a seat already held is refused (one CEO, one Deputy), and nobody changes their own roles', function () {
         $target = $this->w->opsWorker;
         foreach (['ceo' => $this->w->ceo, 'system admin' => $this->w->sysadmin] as $label => $actor) {
             foreach (['ceo', 'deputy_ceo'] as $seat) {
                 $before = v8UserRoles($target);
-                expect(v8Roles($actor, $target, [...$before, $seat]))->toBeIn([403, 422], "V8 (4): {$label} granted {$seat}")
+                expect(v8Roles($actor, $target, [...$before, $seat]))->toBeIn([403, 422], "V48 (4): {$label} took a seat that is held: {$seat}")
                     ->and(v8UserRoles($target))->toBe($before);
             }
         }
     });
 });
 
-describe('V8 (5): what the system admin may not do', function () {
-    it('cannot edit the employee role (it grants it), the executive roles, or grant storekeeper', function () {
+describe('V48 (5): what the system admin may now do', function () {
+    it('edits the employee and the executive roles, and grants storekeeper', function () {
         foreach (['employee', 'ceo', 'deputy_ceo'] as $role) {
             $before = v8Perms($role);
-            expect(v8Put($this->w->sysadmin, $role, [...$before, v8OrdinaryMissing($role)]))->toBe(403, "V8 (5): the system admin edited the {$role} role")
-                ->and(v8Perms($role))->toBe($before);
+            $extra = v8OrdinaryMissing($role);
+            expect(v8Put($this->w->sysadmin, $role, [...$before, $extra]))->toBe(200, "V48 (5): the system admin could not edit the {$role} role")
+                ->and(v8Perms($role))->toContain($extra);
         }
         $before = v8UserRoles($this->w->opsWorker);
-        expect(v8Roles($this->w->sysadmin, $this->w->opsWorker, [...$before, 'storekeeper']))->toBeIn([403, 422], 'V8 (5): the system admin granted storekeeper')
-            ->and(v8UserRoles($this->w->opsWorker))->toBe($before);
+        expect(v8Roles($this->w->sysadmin, $this->w->opsWorker, [...$before, 'storekeeper']))->toBe(200, 'V48 (5): the system admin could not grant storekeeper');
     });
 });
 
-describe('V8 (6): the executive roles and the seat-bound permissions never move through the API', function () {
-    it('the CEO cannot edit the ceo or deputy_ceo role', function () {
-        foreach (['ceo', 'deputy_ceo'] as $role) {
-            $before = v8Perms($role);
-            expect(v8Put($this->w->ceo, $role, [...$before, v8OrdinaryMissing($role)]))->toBeIn([403, 422], "V8 (6): the CEO edited the {$role} role")
-                ->and(v8Perms($role))->toBe($before);
-        }
+describe('V48 (6): the executive roles and the seat-bound permissions', function () {
+    it('the CEO edits the deputy_ceo role but never the ceo role it holds', function () {
+        $before = v8Perms('ceo');
+        expect(v8Put($this->w->ceo, 'ceo', [...$before, v8OrdinaryMissing('ceo')]))->toBeIn([403, 422], 'V48 (6): the CEO edited their own role')
+            ->and(v8Perms('ceo'))->toBe($before);
+        $deputy = v8Perms('deputy_ceo');
+        $extra = v8OrdinaryMissing('deputy_ceo');
+        expect(v8Put($this->w->ceo, 'deputy_ceo', [...$deputy, $extra]))->toBe(200)
+            ->and(v8Perms('deputy_ceo'))->toContain($extra);
     });
 
-    it('no seat-bound permission is added to or removed from any role, by the CEO either', function () {
-        $bad = [];
-        foreach (Permission::SEAT_BOUND as $p) {
-            foreach (['hr', 'storekeeper'] as $role) {
-                $before = v8Perms($role);
-                $changed = in_array($p, $before, true) ? array_values(array_diff($before, [$p])) : [...$before, $p];
-                $status = v8Put($this->w->ceo, $role, $changed);
-                if (! in_array($status, [403, 422], true) || v8Perms($role) !== $before) {
-                    $bad[] = "{$p} on {$role}: the CEO moved it ({$status})";
-                }
-            }
-        }
-        expect($bad)->toBe([], "V8 (6):\n".implode("\n", $bad));
+    it('a seat-bound permission can be moved by the CEO and the system admin, and by nobody else', function () {
+        $p = Permission::WarningsDecide->value;
+        $before = v8Perms('storekeeper');
+        expect(v8Put($this->w->hr, 'storekeeper', [...$before, $p]))->toBe(403)
+            ->and(v8Put($this->w->sysadmin, 'storekeeper', [...$before, $p]))->toBe(200)
+            ->and(v8Perms('storekeeper'))->toContain($p)
+            ->and(v8Put($this->w->ceo, 'storekeeper', $before))->toBe(200)
+            ->and(v8Perms('storekeeper'))->not->toContain($p);
     });
 });

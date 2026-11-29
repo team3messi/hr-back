@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Modules\Custody\Actions\ProcessInventoryCounts;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Organization\Models\Department;
@@ -17,20 +16,24 @@ require_once __DIR__.'/../Custody/CustodyFixtures.php';
 beforeEach(function () {
     $this->w = custodyWorld(); // Tue 2026-11-24
     makeCustody($this->w->it, '4');
-    DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     $this->schedule = InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
     $this->count = InventoryCount::query()->sole();
 });
 
-it('lets only the follow-up person, the manager or an inventory.conduct holder submit a count: others 403, unknown 404', function () {
-    // V38: HR holds inventory.conduct and may count any department, so it is no longer refused here.
-    foreach ([$this->w->employee, $this->w->storekeeper, managerUserOf(Department::factory()->create())] as $refused) {
+it('lets only HR and the storekeeper (inventory.conduct) submit a count: others 403, unknown 404', function () {
+    // V44: the department head only sees the count; nobody else counts.
+    foreach ([$this->w->employee, $this->w->manager, $this->w->colleague, managerUserOf(Department::factory()->create())] as $refused) {
         actingAsUser($refused);
         $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertForbidden();
     }
 
-    actingAsUser($this->w->colleague);
+    foreach ([$this->w->storekeeper, $this->w->hr] as $conductor) {
+        actingAsUser($conductor);
+        $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertUnprocessable(); // authorized: only the lines are missing
+    }
+
+    actingAsUser($this->w->storekeeper);
     $this->postJson('/api/v1/inventory-counts/01a1f3cc-0000-7000-8000-000000000000/submit')->assertNotFound();
 });
 

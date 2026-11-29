@@ -15,7 +15,7 @@ use Modules\Shared\Enums\AuditAction;
 use Modules\Shared\Services\AuditLogger;
 
 /**
- * HR marks a pending item done / not applicable. Custody, custody-follower and evaluator items are closed only by
+ * HR marks a pending item done / not applicable. Custody and evaluator items are closed only by
  * their own flows (422 here). Audited (the note is hidden from non-HR, V11).
  */
 final readonly class ResolveClearanceItem

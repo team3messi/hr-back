@@ -6,7 +6,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Modules\Custody\Actions\ProcessInventoryCounts;
 use Modules\Custody\Enums\CountStatus;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Custody\Models\InventoryCountSchedule;
 use Modules\Custody\Models\Room;
@@ -21,7 +20,6 @@ require_once __DIR__.'/CustodyFixtures.php';
 beforeEach(function () {
     $this->w = custodyWorld(); // Tue 2026-11-24
     $this->record = makeCustody($this->w->it, '4');
-    DepartmentCustodyFollower::factory()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id]);
     InventoryCountSchedule::factory()->create(['next_due_on' => '2026-11-24']);
     app(ProcessInventoryCounts::class)->handle();
     $this->count = InventoryCount::query()->whereNull('room_id')->sole();
@@ -30,7 +28,7 @@ beforeEach(function () {
 it('completes a count at submit; it is final: no new lines, no second submit; custody and stock untouched', function () {
     $line = $this->count->lines()->sole()->id;
     $movements = StockMovement::query()->count();
-    actingAsUser($this->w->colleague);
+    actingAsUser($this->w->storekeeper);
 
     $this->putJson("/api/v1/inventory-counts/{$this->count->id}/lines", ['lines' => [['id' => $line, 'counted_quantity' => '2']]])->assertOk();
     $this->postJson("/api/v1/inventory-counts/{$this->count->id}/submit")->assertOk()

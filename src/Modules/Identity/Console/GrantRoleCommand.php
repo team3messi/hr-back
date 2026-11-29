@@ -66,7 +66,7 @@ final class GrantRoleCommand extends Command
 
                 if ($protected['added'] !== []) {
                     ProtectedRolesChanged::dispatch($user->id, $protected['added'], [], null);
-                    $sensitiveGrant->secure($user); // G-22 / G-41: fresh credentials, no pending email change
+                    $sensitiveGrant->secure($user); // V40: signed out everywhere (password kept); G-41: no pending email change
                 }
             });
         } catch (ValidationException $e) {

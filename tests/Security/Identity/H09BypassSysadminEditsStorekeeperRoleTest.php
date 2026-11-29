@@ -15,14 +15,18 @@ use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\Feature\Complaints\Core\Support\CoreWorld;
 
-it('H-09 bypass: the system admin cannot hand roles.grant_storekeeper to the storekeeper role', function () {
+it('H-09 bypass (superseded by V48): only the CEO and the system admin hand roles.grant_storekeeper to the storekeeper role, HR never', function () {
     expect(DB::connection()->getDatabaseName())->toStartWith('hr_test');
     $this->travelTo('2026-11-22 10:00:00');
     $w = CoreWorld::build();
     $role = SpatieRole::findByName('storekeeper', 'web');
-    Sanctum::actingAs($w->sysadmin);
+    $with = [...$role->permissions->pluck('name')->all(), 'roles.grant_storekeeper'];
 
-    $status = $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => [...$role->permissions->pluck('name')->all(), 'roles.grant_storekeeper']])->status();
-    expect($status)->toBeIn([403, 422])
+    Sanctum::actingAs($w->hr);
+    expect($this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $with])->status())->toBeIn([403, 422])
         ->and($role->fresh()->hasPermissionTo('roles.grant_storekeeper'))->toBeFalse();
+
+    Sanctum::actingAs($w->sysadmin);
+    $this->putJson("/api/v1/roles/{$role->id}/permissions", ['permissions' => $with])->assertOk();
+    expect($role->fresh()->hasPermissionTo('roles.grant_storekeeper'))->toBeTrue();
 });

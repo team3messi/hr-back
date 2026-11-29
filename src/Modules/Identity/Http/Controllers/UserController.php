@@ -94,7 +94,7 @@ final class UserController
     /**
      * Create an account without an employee record: a system admin account.
      *
-     * Only an active CEO, and only with `roles: ["system_admin"]` (422 otherwise; every other role needs an
+     * Only an active CEO or (V39) an active system admin, and only with `roles: ["system_admin"]` (422 otherwise; every other role needs an
      * employee-linked account, created together with the employee). No password is returned: a password-reset link
      * is emailed to the new account's address. The CEO and the Deputy CEO are notified.
      *
@@ -151,7 +151,8 @@ final class UserController
      * change notifies the CEO and the Deputy CEO (V6, V9); the executive seats (`ceo`, `deputy_ceo`: one holder each)
      * move only through the server commands. Nobody changes the roles of their own account (V21). Accounts linked to
      * an employee must keep `employee`; accounts without one cannot get it. The last active `system_admin` cannot
-     * lose that role. Business-rule violations → 422 on `roles`.
+     * lose that role. A newly granted sensitive role signs the account out on every device; its password is kept
+     * (V40). Business-rule violations → 422 on `roles`.
      */
     public function syncRoles(SyncUserRolesRequest $request, User $user, SyncUserRoles $syncRoles): UserResource
     {

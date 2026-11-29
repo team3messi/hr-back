@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Custody\Actions\SubmitInventoryCount;
 use Modules\Custody\Enums\CountStatus;
 use Modules\Custody\Models\CustodyReturn;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Models\InventoryCount;
 use Modules\Identity\Models\User;
 use Modules\Store\Models\Handover;
@@ -33,7 +34,7 @@ it('tells the write-off deciders about a damaged return, then the holder about t
     $record = makeCustody($this->w->employee->employee, '2');
 
     actingAsUser($this->w->storekeeper);
-    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged'])->assertSuccessful();
+    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertSuccessful();
     $return = CustodyReturn::query()->where('custody_record_id', $record->id)->sole();
 
     expect(cnKinds($this->w->hr))->toContain('custody_return.awaiting_decision')
@@ -50,19 +51,18 @@ it('tells the write-off deciders about a damaged return, then the holder about t
         ->and(cnKinds($this->w->hr))->not->toContain('custody_return.decided');
 });
 
-it('sends a decision on department custody to the follow-up person and the department head', function () {
-    DepartmentCustodyFollower::query()->create(['department_id' => $this->w->it->id, 'employee_id' => $this->w->colleague->employee_id, 'appointed_at' => now()]);
+it('sends a decision on department custody to the department head only (V45)', function () {
     $record = makeCustody($this->w->it, '1');
 
     actingAsUser($this->w->storekeeper);
-    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged'])->assertSuccessful();
+    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'damaged', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertSuccessful();
     $return = CustodyReturn::query()->where('custody_record_id', $record->id)->sole();
 
     actingAsUser($this->w->admin);
     $this->postJson("/api/v1/custody-returns/{$return->id}/decision", ['decision' => 'repaired', 'reason' => 'Fixed'])->assertSuccessful();
 
-    expect(cnKinds($this->w->colleague))->toContain('custody_return.decided')
-        ->and(cnKinds($this->w->manager))->toContain('custody_return.decided')
+    expect(cnKinds($this->w->manager))->toContain('custody_return.decided')
+        ->and(cnKinds($this->w->colleague))->not->toContain('custody_return.decided')
         ->and(cnKinds($this->w->employee))->not->toContain('custody_return.decided');
 });
 
@@ -70,7 +70,7 @@ it('sends no damaged-return notice for a good return', function () {
     $record = makeCustody($this->w->employee->employee, '1');
 
     actingAsUser($this->w->storekeeper);
-    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'good'])->assertSuccessful();
+    $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => 1, 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])->assertSuccessful();
 
     expect(cnKinds($this->w->hr))->not->toContain('custody_return.awaiting_decision');
 });
@@ -110,3 +110,5 @@ it('reminds the receiver of an unacknowledged handover after 2 days, at most onc
         ->and(array_count_values($subjects)[$fresh->id])->toBe(1)
         ->and($subjects)->not->toContain($paper->id)->not->toContain($done->id);
 });
+
+beforeEach(fn () => Storage::fake('local'));

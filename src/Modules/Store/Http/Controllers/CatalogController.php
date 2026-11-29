@@ -7,6 +7,7 @@ namespace Modules\Store\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Identity\Models\User;
+use Modules\Store\Actions\CreateStoreItem;
 use Modules\Store\Actions\ListItemMovements;
 use Modules\Store\Actions\ListItemUnits;
 use Modules\Store\Actions\ListStoreCategories;
@@ -94,23 +95,34 @@ final class CatalogController
     /**
      * Create an item.
      *
-     * `store.manage_catalog`. Serial tracking only for returnable items. Stock starts at 0: use a receipt.
+     * `store.manage_catalog`. Serial tracking only for returnable items. V43: an optional `initial_quantity` (with
+     * `initial_serial_numbers` for serial-tracked items) is put in stock in the same step, all or nothing: a receipt
+     * for the storekeeper, an adjustment in for HR. It also needs `store.receive_stock` or `store.adjust_stock` (403).
      */
-    public function storeItem(SaveItemRequest $request, SaveStoreItem $action): StoreItemResource
+    public function storeItem(SaveItemRequest $request, CreateStoreItem $action): StoreItemResource
     {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         /** @status 201 */
-        return new StoreItemResource($action->handle(null, $request->itemAttributes()));
+        return new StoreItemResource($action->handle(
+            $request->itemAttributes(),
+            $request->optional('initial_quantity'),
+            $request->strings('initial_serial_numbers'),
+            $user,
+        ));
     }
 
     /**
      * Update an item.
      *
-     * `store.manage_catalog`. Unit, kind and serial tracking are locked once the item has stock movements.
+     * `store.manage_catalog`. Unit, kind and serial tracking are locked once the item has stock movements, except consumable → returnable with
+     * `convert_to_custody: true` (all or nothing: everything already handed out becomes custody of its recipients).
      * Never deleted: deactivate it.
      */
     public function updateItem(SaveItemRequest $request, StoreItem $item, SaveStoreItem $action): StoreItemResource
     {
-        return new StoreItemResource($action->handle($item, $request->itemAttributes()));
+        return new StoreItemResource($action->handle($item, $request->itemAttributes(), $request->convertsToCustody()));
     }
 
     /**

@@ -28,6 +28,7 @@ return [
     'serials_count_mismatch' => 'Give one serial number per unit.',
     'serials_exist' => 'These serial numbers already exist: :serials.',
     'units_count_mismatch' => 'Choose one unit per item quantity.',
+    'initial_stock_reason' => 'Opening quantity when the item was added',
     'units_not_tracked' => 'This item is not tracked by serial number.',
     'unit_not_of_item' => 'This unit does not belong to the item.',
     'unit_wrong_status' => 'Unit :serial is not available for this operation.',
@@ -35,7 +36,7 @@ return [
     'item_twice' => 'Each item can appear only once.',
 
     // Requests
-    'shared_not_allowed' => 'Only the department manager or its custody follow-up person can request shared custody for it.',
+    'shared_not_allowed' => 'Only the department manager can request shared custody for it.',
     'request_not_pending' => 'This request is no longer pending.',
     'requester_inactive' => 'The requester is no longer employed: the rest of this request cannot be handed over.',
     'cancelled_terminated' => 'Closed automatically: the requester was terminated.',
@@ -48,7 +49,7 @@ return [
 
     // Handovers
     'recipient_invalid' => 'Unknown recipient.',
-    'receiver_required' => 'Choose who receives it: the department has no follow-up person or manager.',
+    'receiver_required' => 'Choose who receives it: the department has no active manager.',
     'receiver_not_in_department' => 'The receiver must belong to the department.',
     'not_receiver' => 'Only the receiving employee can acknowledge this handover.',
     'already_acknowledged' => 'This handover was already acknowledged.',

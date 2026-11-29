@@ -14,7 +14,7 @@ use Modules\Store\Services\Decimal;
 
 /**
  * A room's contents (R3 / R8): `lines` = its open department custody; `personal` = read-only, the open personal custody
- * of the employees whose room it is (not counted by the responsible).
+ * of the employees whose room it is (not counted in the room's lines).
  *
  * @property array{room: Room, lines: Collection<int, CustodyRecord>, personal: Collection<int, CustodyRecord>} $resource
  */

@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
 use Modules\Custody\Enums\CustodyCondition;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
+use Modules\Custody\Services\InventoryCountOpener;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
@@ -123,6 +124,12 @@ final class CustodyRecord extends Model
     public function returns(): HasMany
     {
         return $this->hasMany(CustodyReturn::class)->orderBy('returned_at');
+    }
+
+    /** V49: shared custody added to a room or department while its count is open joins that count. */
+    protected static function booted(): void
+    {
+        self::created(fn (CustodyRecord $record) => app(InventoryCountOpener::class)->join($record));
     }
 
     public function isOpen(): bool

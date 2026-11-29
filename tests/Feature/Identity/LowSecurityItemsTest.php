@@ -96,5 +96,5 @@ it('L-A3: every password write stamps password_changed_at', function () {
     expect($user->fresh()->password_changed_at?->toIso8601String())->toBe(now()->subHour()->toIso8601String()); // not a password write
 
     app(SensitiveGrant::class)->secure($user->fresh());
-    expect($user->fresh()->password_changed_at?->toIso8601String())->toBe(now()->toIso8601String());
+    expect($user->fresh()->password_changed_at?->toIso8601String())->toBe(now()->subHour()->toIso8601String()); // V40: a grant keeps the password
 });

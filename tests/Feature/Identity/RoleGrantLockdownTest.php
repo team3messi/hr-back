@@ -32,48 +32,52 @@ function rolesOf(User $user): array
     return $user->fresh()->getRoleNames()->sort()->values()->all();
 }
 
-it('lets only the CEO grant or remove the sensitive roles', function (string $role) {
+it('lets the CEO and the system admin grant or remove the sensitive roles, nobody else (V48)', function (string $role) {
     $target = tap(User::factory()->forEmployee()->create())->assignRole('employee');
 
-    // The system admin can no longer grant any sensitive role (V6), neither to an existing nor to a new account.
-    Sanctum::actingAs($this->admin);
-    $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', $role]])
-        ->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.ceo_only_roles'));
-    $this->postJson('/api/v1/users', ['name' => 'X', 'email' => 'x@x.test', 'roles' => [$role]])->assertForbidden(); // only the CEO creates accounts
+    // HR and the Deputy never change them.
+    foreach ([tap(User::factory()->forEmployee()->create())->assignRole(['employee', 'hr']), $this->deputy] as $other) {
+        Sanctum::actingAs($other);
+        expect($this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', $role]])->status())->toBeIn([403, 422]);
+    }
     expect(rolesOf($target))->toBe(['employee']);
 
-    Sanctum::actingAs($this->ceo);
+    // The system admin gives them (V48) ...
+    Sanctum::actingAs($this->admin);
     $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', $role]])->assertOk();
     expect(rolesOf($target))->toBe(collect(['employee', $role])->sort()->values()->all());
-
-    // Removal is CEO-only too.
-    Sanctum::actingAs($this->admin);
-    $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee']])
-        ->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.ceo_only_roles'));
-
-    Sanctum::actingAs($this->ceo);
     $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee']])->assertOk();
+
+    // ... and so does the CEO.
+    Sanctum::actingAs($this->ceo);
+    $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', $role]])->assertOk();
+    $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee']])->assertOk();
+
+    // V39: the system admin creates employee-less accounts too, but only system admin ones (hr needs an employee: 422).
+    Sanctum::actingAs($this->admin);
+    $created = $this->postJson('/api/v1/users', ['name' => 'X', 'email' => 'x@x.test', 'roles' => [$role]]);
+    $role === 'system_admin' ? $created->assertCreated() : $created->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.role_requires_employee'));
 })->with(['hr', 'system_admin']);
 
-it('keeps ONE CEO and ONE Deputy CEO and moves the seats ONLY on the server (V20, H-02)', function () {
+it('keeps ONE CEO and ONE Deputy CEO; the API may now move a seat once it is vacated (V20, V48)', function () {
     $target = tap(User::factory()->forEmployee()->create(['email' => 'target@x.test']))->assignRole('employee');
     Sanctum::actingAs($this->ceo);
 
-    // The API never touches a seat, not even the CEO's own grant of a vacant one (G-06).
+    // A held seat is refused until it is vacated.
     foreach ([['employee', 'ceo'], ['employee', 'deputy_ceo']] as $roles) {
-        $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => $roles])
-            ->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.seats_server_only'));
+        $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => $roles])->assertUnprocessable();
     }
-    $this->putJson("/api/v1/users/{$this->deputy->id}/roles", ['roles' => ['employee']])
-        ->assertUnprocessable()->assertJsonPath('errors.roles.0', __('identity.seats_server_only'));
+    expect(rolesOf($target))->toBe(['employee']);
 
-    // On the server: a held seat fails until revoked there; then it moves (audited).
-    $this->artisan('identity:grant-role', ['email' => 'target@x.test', 'role' => 'deputy_ceo'])->assertFailed();
-    $this->artisan('identity:revoke-role', ['email' => 'deputy@x.test', 'role' => 'deputy_ceo'])->assertSuccessful();
-    expect(rolesOf($this->deputy))->toBe(['employee'])
-        ->and(AuditLog::query()->where('action', AuditAction::RolesChanged)->where('subject_id', $this->deputy->id)->latest('id')->first()?->meta)->toBe(['via' => 'console']);
-    $this->artisan('identity:grant-role', ['email' => 'target@x.test', 'role' => 'deputy_ceo'])->assertSuccessful();
+    // The CEO vacates the Deputy seat through the API, then the system admin gives it to another person.
+    $this->putJson("/api/v1/users/{$this->deputy->id}/roles", ['roles' => ['employee']])->assertOk();
+    expect(rolesOf($this->deputy))->toBe(['employee']);
+    Sanctum::actingAs($this->admin);
+    $this->putJson("/api/v1/users/{$target->id}/roles", ['roles' => ['employee', 'deputy_ceo']])->assertOk();
     expect(rolesOf($target))->toBe(['deputy_ceo', 'employee']);
+
+    // The server console still works and still refuses a held seat.
+    $this->artisan('identity:grant-role', ['email' => 'deputy@x.test', 'role' => 'deputy_ceo'])->assertFailed();
 });
 
 it('revokes from the server: audited, announced, never the employee role or the last system admin', function () {

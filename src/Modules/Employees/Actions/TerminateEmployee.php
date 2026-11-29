@@ -10,13 +10,14 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Events\EmployeeTerminated;
+use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Actions\SetAccountActive;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 
 /**
- * Terminates an employee: status terminated, job history closed on the termination date, login
+ * Terminates an employee: status terminated, job history and the contract in force closed on the termination date (V51), login
  * account disabled through SetAccountActive's rules and every session revoked (access tokens and refresh families).
  * All data is kept.
  * EmployeeTerminated is dispatched after commit (E6).
@@ -74,6 +75,14 @@ final readonly class TerminateEmployee
         ]);
 
         $current?->update(['ended_on' => $date->toDateString()]);
+
+        // V51: the contract in force ends with the service (open-ended or ending later); one at a time, so each change
+        // is audited. A contract starting after the termination date is left as it is.
+        Contract::query()->where('employee_id', $employee->id)
+            ->where('starts_on', '<=', $date->toDateString())
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>', $date->toDateString()))
+            ->get()
+            ->each(fn (Contract $contract) => $contract->update(['ends_on' => $date->toDateString()]));
 
         $user = $employee->user;
         if ($user !== null) {

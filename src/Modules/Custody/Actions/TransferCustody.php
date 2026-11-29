@@ -9,7 +9,6 @@ use Illuminate\Validation\ValidationException;
 use Modules\Custody\Enums\CustodyStatus;
 use Modules\Custody\Enums\HolderType;
 use Modules\Custody\Models\CustodyRecord;
-use Modules\Custody\Models\DepartmentCustodyFollower;
 use Modules\Custody\Services\CustodyRecords;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
@@ -24,7 +23,7 @@ use Modules\Workflow\Services\ApproverResolver;
  * The storekeeper transfers a whole open custody to another employee or department (K8): the old record closes as
  * `transferred` and the Store records a NEW numbered handover for the new holder (no stock movement), which the new
  * holder acknowledges. Partly returned / written-off records cannot be transferred (return the rest first).
- * For a department, the receiver is its follow-up person or its manager.
+ * For a department, the receiver is its manager.
  *
  * R9: `room_id` places department custody in an active room of the new holder department; given alone it moves the
  * custody to another room of its own department (same department, another room = a transfer, audited by the handover).
@@ -72,7 +71,7 @@ final readonly class TransferCustody
         });
     }
 
-    /** The employee who physically receives: the employee themself, or the department's follow-up person / manager. */
+    /** The employee who physically receives: the employee themself, or the department's manager. */
     private function receiver(HolderType $toType, string $toId, ?string $receivedByEmployeeId): string
     {
         if ($toType === HolderType::Employee) {
@@ -91,12 +90,12 @@ final readonly class TransferCustody
             throw ValidationException::withMessages(['to_id' => __('custody.holder_inactive')]);
         }
 
-        $follower = DepartmentCustodyFollower::query()->with('employee.user')->where('department_id', $department->id)->first();
         $manager = $department->manager;
         $usable = fn (?Employee $e): ?string => $e instanceof Employee && $this->resolver->isUsable($e) ? $e->id : null;
 
-        // An inactive follow-up person (e.g. terminated) or manager can never acknowledge: skipped.
-        $allowed = array_values(array_filter([$usable($follower?->employee), $usable($manager)], is_string(...)));
+        // An inactive manager (e.g. terminated) can never acknowledge: skipped.
+        $managerId = $usable($manager);
+        $allowed = $managerId === null ? [] : [$managerId];
 
         $receiver = $receivedByEmployeeId ?? ($allowed[0] ?? null);
 
