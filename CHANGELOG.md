@@ -3,6 +3,13 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+## 2026-11-29: The first HR member from the server (V52, no contract change)
+
+- New server command `php artisan identity:create-first-hr`: on a fresh install it creates the first HR member (the
+  department and job title when missing, the employee and an account with the `hr` role) and prints a one-time
+  password once. It refuses as soon as any account holds `hr`. Audited. No API change.
+- README: a server installation section (summary of `docs/DEPLOYMENT.md`).
+
 ## 2026-11-29: The G-41 refusal says why (no contract change)
 
 - `PATCH employees/{id}` changing the email of a sensitive account (CEO, Deputy, HR, system admin) still answers 403,

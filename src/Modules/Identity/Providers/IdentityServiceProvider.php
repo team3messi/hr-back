@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Modules\Identity\Console\ChangeEmailCommand;
+use Modules\Identity\Console\CreateFirstHrCommand;
 use Modules\Identity\Console\GrantRoleCommand;
 use Modules\Identity\Console\ResetPasswordCommand;
 use Modules\Identity\Console\RevokeRoleCommand;
@@ -47,7 +48,7 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         Event::listen(PasswordResetDecided::class, [NotifyPasswordResetRequests::class, 'decided']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GrantRoleCommand::class, RevokeRoleCommand::class, ChangeEmailCommand::class, ResetPasswordCommand::class, SyncRoleDefaultsCommand::class]);
+            $this->commands([CreateFirstHrCommand::class, GrantRoleCommand::class, RevokeRoleCommand::class, ChangeEmailCommand::class, ResetPasswordCommand::class, SyncRoleDefaultsCommand::class]);
         }
 
         Sanctum::authenticateAccessTokensUsing(

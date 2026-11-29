@@ -69,7 +69,12 @@ php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createV
 6. **First system administrator:** created by `db:seed` from `HR_ADMIN_NAME`, `HR_ADMIN_EMAIL` and
    `HR_ADMIN_PASSWORD` (an initial password). Sign in and change it at once (there is no forced change, V36); then remove
    `HR_ADMIN_PASSWORD` from `.env`.
-7. **First CEO:** `php artisan identity:grant-role <email> ceo` (an account linked to an employee record). The CEO
+7. **First HR member (V52):** the system admin cannot create employees, so create the first HR member on the server:
+   `php artisan identity:create-first-hr --name="<full name in Arabic>" --email=<email> --gender=<male|female>`
+   (optional: `--name-en`, `--department-code` (default `HR`), `--department`, `--job-title`, `--hire-date`). It
+   creates the department and job title when missing, the employee and an account with the `hr` role, and prints a
+   one-time password once. It runs only while no account holds `hr`; audited. HR then adds the employees in the app.
+   **First CEO:** `php artisan identity:grant-role <email> ceo` (an account linked to an employee record). The CEO
    then grants the other protected roles in the app (decision V6). `identity:revoke-role` moves a seat later.
 8. **File permissions:** `chown -R www-data: storage bootstrap/cache` and `chmod -R ug+rwX` on both (this includes
    `storage/app/private` and `storage/app/mpdf-tmp`). Do not run `storage:link`: every file is private.

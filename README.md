@@ -103,6 +103,67 @@ runs need. For an existing database: `ALTER SYSTEM SET max_locks_per_transaction
 
 After pulling new code: `composer install && php artisan migrate && php artisan identity:sync-role-defaults`.
 
+## Installation (server)
+
+The full production guide, with every setting, the web server, queue worker, scheduler, backups and the go-live
+checklist, is [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Read it before the first install. The core steps:
+
+```bash
+# 1. PostgreSQL 18: a role `hr` with a strong password and a database `hr` owned by it
+
+# 2. Code and dependencies
+git clone https://github.com/team3messi/hr-back.git /srv/hr-back && cd /srv/hr-back
+composer install --no-dev --optimize-autoloader
+
+# 3. Environment: copy .env.example, set every value marked "production" (DEPLOYMENT.md section 5)
+cp .env.example .env && chmod 600 .env
+#    APP_ENV=production, APP_DEBUG=false, APP_URL, FRONTEND_URL, DB_*, HR_COMPLAINTS_KEY_FILE,
+#    HR_ADMIN_NAME / HR_ADMIN_EMAIL / HR_ADMIN_PASSWORD (the first system administrator)
+
+# 4. Keys: generate APP_KEY and store it offline at once; install the complaints key file
+#    (/etc/hr/complaints.key, owner root, group www-data, chmod 440) and back it up offline too
+php artisan key:generate
+
+# 5. Schema, production seeders (roles, reference data, first admin) and role defaults
+php artisan migrate --force
+php artisan db:seed --force
+php artisan identity:sync-role-defaults
+
+# 6. The first HR member (only the system admin exists so far, and it cannot create employees). Runs once:
+#    creates the department and job title if missing, the employee and an hr account, and prints a one-time password
+php artisan identity:create-first-hr --name="<full name in Arabic>" --email=<hr-email> --gender=<male|female>
+
+# 7. HR signs in and adds the employees (or loads them with the go-live imports), the CEO among them; then the first
+#    CEO is granted on the server; the CEO (or the system admin) grants the other protected roles in the app
+php artisan identity:grant-role <ceo-email> ceo
+
+# 8. File permissions (every file is private: do not run storage:link)
+chown -R www-data: storage bootstrap/cache && chmod -R ug+rwX storage bootstrap/cache
+
+# 9. Caches, then the checks that must pass before traffic is switched
+php artisan optimize
+php artisan about                 # Environment = production, Debug = OFF
+php artisan hr:production-check
+```
+
+Then set up the web server (HTTPS only), the queue worker and the scheduler (DEPLOYMENT.md sections 6–8). After the
+first sign-in, the system administrator changes the initial password and `HR_ADMIN_PASSWORD` is removed from `.env`.
+
+**Updating a running server** (take a database backup first, and read `CHANGELOG.md` for one-time steps):
+
+```bash
+cd /srv/hr-back
+php artisan down --retry=60
+git pull
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan identity:sync-role-defaults
+php artisan optimize
+php artisan queue:restart
+php artisan up
+php artisan hr:production-check
+```
+
 ## Running
 
 | Process | Command |
