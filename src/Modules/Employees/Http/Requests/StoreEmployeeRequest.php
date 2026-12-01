@@ -57,6 +57,12 @@ final class StoreEmployeeRequest extends FormRequest
         }
     }
 
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['fingerprint_id.unique' => __('attendance_import.fingerprint_taken')];
+    }
+
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {

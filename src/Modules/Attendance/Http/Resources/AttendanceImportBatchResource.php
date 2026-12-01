@@ -33,7 +33,7 @@ final class AttendanceImportBatchResource extends JsonResource
         return [
             'id' => $this->id,
             'file_name' => $this->file_name,
-            /** attlog | csv */
+            /** attlog | csv | json (rows sent by the frontend) */
             'format' => $this->format,
             /** Non-blank data lines (the CSV header isn't counted). */
             'rows_total' => $this->rows_total,
@@ -51,6 +51,12 @@ final class AttendanceImportBatchResource extends JsonResource
                 'reason' => $line['reason'],
                 'message' => __('attendance_import.invalid.'.$line['reason']),
             ], $this->invalid_lines ?? []),
+            /** @var int New punches stored, matched or not (rows_imported + rows_unmatched). */
+            'inserted' => $this->rows_imported + $this->rows_unmatched,
+            /** @var int Already stored, ignored (same as rows_duplicate). */
+            'duplicates' => $this->rows_duplicate,
+            /** @var list<FingerprintResource> Only on the upload answer: fingerprint IDs of this file that no employee holds yet. */
+            'unmapped' => $this->whenLoaded('unmappedFingerprints', fn () => FingerprintResource::collection($this->resource->getRelation('unmappedFingerprints'))->resolve($request)),
             'imported_by_user_id' => $this->imported_by_user_id,
             /** Summary (display fields only; null when you may not open it). */
             'imported_by' => Summaries::user($this->resource->importedBy, self::viewerOf($request)),

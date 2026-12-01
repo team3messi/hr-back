@@ -2,7 +2,8 @@
 
 How to install hr-back on a server and keep it healthy. The configuration template is the root
 [`.env.example`](../.env.example); every production value is noted there inline. The mandatory pre-launch security
-checklist is the "Pre-launch checklist" in [`SECURITY.md`](SECURITY.md).
+checklist is the "Pre-launch checklist" in [`SECURITY.md`](SECURITY.md). A step-by-step handoff in Arabic, including how
+to create the first HR member and CEO and how accounts are given out afterwards, is [`DEPLOY_HANDOFF.md`](DEPLOY_HANDOFF.md).
 
 ## 1. Decisions before the server exists
 
@@ -69,11 +70,16 @@ php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createV
 6. **First system administrator:** created by `db:seed` from `HR_ADMIN_NAME`, `HR_ADMIN_EMAIL` and
    `HR_ADMIN_PASSWORD` (an initial password). Sign in and change it at once (there is no forced change, V36); then remove
    `HR_ADMIN_PASSWORD` from `.env`.
+<<<<<<< Updated upstream
 7. **First HR member (V52):** the system admin cannot create employees, so create the first HR member on the server:
    `php artisan identity:create-first-hr --name="<full name in Arabic>" --email=<email> --gender=<male|female>`
    (optional: `--name-en`, `--department-code` (default `HR`), `--department`, `--job-title`, `--hire-date`). It
    creates the department and job title when missing, the employee and an account with the `hr` role, and prints a
    one-time password once. It runs only while no account holds `hr`; audited. HR then adds the employees in the app.
+=======
+7. **First HR member:** nobody can add employees before an HR member exists, so the first one is created once from
+   the server (`CreateEmployee` in tinker, then `identity:grant-role <email> hr`); see `DEPLOY_HANDOFF.md` §7.2.
+>>>>>>> Stashed changes
    **First CEO:** `php artisan identity:grant-role <email> ceo` (an account linked to an employee record). The CEO
    then grants the other protected roles in the app (decision V6). `identity:revoke-role` moves a seat later.
 8. **File permissions:** `chown -R www-data: storage bootstrap/cache` and `chmod -R ug+rwX` on both (this includes
@@ -211,7 +217,7 @@ time so a crash never blocks it for long. Times are Asia/Baghdad. `php artisan s
 | `leave:accrue-monthly` | 1st of the month, 00:10 | Monthly leave accrual |
 | `leave:grant-yearly` | daily 00:20 | Posts the current year's leave grants (sick leave), new hires included |
 | `performance:open-cycle` | daily 00:30 | Opens last month's evaluation cycle on the 1st; catches up |
-| `leave:carry-over` | 1 January, 00:30 | Carries unused leave into the next year and forfeits the rest |
+| `leave:carry-over` | 1 January, 00:30 | Carries unused leave into the next year (in full since V48, up to the type's cap) |
 | `leave:complete` | daily 00:40 | Marks approved leave whose last day has passed as completed |
 | `warnings:response-deadlines` | daily 00:45 | Moves warning cases whose 3-working-day response window ended to "awaiting proposal" and notifies HR |
 | `performance:year-end-summary` | daily 02:00 | Year summaries in January, after December's escalation day |

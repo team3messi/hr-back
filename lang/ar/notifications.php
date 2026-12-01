@@ -8,6 +8,7 @@ return [
         'leave' => 'الإجازة',
         'administrative_need' => 'الاحتياج الإداري',
         'fingerprint_correction' => 'تصحيح البصمة',
+        'store_item' => 'المواد المخزنية',
         'memo' => 'المطالعة',
     ],
     'approval' => [

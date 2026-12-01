@@ -17,6 +17,7 @@ use Modules\Shared\OpenApi\ConditionalResourceFields;
 use Modules\Shared\OpenApi\ModuleTags;
 use Modules\Shared\OpenApi\SharedNotFoundResponse;
 use Modules\Shared\OpenApi\UnionDiscriminators;
+use Modules\Shared\Services\OwnRecordGuard;
 use Modules\Shared\Services\Settings;
 use Modules\Shared\Validation\DateSafeValidator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -61,13 +62,18 @@ final class SharedServiceProvider extends ModuleServiceProvider
         });
 
         // BE-03 / V28: Laravel's DEFAULT 403 text ("This action is unauthorized.", a policy or form-request denial with
-        // no message of its own) follows the request language on the API; custom denial messages stay untouched.
+        // no message of its own) follows the request language on the API; custom denial messages stay untouched. When
+        // the refusal is about the caller's own record (G-10 / H-04, OwnRecordGuard), it says so with code own_record.
         $this->app->make(ExceptionHandler::class)->renderable(function (AccessDeniedHttpException $e, Request $request): ?JsonResponse {
             $default = in_array($e->getMessage(), ['', 'This action is unauthorized.', (string) __('This action is unauthorized.')], true);
 
-            return $default && ($request->is('api/*') || $request->expectsJson())
-                ? response()->json(['message' => __('http.forbidden')], 403)
-                : null;
+            if (! $default || ! ($request->is('api/*') || $request->expectsJson())) {
+                return null;
+            }
+
+            return $request->attributes->get(OwnRecordGuard::DENIED) === true
+                ? response()->json(['message' => __('http.own_record'), 'code' => 'own_record'], 403)
+                : response()->json(['message' => __('http.forbidden')], 403);
         });
 
         // V28: Laravel's DEFAULT 401 ("Unauthenticated.") and throttle 429 ("Too Many Attempts.") follow the request

@@ -8,6 +8,7 @@ return [
         'leave' => 'leave',
         'administrative_need' => 'administrative need',
         'fingerprint_correction' => 'fingerprint correction',
+        'store_item' => 'store item',
         'memo' => 'memo',
     ],
     'approval' => [

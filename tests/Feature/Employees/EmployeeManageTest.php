@@ -185,6 +185,32 @@ describe('POST employees', function () {
     });
 });
 
+describe('the fingerprint ID is optional', function () {
+    it('creates employees without one, with an empty string or null (two of them, so nothing collides), and stores null', function () {
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
+
+        $this->postJson('/api/v1/employees', newEmployeePayload())
+            ->assertCreated()->assertJsonPath('data.fingerprint_id', null);
+        $this->postJson('/api/v1/employees', newEmployeePayload(['employee_number' => 'E-9002', 'email' => 'two@example.com', 'fingerprint_id' => '']))
+            ->assertCreated()->assertJsonPath('data.fingerprint_id', null);
+        $this->postJson('/api/v1/employees', newEmployeePayload(['employee_number' => 'E-9003', 'email' => 'three@example.com', 'fingerprint_id' => null]))
+            ->assertCreated()->assertJsonPath('data.fingerprint_id', null);
+
+        expect(Employee::query()->whereNull('fingerprint_id')->count())->toBe(3);
+    });
+
+    it('lets an update clear it with an empty string, or leave it out', function () {
+        Sanctum::actingAs(userWithRoles([Role::Hr]));
+        $employee = Employee::factory()->create(['fingerprint_id' => '31']);
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['phone' => '0770 000 0000'])->assertOk();
+        expect($employee->refresh()->fingerprint_id)->toBe('31');
+
+        $this->patchJson("/api/v1/employees/{$employee->id}", ['fingerprint_id' => ''])->assertOk()->assertJsonPath('data.fingerprint_id', null);
+        expect($employee->refresh()->fingerprint_id)->toBeNull();
+    });
+});
+
 describe('fingerprint IDs ignore leading zeros (owner decision)', function () {
     it('stores the normalized ID and refuses one that only differs by leading zeros, on create', function () {
         Sanctum::actingAs(userWithRoles([Role::Hr]));

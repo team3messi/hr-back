@@ -60,7 +60,7 @@ it('G-47: an upper-case form of one\'s own id never changes the outcome of a sel
         'manager of a department: oneself' => [$w->admin, 'PATCH', fn ($id) => "/api/v1/departments/{$w->it->id}", fn ($id) => ['manager_employee_id' => $id($self($w->admin))]],
         'new department headed by oneself' => [$w->admin, 'POST', fn ($id) => '/api/v1/departments', fn ($id) => ['code' => 'SELF1', 'name_ar' => 'قسم', 'manager_employee_id' => $id($self($w->admin))]],
         'manual punch for oneself' => [$w->admin, 'POST', fn ($id) => '/api/v1/attendance/punches', fn ($id) => ['employee_id' => $id($self($w->admin)), 'punched_at' => '2026-11-22 08:00', 'reason' => 'x']],
-        'unmatched punches linked to oneself' => [$w->admin, 'POST', fn ($id) => '/api/v1/attendance/unmatched-punches/link', fn ($id) => ['fingerprint_id' => '7777', 'employee_id' => $id($self($w->admin))]],
+        'fingerprint id linked to oneself' => [$w->admin, 'PUT', fn ($id) => '/api/v1/attendance/fingerprints/7777', fn ($id) => ['employee_id' => $id($self($w->admin))]],
         'schedule override targeting oneself' => [$w->admin, 'PATCH', fn ($id) => "/api/v1/schedule-overrides/{$override->id}", fn ($id) => ['employee_ids' => [$id($self($w->admin))]]],
         'handover to oneself' => [$keeper, 'POST', fn ($id) => '/api/v1/handovers', fn ($id) => ['recipient_type' => 'employee', 'recipient_id' => $id($self($keeper)), 'reason' => 'kit', 'lines' => [['item_id' => $paper->id, 'quantity' => 1]]]],
         'custody transferred to oneself' => [$keeper, 'POST', fn ($id) => "/api/v1/custody/{$custody->id}/transfer", fn ($id) => ['to_type' => 'employee', 'to_id' => $id($self($keeper))]],

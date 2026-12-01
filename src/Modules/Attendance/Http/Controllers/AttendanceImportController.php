@@ -7,6 +7,7 @@ namespace Modules\Attendance\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Attendance\Actions\ImportAttendanceFile;
+use Modules\Attendance\Actions\ListFingerprints;
 use Modules\Attendance\Actions\ListImportBatches;
 use Modules\Attendance\Actions\ShowImportBatch;
 use Modules\Attendance\Http\Requests\ImportAttendanceFileRequest;
@@ -25,20 +26,23 @@ final class AttendanceImportController
      *
      * Requires `attendance.manage` (hr). multipart/form-data, max 5 MB: ZKTeco's attendance log export
      * (`attlog`: tab-separated user ID, `Y-m-d H:i:s`, other columns ignored) or a CSV with the header
-     * `fingerprint_id,punched_at`. Times are Asia/Baghdad. Duplicates are ignored, unknown fingerprint IDs go to the
-     * unmatched list, invalid lines (including punches more than 5 minutes in the future or older than 2 years) are counted and the first 20
+     * `fingerprint_id,punched_at`. Times are Asia/Baghdad. Duplicates are ignored, unknown fingerprint IDs are stored unmatched (the answer lists them in `unmapped`), invalid lines (including punches more than 5 minutes in the future or older than 2 years) are counted and the first 20
      * are kept with their line numbers. Times: `Y-m-d H:i:s` or `Y-m-d H:i`.
      * 422 only when the whole file can't be read (empty, unknown format, CSV without the header).
      */
-    public function store(ImportAttendanceFileRequest $request, ImportAttendanceFile $action): JsonResponse
+    public function store(ImportAttendanceFileRequest $request, ImportAttendanceFile $action, ListFingerprints $fingerprints): JsonResponse
     {
         $user = $request->user();
 
-        return (new AttendanceImportBatchResource($action->handle(
+        $batch = $action->handle(
             $request->uploadedFile(),
             $request->importFormat(),
             $user instanceof User ? $user->id : null,
-        )))->response()->setStatusCode(201);
+        );
+        // The IDs of this file that still belong to nobody, for the linking screen shown right after the upload.
+        $batch->setRelation('unmappedFingerprints', collect($fingerprints->handle(true, null, $batch->id)));
+
+        return (new AttendanceImportBatchResource($batch))->response()->setStatusCode(201);
     }
 
     /**

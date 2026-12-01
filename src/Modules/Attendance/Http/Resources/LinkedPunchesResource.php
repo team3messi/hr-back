@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * The result of linking a fingerprint ID to an employee.
  *
- * @property array{employee_id: string, fingerprint_id: string, linked_punches: int, dates: list<string>} $resource
+ * @property array{employee_id: string|null, fingerprint_id: string, linked_punches: int, dates: list<string>} $resource
  */
 final class LinkedPunchesResource extends JsonResource
 {
@@ -18,6 +18,7 @@ final class LinkedPunchesResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            /** @var string|null The employee now holding the ID; null after an unlink. */
             'employee_id' => $this->resource['employee_id'],
             'fingerprint_id' => $this->resource['fingerprint_id'],
             /**

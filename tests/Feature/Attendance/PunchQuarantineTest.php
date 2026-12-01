@@ -41,18 +41,18 @@ it('quarantines device punches older than the correction window or beyond the fu
         ->and(AttendancePunch::query()->valid()->count())->toBe(2);
 });
 
-it('keeps quarantined unmatched punches out of the unmatched list until released', function () {
+it('keeps quarantined unmatched punches out of the unmapped fingerprint list until released', function () {
     qPush("555\t2026-11-01 08:00:00\t0\t1\n")->assertOk();
     Sanctum::actingAs($this->hr);
 
-    $this->getJson('/api/v1/attendance/unmatched-punches')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/attendance/fingerprints?unmapped=1')->assertOk()->assertJsonCount(0, 'data');
     $this->getJson("/api/v1/attendance/quarantined-punches?device_id={$this->device->id}")->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_quarantined', true)->assertJsonPath('data.0.quarantine_reason', 'backdated');
 
     $punch = AttendancePunch::query()->sole();
     $this->postJson("/api/v1/attendance/quarantined-punches/{$punch->id}/release", ['reason' => 'outage'])->assertOk()
         ->assertJsonPath('data.is_quarantined', false);
-    $this->getJson('/api/v1/attendance/unmatched-punches')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/v1/attendance/fingerprints?unmapped=1')->assertOk()->assertJsonCount(1, 'data');
 });
 
 it('never lists an HR member\'s own quarantined punches to them; a second release is 422', function () {

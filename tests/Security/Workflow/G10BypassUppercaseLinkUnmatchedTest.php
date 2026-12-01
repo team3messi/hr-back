@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /*
  * BYPASS PROBE (re-verification, belongs in tests/Security/Workflow/). G-10 / H-04 linking unmatched punches to oneself.
- * Fix: LinkUnmatchedPunchesRequest.php:19-29 → OwnRecordGuard::isOwn compares the RAW employee_id with ===. The rule
- * ['uuid', Rule::exists('employees','id')] accepts strtoupper(own id); LinkUnmatchedPunches.php:37 finds the employee
+ * Fix: RelinkFingerprintRequest (was LinkUnmatchedPunchesRequest) → OwnRecordGuard::isOwn compares the RAW employee_id with ===. The rule
+ * ['uuid', Rule::exists('employees','id')] accepts strtoupper(own id); RelinkFingerprint finds the employee
  * (whereKey on uuid is case-insensitive), sets the HR member's own fingerprint_id and assigns the punches.
  * Chain: a back-dated/unmatched punch under a spare PIN (e.g. released from quarantine as "unmatched", which needs no
  * own-check, QuarantineRequest.php:33-35) → HR links that PIN to itself.
@@ -32,7 +32,7 @@ it('G-10 bypass: HR cannot link unmatched punches to itself by upper-casing its 
     $punch = AttendancePunch::factory()->unmatched('555')->at('2026-11-22 07:55:00')->create();
     Sanctum::actingAs(userWithRoles([Role::Hr], employee: $self));
 
-    $status = $this->postJson('/api/v1/attendance/unmatched-punches/link', ['fingerprint_id' => '555', 'employee_id' => strtoupper($self->id)])->status();
+    $status = $this->putJson('/api/v1/attendance/fingerprints/555', ['employee_id' => strtoupper($self->id)])->status();
 
     expect($status)->toBeIn([403, 422])
         ->and($punch->fresh()->employee_id)->toBeNull()

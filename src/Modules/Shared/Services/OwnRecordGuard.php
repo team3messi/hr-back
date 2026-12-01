@@ -21,7 +21,13 @@ final class OwnRecordGuard
     {
         $employeeId = self::canonical($employee instanceof Employee ? $employee->id : $employee);
 
-        if (! $actor->is_active || self::isOwn($actor, $employeeId)) {
+        if (! $actor->is_active) {
+            return false;
+        }
+
+        if (self::isOwn($actor, $employeeId)) {
+            self::markDenied();
+
             return false;
         }
 
@@ -30,6 +36,21 @@ final class OwnRecordGuard
         }
 
         return self::executiveFallback($actor, $employeeId);
+    }
+
+    /** The request attribute set when a refusal is about the caller's own record. */
+    public const string DENIED = 'own_record_denied';
+
+    /**
+     * Notes that this request was refused (or would be) because the record is the caller's own. A 403 that ends the
+     * request then says so, with code `own_record` (bootstrap/app.php), instead of the generic refusal. A request that
+     * succeeds is unaffected: the same check also hides buttons (abilities) on ordinary reads.
+     */
+    public static function markDenied(): void
+    {
+        if (app()->bound('request')) {
+            request()->attributes->set(self::DENIED, true);
+        }
     }
 
     /** Ids are compared CANONICALLY (security audit re-verification: an upper-cased uuid is the same row). */
