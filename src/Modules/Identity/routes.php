@@ -29,6 +29,7 @@ Route::prefix('auth')->group(function (): void {
         Route::get('me', [AuthController::class, 'me'])->name('auth.me');
         Route::patch('me/locale', [AuthController::class, 'updateLocale'])->name('auth.me.locale');
         Route::post('change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
+        Route::post('change-email', [AuthController::class, 'changeEmail'])->middleware(['account.usable', 'throttle:6,1'])->name('auth.change-email'); // V49
     });
 });
 

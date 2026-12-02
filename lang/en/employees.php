@@ -10,6 +10,7 @@ return [
     'terminated_at_too_early' => 'The termination date cannot be before :date.',
     'no_employee_record' => 'Your account has no employee record.',
     'no_photo' => 'This employee has no photo.',
+    'contract_photos_required' => 'Attach at least one photo of the contract.',
     'no_contract_file' => 'This contract has no file.',
     'contract_end_required' => 'An end date is required for fixed-term and trainee contracts.',
     'contract_end_before_start' => 'The end date cannot be before the start date.',

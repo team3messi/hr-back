@@ -26,6 +26,12 @@ final class LeaveBalancePolicy
 
     public const string QUOTE = 'leave.quote';
 
+    /** V53: the employee's own year-end choice (carry over or payout). */
+    public const string CHOOSE_YEAR_END = 'leave.year-end.choose';
+
+    /** V53: HR's list of year-end payouts. */
+    public const string VIEW_PAYOUTS = 'leave.payouts.view';
+
     public function view(User $user, Employee $employee): bool
     {
         return $user->employee_id === $employee->id
@@ -37,6 +43,17 @@ final class LeaveBalancePolicy
     public function manage(User $user, Employee $employee): bool
     {
         return OwnRecordGuard::mayActOn($user, $employee, Permission::LeaveBalancesManage);
+    }
+
+    /** Only the employee themself chooses, never on someone else's behalf. */
+    public function chooseYearEnd(User $user, Employee $employee): bool
+    {
+        return $user->employee_id === $employee->id;
+    }
+
+    public function viewPayouts(User $user): bool
+    {
+        return $user->can(Permission::LeaveBalancesManage->value);
     }
 
     public function viewTeam(User $user): bool

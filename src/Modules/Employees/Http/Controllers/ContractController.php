@@ -13,15 +13,19 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Actions\CreateContract;
 use Modules\Employees\Actions\CreateContractFileUrl;
+use Modules\Employees\Actions\CreateContractPhotoUrl;
+use Modules\Employees\Actions\CreateContractWithPhotos;
 use Modules\Employees\Actions\DeleteContract;
 use Modules\Employees\Actions\ListContracts;
 use Modules\Employees\Actions\UpdateContract;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Http\Requests\PaginationRequest;
 use Modules\Employees\Http\Requests\StoreContractRequest;
+use Modules\Employees\Http\Requests\StoreContractWithPhotosRequest;
 use Modules\Employees\Http\Requests\UpdateContractRequest;
 use Modules\Employees\Http\Resources\ContractResource;
 use Modules\Employees\Models\Contract;
+use Modules\Employees\Models\ContractPhoto;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
@@ -67,6 +71,47 @@ final class ContractController extends Controller
             $this->uploadedFile($request),
             $salary,
         )->load(Contract::SUMMARY));
+    }
+
+    /**
+     * Add a contract with its photos.
+     *
+     * Requires `contracts.manage`, never one's own. multipart/form-data: `employee_id`, `type`, `starts_on` and
+     * `photos[]` (1–10 files, PDF/JPG/PNG, 10 MB each) are required; `ends_on` is required for `fixed_term` and
+     * `trainee`. Contracts of one employee may not overlap.
+     */
+    public function storeWithPhotos(StoreContractWithPhotosRequest $request, CreateContractWithPhotos $action): ContractResource
+    {
+        $employee = Employee::query()->findOrFail($request->string('employee_id')->toString());
+
+        /** @status 201 */
+        return new ContractResource($action->handle(
+            $employee,
+            EmploymentType::from($request->string('type')->toString()),
+            $request->string('starts_on')->toString(),
+            $request->filled('ends_on') ? $request->string('ends_on')->toString() : null,
+            $request->filled('notes') ? $request->string('notes')->toString() : null,
+            $request->filled('salary') ? $request->string('salary')->toString() : null,
+            $request->photos(),
+        )->load(Contract::SUMMARY));
+    }
+
+    /**
+     * Get a link to a contract photo.
+     *
+     * Same access as viewing the contract. A signed URL valid for 5 minutes; the download is audited.
+     *
+     * @response array{data: array{url: string, expires_at: string}}
+     */
+    public function photo(Request $request, Contract $contract, ContractPhoto $photo, CreateContractPhotoUrl $action): JsonResponse
+    {
+        // Unknown and forbidden answer the same (M-1).
+        abort_unless(Gate::allows('view', $contract) && $photo->contract_id === $contract->id, 404);
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return response()->json(['data' => $action->handle($photo, $user)]);
     }
 
     /**

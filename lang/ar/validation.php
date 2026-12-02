@@ -224,6 +224,8 @@ return [
         'employee_ids' => 'الموظفون',
         'employee_ids.*' => 'الموظف',
         'employee_number' => 'الرقم الوظيفي',
+        'photos' => 'صور العقد',
+        'photos.*' => 'صورة العقد',
         'fingerprint_id' => 'رقم البصمة',
         'full_name_ar' => 'الاسم الكامل بالعربية',
         'full_name_en' => 'الاسم الكامل بالإنجليزية',

@@ -53,6 +53,7 @@ it('without carry-over: remaining is the accrual alone and the identity holds', 
 
 it('with carry-over: all of last year\'s leftover arrives (V48, no cap) and shows as carried_over', function () {
     $before = be07Annual($this->employee);
+    lvChooseCarryOver($this->employee, 2025); // V53: else the year closes as a payout
     $this->travelTo('2026-01-01 00:30:00');
     app(RunCarryOver::class)->handle(2025);
     $this->travelTo('2026-11-19 10:00:00');

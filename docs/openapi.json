@@ -567,6 +567,90 @@
                 }
             }
         },
+        "/auth/change-email": {
+            "post": {
+                "operationId": "auth.change-email",
+                "description": "Your own login email (V49), with your current password. With the email service on, nothing changes until the\nlink sent to the NEW address is used (`status: confirmation_sent`). Without it the change applies at once\n(`status: applied`): every session ends and this device gets a new one (new access `token` and refresh\ncookie). 422 for a wrong password or an address already in use.",
+                "summary": "Change my email",
+                "tags": [
+                    "Accounts & access"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeMyEmailRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "applied",
+                                                        "confirmation_sent"
+                                                    ]
+                                                },
+                                                "token": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "token"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/password-reset-requests": {
             "get": {
                 "operationId": "password-reset-requests.index",
@@ -6283,7 +6367,7 @@
                 }
             },
             "put": {
-                "operationId": "modules.calendar.workSchedule.update_78",
+                "operationId": "modules.calendar.workSchedule.update_82",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6356,7 +6440,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.workSchedule.update_79",
+                "operationId": "modules.calendar.workSchedule.update_83",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6758,7 +6842,7 @@
         },
         "/schedule-assignments/{assignment}": {
             "put": {
-                "operationId": "modules.calendar.scheduleAssignment.update_83",
+                "operationId": "modules.calendar.scheduleAssignment.update_87",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -6832,7 +6916,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleAssignment.update_84",
+                "operationId": "modules.calendar.scheduleAssignment.update_88",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -7231,7 +7315,7 @@
         },
         "/schedule-overrides/{override}": {
             "put": {
-                "operationId": "modules.calendar.scheduleOverride.update_88",
+                "operationId": "modules.calendar.scheduleOverride.update_92",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7335,7 +7419,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleOverride.update_89",
+                "operationId": "modules.calendar.scheduleOverride.update_93",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7999,7 +8083,7 @@
         },
         "/holidays/{holiday}": {
             "put": {
-                "operationId": "modules.calendar.holiday.update_96",
+                "operationId": "modules.calendar.holiday.update_100",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -8061,7 +8145,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.holiday.update_97",
+                "operationId": "modules.calendar.holiday.update_101",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -17283,6 +17367,7 @@
                                                                 "type": "object",
                                                                 "required": [
                                                                     "employee",
+                                                                    "photos",
                                                                     "created_by"
                                                                 ]
                                                             }
@@ -20274,6 +20359,7 @@
                                                                 "type": "object",
                                                                 "required": [
                                                                     "employee",
+                                                                    "photos",
                                                                     "created_by"
                                                                 ]
                                                             }
@@ -20465,6 +20551,7 @@
                                                         "type": "object",
                                                         "required": [
                                                             "employee",
+                                                            "photos",
                                                             "created_by"
                                                         ]
                                                     }
@@ -20657,6 +20744,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "employee",
+                                                        "photos",
                                                         "created_by"
                                                     ]
                                                 }
@@ -21228,6 +21316,7 @@
                                                         "type": "object",
                                                         "required": [
                                                             "employee",
+                                                            "photos",
                                                             "created_by"
                                                         ]
                                                     }
@@ -21370,6 +21459,68 @@
                         "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
+            },
+            "post": {
+                "operationId": "contracts.store",
+                "description": "Requires `contracts.manage`, never one's own. multipart/form-data: `employee_id`, `type`, `starts_on` and\n`photos[]` (1\u201310 files, PDF/JPG/PNG, 10 MB each) are required; `ends_on` is required for `fixed_term` and\n`trainee`. Contracts of one employee may not overlap.",
+                "summary": "Add a contract with its photos",
+                "tags": [
+                    "Employees"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreContractWithPhotosRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ContractResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ContractResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "employee",
+                                                        "photos",
+                                                        "created_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
             }
         },
         "/contracts/{contract}": {
@@ -21418,6 +21569,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "employee",
+                                                        "photos",
                                                         "created_by"
                                                     ]
                                                 }
@@ -21494,6 +21646,76 @@
                         "in": "path",
                         "required": true,
                         "description": "The contract ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "url": {
+                                                    "type": "string"
+                                                },
+                                                "expires_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "url",
+                                                "expires_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/contracts/{contract}/photos/{photo}": {
+            "get": {
+                "operationId": "contracts.photo",
+                "description": "Same access as viewing the contract. A signed URL valid for 5 minutes; the download is audited.",
+                "summary": "Get a link to a contract photo",
+                "tags": [
+                    "Employees"
+                ],
+                "parameters": [
+                    {
+                        "name": "contract",
+                        "in": "path",
+                        "required": true,
+                        "description": "The contract ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "description": "The photo ID",
                         "schema": {
                             "type": "string",
                             "format": "uuid"
@@ -21624,6 +21846,87 @@
                 "parameters": [
                     {
                         "name": "contract",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "user",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    }
+                }
+            }
+        },
+        "/files/contracts/{contract}/photos/{photo}": {
+            "get": {
+                "operationId": "contracts.photo.download",
+                "description": "Use the URL returned by `GET contracts/{id}/photos/{photo}`. Each download is logged.",
+                "summary": "Contract photo (signed URL)",
+                "tags": [
+                    "Employees"
+                ],
+                "parameters": [
+                    {
+                        "name": "contract",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "photo",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -25243,6 +25546,151 @@
                 }
             }
         },
+        "/employees/{employee}/leave-year-end": {
+            "get": {
+                "operationId": "employees.leave-year-end.index",
+                "description": "Whoever may see the employee's balances. One row per annual leave type for the current year (chosen or\nnot, with the expected remaining days and whether the December window is open), plus the previous year's\npayout rows with their HR status.",
+                "summary": "The employee's year-end choices",
+                "tags": [
+                    "Leave"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/employees/{employee}/leave-year-end/{leaveType}": {
+            "put": {
+                "operationId": "employees.leave-year-end.choose",
+                "description": "The employee themself, in December of the current year (until 31 December; may change it). All of the\nremaining days are carried over or paid out. 403 for anyone else; 422 outside December or for a type\nthat is not closed at year end.",
+                "summary": "Choose what happens to the remaining days at year end",
+                "tags": [
+                    "Leave"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "leaveType",
+                        "in": "path",
+                        "required": true,
+                        "description": "The leave type ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChooseYearEndRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`YearEndChoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/YearEndChoiceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/leave-entitlements/{entitlement}": {
             "delete": {
                 "operationId": "leave-entitlements.destroy",
@@ -26363,6 +26811,327 @@
                                                     ]
                                                 }
                                             ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/leave-payouts": {
+            "get": {
+                "operationId": "leave-payouts.index",
+                "description": "Requires `leave_balances.manage`. Pending first. Filters: `status`, `year`.",
+                "summary": "Year-end payouts (HR)",
+                "tags": [
+                    "Leave"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/PayoutStatus"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 2000,
+                            "maximum": 2100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `YearEndChoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/YearEndChoiceResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/leave-payouts/{payout}/approve": {
+            "post": {
+                "operationId": "leave-payouts.approve",
+                "description": "`leave_balances.manage`, never one's own (403). The days stay deducted from the closed year; the money is\npaid outside the system. 422 when not pending.",
+                "summary": "Approve a year-end payout",
+                "tags": [
+                    "Leave"
+                ],
+                "parameters": [
+                    {
+                        "name": "payout",
+                        "in": "path",
+                        "required": true,
+                        "description": "The payout ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DecidePayoutRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`YearEndChoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/YearEndChoiceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/leave-payouts/{payout}/reject": {
+            "post": {
+                "operationId": "leave-payouts.reject",
+                "description": "As approve, with a required `note`. The days are carried over to the next year instead.",
+                "summary": "Reject a year-end payout",
+                "tags": [
+                    "Leave"
+                ],
+                "parameters": [
+                    {
+                        "name": "payout",
+                        "in": "path",
+                        "required": true,
+                        "description": "The payout ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DecidePayoutRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`YearEndChoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/YearEndChoiceResource"
                                         }
                                     },
                                     "required": [
@@ -39357,6 +40126,10 @@
                     "moved_to_next_year": {
                         "type": "number"
                     },
+                    "paid_out": {
+                        "type": "number",
+                        "description": "V53: days of the closed year taken as a payout (pending or approved HR approval)."
+                    },
                     "adjustments": {
                         "type": "number",
                         "description": "Manual adjustments and correction refunds (signed)."
@@ -39379,7 +40152,7 @@
                     },
                     "remaining": {
                         "type": "number",
-                        "description": "BE-07: what can still be requested. Days: opening + accrued + granted + carried_over \u2212 forfeited \u2212\nmoved_to_next_year + adjustments \u2212 used \u2212 pending. Hourly leave (a month's quota): entitlement \u2212 used \u2212\npending."
+                        "description": "BE-07: what can still be requested. Days: opening + accrued + granted + carried_over \u2212 forfeited \u2212 paid_out \u2212\nmoved_to_next_year + adjustments \u2212 used \u2212 pending. Hourly leave (a month's quota): entitlement \u2212 used \u2212\npending."
                     }
                 },
                 "required": [
@@ -39394,6 +40167,7 @@
                     "carried_over",
                     "forfeited",
                     "moved_to_next_year",
+                    "paid_out",
                     "adjustments",
                     "used",
                     "reserved",
@@ -39860,6 +40634,26 @@
                 ],
                 "title": "ChangeFaultReportStatusRequest"
             },
+            "ChangeMyEmailRequest": {
+                "type": "object",
+                "description": "V49: change my own email. The current password is required and a wrong one counts as a failed guess, sharing the\nbudget of change-password (5 per minute per account, then 429).",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "current_password": {
+                        "type": "string",
+                        "description": "bail: a non-string never reaches current_password (L-ARR1)."
+                    }
+                },
+                "required": [
+                    "email",
+                    "current_password"
+                ],
+                "title": "ChangeMyEmailRequest"
+            },
             "ChangePasswordRequest": {
                 "type": "object",
                 "description": "G-14 (re-verification): a wrong `current_password` counts as a failed guess. After 5 per minute per account the\nendpoint answers 429 until the minute passes, so a stolen access token is not an unlimited password oracle.",
@@ -39900,6 +40694,19 @@
                     "status"
                 ],
                 "title": "ChangeStatusRequest"
+            },
+            "ChooseYearEndRequest": {
+                "type": "object",
+                "properties": {
+                    "choice": {
+                        "description": "`carry_over` (the remaining days move to next year) or `payout` (paid instead; HR approves).",
+                        "$ref": "#/components/schemas/YearEndChoice"
+                    }
+                },
+                "required": [
+                    "choice"
+                ],
+                "title": "ChooseYearEndRequest"
             },
             "CircularRecipientResource": {
                 "type": "object",
@@ -41947,6 +42754,25 @@
                             "null"
                         ]
                     },
+                    "photos": {
+                        "type": "array",
+                        "description": "The contract's photos, in upload order; get each from `GET contracts/{id}/photos/{photo}`.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        }
+                    },
                     "notes": {
                         "type": [
                             "string",
@@ -43189,6 +44015,20 @@
                     "note"
                 ],
                 "title": "DecideImportDisputeRequest"
+            },
+            "DecidePayoutRequest": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Required to reject.",
+                        "maxLength": 2000
+                    }
+                },
+                "title": "DecidePayoutRequest"
             },
             "DecideReturnRequest": {
                 "type": "object",
@@ -49178,7 +50018,7 @@
                         "type": "string"
                     },
                     "kind": {
-                        "description": "opening | accrual | grant | carry_over | carry_over_forfeit | adjustment | correction_refund",
+                        "description": "opening | accrual | grant | carry_over | carry_over_forfeit | adjustment | correction_refund\n| |\n|---|\n| `opening` <br/>  |\n| `accrual` <br/>  |\n| `grant` <br/>  |\n| `carry_over` <br/>  |\n| `carry_over_forfeit` <br/>  |\n| `adjustment` <br/>  |\n| `correction_refund` <br/>  |\n| `payout` <br/> V53: the closed year's remaining days taken as a payout instead of carried over (year end, 31 December). |",
                         "$ref": "#/components/schemas/LedgerKind"
                     },
                     "year": {
@@ -49253,6 +50093,7 @@
             },
             "LedgerKind": {
                 "type": "string",
+                "description": "| |\n|---|\n| `opening` <br/>  |\n| `accrual` <br/>  |\n| `grant` <br/>  |\n| `carry_over` <br/>  |\n| `carry_over_forfeit` <br/>  |\n| `adjustment` <br/>  |\n| `correction_refund` <br/>  |\n| `payout` <br/> V53: the closed year's remaining days taken as a payout instead of carried over (year end, 31 December). |",
                 "enum": [
                     "opening",
                     "accrual",
@@ -49260,7 +50101,8 @@
                     "carry_over",
                     "carry_over_forfeit",
                     "adjustment",
-                    "correction_refund"
+                    "correction_refund",
+                    "payout"
                 ],
                 "title": "LedgerKind"
             },
@@ -50040,6 +50882,16 @@
                     "cancelled"
                 ],
                 "title": "PasswordResetRequestStatus"
+            },
+            "PayoutStatus": {
+                "type": "string",
+                "description": "V53: a year-end payout waits for HR; a rejected payout is carried over instead.\n",
+                "enum": [
+                    "pending",
+                    "approved",
+                    "rejected"
+                ],
+                "title": "PayoutStatus"
             },
             "PendingApprovalResource": {
                 "type": "object",
@@ -53445,6 +54297,66 @@
                     "starts_on"
                 ],
                 "title": "StoreContractRequest"
+            },
+            "StoreContractWithPhotosRequest": {
+                "type": "object",
+                "description": "Add a contract from the all-contracts page: the employee, the type and the contract's photos are all required.\nRequires `contracts.manage`; never one's own contract (H-04). multipart/form-data.",
+                "properties": {
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "description": "Contract type = employment type (S3).",
+                        "$ref": "#/components/schemas/EmploymentType"
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "ends_on": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "description": "Required for fixed_term and trainee; optional (open-ended) for permanent and part_time."
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "salary": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 9999999999.99
+                    },
+                    "photos": {
+                        "type": "array",
+                        "description": "The contract's photos / scanned pages: 1 to 10, PDF, JPG or PNG, max 10 MB each.",
+                        "items": {
+                            "type": "string",
+                            "format": "binary",
+                            "contentMediaType": "application/octet-stream",
+                            "description": "Maximum file size: 10240 kilobytes."
+                        },
+                        "minItems": 1,
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "employee_id",
+                    "type",
+                    "starts_on",
+                    "photos"
+                ],
+                "title": "StoreContractWithPhotosRequest"
             },
             "StoreCorrespondenceRequest": {
                 "type": "object",
@@ -57510,6 +58422,143 @@
                     "reason"
                 ],
                 "title": "WriteOffRequest"
+            },
+            "YearEndChoice": {
+                "type": "string",
+                "description": "V53: what happens to an annual leave type's remaining days at year end.\n",
+                "enum": [
+                    "carry_over",
+                    "payout"
+                ],
+                "title": "YearEndChoice"
+            },
+            "YearEndChoiceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "year": {
+                        "type": "integer"
+                    },
+                    "leave_type": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "employee": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "employee_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "department": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "employee_number",
+                            "name",
+                            "department"
+                        ]
+                    },
+                    "choice": {
+                        "type": "string",
+                        "description": "`carry_over` | `payout`.",
+                        "enum": [
+                            "carry_over",
+                            "payout"
+                        ]
+                    },
+                    "chosen_by_employee": {
+                        "type": "boolean",
+                        "description": "False when the year closed without a choice (a payout by default)."
+                    },
+                    "chosen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "days": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "The closed year's remaining days; null until the year is closed."
+                    },
+                    "status": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Payouts: `pending` | `approved` | `rejected`; null for a carry-over or before the year closes.",
+                        "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            null
+                        ]
+                    },
+                    "decided_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decision_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "year",
+                    "leave_type",
+                    "employee",
+                    "choice",
+                    "chosen_by_employee",
+                    "chosen_at",
+                    "days",
+                    "status",
+                    "decided_at",
+                    "decision_note"
+                ],
+                "title": "YearEndChoiceResource"
             },
             "YearSummaryResource": {
                 "type": "object",

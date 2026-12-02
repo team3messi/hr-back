@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Models\Contract;
+use Modules\Employees\Models\ContractPhoto;
 use Modules\Employees\Services\FinancialAttributeFilter;
 use Modules\Identity\Models\User;
 
@@ -40,6 +41,8 @@ final class ContractResource extends JsonResource
             /** Whether a signed file exists; get it from `GET contracts/{id}/file`. */
             'has_file' => $contract->file_path !== null,
             'file_original_name' => $contract->file_original_name,
+            /** @var list<array{id: string, name: string}> The contract's photos, in upload order; get each from `GET contracts/{id}/photos/{photo}`. */
+            'photos' => $this->whenLoaded('photos', fn (): array => $contract->photos->map(fn (ContractPhoto $p): array => ['id' => $p->id, 'name' => $p->file_original_name])->values()->all()),
             'notes' => $contract->notes,
             /**
              * F6: salary in IQD (string decimal, e.g. "1500000.00", or null). Present only for the employee

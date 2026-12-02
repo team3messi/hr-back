@@ -31,6 +31,8 @@ use Modules\Leave\Events\LeaveAttachmentMissing;
 use Modules\Leave\Events\LeaveCancelled;
 use Modules\Leave\Events\LeaveRecorded;
 use Modules\Leave\Events\LeaveRefunded;
+use Modules\Leave\Events\YearEndChoiceDue;
+use Modules\Leave\Events\YearEndPayoutDecided;
 use Modules\Memos\Events\IssueStatusChanged;
 use Modules\Notifications\Listeners\QueueWebPush;
 use Modules\Notifications\Listeners\RemovePushOnDeactivation;
@@ -111,6 +113,8 @@ final class NotificationsServiceProvider extends ModuleServiceProvider
         Event::listen(LeaveCancelled::class, [SendLeaveNotifications::class, 'cancelled']);
         Event::listen(LeaveRefunded::class, [SendLeaveNotifications::class, 'refunded']);
         Event::listen(LeaveAttachmentMissing::class, [SendLeaveNotifications::class, 'attachmentMissing']);
+        Event::listen(YearEndChoiceDue::class, [SendLeaveNotifications::class, 'yearEndDue']);
+        Event::listen(YearEndPayoutDecided::class, [SendLeaveNotifications::class, 'yearEndDecided']);
 
         Event::listen(StepActivated::class, [SendWorkflowNotifications::class, 'stepActivated']);
         Event::listen(StepDecided::class, [SendWorkflowNotifications::class, 'stepDecided']); // intermediate progress

@@ -15,9 +15,12 @@ use Modules\Identity\Enums\Role;
 use Modules\Identity\Models\User;
 use Modules\Leave\Enums\DayPart;
 use Modules\Leave\Enums\LeaveRequestStatus;
+use Modules\Leave\Enums\YearEndChoice;
+use Modules\Leave\Models\LeaveEntitlementDefault;
 use Modules\Leave\Models\LeaveRequest;
 use Modules\Leave\Models\LeaveRequestDay;
 use Modules\Leave\Models\LeaveType;
+use Modules\Leave\Models\LeaveYearEndChoice;
 use Modules\Leave\Services\BalanceCalculator;
 use Modules\Organization\Models\Department;
 use Modules\Workflow\Enums\StepStatus;
@@ -35,10 +38,25 @@ if (! function_exists('lvSetup')) {
     function lvSetup(): WorkSchedule
     {
         test()->seed([RolesAndPermissionsSeeder::class, LeaveSetupSeeder::class]);
+        // The calculation tests keep the pre-V53 rate of 21 days a year (1.75 a month); V53's seeded 24 days
+        // (2 a month) is asserted in YearEndTest.
+        LeaveEntitlementDefault::query()->where('leave_type_id', lvType('annual')->id)->where('amount', 24)->update(['amount' => 21]);
         $schedule = WorkSchedule::factory()->withHours()->create();
         ScheduleAssignment::factory()->create(['work_schedule_id' => $schedule->id, 'effective_from' => '2000-01-01']);
 
         return $schedule;
+    }
+
+    /** V53: the employee chose to carry $year's remaining annual leave over (else the year closes as a payout). */
+    function lvChooseCarryOver(Employee $employee, int $year): void
+    {
+        LeaveYearEndChoice::query()->create([
+            'employee_id' => $employee->id,
+            'leave_type_id' => lvType('annual')->id,
+            'year' => $year,
+            'choice' => YearEndChoice::CarryOver,
+            'chosen_at' => now(),
+        ]);
     }
 
     function lvType(string $code): LeaveType

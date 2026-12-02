@@ -607,6 +607,8 @@ requests) plus every type whose view-all permission you hold. A restricted leave
 | Leave calendar | managers (subtree, without themselves), `leave.view_all` | `GET leave-calendar?from=&to=` (≤ 93 days) | Restricted types (sick, maternity) appear to managers with the masked leave type. |
 | Balances | the employee, managers, `leave.view_all` | `GET employees/{id}/leave-balances?date=`, `GET employees/{id}/leave-balances/history?…`, team: `GET leave-balances` | Pending requests are `reserved` (already deducted from `available`). |
 | Balance admin | `leave_balances.manage` | `POST employees/{id}/leave-balances/opening`, `POST employees/{id}/leave-balances/adjustments` (reason), `GET/POST employees/{id}/leave-entitlements`, `DELETE leave-entitlements/{id}` | Opening balances for many employees at once: section 8. |
+| Year-end choice (V53) | the employee (choose, December only); whoever sees the balances (read) | `GET employees/{id}/leave-year-end`, `PUT employees/{id}/leave-year-end/{leave_type_id}` `{choice: carry_over \| payout}` | All of the remaining days either way; changeable until 31 December. No choice → payout. Show the buttons when `can_choose`. |
+| Year-end payouts (V53) | `leave_balances.manage`, never one's own | `GET leave-payouts?status=&year=`, `POST leave-payouts/{id}/approve` `{note?}`, `POST leave-payouts/{id}/reject` `{note}` | Pending first. Approve: the days stay paid out (money outside the system). Reject: carried over to the next year. |
 | Leave types | read: everyone; write: `leave_types.manage` | `GET/POST leave-types`, `PATCH leave-types/{id}`, `GET/PUT leave-types/{id}/entitlements` | Never deleted (`is_active: false`). |
 
 ### 6.9 Administrative needs and fault reports

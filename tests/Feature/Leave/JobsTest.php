@@ -82,6 +82,7 @@ describe('leave:carry-over', function () {
         $type = lvType('annual');
         $type->update(['carry_over_max' => 10]); // the seeded type carries everything (V48); this tests the cap itself
         $request = lvRequest($employee, $type, ['2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05', '2025-03-08']);
+        lvChooseCarryOver($employee, 2025);
         $calc = app(BalanceCalculator::class);
 
         $this->artisan('leave:carry-over')->assertSuccessful(); // remaining 16 → carry 10, forfeit 6
@@ -110,6 +111,7 @@ describe('leave:carry-over', function () {
         $type = lvType('annual');
         $type->update(['carry_over_max' => 10]); // the seeded type carries everything (V48); this tests the cap itself
         $request = lvRequest($employee, $type, $dates); // 12 used → remaining 9
+        lvChooseCarryOver($employee, 2025);
 
         $this->artisan('leave:carry-over')->assertSuccessful();
         $request->days()->whereIn('date', ['2025-02-01', '2025-02-02'])->update(['is_active' => false]); // remaining 11
@@ -125,6 +127,7 @@ describe('leave:carry-over', function () {
         $type = lvType('annual');
         $type->update(['carry_over_max' => 366]);
         lvRequest($employee, $type, ['2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05', '2025-03-08']);
+        lvChooseCarryOver($employee, 2025);
 
         $this->artisan('leave:carry-over')->assertSuccessful(); // remaining 16 → carry all 16
 

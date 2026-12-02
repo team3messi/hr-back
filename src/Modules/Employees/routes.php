@@ -48,10 +48,12 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     });
 
     Route::get('contracts', AllContractsController::class)->name('contracts.index'); // F5: HR only
+    Route::post('contracts', [ContractController::class, 'storeWithPhotos'])->name('contracts.store'); // with photos
     Route::whereUuid('contract')->group(function (): void {
         Route::patch('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
         Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
         Route::get('contracts/{contract}/file', [ContractController::class, 'file'])->name('contracts.file');
+        Route::get('contracts/{contract}/photos/{photo}', [ContractController::class, 'photo'])->whereUuid('photo')->name('contracts.photo');
     });
 });
 
@@ -67,4 +69,8 @@ Route::middleware('signed')->group(function (): void {
         ->whereUuid('contract')
         ->middleware(EnsureSignedRequesterUsable::class.':user,404')
         ->name('contracts.file.download');
+    Route::get('files/contracts/{contract}/photos/{photo}', [SignedFileController::class, 'contractPhoto'])
+        ->whereUuid(['contract', 'photo'])
+        ->middleware(EnsureSignedRequesterUsable::class.':user,404')
+        ->name('contracts.photo.download');
 });

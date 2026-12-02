@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Modules\Employees\Enums\EmploymentType;
@@ -45,12 +46,18 @@ final class Contract extends Model
     use SoftDeletes;
 
     /** What the summaries of ContractResource need (eager-loaded by every contract list and detail). */
-    public const array SUMMARY = ['employee.department', 'createdBy.employee'];
+    public const array SUMMARY = ['employee.department', 'createdBy.employee', 'photos'];
 
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /** @return HasMany<ContractPhoto, $this> */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ContractPhoto::class)->orderBy('position');
     }
 
     /** @return BelongsTo<User, $this> */

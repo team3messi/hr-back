@@ -7,12 +7,14 @@ namespace Modules\Identity\Http\Controllers;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Identity\Actions\ChangeMyEmail;
 use Modules\Identity\Actions\ChangePassword;
 use Modules\Identity\Actions\Login;
 use Modules\Identity\Actions\Logout;
 use Modules\Identity\Actions\RefreshSession;
 use Modules\Identity\Actions\UpdateLocale;
 use Modules\Identity\Exceptions\InvalidRefreshToken;
+use Modules\Identity\Http\Requests\ChangeMyEmailRequest;
 use Modules\Identity\Http\Requests\ChangePasswordRequest;
 use Modules\Identity\Http\Requests\LoginRequest;
 use Modules\Identity\Http\Requests\UpdateLocaleRequest;
@@ -167,6 +169,35 @@ final class AuthController
         );
 
         return (new LoginResource($session))->response()->withCookie($cookie->make($session['refresh_token']));
+    }
+
+    /**
+     * Change my email.
+     *
+     * Your own login email (V49), with your current password. With the email service on, nothing changes until the
+     * link sent to the NEW address is used (`status: confirmation_sent`). Without it the change applies at once
+     * (`status: applied`): every session ends and this device gets a new one (new access `token` and refresh
+     * cookie). 422 for a wrong password or an address already in use.
+     *
+     * @response array{data: array{status: 'applied'|'confirmation_sent', token: string|null}}
+     *
+     * @throws TooManyRequestsHttpException too many wrong passwords
+     */
+    public function changeEmail(ChangeMyEmailRequest $request, ChangeMyEmail $change, RefreshCookie $cookie): JsonResponse
+    {
+        $session = $change->handle(
+            $this->user($request),
+            $request->string('email')->toString(),
+            (string) $request->ip(),
+            $request->userAgent(),
+        );
+
+        $response = response()->json(['data' => [
+            'status' => $session === null ? 'confirmation_sent' : 'applied',
+            'token' => $session['token'] ?? null,
+        ]]);
+
+        return $session === null ? $response : $response->withCookie($cookie->make($session['refresh_token']));
     }
 
     /**

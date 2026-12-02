@@ -29,6 +29,9 @@ Schedule::command('workflow:process-deadlines')->everyFifteenMinutes()->withoutO
 Schedule::command('leave:accrue-monthly')->monthlyOn(1, '00:10')->withoutOverlapping(120);
 Schedule::command('leave:grant-yearly')->dailyAt('00:20')->withoutOverlapping(120);
 Schedule::command('leave:carry-over')->yearlyOn(1, 1, '00:30')->withoutOverlapping(120);
+// V53: choose carry-over or payout; the last reminder only to those who have not chosen.
+Schedule::command('leave:year-end-reminder')->yearlyOn(12, 1, '09:00')->withoutOverlapping(30);
+Schedule::command('leave:year-end-reminder --final')->yearlyOn(12, 24, '09:00')->withoutOverlapping(30);
 Schedule::command('leave:complete')->dailyAt('00:40')->withoutOverlapping(120);
 
 // Attendance (T2, T4, T9): hourly, finalize the last 3 days whose punch window has CLOSED (night shifts

@@ -13,4 +13,6 @@ enum LedgerKind: string
     case CarryOverForfeit = 'carry_over_forfeit';
     case Adjustment = 'adjustment';
     case CorrectionRefund = 'correction_refund';
+    /** V53: the closed year's remaining days taken as a payout instead of carried over (year end, 31 December). */
+    case Payout = 'payout';
 }

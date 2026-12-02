@@ -39,5 +39,7 @@ final readonly class Balance
         /** Days of pending requests (they reserve balance, R13). */
         public float $reserved,
         public float $available,
+        /** V53: days of the closed year taken as a payout (pending or approved). */
+        public float $paidOut = 0.0,
     ) {}
 }

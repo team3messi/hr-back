@@ -48,7 +48,7 @@ class LeaveSetupSeeder extends Seeder
         // Interns/trainees (2026-11-19): sick 7, hourly 3 h, unpaid allowed; annual and maternity NOT allowed by default.
         // Reduced schedules are pro-rated at runtime by the employee's schedule, whatever the employment type.
         $rules = [
-            'annual' => ['permanent' => [true, 21], 'fixed_term' => [true, 21], 'part_time' => [true, 21], 'trainee' => [false, null]],
+            'annual' => ['permanent' => [true, 24], 'fixed_term' => [true, 24], 'part_time' => [true, 24], 'trainee' => [false, null]],
             'sick' => ['permanent' => [true, 14], 'fixed_term' => [true, 14], 'part_time' => [true, 14], 'trainee' => [true, 7]],
             'hourly' => ['permanent' => [true, 180], 'fixed_term' => [true, 180], 'part_time' => [true, 180], 'trainee' => [true, 180]],
             'unpaid' => ['permanent' => [true, null], 'fixed_term' => [true, null], 'part_time' => [true, null], 'trainee' => [true, null]],

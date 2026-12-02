@@ -202,6 +202,8 @@ return [
         'employee_ids' => 'employees',
         'employee_ids.*' => 'employee',
         'employee_number' => 'employee number',
+        'photos' => 'contract photos',
+        'photos.*' => 'contract photo',
         'fingerprint_id' => 'fingerprint ID',
         'full_name_ar' => 'full name in Arabic',
         'full_name_en' => 'full name in English',

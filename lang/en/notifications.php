@@ -299,4 +299,22 @@ return [
     'thank_you' => [
         'awaiting_approval' => ['title' => 'Thank-you letter awaiting approval', 'body' => 'A thank-you letter for :employee is waiting for your approval.'],
     ],
+    'leave_year_end_due' => [
+        'title' => 'Choose what happens to your :year leave balance',
+        'body' => 'You can now carry the remaining days over to next year or take them as a payout, until :date. Without a choice they become a payout.',
+    ],
+    'leave_year_end_last_call' => [
+        'title' => 'Last reminder: your :year leave balance',
+        'body' => 'You have not chosen yet between carrying the remaining days over and a payout. You can choose until :date; after that they become a payout.',
+    ],
+    'leave_payout_approved' => [
+        'title' => 'Leave payout approved',
+        'body' => 'HR approved the payout of :days days of :type for :year.',
+        'body_note' => 'HR approved the payout of :days days of :type for :year. Note: :note',
+    ],
+    'leave_payout_rejected' => [
+        'title' => 'Leave payout rejected and carried over',
+        'body' => 'The payout of :days days of :type for :year was rejected; the days were carried over to next year.',
+        'body_note' => 'The payout of :days days of :type for :year was rejected; the days were carried over to next year. Reason: :note',
+    ],
 ];

@@ -10,6 +10,7 @@ return [
     'terminated_at_too_early' => 'لا يمكن أن يسبق تاريخ إنهاء الخدمة :date.',
     'no_employee_record' => 'لا يوجد سجل موظف مرتبط بحسابك.',
     'no_photo' => 'لا توجد صورة لهذا الموظف.',
+    'contract_photos_required' => 'أرفق صورة واحدة على الأقل من العقد.',
     'no_contract_file' => 'لا يوجد ملف لهذا العقد.',
     'contract_end_required' => 'تاريخ الانتهاء مطلوب لعقود المدة المحددة والتدريب.',
     'contract_end_before_start' => 'لا يمكن أن يسبق تاريخ الانتهاء تاريخ البداية.',

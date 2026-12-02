@@ -3,6 +3,20 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+## 2026-12-02: Annual leave at 2 days a month and the year-end choice (V53)
+
+- Annual leave accrues 2 days a month (24 a year); 2026 is corrected by one `adjustment` entry per employee
+  (reason starting `V53:`).
+- Balances: new `paid_out` (days of a closed year taken as a payout); `remaining` = … − forfeited − **paid_out** −
+  moved_to_next_year …. Balance history may show the new ledger kind `payout`.
+- New: `GET employees/{id}/leave-year-end` (rows per annual type: `year`, `leave_type`, `choice` or null,
+  `remaining`, `opens_on`, `closes_on`, `can_choose`), `PUT employees/{id}/leave-year-end/{leave_type_id}`
+  `{choice: carry_over | payout}` (the employee, December only; 200), `GET leave-payouts?status=&year=`,
+  `POST leave-payouts/{id}/approve` `{note?}`, `POST leave-payouts/{id}/reject` `{note}` (`leave_balances.manage`,
+  never one's own: 403 `own_record`).
+- Behaviour change: `leave:carry-over` now carries over only when the employee chose it; otherwise the remaining
+  days become a pending payout.
+
 ## 2026-11-29: The first HR member from the server (V52, no contract change)
 
 - New server command `php artisan identity:create-first-hr`: on a fresh install it creates the first HR member (the

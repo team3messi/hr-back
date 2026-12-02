@@ -166,10 +166,11 @@ final readonly class BalanceCalculator
             used: $this->fromCents($c['used']),
             reserved: $this->fromCents($c['reserved']),
             available: $this->fromCents($c['available']),
+            paidOut: $this->fromCents($c['paid_out']),
         );
     }
 
-    /** @return array{opening: int, accrued: int, granted: int, carried_over: int, forfeited: int, moved: int, adjustments: int, used: int, reserved: int, available: int} */
+    /** @return array{opening: int, accrued: int, granted: int, carried_over: int, forfeited: int, paid_out: int, moved: int, adjustments: int, used: int, reserved: int, available: int} */
     private function yearlyCents(Employee $employee, LeaveType $type, CarbonImmutable $at, int $year, ?string $ignoreRequestId, bool $closing): array
     {
         $opening = $this->opening($employee, $type, $year);
@@ -239,6 +240,7 @@ final readonly class BalanceCalculator
             'granted' => $granted,
             'carried_over' => $sum(LedgerKind::CarryOver),
             'forfeited' => $closing ? -$sum(LedgerKind::CarryOverForfeit) : 0,
+            'paid_out' => $closing ? -$sum(LedgerKind::Payout) : 0,
             'moved' => $moved,
             'adjustments' => $sum(LedgerKind::Adjustment, LedgerKind::CorrectionRefund),
             'used' => $used,
@@ -246,7 +248,7 @@ final readonly class BalanceCalculator
         ];
 
         $c['available'] = $c['opening'] + $c['accrued'] + $c['granted'] + $c['carried_over'] - $c['forfeited']
-            - $c['moved'] + $c['adjustments'] - $c['used'] - $c['reserved'];
+            - $c['paid_out'] - $c['moved'] + $c['adjustments'] - $c['used'] - $c['reserved'];
 
         return $c;
     }

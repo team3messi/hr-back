@@ -82,4 +82,9 @@ return [
     'attachment_closed' => 'Attachments can only be added to pending or approved requests.',
     'cancelled_terminated' => 'Cancelled automatically: the employee was terminated.',
     'calendar_range' => 'The calendar can show at most :days days.',
+    'year_end' => [
+        'not_closed_type' => 'This leave type is not closed at year end.',
+        'window_closed' => 'Carry over or payout is chosen in December only (from :date to the end of the year).',
+        'not_pending' => 'This payout is not waiting for a decision.',
+    ],
 ];

@@ -28,6 +28,7 @@ const SIGNED_API_ROUTES = [
     'GET api/v1/exports/{export}/file',          // P10-Q4: the requester's export (re-checked at download)
     'GET api/v1/handovers/{handover}/print-file', // FG-A3: the handover print (re-checked at open)
     'GET api/v1/files/contracts/{contract}',
+    'GET api/v1/files/contracts/{contract}/photos/{photo}',
     'GET api/v1/files/employee-photos/{employee}',
     'GET api/v1/letters/{type}/{id}/pdf',
     'GET api/v1/inventory-counts/{count}/form.{format}', // RM-R6: the room count form (PDF / Word), from pdf-link / docx-link

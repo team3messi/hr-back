@@ -9,6 +9,7 @@ use Modules\Leave\Http\Controllers\EntitlementOverrideController;
 use Modules\Leave\Http\Controllers\LeaveRequestController;
 use Modules\Leave\Http\Controllers\LeaveTypeController;
 use Modules\Leave\Http\Controllers\QuoteController;
+use Modules\Leave\Http\Controllers\YearEndController;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('leave-types', [LeaveTypeController::class, 'index'])->name('leave-types.index');
@@ -25,6 +26,8 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::get('leave-balances/history', [BalanceController::class, 'history'])->name('employees.leave-balances.history');
         Route::post('leave-balances/opening', [BalanceController::class, 'opening'])->name('employees.leave-balances.opening');
         Route::post('leave-balances/adjustments', [BalanceController::class, 'adjust'])->name('employees.leave-balances.adjust');
+        Route::get('leave-year-end', [YearEndController::class, 'index'])->name('employees.leave-year-end.index');
+        Route::put('leave-year-end/{leaveType}', [YearEndController::class, 'choose'])->whereUuid('leaveType')->name('employees.leave-year-end.choose');
     });
 
     Route::delete('leave-entitlements/{entitlement}', [EntitlementOverrideController::class, 'destroy'])->whereUuid('entitlement')->name('leave-entitlements.destroy');
@@ -39,5 +42,8 @@ Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('shorten', [LeaveRequestController::class, 'shorten'])->name('leave-requests.shorten');
         Route::post('attachments', [LeaveRequestController::class, 'attach'])->name('leave-requests.attachments.store');
     });
+    Route::get('leave-payouts', [YearEndController::class, 'payouts'])->name('leave-payouts.index');
+    Route::post('leave-payouts/{payout}/approve', [YearEndController::class, 'approve'])->whereUuid('payout')->name('leave-payouts.approve');
+    Route::post('leave-payouts/{payout}/reject', [YearEndController::class, 'reject'])->whereUuid('payout')->name('leave-payouts.reject');
     Route::get('leave-calendar', [LeaveRequestController::class, 'calendar'])->name('leave-calendar');
 });
