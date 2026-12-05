@@ -47,7 +47,10 @@ final class ListFingerprints
         }
 
         if ($batchId !== null) {
-            $query->whereIn('p.fingerprint_id', DB::table('attendance_punches')->where('import_batch_id', $batchId)->select('fingerprint_id'));
+            $query->whereExists(fn ($q) => $q->selectRaw('1')
+                ->from('attendance_punches as b')
+                ->where('b.import_batch_id', $batchId)
+                ->whereColumn('b.fingerprint_id', 'p.fingerprint_id'));
         }
 
         return array_values($query->get()->map(fn (stdClass $row): array => [
