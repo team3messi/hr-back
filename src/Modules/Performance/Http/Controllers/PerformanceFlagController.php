@@ -25,7 +25,7 @@ final class PerformanceFlagController
      * manager the employees of their departments (an employee without either gets an empty list); never yourself.
      * Filter `level` = low | repeated. Repeated first, then the lowest average.
      *
-     * @response array{data: list<array{employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, level: 'low'|'repeated', latest_average: float, months: list<array{year: int, month: int, average: float}>}>, links: array<string, string|null>, meta: array<string, mixed>}
+     * @response array{data: list<array{employee: array{id: string, employee_number: string, name: string, department: array{id: string, name: string}}, level: 'low'|'repeated', latest_average: float, months: list<array{year: int, month: int, average: float}>}>, links: array{first: string, last: string, prev: string|null, next: string|null}, meta: array{current_page: int, from: int|null, last_page: int, links: list<array{url: string|null, label: string, active: bool}>, path: string, per_page: int, to: int|null, total: int}}
      */
     public function index(Request $request, ListPerformanceFlags $action): JsonResponse
     {

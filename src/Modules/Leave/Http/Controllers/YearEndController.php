@@ -32,6 +32,8 @@ final class YearEndController
      * Whoever may see the employee's balances. One row per annual leave type for the current year (chosen or
      * not, with the expected remaining days and whether the December window is open), plus the previous year's
      * payout rows with their HR status.
+     *
+     * @response array{data: list<array{year: int, leave_type: array{id: string, name: string}, choice: YearEndChoiceResource|null, remaining: float|null, opens_on: string, closes_on: string, can_choose: bool}>}
      */
     public function index(Request $request, Employee $employee, YearEndChoices $action): JsonResponse
     {

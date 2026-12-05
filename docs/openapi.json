@@ -15510,29 +15510,14 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`InventoryCountImportResource`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/InventoryCountImportResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "department",
-                                                        "room",
-                                                        "signed_by",
-                                                        "discrepancy_count",
-                                                        "files",
-                                                        "lines"
-                                                    ]
-                                                }
-                                            ]
+                                            "$ref": "#/components/schemas/InventoryCountImportResource"
                                         },
                                         "meta": {
                                             "type": "object",
@@ -15568,15 +15553,59 @@
                                                             "type": "integer"
                                                         },
                                                         "rows_matched": {
-                                                            "type": "number"
+                                                            "type": "integer"
                                                         },
                                                         "unmatched": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "row": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "item": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "row",
+                                                                    "item",
+                                                                    "reason",
+                                                                    "message"
+                                                                ]
+                                                            }
                                                         },
                                                         "warnings": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "row": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "item": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "row",
+                                                                    "item",
+                                                                    "reason",
+                                                                    "message"
+                                                                ]
+                                                            }
                                                         },
                                                         "not_in_file": {
                                                             "type": "array",
@@ -17765,7 +17794,7 @@
             "get": {
                 "operationId": "period-reports.teams",
                 "description": "The departments the reader may report on, by name: every active department for\n`department_reports.view_all`, the managed subtree for a department manager; 403 for anyone else.",
-                "summary": "Teams for a period report (V55)",
+                "summary": "Teams for a period report (V57)",
                 "tags": [
                     "Department reports"
                 ],
@@ -17839,7 +17868,7 @@
             "get": {
                 "operationId": "period-reports.show",
                 "description": "One employee (`employee_id`) or one team (`department_id`, with its sub-departments) between `from` and `to`\n(Y-m-d, at most 366 days): a week, a month or any days. Compiled now from the data already in the system;\nnobody writes it. Per employee: attendance totals, approved leave days, issued thank-you letters, and warnings\n(only for the warnings staff, `includes_warnings`). `department_reports.view_all` reads anyone; department\nmanagers their departments' subtree (anything else answers like an unknown id). Export it with the\n`report_period` export.",
-                "summary": "A period report (V55)",
+                "summary": "A period report (V57)",
                 "tags": [
                     "Department reports"
                 ],
@@ -23759,16 +23788,99 @@
                                         },
                                         "links": {
                                             "type": "object",
-                                            "additionalProperties": {
-                                                "type": [
-                                                    "string",
-                                                    "null"
-                                                ]
-                                            }
+                                            "properties": {
+                                                "first": {
+                                                    "type": "string"
+                                                },
+                                                "last": {
+                                                    "type": "string"
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
                                         },
                                         "meta": {
                                             "type": "object",
-                                            "additionalProperties": {}
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": "string"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -26190,7 +26302,63 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "year": {
+                                                        "type": "integer"
+                                                    },
+                                                    "leave_type": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    },
+                                                    "choice": {
+                                                        "anyOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/YearEndChoiceResource"
+                                                            },
+                                                            {
+                                                                "type": "null"
+                                                            }
+                                                        ]
+                                                    },
+                                                    "remaining": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "opens_on": {
+                                                        "type": "string"
+                                                    },
+                                                    "closes_on": {
+                                                        "type": "string"
+                                                    },
+                                                    "can_choose": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "year",
+                                                    "leave_type",
+                                                    "choice",
+                                                    "remaining",
+                                                    "opens_on",
+                                                    "closes_on",
+                                                    "can_choose"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
@@ -46956,7 +47124,7 @@
             },
             "ExportList": {
                 "type": "string",
-                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `report_period` <br/> V55: one employee or one team over any span of days (GET period-reports, as the requester). |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `trainings` <br/> V50: more lists, each its own list route as the requester (scope and masking are the list's own). |\n| `warnings` <br/>  |\n| `memos` <br/>  |\n| `circulars` <br/>  |\n| `thank_you_letters` <br/>  |\n| `fault_reports` <br/>  |\n| `administrative_needs` <br/>  |\n| `termination_requests` <br/>  |\n| `clearances` <br/>  |\n| `contract_renewals` <br/>  |\n| `evaluations` <br/>  |\n| `store_items` <br/>  |\n| `handovers` <br/>  |\n| `custody_records` <br/>  |\n| `custody_returns` <br/>  |\n| `inventory_counts` <br/>  |\n| `holidays` <br/>  |\n| `departments` <br/>  |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
+                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `report_period` <br/> V57: one employee or one team over any span of days (GET period-reports, as the requester). |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `trainings` <br/> V50: more lists, each its own list route as the requester (scope and masking are the list's own). |\n| `warnings` <br/>  |\n| `memos` <br/>  |\n| `circulars` <br/>  |\n| `thank_you_letters` <br/>  |\n| `fault_reports` <br/>  |\n| `administrative_needs` <br/>  |\n| `termination_requests` <br/>  |\n| `clearances` <br/>  |\n| `contract_renewals` <br/>  |\n| `evaluations` <br/>  |\n| `store_items` <br/>  |\n| `handovers` <br/>  |\n| `custody_records` <br/>  |\n| `custody_returns` <br/>  |\n| `inventory_counts` <br/>  |\n| `holidays` <br/>  |\n| `departments` <br/>  |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
                 "enum": [
                     "employees",
                     "attendance_daily",
@@ -52989,16 +53157,18 @@
                         "maxLength": 2000
                     },
                     "file": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "format": "binary",
                         "contentMediaType": "application/octet-stream",
-                        "description": "Proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB. Required."
+                        "description": "Optional proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB (V60)."
                     }
                 },
                 "required": [
                     "quantity",
-                    "condition",
-                    "file"
+                    "condition"
                 ],
                 "title": "ReturnCustodyRequest"
             },

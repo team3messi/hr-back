@@ -38,17 +38,22 @@ describe('POST custody/{id}/return', function () {
             ->and($movements->every(fn ($m) => $m->type->value === 'return'))->toBeTrue();
     });
 
-    it('requires a proof attachment to receive custody, and stores it with the return', function () {
+    it('takes an optional proof attachment (V60): stored with the return, refused when not a PDF or image', function () {
         $record = makeCustody($this->w->employee->employee, '2');
         actingAsUser($this->w->storekeeper);
 
-        $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])->assertUnprocessable()->assertJsonValidationErrors('file');
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.exe', 10, 'application/octet-stream')])->assertUnprocessable()->assertJsonValidationErrors('file');
         expect(CustodyReturn::query()->count())->toBe(0);
 
         $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good', 'file' => UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')])
             ->assertCreated()->assertJsonCount(1, 'data.attachments')->assertJsonPath('data.attachments.0.original_name', 'proof.pdf');
         expect(CustodyReturn::query()->firstOrFail()->attachments()->count())->toBe(1);
+
+        // Without a file the return is recorded all the same, with no attachment.
+        $id = $this->postJson("/api/v1/custody/{$record->id}/return", ['quantity' => '1', 'condition' => 'good'])
+            ->assertCreated()->assertJsonCount(0, 'data.attachments')->json('data.id');
+        expect(CustodyReturn::query()->findOrFail($id)->attachments()->count())->toBe(0)
+            ->and(CustodyReturn::query()->count())->toBe(2);
     });
 
     it('lists, for the clearance, only the open personal custody of employees who left', function () {
