@@ -35,7 +35,7 @@ describe('GET employees/{id}/leave-balances', function () {
     });
 
     it('hides types the employee is not eligible for (trainee: no annual leave)', function () {
-        $trainee = lvEmployee(type: EmploymentType::Trainee);
+        $trainee = lvEmployee(type: EmploymentType::trainee());
         Sanctum::actingAs(userWithRoles(employee: $trainee));
 
         $codes = collect($this->getJson("/api/v1/employees/{$trainee->id}/leave-balances")->assertOk()->json('data'))
@@ -76,7 +76,7 @@ describe('GET employees/{id}/leave-balances', function () {
 
 describe('GET employees/{id}/leave-types/available', function () {
     it('lists the active types the employee can request (employment type and gender)', function () {
-        $trainee = lvEmployee(['gender' => Gender::Female], EmploymentType::Trainee);
+        $trainee = lvEmployee(['gender' => Gender::Female], EmploymentType::trainee());
         $woman = lvEmployee(['gender' => Gender::Female]);
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 
@@ -185,6 +185,7 @@ describe('employee leave-entitlement overrides', function () {
     });
 
     it('rejects types without a balance and off-step minutes', function () {
+        lvType('hourly')->update(['step_minutes' => 15]); // V51: the seeded type is 1 minute; a type may still have steps
         Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->employee->id}/leave-entitlements";
 

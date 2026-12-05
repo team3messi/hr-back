@@ -66,13 +66,14 @@ if (! function_exists('lvSetup')) {
 
     /**
      * An active employee with one job-history period from the hire date. $periods adds employment-type
-     * changes: ['2026-07-01' => EmploymentType::Permanent] closes the previous period the day before.
+     * changes: ['2026-07-01' => EmploymentType::permanent()] closes the previous period the day before.
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<string, EmploymentType>  $periods
      */
-    function lvEmployee(array $attributes = [], EmploymentType $type = EmploymentType::Permanent, string $hire = '2020-01-01', array $periods = []): Employee
+    function lvEmployee(array $attributes = [], ?EmploymentType $type = null, string $hire = '2020-01-01', array $periods = []): Employee
     {
+        $type ??= EmploymentType::permanent();
         $current = $type;
         $last = end($periods);
 

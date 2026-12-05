@@ -49,4 +49,5 @@ return [
             'body' => 'The evaluation of :employee for :month was reopened by HR. Please review and submit it again.',
         ],
     ],
+    'period_too_long' => 'A report period may not exceed :days days.',
 ];

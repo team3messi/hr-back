@@ -9,9 +9,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Identity\Rules\EmailNotTaken;
@@ -86,7 +86,7 @@ final class StoreEmployeeRequest extends FormRequest
             /** Must be an active job title. */
             'job_title_id' => ['required', 'bail', 'uuid', Rule::exists('job_titles', 'id')],
             'hire_date' => ['required', 'date_format:Y-m-d'],
-            'employment_type' => ['required', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['required', 'string', KnownEmploymentType::assignable()],
             /** W-10: optional first contract, same fields and rules as POST employees/{id}/contracts. */
             'contract' => ['sometimes', 'array:type,starts_on,ends_on,notes,salary,file', 'required_array_keys:type,starts_on'],
             ...self::contractRules(),

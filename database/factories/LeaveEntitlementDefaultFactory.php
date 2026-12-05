@@ -18,7 +18,7 @@ class LeaveEntitlementDefaultFactory extends Factory
     {
         return [
             'leave_type_id' => LeaveType::factory(),
-            'employment_type' => EmploymentType::Permanent,
+            'employment_type' => EmploymentType::permanent(),
             'is_eligible' => true,
             'amount' => null,
         ];

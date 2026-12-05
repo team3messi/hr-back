@@ -31,6 +31,7 @@ final readonly class GenerateYearEndSummaries
             $written = 0;
 
             $evaluations = EmployeeEvaluation::query()
+                ->monthly()
                 ->with(['scores', 'cycle'])
                 ->whereHas('cycle', fn ($query) => $query->where('year', $year))
                 ->whereIn('status', [EvaluationStatus::Submitted->value, EvaluationStatus::Acknowledged->value])

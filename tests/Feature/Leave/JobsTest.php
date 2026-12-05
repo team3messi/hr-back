@@ -25,7 +25,7 @@ describe('leave:accrue-monthly', function () {
     it('catches up the previous and current year, is idempotent, and skips ineligible and terminated employees', function () {
         $this->travelTo('2026-03-01 00:10:00');
         $employee = lvEmployee();
-        $trainee = lvEmployee(type: EmploymentType::Trainee);
+        $trainee = lvEmployee(type: EmploymentType::trainee());
         $gone = lvEmployee(['status' => 'terminated', 'terminated_at' => '2024-06-30', 'termination_reason' => 'x']);
 
         $this->artisan('leave:accrue-monthly')->assertSuccessful();

@@ -3660,7 +3660,7 @@
                         "in": "query",
                         "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     }
                 ],
@@ -3756,7 +3756,7 @@
                         "in": "query",
                         "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     },
                     {
@@ -3990,7 +3990,7 @@
                         "in": "query",
                         "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     }
                 ],
@@ -6367,7 +6367,7 @@
                 }
             },
             "put": {
-                "operationId": "modules.calendar.workSchedule.update_82",
+                "operationId": "modules.calendar.workSchedule.update_86",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6440,7 +6440,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.workSchedule.update_83",
+                "operationId": "modules.calendar.workSchedule.update_87",
                 "description": "Requires `schedules.manage`. Sending `days` (the full set) requires `effective_from` and creates a\nnew hours version from that date (or replaces the version starting on that date); earlier dates\nkeep their hours. Once the schedule is used by an assignment or override, `effective_from` must\nbe today or later. Omit `days` to leave the hours unchanged.",
                 "summary": "Update a work schedule",
                 "tags": [
@@ -6842,7 +6842,7 @@
         },
         "/schedule-assignments/{assignment}": {
             "put": {
-                "operationId": "modules.calendar.scheduleAssignment.update_87",
+                "operationId": "modules.calendar.scheduleAssignment.update_91",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -6916,7 +6916,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleAssignment.update_88",
+                "operationId": "modules.calendar.scheduleAssignment.update_92",
                 "description": "Requires `schedules.manage`. The resulting state is validated like a new assignment.",
                 "summary": "Update a schedule assignment",
                 "tags": [
@@ -7315,7 +7315,7 @@
         },
         "/schedule-overrides/{override}": {
             "put": {
-                "operationId": "modules.calendar.scheduleOverride.update_92",
+                "operationId": "modules.calendar.scheduleOverride.update_96",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -7419,7 +7419,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.scheduleOverride.update_93",
+                "operationId": "modules.calendar.scheduleOverride.update_97",
                 "description": "Requires `schedules.manage`. `department_ids` / `employee_ids`, when sent, replace that list.\nSwitching to `applies_to_everyone` removes all targets. An edit of an APPLIED override that touches worked hours\n(past dates, or today after work started, before or after the edit) waits for a second person: 202 with\n`changes_pending: true` and the proposal in `pending_changes`; the stored version keeps applying until approved.\nA new edit replaces the proposal. A never-applied pending override is edited directly.",
                 "summary": "Update a schedule override",
                 "tags": [
@@ -8083,7 +8083,7 @@
         },
         "/holidays/{holiday}": {
             "put": {
-                "operationId": "modules.calendar.holiday.update_100",
+                "operationId": "modules.calendar.holiday.update_104",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -8145,7 +8145,7 @@
                 }
             },
             "patch": {
-                "operationId": "modules.calendar.holiday.update_101",
+                "operationId": "modules.calendar.holiday.update_105",
                 "description": "Requires `schedules.manage`.",
                 "summary": "Update a holiday",
                 "tags": [
@@ -15510,29 +15510,14 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`InventoryCountImportResource`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/InventoryCountImportResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "department",
-                                                        "room",
-                                                        "signed_by",
-                                                        "discrepancy_count",
-                                                        "files",
-                                                        "lines"
-                                                    ]
-                                                }
-                                            ]
+                                            "$ref": "#/components/schemas/InventoryCountImportResource"
                                         },
                                         "meta": {
                                             "type": "object",
@@ -15568,15 +15553,59 @@
                                                             "type": "integer"
                                                         },
                                                         "rows_matched": {
-                                                            "type": "number"
+                                                            "type": "integer"
                                                         },
                                                         "unmatched": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "row": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "item": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "row",
+                                                                    "item",
+                                                                    "reason",
+                                                                    "message"
+                                                                ]
+                                                            }
                                                         },
                                                         "warnings": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "row": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "item": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "row",
+                                                                    "item",
+                                                                    "reason",
+                                                                    "message"
+                                                                ]
+                                                            }
                                                         },
                                                         "not_in_file": {
                                                             "type": "array",
@@ -16543,6 +16572,83 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/RegisterRoomContentsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`HandoverResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/HandoverResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "recipient_employee",
+                                                        "recipient_department",
+                                                        "received_by",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/employees/{employee}/custody/registrations": {
+            "post": {
+                "operationId": "employees.custody.registrations.store",
+                "description": "HR (`inventory.manage`), from the employee's record. Custody the employee already holds (given before\nthe system, or outside a request): one numbered handover (`kind` registration), NO stock movement, to the\nemployee, dated `given_on` (default today) and received by the employee, who acknowledges it in the app. One\ncustody record per line with its condition, serial and notes; a line names an `item_id` (active, returnable)\nor an `item_name` (exact name; unknown \u2192 a new returnable catalog item with zero stock). 422 for oneself, an\nemployee who is not active, or a date before the hire date.",
+                "summary": "Record an employee's existing custody (V54)",
+                "tags": [
+                    "Custody"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterEmployeeCustodyRequest"
                             }
                         }
                     }
@@ -17667,6 +17773,322 @@
                                         "data",
                                         "links",
                                         "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/period-reports/teams": {
+            "get": {
+                "operationId": "period-reports.teams",
+                "description": "The departments the reader may report on, by name: every active department for\n`department_reports.view_all`, the managed subtree for a department manager; 403 for anyone else.",
+                "summary": "Teams for a period report (V57)",
+                "tags": [
+                    "Department reports"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "parent_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "parent_id"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/period-reports": {
+            "get": {
+                "operationId": "period-reports.show",
+                "description": "One employee (`employee_id`) or one team (`department_id`, with its sub-departments) between `from` and `to`\n(Y-m-d, at most 366 days): a week, a month or any days. Compiled now from the data already in the system;\nnobody writes it. Per employee: attendance totals, approved leave days, issued thank-you letters, and warnings\n(only for the warnings staff, `includes_warnings`). `department_reports.view_all` reads anyone; department\nmanagers their departments' subtree (anything else answers like an unknown id). Export it with the\n`report_period` export.",
+                "summary": "A period report (V57)",
+                "tags": [
+                    "Department reports"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "department_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "from": {
+                                                    "type": "string"
+                                                },
+                                                "to": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "integer"
+                                                },
+                                                "subject": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "employee_number": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "type",
+                                                        "id",
+                                                        "name",
+                                                        "employee_number"
+                                                    ]
+                                                },
+                                                "includes_warnings": {
+                                                    "type": "boolean"
+                                                },
+                                                "employees": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "employee_id": {
+                                                                "type": "string"
+                                                            },
+                                                            "employee_number": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "department": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "present_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "incomplete_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unexcused_absent_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "excused_absent_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "on_leave_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "late_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "late_minutes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "early_leave_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "early_leave_minutes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "overtime_minutes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "worked_minutes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "leave_days": {
+                                                                "type": "number"
+                                                            },
+                                                            "thank_you_letters": {
+                                                                "type": "integer"
+                                                            },
+                                                            "warnings": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "employee_id",
+                                                            "employee_number",
+                                                            "name",
+                                                            "department",
+                                                            "present_days",
+                                                            "incomplete_days",
+                                                            "unexcused_absent_days",
+                                                            "excused_absent_days",
+                                                            "on_leave_days",
+                                                            "late_days",
+                                                            "late_minutes",
+                                                            "early_leave_days",
+                                                            "early_leave_minutes",
+                                                            "overtime_minutes",
+                                                            "worked_minutes",
+                                                            "leave_days",
+                                                            "thank_you_letters"
+                                                        ]
+                                                    }
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "number"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "from",
+                                                "to",
+                                                "days",
+                                                "subject",
+                                                "includes_warnings",
+                                                "employees",
+                                                "totals"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -19005,6 +19427,228 @@
                 "security": []
             }
         },
+        "/employment-types": {
+            "get": {
+                "operationId": "employment-types.index",
+                "summary": "The employment (= contract) types, cancelled ones included. Any signed-in account (dropdowns and names)",
+                "tags": [
+                    "Employees"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `EmploymentTypeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/EmploymentTypeResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "employment-types.store",
+                "summary": "Add a type (`settings.manage`)",
+                "tags": [
+                    "Employees"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveEmploymentTypeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`EmploymentTypeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/EmploymentTypeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/employment-types/{employmentType}": {
+            "patch": {
+                "operationId": "employment-types.update",
+                "summary": "Edit, cancel (`is_active: false`) or bring back a type (`settings.manage`)",
+                "tags": [
+                    "Employees"
+                ],
+                "parameters": [
+                    {
+                        "name": "employmentType",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employment type ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveEmploymentTypeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`EmploymentTypeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/EmploymentTypeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "employment-types.destroy",
+                "summary": "Delete a type (`settings.manage`): a used one is only cancelled (`deleted: false`); the last active one \u2192 422",
+                "tags": [
+                    "Employees"
+                ],
+                "parameters": [
+                    {
+                        "name": "employmentType",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employment type ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "deleted": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "deleted"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/me/profile": {
             "get": {
                 "operationId": "me.profile",
@@ -19218,7 +19862,7 @@
                         "name": "employment_type",
                         "in": "query",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     },
                     {
@@ -21252,7 +21896,7 @@
                         "name": "employment_type",
                         "in": "query",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     },
                     {
@@ -22926,7 +23570,6 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -23145,16 +23788,99 @@
                                         },
                                         "links": {
                                             "type": "object",
-                                            "additionalProperties": {
-                                                "type": [
-                                                    "string",
-                                                    "null"
-                                                ]
-                                            }
+                                            "properties": {
+                                                "first": {
+                                                    "type": "string"
+                                                },
+                                                "last": {
+                                                    "type": "string"
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
                                         },
                                         "meta": {
                                             "type": "object",
-                                            "additionalProperties": {}
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": "string"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -25576,7 +26302,63 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "year": {
+                                                        "type": "integer"
+                                                    },
+                                                    "leave_type": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    },
+                                                    "choice": {
+                                                        "anyOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/YearEndChoiceResource"
+                                                            },
+                                                            {
+                                                                "type": "null"
+                                                            }
+                                                        ]
+                                                    },
+                                                    "remaining": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "opens_on": {
+                                                        "type": "string"
+                                                    },
+                                                    "closes_on": {
+                                                        "type": "string"
+                                                    },
+                                                    "can_choose": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "year",
+                                                    "leave_type",
+                                                    "choice",
+                                                    "remaining",
+                                                    "opens_on",
+                                                    "closes_on",
+                                                    "can_choose"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
@@ -25767,7 +26549,7 @@
                         "in": "query",
                         "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     },
                     {
@@ -25946,7 +26728,7 @@
         "/leave-requests/quote": {
             "post": {
                 "operationId": "leave-requests.quote",
-                "description": "Nothing is written. For the logged-in employee, or (employee_id) an employee of their department\nsubtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).\nEvery rule is checked and returns 422 like a submission would: type active and available for the\nemployee (employment type, gender), dates, hourly times inside the shift on 15-minute steps,\nmin/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.\n\nThe balance is always returned (200) per calendar year (per month for hourly leave), as earned at the\nleave's first day of that year (R14): `before`, `after` and `sufficient`. `balances` is null for types\nwithout a balance (unpaid, maternity), and for a restricted (medical) type quoted by anyone but the employee and\n`leave.view_all` (H-17). Submitting with `sufficient = false` is refused.",
+                "description": "Nothing is written. For the logged-in employee, or (employee_id) an employee of their department\nsubtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).\nEvery rule is checked and returns 422 like a submission would: type active and available for the\nemployee (employment type, gender), dates, hourly times inside the shift on the type's step (V51: any minute),\nmin/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.\n\nThe balance is always returned (200) per calendar year (per month for hourly leave), as earned at the\nleave's first day of that year (R14): `before`, `after` and `sufficient`. `balances` is null for types\nwithout a balance (unpaid, maternity), and for a restricted (medical) type quoted by anyone but the employee and\n`leave.view_all` (H-17). Submitting with `sufficient = false` is refused.",
                 "summary": "Quote a leave request (dry run)",
                 "tags": [
                     "Leave"
@@ -26175,7 +26957,7 @@
                         "in": "query",
                         "description": "permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope).",
                         "schema": {
-                            "$ref": "#/components/schemas/EmploymentType"
+                            "type": "string"
                         }
                     },
                     {
@@ -37766,8 +38548,13 @@
             "AddEvaluationRequest": {
                 "type": "object",
                 "properties": {
+                    "period_type": {
+                        "description": "V55: monthly (default) | weekly | custom",
+                        "$ref": "#/components/schemas/PeriodType"
+                    },
                     "year": {
                         "type": "integer",
+                        "description": "Monthly forms.",
                         "minimum": 2000,
                         "maximum": 2100
                     },
@@ -37775,12 +38562,18 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 12
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Weekly: the first of the seven days. Custom: the first chosen day. Y-m-d."
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Custom: the last chosen day. Y-m-d."
                     }
                 },
-                "required": [
-                    "year",
-                    "month"
-                ],
                 "title": "AddEvaluationRequest"
             },
             "AddLeaveAttachmentRequest": {
@@ -42731,8 +43524,8 @@
                         ]
                     },
                     "type": {
-                        "description": "Contract type = employment type (S3).",
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string",
+                        "description": "Contract type = employment type (S3)."
                     },
                     "starts_on": {
                         "type": "string"
@@ -42904,7 +43697,7 @@
                         "format": "date"
                     },
                     "employment_type": {
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -45434,7 +46227,7 @@
                         "type": "string"
                     },
                     "employment_type": {
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string"
                     },
                     "status": {
                         "$ref": "#/components/schemas/EmployeeStatus"
@@ -45740,16 +46533,53 @@
                 ],
                 "title": "EmployeeSummaryResource"
             },
-            "EmploymentType": {
-                "type": "string",
-                "description": "Also used as the contract type (agreed: contract type = employment type).\n",
-                "enum": [
-                    "permanent",
-                    "fixed_term",
-                    "part_time",
-                    "trainee"
+            "EmploymentTypeResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "The value employees, contracts and leave entitlements store."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "In the request language."
+                    },
+                    "name_ar": {
+                        "type": "string"
+                    },
+                    "name_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "requires_end_date": {
+                        "type": "boolean",
+                        "description": "Contracts of this type need an end date."
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "description": "false = cancelled: not offered for new records."
+                    },
+                    "in_use": {
+                        "type": "boolean",
+                        "description": "A used type is cancelled instead of deleted."
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "name_ar",
+                    "name_en",
+                    "requires_end_date",
+                    "is_active",
+                    "in_use"
                 ],
-                "title": "EmploymentType"
+                "title": "EmploymentTypeResource"
             },
             "EntitlementOverrideResource": {
                 "type": "object",
@@ -45939,6 +46769,37 @@
                             "month",
                             "deadline_on",
                             "escalation_on"
+                        ]
+                    },
+                    "period": {
+                        "type": "object",
+                        "description": "V55: what the form covers. Monthly forms have no dates (the cycle's month).",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "monthly",
+                                    "weekly",
+                                    "custom"
+                                ]
+                            },
+                            "starts_on": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "ends_on": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "starts_on",
+                            "ends_on"
                         ]
                     },
                     "employee": {
@@ -46212,6 +47073,7 @@
                 "required": [
                     "id",
                     "cycle",
+                    "period",
                     "employee",
                     "department",
                     "evaluator",
@@ -46262,7 +47124,7 @@
             },
             "ExportList": {
                 "type": "string",
-                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `trainings` <br/> V50: more lists, each its own list route as the requester (scope and masking are the list's own). |\n| `warnings` <br/>  |\n| `memos` <br/>  |\n| `circulars` <br/>  |\n| `thank_you_letters` <br/>  |\n| `fault_reports` <br/>  |\n| `administrative_needs` <br/>  |\n| `termination_requests` <br/>  |\n| `clearances` <br/>  |\n| `contract_renewals` <br/>  |\n| `evaluations` <br/>  |\n| `store_items` <br/>  |\n| `handovers` <br/>  |\n| `custody_records` <br/>  |\n| `custody_returns` <br/>  |\n| `inventory_counts` <br/>  |\n| `holidays` <br/>  |\n| `departments` <br/>  |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
+                "description": "The exportable lists (\u00a76b). Each maps to ONE existing list route (M-15); the export runs that route as the requester, so scope, filters and masking are the list's own. There is deliberately no complaint list (only the Deputy CEO's counts) and no audit-log export (Q6).\n| |\n|---|\n| `employees` <br/>  |\n| `attendance_daily` <br/>  |\n| `attendance_monthly` <br/>  |\n| `leave_requests` <br/>  |\n| `leave_balances` <br/>  |\n| `contracts` <br/>  |\n| `requests` <br/>  |\n| `item_requests` <br/>  |\n| `custody_employee` <br/>  |\n| `custody_department` <br/>  |\n| `evaluation_summaries` <br/>  |\n| `department_reports` <br/>  |\n| `circular_acknowledgments` <br/>  |\n| `report_attendance_monthly` <br/>  |\n| `report_lateness` <br/>  |\n| `report_leave_balances` <br/>  |\n| `report_contracts_ending` <br/>  |\n| `report_custody` <br/>  |\n| `report_headcount` <br/>  |\n| `report_requests` <br/>  |\n| `report_evaluation_completion` <br/>  |\n| `report_complaint_counts` <br/>  |\n| `report_period` <br/> V57: one employee or one team over any span of days (GET period-reports, as the requester). |\n| `correspondence` <br/> X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. |\n| `trainings` <br/> V50: more lists, each its own list route as the requester (scope and masking are the list's own). |\n| `warnings` <br/>  |\n| `memos` <br/>  |\n| `circulars` <br/>  |\n| `thank_you_letters` <br/>  |\n| `fault_reports` <br/>  |\n| `administrative_needs` <br/>  |\n| `termination_requests` <br/>  |\n| `clearances` <br/>  |\n| `contract_renewals` <br/>  |\n| `evaluations` <br/>  |\n| `store_items` <br/>  |\n| `handovers` <br/>  |\n| `custody_records` <br/>  |\n| `custody_returns` <br/>  |\n| `inventory_counts` <br/>  |\n| `holidays` <br/>  |\n| `departments` <br/>  |\n| `store_workbook` <br/> SI-D8: the store workbook (two sheets, the import layout); `store.import` holders only, xlsx. |\n| `room_inventory` <br/> RM-R10: the rooms' contents, one sheet per room in the paper form's layout; R11 viewers, xlsx. |",
                 "enum": [
                     "employees",
                     "attendance_daily",
@@ -46286,6 +47148,7 @@
                     "report_requests",
                     "report_evaluation_completion",
                     "report_complaint_counts",
+                    "report_period",
                     "correspondence",
                     "trainings",
                     "warnings",
@@ -46342,6 +47205,7 @@
                             "report_requests",
                             "report_evaluation_completion",
                             "report_complaint_counts",
+                            "report_period",
                             "correspondence",
                             "trainings",
                             "warnings",
@@ -49430,8 +50294,8 @@
                         ]
                     },
                     "employment_type": {
-                        "description": "permanent | fixed_term | part_time | trainee in effect during the period.",
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string",
+                        "description": "permanent | fixed_term | part_time | trainee in effect during the period."
                     },
                     "started_on": {
                         "type": "string"
@@ -51074,6 +51938,16 @@
                 ],
                 "title": "PerformanceCycleResource"
             },
+            "PeriodType": {
+                "type": "string",
+                "description": "What an evaluation form covers (V55). Only MONTHLY forms count in summaries, indicators and monthly monitoring.\n",
+                "enum": [
+                    "monthly",
+                    "weekly",
+                    "custom"
+                ],
+                "title": "PeriodType"
+            },
             "Permission": {
                 "type": "string",
                 "description": "Permissions that can be toggled per role from the admin panel (system_admin). \"Own record\" and \"department manager\" access are NOT permissions: they are derived automatically in Policies (an employee always sees their own file; a department manager always sees their subtree's non-financial data).\n",
@@ -51352,7 +52226,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "HH:MM, hourly leave only, inside the shift, on the type's step (15 minutes)."
+                        "description": "HH:MM, hourly leave only, inside the shift, on the type's step (1 minute = any time, V51)."
                     },
                     "ends_at": {
                         "type": [
@@ -51465,6 +52339,74 @@
                     "path"
                 ],
                 "title": "RecordPageViewRequest"
+            },
+            "RegisterEmployeeCustodyRequest": {
+                "type": "object",
+                "description": "V54: HR (`inventory.manage`); an employee the caller may not see \u2192 404 (route).",
+                "properties": {
+                    "given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Y-m-d, the day the items were handed to the employee; default today, never in the future."
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "item_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "format": "uuid",
+                                    "description": "A catalog item (active, returnable), or `item_name` instead."
+                                },
+                                "item_name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "An item by exact name; unknown \u2192 a new returnable catalog item with zero stock.",
+                                    "maxLength": 200
+                                },
+                                "quantity": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                                },
+                                "condition": {
+                                    "description": "new | used | damaged",
+                                    "$ref": "#/components/schemas/CustodyCondition"
+                                },
+                                "serial": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Free-text serial number.",
+                                    "maxLength": 100
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 2000
+                                }
+                            },
+                            "required": [
+                                "quantity",
+                                "condition"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    }
+                },
+                "required": [
+                    "lines"
+                ],
+                "title": "RegisterEmployeeCustodyRequest"
             },
             "RegisterRoomContentsRequest": {
                 "type": "object",
@@ -52215,16 +53157,18 @@
                         "maxLength": 2000
                     },
                     "file": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "format": "binary",
                         "contentMediaType": "application/octet-stream",
-                        "description": "Proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB. Required."
+                        "description": "Optional proof of receipt (a signed paper, a photo of the items): PDF, JPG or PNG, max 10 MB (V60)."
                     }
                 },
                 "required": [
                     "quantity",
-                    "condition",
-                    "file"
+                    "condition"
                 ],
                 "title": "ReturnCustodyRequest"
             },
@@ -52861,6 +53805,39 @@
                     "name_ar"
                 ],
                 "title": "SaveDocumentTypeRequest"
+            },
+            "SaveEmploymentTypeRequest": {
+                "type": "object",
+                "description": "V52: the employment types list is a setting (`settings.manage`). Authorized before validation.",
+                "properties": {
+                    "name_ar": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "name_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "requires_end_date": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "description": "false cancels the type; true brings it back."
+                    },
+                    "copy_leave_from": {
+                        "type": "string",
+                        "description": "New types only: the type whose leave entitlements the new one starts with."
+                    }
+                },
+                "required": [
+                    "name_ar",
+                    "copy_leave_from"
+                ],
+                "title": "SaveEmploymentTypeRequest"
             },
             "SaveEntitlementDefaultsRequest": {
                 "type": "object",
@@ -54251,8 +55228,8 @@
                 "type": "object",
                 "properties": {
                     "type": {
-                        "description": "Contract type = employment type (S3).",
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string",
+                        "description": "Contract type = employment type (S3)."
                     },
                     "starts_on": {
                         "type": "string",
@@ -54307,8 +55284,8 @@
                         "format": "uuid"
                     },
                     "type": {
-                        "description": "Contract type = employment type (S3).",
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string",
+                        "description": "Contract type = employment type (S3)."
                     },
                     "starts_on": {
                         "type": "string",
@@ -54593,14 +55570,14 @@
                         "format": "date"
                     },
                     "employment_type": {
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string"
                     },
                     "contract": {
                         "type": "object",
                         "description": "W-10: optional first contract, same fields and rules as POST employees/{id}/contracts.",
                         "properties": {
                             "type": {
-                                "$ref": "#/components/schemas/EmploymentType"
+                                "type": "string"
                             },
                             "starts_on": {
                                 "type": "string",
@@ -55651,7 +56628,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "HH:MM, hourly leave only, inside the shift, on the type's step (15 minutes)."
+                        "description": "HH:MM, hourly leave only, inside the shift, on the type's step (1 minute = any time, V51)."
                     },
                     "ends_at": {
                         "type": [
@@ -56648,7 +57625,7 @@
                 "type": "object",
                 "properties": {
                     "type": {
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string"
                     },
                     "starts_on": {
                         "type": "string",
@@ -56874,7 +57851,7 @@
                         "description": "Correction of the hire date. May be in the future only while the employee has not started yet\n(current hire date after today); otherwise not after today. The first job-history period's start\nmoves with it; rejected if it would fall after that period's end. For a terminated employee it\ncannot be after `terminated_at`."
                     },
                     "employment_type": {
-                        "$ref": "#/components/schemas/EmploymentType"
+                        "type": "string"
                     },
                     "terminated_at": {
                         "type": "string",

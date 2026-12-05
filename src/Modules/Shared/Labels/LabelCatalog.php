@@ -36,9 +36,9 @@ use Modules\Custody\Enums\ImportDisputeAction;
 use Modules\Custody\Enums\ImportDisputeStatus;
 use Modules\Custody\Enums\ReturnCondition;
 use Modules\Employees\Enums\EmployeeStatus;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Enums\TerminationRequestStatus;
+use Modules\Employees\Models\EmploymentTypeRecord;
 use Modules\Exports\Enums\ExportError;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
@@ -57,6 +57,8 @@ use Modules\Leave\Enums\LeaveCounting;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Enums\LeaveUnit;
 use Modules\Leave\Enums\LedgerKind;
+use Modules\Leave\Enums\PayoutStatus;
+use Modules\Leave\Enums\YearEndChoice;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Letters\Enums\ThankYouStatus;
 use Modules\Letters\Enums\WarningDecision;
@@ -67,6 +69,7 @@ use Modules\Memos\Enums\IssueStatus;
 use Modules\Memos\Enums\MemoStatus;
 use Modules\Memos\Enums\MemoType;
 use Modules\Performance\Enums\EvaluationStatus;
+use Modules\Performance\Enums\PeriodType;
 use Modules\Recruitment\Enums\CandidateNoteKind;
 use Modules\Recruitment\Enums\CandidateSource;
 use Modules\Recruitment\Enums\CandidateStage;
@@ -140,7 +143,6 @@ final class LabelCatalog
         'import_dispute_status' => ImportDisputeStatus::class,
         'return_condition' => ReturnCondition::class,
         'employee_status' => EmployeeStatus::class,
-        'employment_type' => EmploymentType::class,
         'gender' => Gender::class,
         'termination_request_status' => TerminationRequestStatus::class,
         'export_error' => ExportError::class,
@@ -155,6 +157,8 @@ final class LabelCatalog
         'leave_request_status' => LeaveRequestStatus::class,
         'leave_unit' => LeaveUnit::class,
         'ledger_kind' => LedgerKind::class,
+        'year_end_choice' => YearEndChoice::class,
+        'payout_status' => PayoutStatus::class,
         'letter_kind' => LetterKind::class,
         'thank_you_status' => ThankYouStatus::class,
         'warning_decision' => WarningDecision::class,
@@ -165,6 +169,7 @@ final class LabelCatalog
         'memo_status' => MemoStatus::class,
         'memo_type' => MemoType::class,
         'evaluation_status' => EvaluationStatus::class,
+        'period_type' => PeriodType::class,
         'candidate_note_kind' => CandidateNoteKind::class,
         'candidate_source' => CandidateSource::class,
         'candidate_stage' => CandidateStage::class,
@@ -201,6 +206,8 @@ final class LabelCatalog
 
     /** @var array<string, list<string>> code lists some resources return as literals (no enum class) */
     public const array LITERALS = [
+        // V52: the built-in employment types; the names (and added types) come from the employment_types list.
+        'employment_type' => ['permanent', 'fixed_term', 'part_time', 'trainee'],
         'complaint_access_actor' => ['system', 'complainant', 'disclosed', 'accused', 'assigned_handler', 'user'],
         'dashboard_widget_kind' => ['count', 'value', 'grouped'],
         'dashboard_group' => ['department', 'employment_type'],
@@ -211,6 +218,10 @@ final class LabelCatalog
         'store_item_availability' => ['available', 'out_of_stock'],
         // V46: the performance indicator of an employee (PerformanceFlags::LOW / REPEATED).
         'performance_flag' => ['low', 'repeated'],
+        // V49: the kind of file an inventory count was filled from.
+        'count_file_format' => ['xlsx', 'docx', 'pdf'],
+        // POST auth/change-email: applied at once, or waiting for the link sent to the new address.
+        'email_change_status' => ['applied', 'confirmation_sent'],
     ];
 
     /** @var array<string, list<string>> codes a resource returns beyond its enum (e.g. a status shown to some viewers) */
@@ -245,13 +256,28 @@ final class LabelCatalog
      */
     public function dictionary(string $locale): array
     {
-        /** @var array<string, array<string, string>> */
-        return Cache::rememberForever('labels:'.$locale.':'.$this->version(), fn (): array => $this->build($locale));
+        /** @var array<string, array<string, string>> $dictionary */
+        $dictionary = Cache::rememberForever('labels:'.$locale.':'.$this->version(), fn (): array => $this->build($locale));
+
+        // V52: HR edits this list at run time, so it is never served from the cache.
+        foreach (EmploymentTypeRecord::query()->get() as $type) {
+            $dictionary['employment_type'][$type->code] = $type->name($locale);
+        }
+
+        return $dictionary;
     }
 
     /** The phrase of one code (the code itself when it has none: LabelsDictionaryTest prevents that). */
     public function phrase(string $group, string $code, ?string $locale = null): string
     {
+        if ($group === 'employment_type') {
+            $type = EmploymentTypeRecord::query()->where('code', $code)->first();
+
+            if ($type instanceof EmploymentTypeRecord) {
+                return $type->name($locale);
+            }
+        }
+
         $phrase = __('labels.'.$group.'.'.$code, [], $locale);
 
         return is_string($phrase) && $phrase !== 'labels.'.$group.'.'.$code ? $phrase : $code;

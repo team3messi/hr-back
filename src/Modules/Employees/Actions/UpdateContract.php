@@ -6,6 +6,7 @@ namespace Modules\Employees\Actions;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Modules\Documents\Services\ContractDocuments;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
 use Modules\Employees\Services\ContractRules;
@@ -21,6 +22,7 @@ final readonly class UpdateContract
     public function __construct(
         private ContractRules $rules,
         private PrivateFiles $files,
+        private ContractDocuments $documents,
     ) {}
 
     /**
@@ -66,6 +68,11 @@ final readonly class UpdateContract
             }
 
             $contract->save();
+
+            // V50: a new signed copy appears in the employee's documents (the replaced one stays there as history).
+            if ($file !== null && $contract->file_path !== null) {
+                $this->documents->file($contract, $contract->file_path, $file->getClientOriginalName());
+            }
 
             return $contract;
         });

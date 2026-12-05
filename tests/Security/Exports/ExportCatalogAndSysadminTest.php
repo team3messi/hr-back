@@ -92,6 +92,13 @@ it('EXP: (7) the catalog answers 200 for every account type and never lists comp
         $known[] = 'correspondence';
     }
     expect(in_array('correspondence', $keys, true))->toBe($mayLetters, "EXP: catalog `correspondence` for {$viewer} disagrees with X1");
+    // Period reports (V57, owner 2026-12-05): exactly the readers of GET period-reports, department_reports.view_all
+    // and department managers.
+    $mayPeriod = $u->fresh()->employee_id !== null && ($u->fresh()->can('department_reports.view_all') || ($u->fresh()->employee?->managedDepartmentSubtreeIds() ?? []) !== []);
+    if ($mayPeriod) {
+        $known[] = 'report_period';
+    }
+    expect(in_array('report_period', $keys, true))->toBe($mayPeriod, "EXP: catalog `report_period` for {$viewer} disagrees with V57");
     expect(array_diff($keys, $known))->toBe([]);
 })->with(EXP_VIEWERS);
 

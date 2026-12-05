@@ -30,6 +30,8 @@ return [
     ],
     // V46: the performance indicator of an employee.
     'performance_flag' => ['low' => 'تقييم منخفض', 'repeated' => 'تقييم منخفض متكرر'],
+    'count_file_format' => ['xlsx' => 'ملف إكسل', 'docx' => 'ملف وورد', 'pdf' => 'ملف بي دي إف'],
+    'email_change_status' => ['applied' => 'تم تغيير البريد', 'confirmation_sent' => 'أُرسل رابط التأكيد إلى البريد الجديد'],
     'clearance_item_status' => ['pending' => 'غير مسدد', 'done' => 'مسدد', 'written_off' => 'مشطوب', 'not_applicable' => 'لا ينطبق'],
     'clearance_status' => ['open' => 'قيد الإنجاز', 'complete' => 'مكتملة', 'reopened' => 'أعيد فتحها'],
 
@@ -90,6 +92,24 @@ return [
     'export_error' => ['forbidden' => 'غير مسموح', 'invalid_filters' => 'شروط البحث غير صحيحة', 'row_limit_exceeded' => 'عدد السطور كبير جداً', 'timeout' => 'استغرق وقتاً طويلاً', 'internal' => 'حدث خطأ'],
     'export_format' => ['xlsx' => 'ملف إكسل', 'pdf' => 'ملف بي دي إف', 'json' => 'ملف بيانات'],
     'export_list' => [
+        'trainings' => 'التدريبات',
+        'warnings' => 'الإنذارات',
+        'memos' => 'المذكرات',
+        'circulars' => 'التعاميم',
+        'thank_you_letters' => 'كتب الشكر',
+        'fault_reports' => 'بلاغات الأعطال',
+        'administrative_needs' => 'الاحتياجات الإدارية',
+        'termination_requests' => 'طلبات إنهاء الخدمة',
+        'clearances' => 'إخلاءات الطرف',
+        'contract_renewals' => 'تجديدات العقود',
+        'evaluations' => 'التقييمات',
+        'store_items' => 'مواد المخزن',
+        'handovers' => 'التسليمات',
+        'custody_records' => 'سجلات العهدة',
+        'custody_returns' => 'إرجاعات العهدة',
+        'inventory_counts' => 'عمليات الجرد',
+        'holidays' => 'العطل الرسمية',
+        'departments' => 'الأقسام',
         'employees' => 'الموظفون', 'attendance_daily' => 'الحضور اليومي', 'attendance_monthly' => 'الحضور الشهري',
         'leave_requests' => 'طلبات الإجازة', 'leave_balances' => 'أرصدة الإجازات', 'contracts' => 'العقود', 'requests' => 'الطلبات',
         'item_requests' => 'طلبات المواد', 'custody_employee' => 'عهد الموظف', 'custody_department' => 'عهد القسم',
@@ -99,7 +119,7 @@ return [
         'report_contracts_ending' => 'العقود القريبة من الانتهاء', 'report_custody' => 'تقرير العهد', 'report_headcount' => 'تقرير أعداد الموظفين',
         'report_requests' => 'تقرير الطلبات', 'report_evaluation_completion' => 'تقرير إنجاز التقييمات',
         'report_complaint_counts' => 'أعداد الشكاوى', 'correspondence' => 'سجل الصادر والوارد', 'store_workbook' => 'سجل المخزن',
-        'room_inventory' => 'جرد الغرف',
+        'room_inventory' => 'جرد الغرف', 'report_period' => 'تقرير موظف أو فريق لفترة',
     ],
     'export_status' => ['queued' => 'في الانتظار', 'running' => 'قيد التحضير', 'done' => 'جاهز', 'failed' => 'فشل', 'expired' => 'انتهت صلاحيته'],
     'export_kind' => ['report' => 'تقرير', 'list' => 'قائمة', 'workbook' => 'سجل'],
@@ -116,8 +136,10 @@ return [
     'leave_unit' => ['days' => 'أيام', 'minutes' => 'دقائق'],
     'ledger_kind' => [
         'opening' => 'الرصيد الافتتاحي', 'accrual' => 'اكتساب شهري', 'grant' => 'منحة سنوية', 'carry_over' => 'مُرحّل من السنة السابقة',
-        'carry_over_forfeit' => 'سقط في نهاية السنة', 'adjustment' => 'تعديل من الموارد البشرية', 'correction_refund' => 'أيام أعيدت إلى الرصيد',
+        'carry_over_forfeit' => 'سقط في نهاية السنة', 'adjustment' => 'تعديل من الموارد البشرية', 'correction_refund' => 'أيام أعيدت إلى الرصيد', 'payout' => 'صُرفت مكافأة',
     ],
+    'year_end_choice' => ['carry_over' => 'ترحيل للسنة القادمة', 'payout' => 'مكافأة'],
+    'payout_status' => ['pending' => 'بانتظار القرار', 'approved' => 'موافق عليها', 'rejected' => 'مرفوضة (رُحّلت)'],
     'balance_history_type' => ['ledger' => 'تغيير في الرصيد', 'consumed' => 'إجازة مأخوذة'],
 
     // --- الكتب ---
@@ -141,6 +163,7 @@ return [
     'memo_type' => ['leave' => 'إجازة', 'problem' => 'مشكلة'],
 
     // --- التقييم ---
+    'period_type' => ['monthly' => 'شهري', 'weekly' => 'أسبوعي', 'custom' => 'فترة محددة'],
     'evaluation_status' => ['draft' => 'لم يُقدّم بعد', 'submitted' => 'مقدّم', 'acknowledged' => 'اطّلع عليه الموظف', 'excluded' => 'غير مقيّم هذا الشهر'],
     'evaluator_type' => ['administration' => 'الموارد البشرية', 'manager' => 'مدير القسم'],
 

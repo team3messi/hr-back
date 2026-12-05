@@ -8,6 +8,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Modules\Documents\Models\EmployeeDocument;
 use Modules\Documents\Policies\EmployeeDocumentPolicy;
+use Modules\Documents\Services\ContractDocuments;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 
@@ -37,6 +38,13 @@ final readonly class ListEmployeeDocuments
 
         if ($documentTypeId !== null) {
             $query->where('document_type_id', $documentTypeId);
+        }
+
+        // V50: contract files are listed only to who may see the contracts.
+        if (! $this->policy->seesContractsOf($viewer, $employee)) {
+            $query->whereHas('documentType', fn (Builder $type) => $type
+                ->whereNull('code')
+                ->orWhere('code', '!=', ContractDocuments::TYPE_CODE));
         }
 
         if (! $this->policy->seesAllDocumentsOf($viewer, $employee)) {

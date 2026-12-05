@@ -25,9 +25,16 @@ it('does not allow unknown origins', function () {
 });
 
 it('never allows a wildcard origin together with credentials', function () {
+    $saved = [$_ENV['CORS_ALLOWED_ORIGINS'] ?? null, $_SERVER['CORS_ALLOWED_ORIGINS'] ?? null];
+    $_ENV['CORS_ALLOWED_ORIGINS'] = $_SERVER['CORS_ALLOWED_ORIGINS'] = '*,http://localhost:5173';
     putenv('CORS_ALLOWED_ORIGINS=*,http://localhost:5173');
-    $config = require base_path('config/cors.php');
-    putenv('CORS_ALLOWED_ORIGINS');
+
+    try {
+        $config = require base_path('config/cors.php');
+    } finally {
+        putenv('CORS_ALLOWED_ORIGINS');
+        [$_ENV['CORS_ALLOWED_ORIGINS'], $_SERVER['CORS_ALLOWED_ORIGINS']] = $saved;
+    }
 
     expect($config['allowed_origins'])->toBe(['http://localhost:5173'])
         ->and($config['supports_credentials'])->toBeTrue();

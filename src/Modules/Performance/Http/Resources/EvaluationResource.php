@@ -40,6 +40,16 @@ final class EvaluationResource extends JsonResource
                 'id' => $cycle->id, 'year' => $cycle->year, 'month' => $cycle->month,
                 'deadline_on' => $cycle->deadline_on->toDateString(), 'escalation_on' => $cycle->escalation_on->toDateString(),
             ],
+            /**
+             * V55: what the form covers. Monthly forms have no dates (the cycle's month).
+             *
+             * @var array{type: 'monthly'|'weekly'|'custom', starts_on: string|null, ends_on: string|null}
+             */
+            'period' => [
+                'type' => $evaluation->period_type->value,
+                'starts_on' => $evaluation->period_start?->toDateString(),
+                'ends_on' => $evaluation->period_end?->toDateString(),
+            ],
             'employee' => ['id' => $evaluation->employee->id, 'employee_number' => $evaluation->employee->employee_number, 'name' => $evaluation->employee->translatedName()],
             'department' => ['id' => $evaluation->department->id, 'name' => $evaluation->department->name],
             /** Null = evaluated by Administration (top-level manager). */

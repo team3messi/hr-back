@@ -22,6 +22,7 @@ use Modules\Performance\Actions\SaveEvaluationScores;
 use Modules\Performance\Actions\ShowEvaluation;
 use Modules\Performance\Actions\SubmitEvaluation;
 use Modules\Performance\Enums\Grade;
+use Modules\Performance\Enums\PeriodType;
 use Modules\Performance\Http\Requests\AcknowledgeEvaluationRequest;
 use Modules\Performance\Http\Requests\AddEvaluationRequest;
 use Modules\Performance\Http\Requests\CommentEvaluationRequest;
@@ -80,7 +81,16 @@ final class EvaluationController extends Controller
      */
     public function store(AddEvaluationRequest $request, Employee $employee, AddEvaluation $action): JsonResponse
     {
-        $evaluation = $action->handle($this->user($request), $employee, $request->integer('year'), $request->integer('month'));
+        $monthly = $request->periodType() === PeriodType::Monthly;
+        $evaluation = $action->handle(
+            $this->user($request),
+            $employee,
+            $monthly ? $request->integer('year') : null,
+            $monthly ? $request->integer('month') : null,
+            $request->periodType(),
+            $monthly ? null : $request->string('starts_on')->toString(),
+            $request->periodType() === PeriodType::Custom ? $request->string('ends_on')->toString() : null,
+        );
 
         return $this->detail($evaluation, $request)->response()->setStatusCode(201);
     }

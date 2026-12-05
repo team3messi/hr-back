@@ -16,7 +16,7 @@ final class ExcludeEvaluationRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->allowsOnEvaluation(fn (EvaluationAccess $access, User $user, EmployeeEvaluation $evaluation): bool => $access->canEvaluate($user, $evaluation));
+        return $this->allowsOnEvaluation(fn (EvaluationAccess $access, User $user, EmployeeEvaluation $evaluation): bool => $access->isEvaluator($user, $evaluation));
     }
 
     /** @return array<string, list<string>> */

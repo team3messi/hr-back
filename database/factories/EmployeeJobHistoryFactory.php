@@ -22,7 +22,7 @@ class EmployeeJobHistoryFactory extends Factory
             'employee_id' => Employee::factory(),
             'department_id' => Department::factory(),
             'job_title_id' => JobTitle::factory(),
-            'employment_type' => EmploymentType::Permanent,
+            'employment_type' => EmploymentType::permanent(),
             'started_on' => fake()->dateTimeBetween('-5 years', '-1 year')->format('Y-m-d'),
             'ended_on' => null,
             'changed_by_user_id' => null,

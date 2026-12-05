@@ -103,7 +103,7 @@ final class CreateFirstHrCommand extends Command
                     'department_id' => $department->id,
                     'job_title_id' => $jobTitle->id,
                     'hire_date' => $input['hire_date'],
-                    'employment_type' => EmploymentType::Permanent->value,
+                    'employment_type' => EmploymentType::permanent()->value,
                 ]);
 
                 $user = $created['user'];

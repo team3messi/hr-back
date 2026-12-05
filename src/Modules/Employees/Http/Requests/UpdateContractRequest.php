@@ -7,9 +7,8 @@ namespace Modules\Employees\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
+use Modules\Employees\Rules\KnownEmploymentType;
 
 final class UpdateContractRequest extends FormRequest
 {
@@ -23,7 +22,7 @@ final class UpdateContractRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['sometimes', 'required', Rule::enum(EmploymentType::class)],
+            'type' => ['sometimes', 'required', 'string', KnownEmploymentType::assignable($this->currentContractType())],
             'starts_on' => ['sometimes', 'required', 'date_format:Y-m-d'],
             /** Required for fixed_term and trainee. Checked against the resulting type and start date. */
             'ends_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
@@ -36,5 +35,13 @@ final class UpdateContractRequest extends FormRequest
              */
             'file' => ['sometimes', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ];
+    }
+
+    /** The contract's own type may be sent back even when it was cancelled since. */
+    private function currentContractType(): ?string
+    {
+        $contract = $this->route('contract');
+
+        return $contract instanceof Contract ? $contract->type->value : null;
     }
 }

@@ -3,6 +3,34 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+
+## 2026-12-05: Custody return proof is optional (V60)
+
+- `POST custody/{id}/return`: `file` is now optional (it was required). When sent it is still validated (PDF, JPG or PNG, max 10 MB) and stored with the return.
+
+## 2026-12-05: Period reports of an employee or a team (V57)
+
+- New `GET period-reports?employee_id= | department_id=&from=&to=` (Y-m-d, at most 366 days) → `{data: {from, to, days,
+  subject, includes_warnings, employees: [...], totals}}`: per employee the attendance totals, `leave_days`,
+  `thank_you_letters` and (warnings staff only) `warnings`. `department_reports.view_all` reads anyone, managers their
+  subtree; out of scope → 422 on the id (like an unknown id); others 403.
+- New `GET period-reports/teams` → the departments the reader may pick.
+- New export `report_period` (filters `employee_id` or `department_id`, `from`, `to`; xlsx / pdf).
+
+## 2026-12-05: Editable employment / contract types (V52)
+
+- ⚠ `employment_type` and contract `type` are no longer a fixed enum: they are codes of the new list. Do not hard-code
+  the four former values.
+- **New `GET employment-types`** (any account), `POST` / `PATCH {id}` / `DELETE {id}` (`settings.manage`). `POST`
+  needs `name_ar` and `copy_leave_from`; `DELETE` answers `{data: {deleted}}` (`false` = a used type was only
+  cancelled). Names are also in `GET labels` (`employment_type`).
+
+## 2026-12-02: Recording an employee's existing custody (V54)
+
+- New: `POST employees/{id}/custody/registrations` (HR, `inventory.manage`) `{given_on?, lines: [{item_id | item_name,
+  quantity, condition: new | used | damaged, serial?, notes?}]}` → `201 {data: handover}` (`kind: registration`, no
+  stock movement). The employee acknowledges it with the usual `POST handovers/{id}/acknowledge`. 422: oneself
+  (`employee`), an employee who left (`employee`), `given_on` in the future or before the hire date.
 ## 2026-12-02: Annual leave at 2 days a month and the year-end choice (V53)
 
 - Annual leave accrues 2 days a month (24 a year); 2026 is corrected by one `adjustment` entry per employee

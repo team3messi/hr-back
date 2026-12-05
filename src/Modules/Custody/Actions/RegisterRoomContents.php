@@ -35,23 +35,33 @@ final readonly class RegisterRoomContents
     /** @param  list<array{item_id: string|null, item_name: string|null, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>  $lines */
     public function handle(Room $room, array $lines, User $actor): Handover
     {
-        return DB::transaction(function () use ($room, $lines, $actor): Handover {
-            $prepared = [];
+        return DB::transaction(fn (): Handover => $this->handovers->registration($room, $this->prepare($lines), $actor));
+    }
 
-            foreach ($lines as $i => $line) {
-                $item = $line['item_id'] !== null ? $this->existing($line['item_id'], $i) : $this->named((string) $line['item_name']);
+    /**
+     * Resolves each line's item (catalog item, or by exact name, creating a returnable item when unknown) and checks
+     * its quantity. Also used for an employee's registration (RegisterEmployeeCustody, V54). Call inside a transaction.
+     *
+     * @param  list<array{item_id: string|null, item_name: string|null, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>  $lines
+     * @return list<array{item: StoreItem, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>
+     */
+    public function prepare(array $lines): array
+    {
+        $prepared = [];
 
-                $prepared[] = [
-                    'item' => $item,
-                    'quantity' => Quantity::valid($item, $line['quantity'], "lines.{$i}.quantity"),
-                    'condition' => $line['condition'],
-                    'serial' => $line['serial'],
-                    'notes' => $line['notes'],
-                ];
-            }
+        foreach ($lines as $i => $line) {
+            $item = $line['item_id'] !== null ? $this->existing($line['item_id'], $i) : $this->named((string) $line['item_name']);
 
-            return $this->handovers->registration($room, $prepared, $actor);
-        });
+            $prepared[] = [
+                'item' => $item,
+                'quantity' => Quantity::valid($item, $line['quantity'], "lines.{$i}.quantity"),
+                'condition' => $line['condition'],
+                'serial' => $line['serial'],
+                'notes' => $line['notes'],
+            ];
+        }
+
+        return $prepared;
     }
 
     private function existing(string $itemId, int $i): StoreItem

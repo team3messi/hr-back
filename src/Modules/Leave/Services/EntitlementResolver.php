@@ -6,6 +6,7 @@ namespace Modules\Leave\Services;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\Calendar\Services\ResolvedSchedule;
@@ -91,7 +92,7 @@ final readonly class EntitlementResolver
     {
         return LeaveEntitlementDefault::query()
             ->where('leave_type_id', $type->id)
-            ->where('employment_type', $employmentType)
+            ->where('employment_type', $employmentType->value)
             ->first();
     }
 
@@ -139,11 +140,21 @@ final readonly class EntitlementResolver
         if ($this->defaultFor($type, $employmentType)?->is_eligible === false) {
             return __('leave.not_eligible', [
                 'type' => $type->name,
-                'employment_type' => __('leave.employment_types.'.$employmentType->value),
+                'employment_type' => $this->employeesOf($employmentType),
             ]);
         }
 
         return null;
+    }
+
+    /** "trainees" for a built-in type that still has its own name; else the type's name as HR wrote it (V52). */
+    private function employeesOf(EmploymentType $type): string
+    {
+        $key = 'leave.employment_types.'.$type->value;
+
+        return Lang::has($key) && $type->label('en') === __('labels.employment_type.'.$type->value, [], 'en')
+            ? (string) __($key)
+            : $type->label();
     }
 
     private function ratioFallback(Employee $employee, CarbonInterface $date): float

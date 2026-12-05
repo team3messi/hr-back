@@ -42,7 +42,7 @@ final class ListEmployees
         $page = $query
             ->when($filters['department_id'], fn (Builder $q, string $id) => $q->where('department_id', $id))
             ->when($filters['status'], fn (Builder $q, EmployeeStatus $status) => $q->where('status', $status))
-            ->when($filters['employment_type'], fn (Builder $q, EmploymentType $type) => $q->where('employment_type', $type))
+            ->when($filters['employment_type'], fn (Builder $q, EmploymentType $type) => $q->where('employment_type', $type->value))
             ->when($filters['search'], function (Builder $q, string $search): void {
                 $pattern = '%'.addcslashes($search, '\\%_').'%';
                 $q->where(fn (Builder $inner) => $inner

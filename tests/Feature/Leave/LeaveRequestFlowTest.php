@@ -147,7 +147,7 @@ describe('POST leave-requests', function () {
     });
 
     it('still applies eligibility and the balance to HR recording', function () {
-        $trainee = lvEmployee(type: EmploymentType::Trainee);
+        $trainee = lvEmployee(type: EmploymentType::trainee());
         Sanctum::actingAs($this->team['hr']);
 
         lvSubmit(['employee_id' => $trainee->id, 'starts_on' => '2026-11-10'])->assertUnprocessable()->assertJsonValidationErrors('leave_type_id');

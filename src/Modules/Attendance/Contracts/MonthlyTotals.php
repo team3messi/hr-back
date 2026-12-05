@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Attendance\Contracts;
 
+use Carbon\CarbonImmutable;
 use Modules\Employees\Models\Employee;
 use Modules\Organization\Models\Department;
 
@@ -26,4 +27,13 @@ interface MonthlyTotals
      * @return list<EmployeeMonthTotals>
      */
     public function forDepartment(Department $department, int $year, int $month): array;
+
+    /**
+     * Totals of these employees over any span of days (both ends included), for the period reports. `year` and
+     * `month` of each entry are those of $from. Employees without attendance days get zeros.
+     *
+     * @param  list<string>  $employeeIds
+     * @return array<string, EmployeeMonthTotals> keyed by employee id
+     */
+    public function forPeriod(array $employeeIds, CarbonImmutable $from, CarbonImmutable $to): array;
 }

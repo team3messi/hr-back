@@ -15,17 +15,17 @@ final class EvaluationProgressService implements EvaluationProgress
 {
     public function forDepartment(string $cycleId, string $departmentId): EvaluationProgressSnapshot
     {
-        return $this->snapshot(EmployeeEvaluation::query()->where('cycle_id', $cycleId)->where('department_id', $departmentId));
+        return $this->snapshot(EmployeeEvaluation::query()->monthly()->where('cycle_id', $cycleId)->where('department_id', $departmentId));
     }
 
     public function forEvaluator(string $cycleId, string $evaluatorEmployeeId): EvaluationProgressSnapshot
     {
-        return $this->snapshot(EmployeeEvaluation::query()->where('cycle_id', $cycleId)->where('evaluator_employee_id', $evaluatorEmployeeId));
+        return $this->snapshot(EmployeeEvaluation::query()->monthly()->where('cycle_id', $cycleId)->where('evaluator_employee_id', $evaluatorEmployeeId));
     }
 
     public function forAdministration(string $cycleId): EvaluationProgressSnapshot
     {
-        return $this->snapshot(EmployeeEvaluation::query()->where('cycle_id', $cycleId)->whereNull('evaluator_employee_id'));
+        return $this->snapshot(EmployeeEvaluation::query()->monthly()->where('cycle_id', $cycleId)->whereNull('evaluator_employee_id'));
     }
 
     public function departmentsWithForms(string $cycleId): array
@@ -58,7 +58,7 @@ final class EvaluationProgressService implements EvaluationProgress
     private function distinct(string $column, string $cycleId): array
     {
         return array_values(array_filter(
-            EmployeeEvaluation::query()->where('cycle_id', $cycleId)->whereNotNull($column)->distinct()->pluck($column)->all(),
+            EmployeeEvaluation::query()->monthly()->where('cycle_id', $cycleId)->whereNotNull($column)->distinct()->pluck($column)->all(),
             is_string(...),
         ));
     }

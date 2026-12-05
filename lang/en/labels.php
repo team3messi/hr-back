@@ -30,6 +30,8 @@ return [
     ],
     // V46: the performance indicator of an employee.
     'performance_flag' => ['low' => 'Low rating', 'repeated' => 'Repeated low rating'],
+    'count_file_format' => ['xlsx' => 'Excel', 'docx' => 'Word', 'pdf' => 'PDF'],
+    'email_change_status' => ['applied' => 'Email changed', 'confirmation_sent' => 'Confirmation link sent to the new email'],
     'clearance_item_status' => ['pending' => 'Outstanding', 'done' => 'Settled', 'written_off' => 'Written off', 'not_applicable' => 'Not applicable'],
     'clearance_status' => ['open' => 'In progress', 'complete' => 'Complete', 'reopened' => 'Reopened'],
 
@@ -90,6 +92,24 @@ return [
     'export_error' => ['forbidden' => 'Not allowed', 'invalid_filters' => 'Invalid filters', 'row_limit_exceeded' => 'Too many rows', 'timeout' => 'Took too long', 'internal' => 'Something went wrong'],
     'export_format' => ['xlsx' => 'Excel', 'pdf' => 'PDF', 'json' => 'Data file'],
     'export_list' => [
+        'trainings' => 'Trainings',
+        'warnings' => 'Warnings',
+        'memos' => 'Memos',
+        'circulars' => 'Circulars',
+        'thank_you_letters' => 'Thank-you letters',
+        'fault_reports' => 'Fault reports',
+        'administrative_needs' => 'Administrative needs',
+        'termination_requests' => 'Termination requests',
+        'clearances' => 'Clearances',
+        'contract_renewals' => 'Contract renewals',
+        'evaluations' => 'Evaluations',
+        'store_items' => 'Store items',
+        'handovers' => 'Handovers',
+        'custody_records' => 'Custody records',
+        'custody_returns' => 'Custody returns',
+        'inventory_counts' => 'Inventory counts',
+        'holidays' => 'Holidays',
+        'departments' => 'Departments',
         'employees' => 'Employees', 'attendance_daily' => 'Daily attendance', 'attendance_monthly' => 'Monthly attendance',
         'leave_requests' => 'Leave requests', 'leave_balances' => 'Leave balances', 'contracts' => 'Contracts', 'requests' => 'Requests',
         'item_requests' => 'Store requests', 'custody_employee' => 'Employee custody', 'custody_department' => 'Department custody',
@@ -99,7 +119,7 @@ return [
         'report_contracts_ending' => 'Contracts ending soon', 'report_custody' => 'Custody report', 'report_headcount' => 'Headcount report',
         'report_requests' => 'Requests report', 'report_evaluation_completion' => 'Evaluation completion report',
         'report_complaint_counts' => 'Complaint counts', 'correspondence' => 'Correspondence register', 'store_workbook' => 'Store workbook',
-        'room_inventory' => 'Room inventory',
+        'room_inventory' => 'Room inventory', 'report_period' => 'Employee or team period report',
     ],
     'export_status' => ['queued' => 'Waiting', 'running' => 'Being prepared', 'done' => 'Ready', 'failed' => 'Failed', 'expired' => 'Expired'],
     'export_kind' => ['report' => 'Report', 'list' => 'List', 'workbook' => 'Workbook'],
@@ -116,8 +136,10 @@ return [
     'leave_unit' => ['days' => 'Days', 'minutes' => 'Minutes'],
     'ledger_kind' => [
         'opening' => 'Opening balance', 'accrual' => 'Monthly earning', 'grant' => 'Yearly grant', 'carry_over' => 'Carried over',
-        'carry_over_forfeit' => 'Lost at year end', 'adjustment' => 'Adjustment by HR', 'correction_refund' => 'Days given back',
+        'carry_over_forfeit' => 'Lost at year end', 'adjustment' => 'Adjustment by HR', 'correction_refund' => 'Days given back', 'payout' => 'Paid out',
     ],
+    'year_end_choice' => ['carry_over' => 'Carry over to next year', 'payout' => 'Payout'],
+    'payout_status' => ['pending' => 'Waiting for a decision', 'approved' => 'Approved', 'rejected' => 'Rejected (carried over)'],
     'balance_history_type' => ['ledger' => 'Balance change', 'consumed' => 'Leave taken'],
 
     // --- Letters ---
@@ -141,6 +163,7 @@ return [
     'memo_type' => ['leave' => 'Leave', 'problem' => 'Problem'],
 
     // --- Performance ---
+    'period_type' => ['monthly' => 'Monthly', 'weekly' => 'Weekly', 'custom' => 'Custom period'],
     'evaluation_status' => ['draft' => 'Not submitted yet', 'submitted' => 'Submitted', 'acknowledged' => 'Seen by the employee', 'excluded' => 'Not evaluated this month'],
     'evaluator_type' => ['administration' => 'Human resources', 'manager' => 'Department manager'],
 

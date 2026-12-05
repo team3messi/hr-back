@@ -9,6 +9,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmploymentType;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 
 /** F5: the all-contracts list. HR only (`contracts.view_all`), checked before validation. */
@@ -33,7 +34,7 @@ final class ListAllContractsRequest extends FormRequest
             'status' => ['sometimes', Rule::in(self::STATUSES)],
             /** Only contracts ending before this date (Y-m-d); open-ended contracts are excluded. */
             'ends_before' => ['sometimes', 'date_format:Y-m-d'],
-            'employment_type' => ['sometimes', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['sometimes', 'string', new KnownEmploymentType],
             /** `salary` / `-salary` (contracts without a salary last). Salary viewers only (F6): 422 otherwise. Default: end date, soonest first, open-ended last. */
             'sort' => $salaryRule([Rule::in(['salary', '-salary'])]),
             /** Salary at least this (IQD). Salary viewers only (F6): 422 otherwise. */
@@ -51,7 +52,7 @@ final class ListAllContractsRequest extends FormRequest
         return [
             'status' => $this->filled('status') ? $this->string('status')->toString() : null,
             'ends_before' => $this->filled('ends_before') ? CarbonImmutable::parse($this->string('ends_before')->toString()) : null,
-            'employment_type' => $this->enum('employment_type', EmploymentType::class),
+            'employment_type' => EmploymentType::tryFrom($this->string('employment_type')->toString()),
             'sort' => $this->filled('sort') ? $this->string('sort')->toString() : null,
             'salary_min' => $this->filled('salary_min') ? $this->string('salary_min')->toString() : null,
             'salary_max' => $this->filled('salary_max') ? $this->string('salary_max')->toString() : null,

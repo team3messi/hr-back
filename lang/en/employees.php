@@ -30,4 +30,5 @@ return [
     'termination_decisions' => ['approved' => 'approved', 'rejected' => 'rejected'],
     'salary_in_note' => 'Do not put the employee\'s salary figure in a note.',
     'self_manager_new_hire' => 'You cannot hire an employee straight into a department you head. Ask another HR member.',
+    'employment_type_last_active' => 'At least one active type must remain.',
 ];

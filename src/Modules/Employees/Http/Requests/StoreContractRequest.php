@@ -6,10 +6,9 @@ namespace Modules\Employees\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Shared\Services\OwnRecordGuard;
@@ -31,7 +30,7 @@ final class StoreContractRequest extends FormRequest
     {
         return [
             /** Contract type = employment type (S3). */
-            'type' => ['required', Rule::enum(EmploymentType::class)],
+            'type' => ['required', 'string', KnownEmploymentType::assignable()],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             /** Required for fixed_term and trainee; optional (open-ended) for permanent and part_time. Must be >= starts_on. */
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],

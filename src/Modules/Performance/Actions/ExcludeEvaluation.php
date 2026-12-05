@@ -29,7 +29,7 @@ final readonly class ExcludeEvaluation
 
         return DB::transaction(function () use ($evaluation, $evaluator, $reason): EmployeeEvaluation {
             $evaluation = $this->locks->lock($evaluation);
-            $this->locks->authorize($this->access->canEvaluate($evaluator, $evaluation));
+            $this->locks->authorize($this->access->isEvaluator($evaluator, $evaluation));
             $this->locks->requireStatus($evaluation, EvaluationStatus::Draft);
 
             $evaluation->forceFill([

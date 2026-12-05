@@ -235,6 +235,57 @@ final readonly class HandoverService
         });
     }
 
+    /**
+     * V54 registration handover to an employee: records custody the employee ALREADY holds (given before the system),
+     * WITHOUT stock. A numbered handover (kind registration) to the employee, received by the employee themself and
+     * dated the day it was given; one employee custody record per line with its condition / serial / notes. Items are
+     * returnable and resolved by the caller (RegisterEmployeeCustody). The employee acknowledges it as any handover
+     * (K2). Never to oneself (G-11 / H-04), and only to an active employee.
+     *
+     * @param  list<array{item: StoreItem, quantity: string, condition: CustodyCondition, serial: string|null, notes: string|null}>  $lines
+     */
+    public function registerForEmployee(Employee $employee, array $lines, User $actor, CarbonImmutable $givenOn): Handover
+    {
+        return DB::transaction(function () use ($employee, $lines, $actor, $givenOn): Handover {
+            if ($lines === []) {
+                throw ValidationException::withMessages(['lines' => __('store.lines_required')]);
+            }
+
+            if ($actor->employee_id !== null && OwnRecordGuard::same($employee->id, $actor->employee_id)) {
+                throw ValidationException::withMessages(['employee' => __('store.handover_to_self')]);
+            }
+
+            if (! $this->isActive($employee->id)) {
+                throw ValidationException::withMessages(['employee' => __('custody.employee_not_active')]);
+            }
+
+            $handover = Handover::query()->create([
+                'number' => $this->numbers->next('handover', 'HO'),
+                'kind' => HandoverKind::Registration,
+                'recipient_type' => RecipientType::Employee,
+                'recipient_employee_id' => $employee->id,
+                'received_by_employee_id' => $employee->id,
+                'handed_over_by_user_id' => $actor->id,
+                'handed_over_at' => $givenOn->startOfDay(),
+                'reason' => 'registration',
+            ]);
+
+            foreach ($lines as $input) {
+                $line = HandoverLine::query()->create([
+                    'handover_id' => $handover->id,
+                    'item_id' => $input['item']->id,
+                    'quantity' => $input['quantity'],
+                ]);
+                $line->setRelation('handover', $handover);
+                app(CustodyRegistry::class)->open($line, ['condition' => $input['condition'], 'serial' => $input['serial'], 'notes' => $input['notes']]);
+            }
+
+            HandoverRecorded::dispatch($handover->id);
+
+            return $handover->load('lines');
+        });
+    }
+
     /** R4 / R9: a room is given only for department custody, and must be an active room of that department (422 `room_id`). */
     public static function assertRoomOf(RecipientType $type, string $departmentId, ?string $roomId): void
     {

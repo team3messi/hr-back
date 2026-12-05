@@ -30,4 +30,5 @@ return [
     'termination_decisions' => ['approved' => 'تمت الموافقة عليه', 'rejected' => 'تم رفضه'],
     'salary_in_note' => 'لا تضع رقم راتب الموظف في الملاحظة.',
     'self_manager_new_hire' => 'لا يمكنك تعيين موظف مباشرة في قسم ترأسه. اطلب ذلك من عضو آخر في الموارد البشرية.',
+    'employment_type_last_active' => 'يجب أن يبقى نوع واحد فعّال على الأقل.',
 ];

@@ -7,6 +7,7 @@ namespace Modules\Performance\Models;
 use Database\Factories\EmployeeEvaluationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,9 +19,10 @@ use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
 use Modules\Organization\Models\Department;
 use Modules\Performance\Enums\EvaluationStatus;
+use Modules\Performance\Enums\PeriodType;
 
 /**
- * One employee's monthly evaluation form. NOT Auditable: grades and comments may be seen only by the employee, their
+ * One employee's evaluation form: monthly, or (V55) weekly / for chosen days. NOT Auditable: grades and comments may be seen only by the employee, their
  * manager(s) and Administration/HR (M3), and the audit log is readable by system_admin. Reopen / reassignment are
  * recorded on the row (and in the audit log as ids + reason only).
  *
@@ -31,6 +33,9 @@ use Modules\Performance\Enums\EvaluationStatus;
  * @property string|null $evaluator_employee_id null = Administration evaluates (top-level manager)
  * @property bool $evaluated_by_administration
  * @property EvaluationStatus $status
+ * @property PeriodType $period_type V55
+ * @property Carbon|null $period_start null for a monthly form
+ * @property Carbon|null $period_end
  * @property string|null $exclusion_reason
  * @property array<string, int|string>|null $attendance_snapshot
  * @property string|null $submitted_by_user_id
@@ -61,7 +66,7 @@ use Modules\Performance\Enums\EvaluationStatus;
     'exclusion_reason', 'attendance_snapshot', 'submitted_by_user_id', 'submitted_at', 'acknowledged_at',
     'acknowledgment_reminded_at', 'employee_comment', 'is_objection', 'commented_at', 'hr_response',
     'hr_responded_by_user_id', 'hr_responded_at', 'reopened_at', 'reopened_by_user_id', 'reopen_reason',
-    'comment_history',
+    'comment_history', 'period_type', 'period_start', 'period_end',
 ])]
 #[UseFactory(EmployeeEvaluationFactory::class)]
 final class EmployeeEvaluation extends Model
@@ -70,6 +75,24 @@ final class EmployeeEvaluation extends Model
     use HasFactory;
 
     use HasUuids;
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['period_type' => 'monthly'];
+
+    /**
+     * The monthly forms only (V55): what summaries, indicators and monthly monitoring count.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeMonthly(Builder $query): void
+    {
+        $query->where('employee_evaluations.period_type', PeriodType::Monthly->value);
+    }
+
+    public function isMonthly(): bool
+    {
+        return $this->period_type === PeriodType::Monthly;
+    }
 
     /** @return BelongsTo<PerformanceCycle, $this> */
     public function cycle(): BelongsTo
@@ -112,6 +135,9 @@ final class EmployeeEvaluation extends Model
         return [
             'evaluated_by_administration' => 'boolean',
             'status' => EvaluationStatus::class,
+            'period_type' => PeriodType::class,
+            'period_start' => 'date',
+            'period_end' => 'date',
             'attendance_snapshot' => 'array',
             'submitted_at' => 'datetime',
             'acknowledged_at' => 'datetime',

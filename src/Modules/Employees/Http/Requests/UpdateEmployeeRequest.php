@@ -9,9 +9,9 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Identity\Rules\EmailNotTaken;
@@ -111,7 +111,7 @@ final class UpdateEmployeeRequest extends FormRequest
                 'sometimes', 'required', 'date_format:Y-m-d',
                 ...($notStartedYet ? [] : ['before_or_equal:today']),
             ],
-            'employment_type' => ['sometimes', 'required', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['sometimes', 'required', 'string', KnownEmploymentType::assignable($this->currentEmploymentType())],
             /**
              * Correction for an already-terminated employee only (422 otherwise; use the terminate endpoint):
              * not in the future, not before the hire date nor the start of the last job-history period, whose
@@ -132,5 +132,13 @@ final class UpdateEmployeeRequest extends FormRequest
                 ...($notStartedYet ? [] : ['before_or_equal:today']),
             ],
         ];
+    }
+
+    /** The employee's own type may be sent back even when it was cancelled since. */
+    private function currentEmploymentType(): ?string
+    {
+        $employee = $this->route('employee');
+
+        return $employee instanceof Employee ? $employee->employment_type->value : null;
     }
 }

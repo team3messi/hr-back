@@ -29,7 +29,7 @@ it('seeds the D8 entitlements per employment type', function () {
         ->join('leave_types', 'leave_types.id', '=', 'leave_entitlement_defaults.leave_type_id')
         ->where(['leave_types.code' => $code, 'employment_type' => $type])->value('amount');
 
-    expect($amount('annual', 'permanent'))->toEqual('21.00')
+    expect($amount('annual', 'permanent'))->toEqual('24.00') // V53: 2 days a month
         ->and($amount('annual', 'trainee'))->toBeNull()
         ->and($amount('sick', 'trainee'))->toEqual('7.00')
         ->and($amount('hourly', 'permanent'))->toEqual('180.00');

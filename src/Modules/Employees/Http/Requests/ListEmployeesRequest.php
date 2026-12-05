@@ -9,6 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Enums\EmploymentType;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 
 final class ListEmployeesRequest extends FormRequest
@@ -25,7 +26,7 @@ final class ListEmployeesRequest extends FormRequest
             'department_id' => ['sometimes', 'uuid'],
             /** No default: active and terminated employees are both returned unless filtered. */
             'status' => ['sometimes', Rule::enum(EmployeeStatus::class)],
-            'employment_type' => ['sometimes', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['sometimes', 'string', new KnownEmploymentType],
             /** Part of the Arabic or English name, or of the employee number (case-insensitive). */
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             /** `salary` / `-salary` (active contract's salary; employees without one last). HR only (F6): 422 otherwise. Default: employee number. */
@@ -48,7 +49,7 @@ final class ListEmployeesRequest extends FormRequest
             'salary_max' => $this->filled('salary_max') ? $this->string('salary_max')->toString() : null,
             'department_id' => $this->filled('department_id') ? $this->string('department_id')->toString() : null,
             'status' => $this->enum('status', EmployeeStatus::class),
-            'employment_type' => $this->enum('employment_type', EmploymentType::class),
+            'employment_type' => EmploymentType::tryFrom($this->string('employment_type')->toString()),
             'search' => $this->filled('search') ? $this->string('search')->trim()->toString() : null,
         ];
     }

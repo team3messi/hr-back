@@ -34,7 +34,7 @@ final class ContractResource extends JsonResource
                 'department' => ['id' => $contract->employee->department->id, 'name' => $contract->employee->department->name],
             ]),
             /** Contract type = employment type (S3). */
-            'type' => $contract->type,
+            'type' => $contract->type->value,
             'starts_on' => $contract->starts_on->toDateString(),
             /** Null = open-ended (allowed for permanent and part-time only). */
             'ends_on' => $contract->ends_on?->toDateString(),

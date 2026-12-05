@@ -6,6 +6,7 @@ namespace Modules\Employees\Actions;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Modules\Documents\Services\ContractDocuments;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
@@ -21,6 +22,7 @@ final readonly class CreateContractWithPhotos
     public function __construct(
         private CreateContract $create,
         private PrivateFiles $files,
+        private ContractDocuments $documents,
     ) {}
 
     /** @param  list<UploadedFile>  $photos */
@@ -48,6 +50,7 @@ final readonly class CreateContractWithPhotos
                         'file_path' => $path,
                         'file_original_name' => mb_substr($photo->getClientOriginalName(), 0, 255),
                     ]);
+                    $this->documents->file($contract, $path, $photo->getClientOriginalName(), $index + 1); // V50
                 }
 
                 return $contract;

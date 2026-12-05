@@ -8,6 +8,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Modules\Documents\Services\ContractDocuments;
 use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\Employee;
@@ -20,6 +21,7 @@ final readonly class CreateContract
     public function __construct(
         private ContractRules $rules,
         private PrivateFiles $files,
+        private ContractDocuments $documents,
     ) {}
 
     public function handle(
@@ -46,7 +48,7 @@ final readonly class CreateContract
             $actorId = Auth::id();
 
             try {
-                return Contract::query()->create([
+                $contract = Contract::query()->create([
                     'employee_id' => $employee->id,
                     'type' => $type,
                     'starts_on' => $startsOn,
@@ -57,6 +59,12 @@ final readonly class CreateContract
                     'file_original_name' => $file?->getClientOriginalName(),
                     'created_by_user_id' => is_string($actorId) ? $actorId : null,
                 ]);
+
+                if ($path !== null) {
+                    $this->documents->file($contract, $path, $file->getClientOriginalName()); // V50
+                }
+
+                return $contract;
             } catch (Throwable $e) {
                 if ($path !== null) {
                     $this->files->delete($path);

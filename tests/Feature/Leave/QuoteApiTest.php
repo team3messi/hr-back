@@ -86,7 +86,7 @@ it('applies the notice rule (D7), skipped for leave.record_any_date', function (
 });
 
 it('refuses a type the employee is not eligible for (I2) or of the wrong gender', function () {
-    $trainee = lvEmployee(type: EmploymentType::Trainee);
+    $trainee = lvEmployee(type: EmploymentType::trainee());
     Sanctum::actingAs(userWithRoles(employee: $trainee));
 
     lvQuote(['starts_on' => '2026-11-22'], 'annual', ['Accept-Language' => 'en'])

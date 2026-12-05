@@ -110,6 +110,10 @@ final class DemoDataSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException('DemoDataSeeder creates demo accounts with default passwords and never runs in production.');
+        }
+
         if (Department::query()->where('code', self::MARKER)->exists()) {
             $this->console()->warn('Demo data is already there (department '.self::MARKER.'). Nothing to do.');
 

@@ -7,6 +7,8 @@ use Modules\DepartmentReports\Http\Controllers\DepartmentReportController;
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
     Route::get('department-reports', [DepartmentReportController::class, 'index'])->name('department-reports.index');
+    Route::get('period-reports/teams', [DepartmentReportController::class, 'periodTeams'])->name('period-reports.teams'); // V57
+    Route::get('period-reports', [DepartmentReportController::class, 'period'])->middleware('throttle:60,1')->name('period-reports.show'); // V57
     Route::prefix('department-reports/{report}')->whereUuid('report')->group(function (): void {
         Route::get('/', [DepartmentReportController::class, 'show'])->name('department-reports.show');
         Route::patch('/', [DepartmentReportController::class, 'update'])->name('department-reports.update');
