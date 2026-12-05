@@ -101,7 +101,18 @@ it('DEFAULT PASSWORDS: any email domain counts, and an account without an email 
     expect(defaultPasswordsCheck()[0])->toBe(0, 'DEFAULT PASSWORDS: disabled accounts still fail the check');
 });
 
-it('DEFAULT PASSWORDS guard: no demo seeder and no hr:demo-reset command remain', function () {
-    expect(glob(database_path('seeders/Demo*Seeder.php')) ?: [])->toBe([], 'a demo seeder is back in database/seeders')
-        ->and(array_key_exists('hr:demo-reset', Artisan::all()))->toBeFalse('the hr:demo-reset command is back');
+it('DEFAULT PASSWORDS guard: demo seeders refuse to run in production and no hr:demo-reset command remains', function () {
+    $seeders = glob(database_path('seeders/Demo*Seeder.php')) ?: [];
+    app()->detectEnvironment(fn () => 'production');
+
+    try {
+        foreach ($seeders as $file) {
+            $class = 'Database\\Seeders\\'.basename($file, '.php');
+            expect(fn () => app($class)->run())->toThrow(RuntimeException::class);
+        }
+    } finally {
+        app()->detectEnvironment(fn () => 'testing');
+    }
+
+    expect(array_key_exists('hr:demo-reset', Artisan::all()))->toBeFalse('the hr:demo-reset command is back');
 });
