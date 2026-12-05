@@ -44,8 +44,9 @@ function newEmployeePayload(array $overrides = []): array
 }
 
 /** An active employee with an account and a current job-history period starting on the hire date. */
-function employeeWithJobHistory(string $hireDate = '2024-01-01', EmploymentType $type = EmploymentType::Permanent): Employee
+function employeeWithJobHistory(string $hireDate = '2024-01-01', ?EmploymentType $type = null): Employee
 {
+    $type ??= EmploymentType::permanent();
     $employee = Employee::factory()->create(['hire_date' => $hireDate, 'employment_type' => $type]);
     EmployeeJobHistory::factory()->create([
         'employee_id' => $employee->id,
@@ -82,7 +83,7 @@ describe('POST employees', function () {
             ->and(Hash::check($response->json('account.temporary_password'), $user->password))->toBeTrue()
             ->and($employee->jobHistory()->get())->toHaveCount(1)
             ->and($employee->jobHistory()->first())
-            ->employment_type->toBe(EmploymentType::Permanent)
+            ->employment_type->toBe(EmploymentType::permanent())
             ->started_on->toDateString()->toBe('2026-11-01')
             ->ended_on->toBeNull()
             ->department_id->toBe($payload['department_id'])
@@ -817,7 +818,7 @@ describe('termination reason visibility (review fix 8)', function () {
 
 describe('PATCH employees/{id}: employment type history (I4)', function () {
     it('records a trainee converted to permanent as a new period from effective_date', function () {
-        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::trainee());
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-07-01'])
@@ -826,13 +827,13 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
 
         $periods = $employee->jobHistory()->get();
         expect($periods)->toHaveCount(2)
-            ->and($periods[0])->employment_type->toBe(EmploymentType::Permanent)->started_on->toDateString()->toBe('2026-07-01')->ended_on->toBeNull()
+            ->and($periods[0])->employment_type->toBe(EmploymentType::permanent())->started_on->toDateString()->toBe('2026-07-01')->ended_on->toBeNull()
             ->and($periods[0])->department_id->toBe($employee->department_id)->job_title_id->toBe($employee->job_title_id)
-            ->and($periods[1])->employment_type->toBe(EmploymentType::Trainee)->ended_on->toDateString()->toBe('2026-06-30');
+            ->and($periods[1])->employment_type->toBe(EmploymentType::trainee())->ended_on->toDateString()->toBe('2026-06-30');
     });
 
     it('opens ONE new period when the type, department and job title change together', function () {
-        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::trainee());
         $department = Department::factory()->create();
         $title = JobTitle::factory()->create();
         Sanctum::actingAs(userWithRoles([Role::Hr]));
@@ -843,12 +844,12 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
 
         $periods = $employee->jobHistory()->get();
         expect($periods)->toHaveCount(2)
-            ->and($periods[0])->employment_type->toBe(EmploymentType::FixedTerm)->department_id->toBe($department->id)
+            ->and($periods[0])->employment_type->toBe(EmploymentType::fixedTerm())->department_id->toBe($department->id)
             ->job_title_id->toBe($title->id)->started_on->toDateString()->toBe('2026-11-19');
     });
 
     it('applies the today-or-past rule to the effective date (S14)', function () {
-        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::Trainee);
+        $employee = employeeWithJobHistory('2024-01-01', EmploymentType::trainee());
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2026-11-20'])
@@ -856,18 +857,18 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent', 'effective_date' => '2023-12-31'])
             ->assertUnprocessable()->assertJsonValidationErrors('effective_date');
 
-        expect($employee->fresh()?->employment_type)->toBe(EmploymentType::Trainee)
-            ->and($employee->jobHistory()->sole()->employment_type)->toBe(EmploymentType::Trainee);
+        expect($employee->fresh()?->employment_type)->toBe(EmploymentType::trainee())
+            ->and($employee->jobHistory()->sole()->employment_type)->toBe(EmploymentType::trainee());
     });
 
     it('corrects the first period in place before the employee has started (S23)', function () {
-        $employee = employeeWithJobHistory('2026-12-01', EmploymentType::Trainee);
+        $employee = employeeWithJobHistory('2026-12-01', EmploymentType::trainee());
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->patchJson("/api/v1/employees/{$employee->id}", ['employment_type' => 'permanent'])->assertOk();
 
         expect($employee->jobHistory()->sole())
-            ->employment_type->toBe(EmploymentType::Permanent)
+            ->employment_type->toBe(EmploymentType::permanent())
             ->started_on->toDateString()->toBe('2026-12-01');
     });
 
@@ -883,7 +884,7 @@ describe('PATCH employees/{id}: employment type history (I4)', function () {
             'employee_id' => $terminated->id, 'started_on' => '2024-01-01', 'ended_on' => '2026-01-01',
             'employment_type' => $terminated->employment_type,
         ]);
-        $other = $terminated->employment_type === EmploymentType::Trainee ? 'permanent' : 'trainee';
+        $other = $terminated->employment_type === EmploymentType::trainee() ? 'permanent' : 'trainee';
 
         $this->patchJson("/api/v1/employees/{$terminated->id}", ['employment_type' => $other])->assertOk();
         expect($terminated->jobHistory()->count())->toBe(1);

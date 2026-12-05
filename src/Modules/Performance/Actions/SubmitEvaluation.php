@@ -42,11 +42,13 @@ final readonly class SubmitEvaluation
             }
 
             $cycle = $evaluation->cycle;
-            $totals = $this->attendance->forEmployee($evaluation->employee, $cycle->year, $cycle->month);
 
             $evaluation->forceFill([
                 'status' => EvaluationStatus::Submitted,
-                'attendance_snapshot' => AttendanceSnapshot::from($totals),
+                // Attendance totals are monthly: a weekly or custom form (V55) keeps none.
+                'attendance_snapshot' => $evaluation->isMonthly()
+                    ? AttendanceSnapshot::from($this->attendance->forEmployee($evaluation->employee, $cycle->year, $cycle->month))
+                    : null,
                 'submitted_by_user_id' => $evaluator->id,
                 'submitted_at' => now(),
             ])->save();

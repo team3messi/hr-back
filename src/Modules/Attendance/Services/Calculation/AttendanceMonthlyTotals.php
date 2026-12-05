@@ -22,7 +22,9 @@ final class AttendanceMonthlyTotals implements MonthlyTotals
 {
     public function forEmployee(Employee $employee, int $year, int $month): EmployeeMonthTotals
     {
-        return $this->totals([$employee->id], $year, $month)[$employee->id] ?? $this->empty($employee->id, $year, $month);
+        [$from, $to] = $this->range($year, $month);
+
+        return $this->totals([$employee->id], $from, $to, $year, $month)[$employee->id] ?? $this->empty($employee->id, $year, $month);
     }
 
     public function forDepartment(Department $department, int $year, int $month): array
@@ -41,22 +43,34 @@ final class AttendanceMonthlyTotals implements MonthlyTotals
             ->filter(fn (mixed $id): bool => is_string($id))
             ->all());
 
-        $totals = $this->totals($ids, $year, $month);
+        $totals = $this->totals($ids, $from, $to, $year, $month);
 
         return array_map(fn (string $id): EmployeeMonthTotals => $totals[$id] ?? $this->empty($id, $year, $month), $ids);
+    }
+
+    public function forPeriod(array $employeeIds, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $year = (int) $from->format('Y');
+        $month = (int) $from->format('n');
+        $totals = $this->totals($employeeIds, $from->toDateString(), $to->toDateString(), $year, $month);
+        $out = [];
+
+        foreach ($employeeIds as $id) {
+            $out[$id] = $totals[$id] ?? $this->empty($id, $year, $month);
+        }
+
+        return $out;
     }
 
     /**
      * @param  list<string>  $employeeIds
      * @return array<string, EmployeeMonthTotals>
      */
-    private function totals(array $employeeIds, int $year, int $month): array
+    private function totals(array $employeeIds, string $from, string $to, int $year, int $month): array
     {
         if ($employeeIds === []) {
             return [];
         }
-
-        [$from, $to] = $this->range($year, $month);
         $present = [DayStatus::Present->value, DayStatus::Incomplete->value];
 
         $rows = AttendanceDay::query()

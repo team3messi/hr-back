@@ -95,7 +95,7 @@ describe('monthly accrual (annual leave)', function () {
     });
 
     it('treats the employment type of each month from the job history (I4): trainee → permanent in July', function () {
-        $employee = lvEmployee(type: EmploymentType::Trainee, periods: ['2026-07-01' => EmploymentType::Permanent]);
+        $employee = lvEmployee(type: EmploymentType::trainee(), periods: ['2026-07-01' => EmploymentType::permanent()]);
 
         expect($this->calc->balance($employee, lvType('annual'), lvAt('2026-06-30'))->accrued)->toBe(0.0)
             ->and($this->calc->balance($employee, lvType('annual'), lvAt('2026-07-01'))->accrued)->toBe(1.75)
@@ -164,7 +164,7 @@ describe('opening balance (D9)', function () {
 describe('sick grant (E10)', function () {
     it('grants 14 days on 1 January, 7 for trainees', function () {
         expect($this->calc->balance(lvEmployee(), lvType('sick'), lvAt('2026-01-01'))->granted)->toBe(14.0)
-            ->and($this->calc->balance(lvEmployee(type: EmploymentType::Trainee), lvType('sick'), lvAt('2026-01-01'))->granted)->toBe(7.0);
+            ->and($this->calc->balance(lvEmployee(type: EmploymentType::trainee()), lvType('sick'), lvAt('2026-01-01'))->granted)->toBe(7.0);
     });
 
     it('pro-rates new hires by remaining months, to the nearest 0.5, from the hire date', function (string $hire, float $grant) {

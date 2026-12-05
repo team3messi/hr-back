@@ -36,9 +36,9 @@ use Modules\Custody\Enums\ImportDisputeAction;
 use Modules\Custody\Enums\ImportDisputeStatus;
 use Modules\Custody\Enums\ReturnCondition;
 use Modules\Employees\Enums\EmployeeStatus;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Enums\TerminationRequestStatus;
+use Modules\Employees\Models\EmploymentTypeRecord;
 use Modules\Exports\Enums\ExportError;
 use Modules\Exports\Enums\ExportFormat;
 use Modules\Exports\Enums\ExportList;
@@ -142,7 +142,6 @@ final class LabelCatalog
         'import_dispute_status' => ImportDisputeStatus::class,
         'return_condition' => ReturnCondition::class,
         'employee_status' => EmployeeStatus::class,
-        'employment_type' => EmploymentType::class,
         'gender' => Gender::class,
         'termination_request_status' => TerminationRequestStatus::class,
         'export_error' => ExportError::class,
@@ -205,6 +204,8 @@ final class LabelCatalog
 
     /** @var array<string, list<string>> code lists some resources return as literals (no enum class) */
     public const array LITERALS = [
+        // V52: the built-in employment types; the names (and added types) come from the employment_types list.
+        'employment_type' => ['permanent', 'fixed_term', 'part_time', 'trainee'],
         'complaint_access_actor' => ['system', 'complainant', 'disclosed', 'accused', 'assigned_handler', 'user'],
         'dashboard_widget_kind' => ['count', 'value', 'grouped'],
         'dashboard_group' => ['department', 'employment_type'],
@@ -249,13 +250,28 @@ final class LabelCatalog
      */
     public function dictionary(string $locale): array
     {
-        /** @var array<string, array<string, string>> */
-        return Cache::rememberForever('labels:'.$locale.':'.$this->version(), fn (): array => $this->build($locale));
+        /** @var array<string, array<string, string>> $dictionary */
+        $dictionary = Cache::rememberForever('labels:'.$locale.':'.$this->version(), fn (): array => $this->build($locale));
+
+        // V52: HR edits this list at run time, so it is never served from the cache.
+        foreach (EmploymentTypeRecord::query()->get() as $type) {
+            $dictionary['employment_type'][$type->code] = $type->name($locale);
+        }
+
+        return $dictionary;
     }
 
     /** The phrase of one code (the code itself when it has none: LabelsDictionaryTest prevents that). */
     public function phrase(string $group, string $code, ?string $locale = null): string
     {
+        if ($group === 'employment_type') {
+            $type = EmploymentTypeRecord::query()->where('code', $code)->first();
+
+            if ($type instanceof EmploymentTypeRecord) {
+                return $type->name($locale);
+            }
+        }
+
         $phrase = __('labels.'.$group.'.'.$code, [], $locale);
 
         return is_string($phrase) && $phrase !== 'labels.'.$group.'.'.$code ? $phrase : $code;

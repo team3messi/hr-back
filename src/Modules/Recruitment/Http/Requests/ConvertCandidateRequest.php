@@ -6,9 +6,9 @@ namespace Modules\Recruitment\Http\Requests;
 
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Enums\Gender;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Models\User;
 use Modules\Identity\Rules\EmailNotTaken;
 use Modules\Recruitment\Models\Candidate;
@@ -57,7 +57,7 @@ final class ConvertCandidateRequest extends CandidateRequest
             /** Default: the candidate's job title. */
             'job_title_id' => ['sometimes', 'nullable', 'bail', 'uuid', Rule::exists('job_titles', 'id')],
             'hire_date' => ['required', 'date_format:Y-m-d'],
-            'employment_type' => ['required', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['required', 'string', KnownEmploymentType::assignable()],
         ];
     }
 

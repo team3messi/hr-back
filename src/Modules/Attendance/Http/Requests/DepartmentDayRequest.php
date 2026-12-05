@@ -14,6 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Attendance\Policies\AttendanceViewPolicy;
 use Modules\Employees\Enums\EmploymentType;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Organization\Models\Department;
 
 /** One day for a department subtree. Unknown or malformed department ids answer 403 (authorized first). */
@@ -46,7 +47,7 @@ final class DepartmentDayRequest extends FormRequest
             /** F4: one employee of the department subtree (never widens the scope). */
             'employee_id' => ['sometimes', 'uuid'],
             /** permanent | fixed_term | part_time | trainee: narrows the list (never widens the scope). */
-            'employment_type' => ['sometimes', Rule::enum(EmploymentType::class)],
+            'employment_type' => ['sometimes', 'string', new KnownEmploymentType],
             /** A day status (present | absent | incomplete | on_leave | holiday | weekend | not_scheduled) or `late` (late minutes > 0): only the people with such a day; in the range form, only those days. */
             'status' => ['sometimes', Rule::in(self::STATUSES)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -110,7 +111,7 @@ final class DepartmentDayRequest extends FormRequest
 
     public function employmentType(): ?EmploymentType
     {
-        return $this->has('employment_type') ? $this->enum('employment_type', EmploymentType::class) : null;
+        return $this->has('employment_type') ? EmploymentType::tryFrom($this->string('employment_type')->toString()) : null;
     }
 
     public function dayStatus(): ?string

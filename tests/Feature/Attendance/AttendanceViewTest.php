@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Modules\Attendance\Contracts\EmployeeMonthTotals;
 use Modules\Attendance\Contracts\MonthlyTotals;
 use Modules\Attendance\Enums\DayStatus;
@@ -39,6 +40,11 @@ function fakeAttendanceTotals(): void
         {
             return Employee::query()->whereIn('department_id', $department->subtreeIds())->orderBy('employee_number')->get()
                 ->map(fn (Employee $e) => $this->forEmployee($e, $year, $month))->values()->all();
+        }
+
+        public function forPeriod(array $employeeIds, CarbonImmutable $from, CarbonImmutable $to): array
+        {
+            return [];
         }
     });
 }

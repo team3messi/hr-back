@@ -37,7 +37,7 @@ final class EvaluationAbilities
         return [
             'scores' => $evaluate,
             'submit' => $evaluate && $this->isFullyGraded($evaluation),
-            'exclude' => $evaluate,
+            'exclude' => $draft && $this->access->isEvaluator($viewer, $evaluation),
             'reopen' => $manage && in_array($status, [EvaluationStatus::Submitted, EvaluationStatus::Excluded], true)
                 && ! $this->isFrozen($evaluation->cycle->year),
             'reassign' => $manage && $draft,

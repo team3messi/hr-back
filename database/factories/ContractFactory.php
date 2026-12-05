@@ -20,7 +20,7 @@ class ContractFactory extends Factory
 
         return [
             'employee_id' => Employee::factory(),
-            'type' => EmploymentType::FixedTerm,
+            'type' => EmploymentType::fixedTerm(),
             'starts_on' => $start->format('Y-m-d'),
             'ends_on' => (clone $start)->modify('+1 year -1 day')->format('Y-m-d'),
             'file_path' => null,
@@ -32,6 +32,6 @@ class ContractFactory extends Factory
 
     public function permanent(): static
     {
-        return $this->state(['type' => EmploymentType::Permanent, 'ends_on' => null]);
+        return $this->state(['type' => EmploymentType::permanent(), 'ends_on' => null]);
     }
 }

@@ -36,6 +36,9 @@ enum ExportList: string
     case ReportEvaluationCompletion = 'report_evaluation_completion';
     case ReportComplaintCounts = 'report_complaint_counts';
 
+    /** V57: one employee or one team over any span of days (GET period-reports, as the requester). */
+    case ReportPeriod = 'report_period';
+
     /** X1: the correspondence register (its list route, as the requester: C4 exclusion included); HR, CEO, Deputy. */
     case Correspondence = 'correspondence';
 
@@ -105,6 +108,7 @@ enum ExportList: string
             self::ReportHeadcount => ['department_id', 'employment_type'],
             self::ReportRequests => ['from', 'to', 'type'],
             self::ReportEvaluationCompletion, self::ReportComplaintCounts => ['year', 'month'],
+            self::ReportPeriod => ['employee_id', 'department_id', 'from', 'to'],
             default => null,
         };
     }
@@ -122,6 +126,7 @@ enum ExportList: string
             // The department's attendance (HR / its managers); one employee's attendance names `employee_id` instead.
             self::AttendanceDaily, self::AttendanceMonthly => ['department_id'],
             self::CircularAcknowledgments => ['circular_id'],
+            self::ReportPeriod => ['from', 'to'],
             default => [],
         };
     }
@@ -135,6 +140,11 @@ enum ExportList: string
      */
     public function requiredFiltersFor(array $filters): array
     {
+        if ($this === self::ReportPeriod) {
+            // One employee or one team: without an employee, the team is required.
+            return array_key_exists('employee_id', $filters) ? ['from', 'to'] : ['from', 'to', 'department_id'];
+        }
+
         $needsDepartment = in_array($this, [self::AttendanceDaily, self::AttendanceMonthly], true);
 
         return $needsDepartment && array_key_exists('employee_id', $filters) ? [] : $this->requiredFilters();
@@ -150,6 +160,7 @@ enum ExportList: string
         return match ($this) {
             self::AttendanceDaily, self::AttendanceMonthly => ['employee_id', 'department_id'],
             self::LeaveBalances, self::Contracts => ['employee_id'],
+            self::ReportPeriod => ['employee_id', 'department_id'],
             default => $this->requiredFilters(),
         };
     }
@@ -171,6 +182,8 @@ enum ExportList: string
             ],
             self::ReportLeaveBalances, self::ReportContractsEnding, self::ReportCustody, self::ReportHeadcount, self::ReportRequests => [],
             self::StoreWorkbook, self::RoomInventory => [],
+            // Without an employee or a team the route answers 422 to its readers (see ReportSource::periodProbe).
+            self::ReportPeriod => [],
             default => null,
         };
     }

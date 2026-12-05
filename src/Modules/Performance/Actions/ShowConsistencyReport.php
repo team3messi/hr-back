@@ -27,6 +27,7 @@ final class ShowConsistencyReport
     public function handle(int $year, ?int $month): array
     {
         $forms = EmployeeEvaluation::query()
+            ->monthly()
             ->with(['cycle', 'scores'])
             ->whereHas('cycle', fn ($query) => $query->where('year', $year)->when($month !== null, fn ($q) => $q->where('month', $month)))
             ->get();

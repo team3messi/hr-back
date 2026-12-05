@@ -79,7 +79,7 @@ final class EmployeeResource extends JsonResource
                 'name' => $employee->jobTitle->name,
             ]),
             'hire_date' => $employee->hire_date->toDateString(),
-            'employment_type' => $employee->employment_type,
+            'employment_type' => $employee->employment_type->value,
             'status' => $employee->status,
             'terminated_at' => $employee->terminated_at?->toDateString(),
             /** Only for the employee themself and users with `employees.view_all` (not for department managers). */

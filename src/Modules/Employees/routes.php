@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Employees\Http\Controllers\AllContractsController;
 use Modules\Employees\Http\Controllers\ContractController;
 use Modules\Employees\Http\Controllers\EmployeeController;
+use Modules\Employees\Http\Controllers\EmploymentTypeController;
 use Modules\Employees\Http\Controllers\SignedFileController;
 use Modules\Employees\Http\Controllers\TerminationRequestController;
 use Modules\Employees\Http\Middleware\HideEmployeeFromBearerOutsider;
@@ -16,6 +17,12 @@ use Modules\Shared\Http\Middleware\EnsureSignedRequesterUsable;
 */
 
 Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
+    // V52: the editable employment / contract types list.
+    Route::get('employment-types', [EmploymentTypeController::class, 'index'])->name('employment-types.index');
+    Route::post('employment-types', [EmploymentTypeController::class, 'store'])->name('employment-types.store');
+    Route::patch('employment-types/{employmentType}', [EmploymentTypeController::class, 'update'])->whereUuid('employmentType')->name('employment-types.update');
+    Route::delete('employment-types/{employmentType}', [EmploymentTypeController::class, 'destroy'])->whereUuid('employmentType')->name('employment-types.destroy');
+
     Route::get('me/profile', [EmployeeController::class, 'me'])->name('me.profile');
     Route::patch('me/profile', [EmployeeController::class, 'updateMe'])->name('me.profile.update'); // W-4
     Route::post('me/photo', [EmployeeController::class, 'uploadMyPhoto'])->name('me.photo.upload');  // W-3

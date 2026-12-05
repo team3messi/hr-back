@@ -104,6 +104,7 @@ final class PerformanceFlags
             ->join('performance_cycles as c', 'c.id', '=', 'e.cycle_id')
             ->join('employee_evaluation_scores as s', 's.evaluation_id', '=', 'e.id')
             ->whereIn('e.employee_id', $employeeIds)
+            ->where('e.period_type', 'monthly') // V55: indicators count monthly forms only
             ->whereIn('e.status', [EvaluationStatus::Submitted->value, EvaluationStatus::Acknowledged->value])
             ->where(fn ($q) => $q->where('c.year', '>', $floor->year)->orWhere(fn ($q2) => $q2->where('c.year', $floor->year)->where('c.month', '>=', $floor->month)))
             ->groupBy('e.employee_id', 'c.year', 'c.month')

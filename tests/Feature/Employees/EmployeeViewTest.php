@@ -33,7 +33,7 @@ describe('GET employees', function () {
     it('filters by department, status, employment type and search', function () {
         $department = Department::factory()->create();
         $inDept = Employee::factory()->inDepartment($department)->create(['employee_number' => 'X-100', 'full_name_ar' => 'زهيرون تجريبي', 'full_name_en' => 'Zuhairon Testcase']);
-        $terminated = Employee::factory()->terminated()->create(['employment_type' => EmploymentType::Trainee]);
+        $terminated = Employee::factory()->terminated()->create(['employment_type' => EmploymentType::trainee()]);
         Employee::factory()->create(['employee_number' => 'E-200', 'full_name_en' => 'Sara']);
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 

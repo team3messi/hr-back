@@ -34,7 +34,7 @@ class EmployeeFactory extends Factory
             'department_id' => Department::factory(),
             'job_title_id' => JobTitle::factory(),
             'hire_date' => fake()->dateTimeBetween('-10 years', '-1 month')->format('Y-m-d'),
-            'employment_type' => EmploymentType::Permanent,
+            'employment_type' => EmploymentType::permanent(),
             'status' => EmployeeStatus::Active,
             'terminated_at' => null,
             'termination_reason' => null,

@@ -42,7 +42,7 @@ final readonly class OpenEvaluationForms
 
             $lastDay = $cycle->lastDay();
             $hiredBy = $lastDay->copy()->day(15)->toDateString();
-            $existing = EmployeeEvaluation::query()->where('cycle_id', $cycle->id)->pluck('employee_id')->flip();
+            $existing = EmployeeEvaluation::query()->monthly()->where('cycle_id', $cycle->id)->pluck('employee_id')->flip();
             $executives = User::query()->role([Role::Ceo->value, Role::DeputyCeo->value])->whereNotNull('employee_id')->pluck('employee_id');
             $counts = ['created' => 0, 'skipped' => 0];
 

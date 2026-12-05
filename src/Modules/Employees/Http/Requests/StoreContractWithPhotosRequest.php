@@ -9,8 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Modules\Employees\Enums\EmploymentType;
 use Modules\Employees\Models\Employee;
+use Modules\Employees\Rules\KnownEmploymentType;
 use Modules\Identity\Enums\Permission;
 use Modules\Identity\Models\User;
 use Modules\Shared\Services\OwnRecordGuard;
@@ -48,7 +48,7 @@ final class StoreContractWithPhotosRequest extends FormRequest
         return [
             'employee_id' => ['required', 'uuid', Rule::exists('employees', 'id')->withoutTrashed()],
             /** Contract type = employment type (S3). */
-            'type' => ['required', Rule::enum(EmploymentType::class)],
+            'type' => ['required', 'string', KnownEmploymentType::assignable()],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             /** Required for fixed_term and trainee; optional (open-ended) for permanent and part_time. */
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],

@@ -15,8 +15,8 @@ use Modules\Performance\Models\EmployeeEvaluation;
 /**
  * Who sees and who acts on an evaluation (M2, M3). Visibility: ONLY the employee (once submitted), their manager(s)
  * (the evaluator and any current manager above them) and Admin/HR (evaluations.view_all). The CEO role gives nothing.
- *  - fill / submit / exclude a draft: the evaluator; a form evaluated by Administration: performance.manage. Never
- *    one's own form;
+ *  - fill / submit a draft: the evaluator, and (V56) anyone with performance.manage (HR) on ANY draft; excluding a
+ *    draft stays with the evaluator (performance.manage for an Administration form). Never one's own form;
  *  - reopen / reassign: performance.manage (never one's own form);
  *  - acknowledge / comment: the employee; HR response: evaluations.respond;
  *  - add a form outside the monthly opening (V41): performance.manage or one of the employee's managers.
@@ -51,6 +51,17 @@ final class EvaluationAccess
     }
 
     public function canEvaluate(User $user, EmployeeEvaluation $evaluation): bool
+    {
+        // V56 (owner): HR may fill and submit any draft (never their own); the submission records who did it.
+        if ($user->is_active && ! $this->isOwn($user, $evaluation) && $user->can(Permission::PerformanceManage->value)) {
+            return true;
+        }
+
+        return $this->isEvaluator($user, $evaluation);
+    }
+
+    /** The form's own evaluator (performance.manage for an Administration form): who may also exclude it. */
+    public function isEvaluator(User $user, EmployeeEvaluation $evaluation): bool
     {
         if (! $user->is_active || $this->isOwn($user, $evaluation)) {
             return false;

@@ -189,7 +189,7 @@ describe('notifications', function () {
 
     it('reminds eligible employees on 1 December, and only those who have not chosen on the 24th', function () {
         $team = lvTeam();
-        $trainee = userWithRoles(employee: lvEmployee(type: EmploymentType::Trainee));
+        $trainee = userWithRoles(employee: lvEmployee(type: EmploymentType::trainee()));
 
         $this->travelTo('2026-11-30 09:00:00');
         $this->artisan('leave:year-end-reminder')->assertFailed();

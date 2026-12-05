@@ -32,7 +32,8 @@ final readonly class ShowEvaluation
             throw new NotFoundHttpException;
         }
 
-        $attendance = $evaluation->status === EvaluationStatus::Draft
+        // Attendance totals are monthly: a weekly or custom form (V55) shows none.
+        $attendance = $evaluation->status === EvaluationStatus::Draft && $evaluation->isMonthly()
             ? AttendanceSnapshot::from($this->totals->forEmployee($evaluation->employee, $evaluation->cycle->year, $evaluation->cycle->month))
             : $evaluation->attendance_snapshot;
 

@@ -25,6 +25,9 @@ return [
     'add_not_evaluable' => 'This employee can not be evaluated for that month.',
     'add_executive' => 'The CEO and the Deputy CEO are not evaluated.',
     'add_no_criteria' => 'Add evaluation criteria first.',
+    'add_future_period' => 'An evaluation cannot be added for a period that has not started.',
+    'add_period_length' => 'The period must end on or after its start and cover at most :days days.',
+    'add_period_exists' => 'This employee already has an evaluation for the same period.',
     'add_already_exists' => 'This employee already has an evaluation for that month.',
     'year_frozen' => 'The :year evaluations are final; this evaluation can no longer be reopened.',
 ];

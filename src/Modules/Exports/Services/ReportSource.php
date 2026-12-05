@@ -25,6 +25,7 @@ final readonly class ReportSource
     {
         return match ($report) {
             ExportList::ReportAttendanceMonthly, ExportList::ReportLateness => $this->attendanceProbe($user, $filters),
+            ExportList::ReportPeriod => $this->periodProbe($user, $filters),
             default => $this->lists->status($user, ...$this->source($report, $filters)),
         };
     }
@@ -39,6 +40,10 @@ final readonly class ReportSource
     {
         if ($report === ExportList::ReportAttendanceMonthly || $report === ExportList::ReportLateness) {
             return $this->attendance($user, $report, $filters, $locale, $max);
+        }
+
+        if ($report === ExportList::ReportPeriod) {
+            return $this->period($user, $filters, $locale, $max);
         }
 
         [$path, $query] = $this->source($report, $filters);
@@ -76,6 +81,19 @@ final readonly class ReportSource
     {
         if ($report === ExportList::ReportComplaintCounts) {
             return $this->probe($user, $report, $filters) === 200 ? [] : null;
+        }
+
+        if ($report === ExportList::ReportPeriod) {
+            $source = $this->lists->one($user, 'period-reports', self::periodQuery($filters), $locale);
+
+            if ($source['status'] !== 200) {
+                return null;
+            }
+
+            $data = is_array($source['body']['data'] ?? null) ? $source['body']['data'] : [];
+            $rows = array_values(array_filter(is_array($data['employees'] ?? null) ? $data['employees'] : [], 'is_array'));
+
+            return array_values(array_unique(array_filter(array_map(ListSource::rowKey(...), $rows))));
         }
 
         $rows = [];
@@ -148,6 +166,59 @@ final readonly class ReportSource
         $days = $filters['days'] ?? 30;
 
         return is_int($days) ? $days : (is_string($days) && ctype_digit($days) ? (int) $days : 30);
+    }
+
+    /**
+     * report_period: open when the route answers 200 for these filters; in the catalog (no employee or team yet) a
+     * 422 also means the requester may read it (a 403 means they are not a reader).
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function periodProbe(User $user, array $filters): int
+    {
+        $status = $this->lists->status($user, 'period-reports', self::periodQuery($filters));
+        $subject = isset($filters['employee_id']) || isset($filters['department_id']);
+
+        return ! $subject && $status === 422 ? 200 : $status;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private static function periodQuery(array $filters): array
+    {
+        return array_intersect_key($filters, array_flip(['employee_id', 'department_id', 'from', 'to']));
+    }
+
+    /**
+     * report_period: the route's rows (one per employee) and its totals row, exactly as the requester reads them.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{status: int, rows: list<array<mixed>>, overflow: bool}
+     */
+    private function period(User $user, array $filters, string $locale, int $max): array
+    {
+        $source = $this->lists->one($user, 'period-reports', self::periodQuery($filters), $locale);
+
+        if ($source['status'] !== 200) {
+            return ['status' => $source['status'], 'rows' => [], 'overflow' => false];
+        }
+
+        $data = is_array($source['body']['data'] ?? null) ? $source['body']['data'] : [];
+        $rows = array_values(array_filter(is_array($data['employees'] ?? null) ? $data['employees'] : [], 'is_array'));
+
+        if (count($rows) > $max) {
+            return ['status' => 200, 'rows' => [], 'overflow' => true];
+        }
+
+        $rows = array_map(fn (array $r): array => array_diff_key($r, ['employee_id' => true]), $rows);
+
+        if (is_array($data['totals'] ?? null) && count($rows) > 1) {
+            $rows[] = ['employee_number' => null, 'name' => __('exports.total', [], $locale), 'department' => null, ...$data['totals']];
+        }
+
+        return ['status' => 200, 'rows' => $rows, 'overflow' => false];
     }
 
     /** @param  array<string, mixed>  $filters */
