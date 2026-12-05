@@ -96,6 +96,8 @@ final class InventoryCountController
      * `meta.import` lists the rows that matched nothing, the warnings and the lines the file did not mention. The count
      * stays open: review, then submit as usual. `422` when the count is closed, the file cannot be read (a scanned PDF
      * has no text) or no row matched.
+     *
+     * @response array{data: InventoryCountImportResource, meta: array{import: array{file: array{id: string, name: string, format: 'xlsx'|'docx'|'pdf'}, rows_read: int, rows_matched: int, unmatched: list<array{row: int, item: string, reason: string, message: string}>, warnings: list<array{row: int, item: string, reason: string, message: string}>, not_in_file: list<string>}}}
      */
     public function import(CountActionRequest $request, InventoryCount $count, ImportInventoryCountFile $action): InventoryCountImportResource
     {

@@ -30,6 +30,8 @@ return [
     ],
     // V46: the performance indicator of an employee.
     'performance_flag' => ['low' => 'Low rating', 'repeated' => 'Repeated low rating'],
+    'count_file_format' => ['xlsx' => 'Excel', 'docx' => 'Word', 'pdf' => 'PDF'],
+    'email_change_status' => ['applied' => 'Email changed', 'confirmation_sent' => 'Confirmation link sent to the new email'],
     'clearance_item_status' => ['pending' => 'Outstanding', 'done' => 'Settled', 'written_off' => 'Written off', 'not_applicable' => 'Not applicable'],
     'clearance_status' => ['open' => 'In progress', 'complete' => 'Complete', 'reopened' => 'Reopened'],
 
@@ -161,6 +163,7 @@ return [
     'memo_type' => ['leave' => 'Leave', 'problem' => 'Problem'],
 
     // --- Performance ---
+    'period_type' => ['monthly' => 'Monthly', 'weekly' => 'Weekly', 'custom' => 'Custom period'],
     'evaluation_status' => ['draft' => 'Not submitted yet', 'submitted' => 'Submitted', 'acknowledged' => 'Seen by the employee', 'excluded' => 'Not evaluated this month'],
     'evaluator_type' => ['administration' => 'Human resources', 'manager' => 'Department manager'],
 

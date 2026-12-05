@@ -4,6 +4,10 @@ Changes to the `/api/v1` contract that the frontend must follow, newest first. B
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
 
+## 2026-12-05: Custody return proof is optional (V60)
+
+- `POST custody/{id}/return`: `file` is now optional (it was required). When sent it is still validated (PDF, JPG or PNG, max 10 MB) and stored with the return.
+
 ## 2026-12-05: Period reports of an employee or a team (V57)
 
 - New `GET period-reports?employee_id= | department_id=&from=&to=` (Y-m-d, at most 366 days) → `{data: {from, to, days,

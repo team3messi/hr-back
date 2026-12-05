@@ -30,6 +30,8 @@ return [
     ],
     // V46: the performance indicator of an employee.
     'performance_flag' => ['low' => 'تقييم منخفض', 'repeated' => 'تقييم منخفض متكرر'],
+    'count_file_format' => ['xlsx' => 'ملف إكسل', 'docx' => 'ملف وورد', 'pdf' => 'ملف بي دي إف'],
+    'email_change_status' => ['applied' => 'تم تغيير البريد', 'confirmation_sent' => 'أُرسل رابط التأكيد إلى البريد الجديد'],
     'clearance_item_status' => ['pending' => 'غير مسدد', 'done' => 'مسدد', 'written_off' => 'مشطوب', 'not_applicable' => 'لا ينطبق'],
     'clearance_status' => ['open' => 'قيد الإنجاز', 'complete' => 'مكتملة', 'reopened' => 'أعيد فتحها'],
 
@@ -161,6 +163,7 @@ return [
     'memo_type' => ['leave' => 'إجازة', 'problem' => 'مشكلة'],
 
     // --- التقييم ---
+    'period_type' => ['monthly' => 'شهري', 'weekly' => 'أسبوعي', 'custom' => 'فترة محددة'],
     'evaluation_status' => ['draft' => 'لم يُقدّم بعد', 'submitted' => 'مقدّم', 'acknowledged' => 'اطّلع عليه الموظف', 'excluded' => 'غير مقيّم هذا الشهر'],
     'evaluator_type' => ['administration' => 'الموارد البشرية', 'manager' => 'مدير القسم'],
 

@@ -69,6 +69,7 @@ use Modules\Memos\Enums\IssueStatus;
 use Modules\Memos\Enums\MemoStatus;
 use Modules\Memos\Enums\MemoType;
 use Modules\Performance\Enums\EvaluationStatus;
+use Modules\Performance\Enums\PeriodType;
 use Modules\Recruitment\Enums\CandidateNoteKind;
 use Modules\Recruitment\Enums\CandidateSource;
 use Modules\Recruitment\Enums\CandidateStage;
@@ -168,6 +169,7 @@ final class LabelCatalog
         'memo_status' => MemoStatus::class,
         'memo_type' => MemoType::class,
         'evaluation_status' => EvaluationStatus::class,
+        'period_type' => PeriodType::class,
         'candidate_note_kind' => CandidateNoteKind::class,
         'candidate_source' => CandidateSource::class,
         'candidate_stage' => CandidateStage::class,
@@ -216,6 +218,10 @@ final class LabelCatalog
         'store_item_availability' => ['available', 'out_of_stock'],
         // V46: the performance indicator of an employee (PerformanceFlags::LOW / REPEATED).
         'performance_flag' => ['low', 'repeated'],
+        // V49: the kind of file an inventory count was filled from.
+        'count_file_format' => ['xlsx', 'docx', 'pdf'],
+        // POST auth/change-email: applied at once, or waiting for the link sent to the new address.
+        'email_change_status' => ['applied', 'confirmation_sent'],
     ];
 
     /** @var array<string, list<string>> codes a resource returns beyond its enum (e.g. a status shown to some viewers) */

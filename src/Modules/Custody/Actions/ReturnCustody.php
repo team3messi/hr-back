@@ -23,7 +23,7 @@ use Modules\Store\Services\StockLedger;
 /**
  * The storekeeper records an item given back (K3, C1, C2): good → back to stock (a `return` movement, the serial
  * unit back in stock, through the StockLedger); damaged → not to stock, waiting for Administration's decision.
- * The receipt needs an attachment (proof, stored with the return; required by the endpoint, absent only for the internal dispute close). A part of a quantity can be returned; the record closes as `returned` when nothing is held any more.
+ * The receipt may carry an attachment (proof, stored with the return; optional since V60). A part of a quantity can be returned; the record closes as `returned` when nothing is held any more.
  */
 final readonly class ReturnCustody
 {
