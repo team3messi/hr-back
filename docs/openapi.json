@@ -16594,6 +16594,83 @@
                 }
             }
         },
+        "/employees/{employee}/custody/registrations": {
+            "post": {
+                "operationId": "employees.custody.registrations.store",
+                "description": "HR (`inventory.manage`), from the employee's record. Custody the employee already holds (given before\nthe system, or outside a request): one numbered handover (`kind` registration), NO stock movement, to the\nemployee, dated `given_on` (default today) and received by the employee, who acknowledges it in the app. One\ncustody record per line with its condition, serial and notes; a line names an `item_id` (active, returnable)\nor an `item_name` (exact name; unknown \u2192 a new returnable catalog item with zero stock). 422 for oneself, an\nemployee who is not active, or a date before the hire date.",
+                "summary": "Record an employee's existing custody (V54)",
+                "tags": [
+                    "Custody"
+                ],
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "The employee ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterEmployeeCustodyRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`HandoverResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/HandoverResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "recipient_employee",
+                                                        "recipient_department",
+                                                        "received_by",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/custody/{custody}/split": {
             "post": {
                 "operationId": "custody.split",
@@ -51465,6 +51542,74 @@
                     "path"
                 ],
                 "title": "RecordPageViewRequest"
+            },
+            "RegisterEmployeeCustodyRequest": {
+                "type": "object",
+                "description": "V54: HR (`inventory.manage`); an employee the caller may not see \u2192 404 (route).",
+                "properties": {
+                    "given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Y-m-d, the day the items were handed to the employee; default today, never in the future."
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "item_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "format": "uuid",
+                                    "description": "A catalog item (active, returnable), or `item_name` instead."
+                                },
+                                "item_name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "An item by exact name; unknown \u2192 a new returnable catalog item with zero stock.",
+                                    "maxLength": 200
+                                },
+                                "quantity": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                                },
+                                "condition": {
+                                    "description": "new | used | damaged",
+                                    "$ref": "#/components/schemas/CustodyCondition"
+                                },
+                                "serial": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Free-text serial number.",
+                                    "maxLength": 100
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 2000
+                                }
+                            },
+                            "required": [
+                                "quantity",
+                                "condition"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    }
+                },
+                "required": [
+                    "lines"
+                ],
+                "title": "RegisterEmployeeCustodyRequest"
             },
             "RegisterRoomContentsRequest": {
                 "type": "object",

@@ -408,6 +408,8 @@ return [
         'lines.*.unit_ids' => 'الوحدات',
         'lines.*.unit_ids.*' => 'الوحدة',
         'quantity' => 'الكمية',
+        'given_on' => 'تاريخ التسليم',
+        'choice' => 'الاختيار',
         'room_id' => 'الغرفة',
         'frequency' => 'تكرار الجرد',
         'next_due_on' => 'موعد الجرد القادم',

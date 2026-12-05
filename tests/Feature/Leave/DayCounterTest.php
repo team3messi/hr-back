@@ -77,12 +77,19 @@ describe('hourly leave (E11)', function () {
     });
 
     it('rejects times outside the shift, off the 15-minute step, missing, or on a day without hours', function () {
+        lvType('hourly')->update(['step_minutes' => 15]); // V51: the seeded type is 1 minute; a type may still have steps
         expect(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '07:30', '09:00')))->toHaveKey('starts_at')
             ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '15:30', '16:30')))->toHaveKey('starts_at')
             ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', '09:10', '10:10')))->toHaveKey('starts_at')
             ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-19', 'hourly', null, '10:00')))->toHaveKey('starts_at')
             ->and(lvCountError(fn () => lvCount('2026-11-20', '2026-11-20', 'hourly', '09:00', '10:00')))->toHaveKey('starts_on')
             ->and(lvCountError(fn () => lvCount('2026-11-19', '2026-11-22', 'hourly', '09:00', '10:00')))->toHaveKey('ends_on');
+    });
+
+    it('takes hourly leave at any minute (V51)', function () {
+        $count = lvCount('2026-11-19', '2026-11-19', 'hourly', '09:07', '10:53');
+
+        expect($count->total)->toBe(106.0);
     });
 
     it('handles a night shift crossing midnight', function () {

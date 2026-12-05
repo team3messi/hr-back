@@ -116,8 +116,10 @@ return [
     'leave_unit' => ['days' => 'أيام', 'minutes' => 'دقائق'],
     'ledger_kind' => [
         'opening' => 'الرصيد الافتتاحي', 'accrual' => 'اكتساب شهري', 'grant' => 'منحة سنوية', 'carry_over' => 'مُرحّل من السنة السابقة',
-        'carry_over_forfeit' => 'سقط في نهاية السنة', 'adjustment' => 'تعديل من الموارد البشرية', 'correction_refund' => 'أيام أعيدت إلى الرصيد',
+        'carry_over_forfeit' => 'سقط في نهاية السنة', 'adjustment' => 'تعديل من الموارد البشرية', 'correction_refund' => 'أيام أعيدت إلى الرصيد', 'payout' => 'صُرفت مكافأة',
     ],
+    'year_end_choice' => ['carry_over' => 'ترحيل للسنة القادمة', 'payout' => 'مكافأة'],
+    'payout_status' => ['pending' => 'بانتظار القرار', 'approved' => 'موافق عليها', 'rejected' => 'مرفوضة (رُحّلت)'],
     'balance_history_type' => ['ledger' => 'تغيير في الرصيد', 'consumed' => 'إجازة مأخوذة'],
 
     // --- الكتب ---

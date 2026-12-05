@@ -11,7 +11,6 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Employees\Models\Employee;
 use Modules\Identity\Models\User;
-use Modules\Leave\Actions\YearEndChoices;
 use Modules\Leave\Http\Requests\ChooseYearEndRequest;
 use Modules\Leave\Http\Requests\DecidePayoutRequest;
 use Modules\Leave\Http\Requests\ListPayoutsRequest;
@@ -19,6 +18,7 @@ use Modules\Leave\Http\Resources\YearEndChoiceResource;
 use Modules\Leave\Models\LeaveType;
 use Modules\Leave\Models\LeaveYearEndChoice;
 use Modules\Leave\Policies\LeaveBalancePolicy;
+use Modules\Leave\Services\YearEndChoices;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**

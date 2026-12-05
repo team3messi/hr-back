@@ -3,6 +3,13 @@
 Changes to the `/api/v1` contract that the frontend must follow, newest first. Breaking changes are marked. The complete
 reference is the OpenAPI document `docs/openapi.json`, also browsable under `/docs` (not in production).
 
+
+## 2026-12-02: Recording an employee's existing custody (V54)
+
+- New: `POST employees/{id}/custody/registrations` (HR, `inventory.manage`) `{given_on?, lines: [{item_id | item_name,
+  quantity, condition: new | used | damaged, serial?, notes?}]}` → `201 {data: handover}` (`kind: registration`, no
+  stock movement). The employee acknowledges it with the usual `POST handovers/{id}/acknowledge`. 422: oneself
+  (`employee`), an employee who left (`employee`), `given_on` in the future or before the hire date.
 ## 2026-12-02: Annual leave at 2 days a month and the year-end choice (V53)
 
 - Annual leave accrues 2 days a month (24 a year); 2026 is corrected by one `adjustment` entry per employee

@@ -185,6 +185,7 @@ describe('employee leave-entitlement overrides', function () {
     });
 
     it('rejects types without a balance and off-step minutes', function () {
+        lvType('hourly')->update(['step_minutes' => 15]); // V51: the seeded type is 1 minute; a type may still have steps
         Sanctum::actingAs(userWithRoles([Role::Hr]));
         $url = "/api/v1/employees/{$this->employee->id}/leave-entitlements";
 

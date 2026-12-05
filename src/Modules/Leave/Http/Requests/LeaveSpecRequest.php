@@ -54,7 +54,7 @@ abstract class LeaveSpecRequest extends FormRequest
             'ends_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             /** Ignored: leave is a whole day, or hours for hourly types (half days were removed). Only `full` or `hours` are accepted. */
             'day_part' => ['sometimes', Rule::in([DayPart::Full->value, DayPart::Hours->value])],
-            /** HH:MM, hourly leave only, inside the shift, on the type's step (15 minutes). */
+            /** HH:MM, hourly leave only, inside the shift, on the type's step (1 minute = any time, V51). */
             'starts_at' => ['sometimes', 'nullable', 'date_format:H:i'],
             'ends_at' => ['sometimes', 'nullable', 'date_format:H:i'],
         ];

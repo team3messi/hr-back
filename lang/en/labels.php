@@ -116,8 +116,10 @@ return [
     'leave_unit' => ['days' => 'Days', 'minutes' => 'Minutes'],
     'ledger_kind' => [
         'opening' => 'Opening balance', 'accrual' => 'Monthly earning', 'grant' => 'Yearly grant', 'carry_over' => 'Carried over',
-        'carry_over_forfeit' => 'Lost at year end', 'adjustment' => 'Adjustment by HR', 'correction_refund' => 'Days given back',
+        'carry_over_forfeit' => 'Lost at year end', 'adjustment' => 'Adjustment by HR', 'correction_refund' => 'Days given back', 'payout' => 'Paid out',
     ],
+    'year_end_choice' => ['carry_over' => 'Carry over to next year', 'payout' => 'Payout'],
+    'payout_status' => ['pending' => 'Waiting for a decision', 'approved' => 'Approved', 'rejected' => 'Rejected (carried over)'],
     'balance_history_type' => ['ledger' => 'Balance change', 'consumed' => 'Leave taken'],
 
     // --- Letters ---

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Modules\Documents\Models\EmployeeDocument;
 use Modules\Employees\Models\Contract;
 use Modules\Employees\Models\ContractPhoto;
 use Modules\Employees\Models\Employee;
@@ -110,5 +111,41 @@ describe('POST contracts (with photos)', function () {
 
         actingAsUser(userWithRoleList(Role::Employee));
         $this->getJson("/api/v1/contracts/{$contract->id}/photos/{$photo->id}")->assertNotFound();
+    });
+});
+
+describe('contract files in the employee documents (V50)', function () {
+    it('files every photo as a document of the employee, pointing at the same file, and removes them with the contract', function () {
+        $employee = Employee::factory()->create();
+        actingAsUser(userWithRoleList(Role::Hr));
+        $this->post('/api/v1/contracts', contractWithPhotos($employee), ['Accept' => 'application/json'])->assertCreated();
+        $contract = Contract::query()->sole();
+
+        $documents = EmployeeDocument::query()->with('documentType')->where('employee_id', $employee->id)->orderBy('title')->get();
+        expect($documents)->toHaveCount(2)
+            ->and($documents->pluck('documentType.code')->unique()->all())->toBe(['employment_contract'])
+            ->and($documents->pluck('file_path')->sort()->values()->all())->toBe($contract->photos()->pluck('file_path')->sort()->values()->all())
+            ->and($documents->first()->title)->toContain('2026-12-01');
+
+        $this->getJson("/api/v1/employees/{$employee->id}/documents")->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson("/api/v1/documents/{$documents->first()->id}/download")->assertOk();
+
+        $this->deleteJson("/api/v1/contracts/{$contract->id}")->assertNoContent();
+        expect(EmployeeDocument::query()->where('employee_id', $employee->id)->count())->toBe(0)
+            ->and(EmployeeDocument::query()->onlyTrashed()->count())->toBe(2);
+    });
+
+    it('shows them only to who may see the contract, even with documents access', function () {
+        $employee = Employee::factory()->create();
+        actingAsUser(userWithRoleList(Role::Hr));
+        $this->post('/api/v1/contracts', contractWithPhotos($employee), ['Accept' => 'application/json'])->assertCreated();
+        $document = EmployeeDocument::query()->firstOrFail();
+
+        $viewer = userWithRoleList(Role::Employee);
+        $viewer->givePermissionTo(['documents.view_all', 'employees.view_all']);
+        actingAsUser($viewer);
+
+        $this->getJson("/api/v1/employees/{$employee->id}/documents")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/documents/{$document->id}/download")->assertStatus(404);
     });
 });

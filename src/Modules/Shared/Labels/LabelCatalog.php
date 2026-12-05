@@ -57,6 +57,8 @@ use Modules\Leave\Enums\LeaveCounting;
 use Modules\Leave\Enums\LeaveRequestStatus;
 use Modules\Leave\Enums\LeaveUnit;
 use Modules\Leave\Enums\LedgerKind;
+use Modules\Leave\Enums\PayoutStatus;
+use Modules\Leave\Enums\YearEndChoice;
 use Modules\Letters\Enums\LetterKind;
 use Modules\Letters\Enums\ThankYouStatus;
 use Modules\Letters\Enums\WarningDecision;
@@ -155,6 +157,8 @@ final class LabelCatalog
         'leave_request_status' => LeaveRequestStatus::class,
         'leave_unit' => LeaveUnit::class,
         'ledger_kind' => LedgerKind::class,
+        'year_end_choice' => YearEndChoice::class,
+        'payout_status' => PayoutStatus::class,
         'letter_kind' => LetterKind::class,
         'thank_you_status' => ThankYouStatus::class,
         'warning_decision' => WarningDecision::class,

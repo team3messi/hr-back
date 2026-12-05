@@ -25,7 +25,7 @@ final class QuoteController
      * Nothing is written. For the logged-in employee, or (employee_id) an employee of their department
      * subtree (on behalf, D4) or anyone with `leave.record_any_date` (hr, who also skips the timing rules).
      * Every rule is checked and returns 422 like a submission would: type active and available for the
-     * employee (employment type, gender), dates, hourly times inside the shift on 15-minute steps,
+     * employee (employment type, gender), dates, hourly times inside the shift on the type's step (V51: any minute),
      * min/max/fixed length, notice / late-submission / same-day windows (D7) and overlaps.
      *
      * The balance is always returned (200) per calendar year (per month for hourly leave), as earned at the

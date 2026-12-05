@@ -39,6 +39,8 @@ class HrContentSeeder extends Seeder
             ['thank_you_letter', 'كتاب شكر', 'Thank-you letter', false],
             ['warning', 'إنذار', 'Warning', false],
             ['contract_letter', 'كتاب عقد', 'Contract letter', false],
+            // V50: the files of employment contracts (visible by CONTRACT access, never to managers).
+            ['employment_contract', 'عقد العمل', 'Employment contract', false],
             // The clearance certificate (براءة ذمة), archived in the employee's file.
             ['clearance_certificate', 'براءة ذمة', 'Clearance certificate', false],
             // Approved training certificates (the head sees its staff's trainings, T5).

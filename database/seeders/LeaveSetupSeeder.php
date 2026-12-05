@@ -39,7 +39,7 @@ class LeaveSetupSeeder extends Seeder
             'hourly' => [
                 'name_ar' => 'إجازة زمنية', 'name_en' => 'Hourly leave',
                 'unit' => 'minutes', 'counting' => 'working_days', 'balance_mode' => 'monthly_quota',
-                'min_per_request_minutes' => 30, 'max_per_request_minutes' => 180, 'step_minutes' => 15,
+                'min_per_request_minutes' => 30, 'max_per_request_minutes' => 180, 'step_minutes' => 1,
                 'same_day_only' => true,
             ],
         ];

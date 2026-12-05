@@ -31,7 +31,7 @@ describe('GET leave-types', function () {
             ->assertOk()
             ->assertJsonCount(5, 'data')
             ->assertJsonPath('data.0.is_system', true)
-            ->assertJsonFragment(['code' => 'hourly', 'name' => 'Hourly leave', 'unit' => 'minutes', 'step_minutes' => 15]);
+            ->assertJsonFragment(['code' => 'hourly', 'name' => 'Hourly leave', 'unit' => 'minutes', 'step_minutes' => 1]);
     })->with(Role::cases());
 
     it('filters by is_active and requires authentication', function () {
@@ -146,6 +146,7 @@ describe('leave-types/{id}/entitlements (I2)', function () {
     });
 
     it('rejects amounts on types without a balance, off-step minutes and unknown keys', function () {
+        lvType('hourly')->update(['step_minutes' => 15]); // V51: the seeded type is 1 minute; a type may still have steps
         Sanctum::actingAs(userWithRoles([Role::Hr]));
 
         $this->putJson('/api/v1/leave-types/'.lvType('unpaid')->id.'/entitlements', ['entitlements' => ['permanent' => ['amount' => 5]]])

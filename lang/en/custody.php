@@ -65,4 +65,6 @@ return [
             'count_differences' => ['title' => 'Inventory count with differences', 'body' => 'The custody count of :department was completed with quantity or condition differences. They are recorded on the count; stock and custody are unchanged.'],
         ],
     ],
+    'given_before_hire' => 'The handover date is before the employee was hired (:date).',
+    'employee_not_active' => 'Custody is not recorded for an employee who has left.',
 ];

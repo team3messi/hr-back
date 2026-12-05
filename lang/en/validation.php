@@ -378,6 +378,8 @@ return [
         'lines.*.unit_ids' => 'units',
         'lines.*.unit_ids.*' => 'unit',
         'quantity' => 'quantity',
+        'given_on' => 'handover date',
+        'choice' => 'choice',
         'room_id' => 'room',
         'frequency' => 'frequency',
         'next_due_on' => 'next due on',

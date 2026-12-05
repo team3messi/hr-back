@@ -9,10 +9,10 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Event;
 use Modules\Employees\Enums\EmployeeStatus;
 use Modules\Employees\Models\Employee;
-use Modules\Leave\Actions\YearEndChoices;
 use Modules\Leave\Events\YearEndChoiceDue;
 use Modules\Leave\Models\LeaveYearEndChoice;
 use Modules\Leave\Services\EntitlementResolver;
+use Modules\Leave\Services\YearEndChoices;
 
 /**
  * V53: reminds active employees eligible for annual leave to choose carry-over or payout. Scheduled on
